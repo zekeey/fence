@@ -29,3 +29,9 @@ The final checks cover result priority, per-slot controls, moving contact, repla
 To regenerate the two captures, set SHOT to an existing absolute output folder and TRACE to the absolute path of `docs/checks/exchange.linea` or `docs/checks/behind.linea`. Launch `CASE=clip godot --path game --resolution 960x600 -- --qa` for the first and `CASE=end godot --path game --resolution 960x600 -- --qa` for the second. The output uses numbered PNG frames. Encode at 24 frames per second. The exchange includes the onset at tick 140, the blocked swipe at 412, a draw and cancellation at 513 and 590, the check at 687, redirection at 780, a stopped return near 827 and first blood at 1128. The second sequence records death at tick 176 and plays the deciding motion back at quarter speed.
 
 Next, run the Mac playtest protocol on real hardware. Prioritize control latency, hand transitions, torso and limb surface alignment and visual polish. Keep the reference capture camera and tick fixed when changing the rig.
+
+## 05 · Source handoff
+
+The first clean Linux editor import originally finished scanning and then aborted. The native build now registers the extension before that scan when the local list is absent. A fresh import and a headless run through pause, review and practice takeover passed with the list in place. This change affects setup only. The packaged game and captures correspond to the same game code.
+
+From the extracted source archive, run `git clone LINEA.bundle LINEA-dev`. Enter `LINEA-dev` and follow the build steps in README.md. For the standalone example, open `Slide-only` from the module archive and run `./run.sh`. The next platform check is a fresh Apple Silicon and Intel launch using the Mac package.

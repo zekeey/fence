@@ -38,7 +38,9 @@ git status --short --branch
 git log --oneline --decorate
 ```
 
-The clone's initial origin points at the bundle. Removing it leaves a local project ready for a chosen remote. Branch `main` contains the game. Tag `exchange-01` preserves the first milestone and `v0.1.0-alpha.1` points to this delivery. No external repository was created or pushed.
+The clone's initial origin points at the bundle. Removing it leaves a local project ready for a chosen remote. Branch `main` contains the game. Tag `exchange-01` preserves the first milestone, `v0.1.0-alpha.1` identifies the game build and `handoff-0.1.0` includes the clean-import build fix. No external repository was created or pushed.
+
+From the Git clone, run `python3 tools/package_source.py` on `main` to recreate the two source ZIPs in `outputs` using committed files. The module ZIP includes an independent `Slide-only` folder with a runnable C++17 example.
 
 ## Build from source
 
@@ -51,7 +53,7 @@ export GODOT="${GODOT:-godot}"
 "$GODOT" --path game
 ```
 
-The first import creates the local extension list. To revisit the two plain figures run `"$GODOT" --path game res://plain.tscn`. To test and package on macOS run the following.
+The native build creates a missing extension list before the first import. To revisit the two plain figures run `"$GODOT" --path game res://plain.tscn`. To test and package on macOS run the following.
 
 ```sh
 ./tools/test.sh

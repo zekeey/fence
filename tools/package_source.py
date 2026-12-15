@@ -1,0 +1,66 @@
+"""Export a committed main branch, its history and the independent example."""
+from pathlib import Path
+from subprocess import check_call, check_output
+from tempfile import TemporaryDirectory
+from zipfile import ZIP_STORED, ZipFile
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def git(*args):
+    check_call(["git", *args], cwd=ROOT)
+
+
+def archive(dest, prefix, *paths):
+    git("archive", "--format=zip", "--prefix=" + prefix + "/",
+        "--output=" + str(dest), "main", *paths)
+
+
+def package(output):
+    output.mkdir(parents=True, exist_ok=True)
+    # Only local main and its tags belong in the handoff, never local configuration.
+    with TemporaryDirectory(dir=output) as tmp:
+        work = Path(tmp)
+        bundle = work / "LINEA.bundle"
+        git("bundle", "create", str(bundle), "refs/heads/main", "--tags", "HEAD")
+        git("bundle", "verify", str(bundle))
+        source = work / "LINEA-Source-and-Git.zip"
+        archive(source, "LINEA")
+        with ZipFile(source, "a") as export:
+            export.write(bundle, bundle.name, compress_type=ZIP_STORED)
+
+        kit = work / "LINEA-Modules.zip"
+        archive(kit, "LINEA-Modules", "native", "examples", "game", "tests", "tools",
+                "docs/MODULES.md", "docs/NOTICES.md", "docs/checks")
+        demo = work / "example.zip"
+        archive(demo, "Slide-only", "examples/slide", "native/motion/contact.hpp")
+        with ZipFile(demo) as files, ZipFile(kit, "a") as export:
+            for entry in files.infolist():
+                if entry.is_dir():
+                    continue
+                content = files.read(entry)
+                entry.filename = "Slide-only/" + Path(entry.filename).name
+                export.writestr(entry, content)
+            export.writestr("START-HERE.md",
+                "# LINEA modules\n\n"
+                "Enter `Slide-only` and run `./run.sh` with a C++17 compiler. "
+                "The example has no engine or game dependencies.\n\n"
+                "See [the module guide](LINEA-Modules/docs/MODULES.md) for each "
+                "interface, consumer and test. To run the integrated checks, enter "
+                "`LINEA-Modules` with Godot 4.7.2 stable and Python 3 available.\n\n"
+                "```sh\n./tools/native.sh\ngodot --headless --path game --import\n"
+                "./tools/test.sh\n```\n")
+
+        for artifact in (source, kit):
+            with ZipFile(artifact) as files:
+                if files.testzip() is not None:
+                    raise ValueError(f"Invalid archive {artifact.name}")
+            print(artifact.replace(output / artifact.name))
+
+
+if __name__ == "__main__":
+    if check_output(["git", "branch", "--show-current"], cwd=ROOT).strip() != b"main":
+        sys.exit("Check out main before exporting a handoff.")
+    package(Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "outputs")
