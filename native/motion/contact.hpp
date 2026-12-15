@@ -128,11 +128,11 @@ inline Path solve(Pair p,Pair goal,const Mesh&a,const Mesh&b){
   }
   if(earliest>1){path.points.push_back({1,goal});t=1;break;}
   // Keep a microscopic verified gap. Subsequent tangential paths are swept again.
-  double u=max(0.,earliest-0.00035);
+  double u=max(0.,earliest*.987-0.0005);
   for(int k=0;k<2;++k)p[k]=mix(p[k],goal[k],u);
   t+=u*(1-t);
   if(u>0)path.points.push_back({t,p});
-  if(step==4||step==8)for(int k=0;k<2;k++)goal[k]=mix(p[k],goal[k],.35);
+  if(step==3||step==6||step==9)for(int k=0;k<2;k++)goal[k]=mix(p[k],goal[k],.18);
   for(auto&touch:group){
    path.contacts.push_back(touch);
    V n=touch.gap.n;
@@ -140,7 +140,7 @@ inline Path solve(Pair p,Pair goal,const Mesh&a,const Mesh&b){
    auto ga=world(goal[0],sa),gb=world(goal[1],sb);
    V va=mix(ga.a,ga.b,touch.gap.u),vb=mix(gb.a,gb.b,touch.gap.v);
    double loss=sa.r+sb.r-(va-vb).dot(n);
-   double bias=.000032+min(.00065,(Sweep{sa,p[0],goal[0]}.bend()+Sweep{sb,p[1],goal[1]}.bend())*6.);
+   double bias=.000038+min(.00065,(Sweep{sa,p[0],goal[0]}.bend()+Sweep{sb,p[1],goal[1]}.bend())*6.);
    if(step>0)bias+=min(.001,step*.00011);
    V shift=n*(max(0.,loss+bias)*.5);
    goal[0].p=goal[0].p+shift;goal[1].p=goal[1].p-shift;

@@ -7,6 +7,7 @@ namespace linea {
 struct Json {
  std::string buf;
  void v(V a){add("[%.9g,%.9g,%.9g]",a.x,a.y,a.z);}
+ void add(const char*s){buf+=s;}
  template<class...A>void add(const char*fmt,A...args){
   char s[2048];std::snprintf(s,sizeof s,fmt,args...);buf+=s;
  }
