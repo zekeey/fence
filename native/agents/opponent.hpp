@@ -1,0 +1,79 @@
+#pragma once
+#include "../combat/fighter.hpp"
+namespace linea {
+struct Sight{
+ double gap=10,reach=.4,tip=0,height=1.4;bool contact=false;
+};
+inline Sight observe(const Fighter&self,const Fighter&other,bool bind){
+ V tip=other.actual.at({0,0,1.13});
+ return {(other.pos-self.pos).len(),(other.actual.p-other.pos).dot(other.front()),(tip-self.pos).dot(self.side()),tip.y,bind};
+}
+// One snapshot every 12 ticks. No access to the other slot's command stream.
+struct Agent {
+ Sight history[9]; int at=0,decision=0,release=-1,cycle=0,until=0,mode=0,habits=0;
+ double aimx=0,aimy=0;int f=0,s=0;bool fine=true;unsigned seed=13;
+ double random(){seed=1664525u*seed+1013904223u;return (seed>>8)/16777216.;}
+ Commands drive(int tick,int age,int i,int level,const Fighter&self,Sight now,bool contest=true){
+  Commands out;
+  auto key=[&](int k,double x=1,double y=0){out.push_back({i,tick,int(out.size()),tick*32+int(out.size()),k,x,y});};
+  auto pulse=[&](int k){key(k);key(k,0);};
+  if(level==0)return out;
+  if(age%12==0){history[at]=now;at=(at+1)%9;}
+  int lag=level==1?7:level==2?5:3;
+  Sight view=history[(at+8-lag)%9];
+  if(age>=decision){
+   decision=age+12;
+   double g=view.gap;
+   if(level==4){ // repeatable training pulse
+    f=g>2.25?1:0;s=0;aimx=.105;aimy=-.12;
+    if(age>until&&g<2.3){pulse(Leap);until=age+620;}
+   }else if(level==5){ // gentle moving partner
+    f=g>2.48?1:(g<2.06?-1:0);s=0;
+    aimx=.015*std::sin(age*.012);aimy=.08*std::sin(age*.018);
+   }else if(level==6){
+    f=g>1.88?1:0;aimx=.12;aimy=-.10;
+    if(age>until&&g<2){pulse(Pull);release=age+108;until=age+670;}
+   }else{
+    double error=(4-level)*.065;
+    if(view.reach<.265)habits=min(24,habits+1);else habits=max(0,habits-1);
+    if(age>=until){
+     ++cycle;fine=true;
+     double choice=random();
+     double dist=contest?2.45:1.8;
+     if(g>dist+.20){mode=0;until=age+36;}
+     else if(contest&&cycle%4==1&&g>1.95){mode=1;until=age+95+int(random()*135);}
+     else if(choice<.16){mode=2;until=age+45+int(random()*70);}
+     else if(choice<.32&&contest){mode=1;until=age+55+int(random()*90);}
+     else{mode=3;until=age+104+int(random()*85)+(3-level)*34;}
+     s=mode==1?(random()<.5?-1:1):mode==3&&random()<.37?(random()<.5?1:-1):0;
+     aimx=(random()-.5)*error;aimy=(random()-.5)*error;
+     if(mode==3){
+      aimx+=.107;aimy-=.125;
+      if(g>2.07||choice>.84)release=age+44+int(random()*39);
+      else if(choice>.55&&self.available()>39){pulse(Pull);release=age+86+int(random()*54);until=max(until,release+125);}
+      else release=age+42+int(random()*40);
+     }
+    }
+    if(mode==0)f=g>2.48?1:0;
+    if(mode==1){f=g>2.30?1:(g<1.99?-1:0);aimx=clamp(-view.tip*.12,-.16,.16);aimy=clamp((view.height-1.39)*.36,-.31,.31);}
+    if(mode==2){f=-1;aimx=-.24;aimy=.03;}
+    if(mode==3)f=g>1.62?1:g<1.54?-1:0;
+    if(habits>=5&&level>1&&mode!=3){f=-1;aimx=.05;aimy=-.12;}
+   }
+  }
+  if(age>=release&&release>=0){
+   release=-1;
+   if(self.preparing())pulse(level==6||random()>.12?Push:Pull);
+   else if(view.gap>1.96&&self.available()>=24)pulse(Leap);
+   else if(random()<.43){
+    if(self.filter.held[Fine])key(Fine,0);
+    key(Motion,self.x>.05?-.45:.45,(random()-.5)*.16);fine=false;
+   }else pulse(Push);
+  }
+  if(fine!=self.filter.held[Fine])key(Fine,fine);
+  for(int k=1;k<=4;k++){bool on=k==Forward?f>0:k==Back?f<0:k==Left?s<0:s>0;if(on!=self.filter.held[k])key(k,on);}
+  if(fine&&age%3==0)key(Motion,clamp((aimx-self.x)*2.5,-.088,.088),clamp((aimy-self.y)*2.5,-.085,.085));
+  return out;
+ }
+};
+}
