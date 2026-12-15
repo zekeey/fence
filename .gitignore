@@ -1,0 +1,13 @@
+.godot/
+.DS_Store
+*.o
+*.so
+*.dylib
+*.dll
+*.exe
+/outputs/
+/build/
+*.pck
+*.app/
+*.zip
+*.log
