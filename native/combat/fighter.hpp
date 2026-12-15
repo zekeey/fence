@@ -16,7 +16,7 @@ inline double move_to(double a,double b,double d){return a+clamp(b-a,-d,d);}
 inline double smooth(double x){x=clamp(x,0.,1.);return x*x*(3-2*x);}
 struct Fighter{
  V pos,vel,step_dir; double face=0,x=0,y=0,stamina=100,extension=0,draw=0;
- double slope=0,pressure=0,grip=1,stride=0,brake=0,return_from=0;
+ double lean=0,slope=0,pressure=0,grip=1,stride=0,brake=0,return_from=0;
  int begin=-1000,launch=-1000,unlock=0,rest=0,return_tick=-1,denied=-1000,transfer=-1;
  int feint=-1000,retract=-1000,checked=-1000,serial=0,blocked=-1000;
  bool spent=false,stopped=false,armour=false,heavy=false;
@@ -87,6 +87,7 @@ struct Fighter{
    if(checked>=launch)brake=max(0.,brake-.087);
    delta=delta+step_dir*(.59*brake*mobility*(smooth((age+1.)/tune.plant)-smooth(double(age)/tune.plant)));
   }
+  lean=act==Lunge?std::sin(pi*clamp(age/119.,0.,1.)):0;
   stride+=delta.len();pos=(pos+delta).limited(5.05);
  }
  Pose desired()const{
@@ -111,20 +112,30 @@ struct Fighter{
  }
 };
 inline Mesh body(const Fighter&f){
- V up={0,1,0},hip=f.pos+up*.93,shoulder=f.pos+up*1.404+f.front()*(.05+f.extension*.32-f.draw*.06);
- V r=f.side(),z=f.front();
- Mesh result={{hip,shoulder,.183},{shoulder+up*.18,shoulder+up*.294,.113}};
- for(int i:{1,-1}){
-  V s=shoulder+r*(i*.197);
-  V hand=f.grip*i>.1?f.actual.p:f.pos+up*1.06+r*(i*.35)-z*.22;
-  result.push_back({s,mix(s,hand,.87)-up*.064,.075});
+ V up={0,1,0},r=f.side(),z=f.front();
+ double yaw=.3*f.grip+clamp(f.x*.18,-.12,.12);
+ V across=r*std::cos(yaw)+z*std::sin(yaw);
+ V forward=z*std::cos(yaw)-r*std::sin(yaw);
+ V hip=f.pos+up*(.947-.084*f.lean)+z*(.016+.29*f.extension-.06*f.draw);
+ V shoulder=hip+up*.405+forward*(.035+.096*f.extension-.05*f.draw);
+ Mesh result={{hip,shoulder,.157},{shoulder+up*.18+forward*.045,shoulder+up*.291+forward*.045,.10}};
+ for(int k:{1,-1}){
+  V s=shoulder+across*(k*.204);
+  V free=hip+up*.16+across*(k*.405)-forward*(.231+.14*f.lean);
+  V hand=mix(free,f.actual.p,clamp(1.35+2.65*k*f.grip,0.,1.));
+  V dir=(hand-s).unit(),pole=r*(k*.68)-up-z*.28;
+  double span=clamp((hand-s).len(),.01,.7119);
+  double h=(span*span+.364*.364-.348*.348)/(2*span);
+  V elbow=s+dir*h+(pole-dir*pole.dot(dir)).unit()*std::sqrt(max(0.,.364*.364-h*h));
+  result.push_back({s,elbow,.086});
+  result.push_back({elbow,hand,.061});
  }
  for(int i:{1,-1})result.push_back({hip+r*(i*.10),f.pos+r*(i*.155)+z*(i*.26)+up*.19,.10});
  return result;
 }
 struct Impact{
  int attacker=0,region=0;Action move=Idle;
- double time=2,speed=0,amount=0; V point,local,velocity; Pose pose;int id=0;
+ double time=2,speed=0,amount=0; V point,local,velocity; Pose pose;int id=0,bone=0;double along=0;V boneNormal;
 };
 inline Impact classify(const Fighter&f,int slot,const Path&path,const Mesh&oldBody,const Mesh&newBody,double blocked_at){
  Impact hit;hit.attacker=slot;
@@ -138,7 +149,8 @@ inline Impact classify(const Fighter&f,int slot,const Path&path,const Mesh&oldBo
    // Translation of each proxy centre during the tick. Limb articulation
    // is sampled again on the following tick.
    V delta=((b.a+b.b)-(a.a+a.b))*.5;
-   auto h=first(blade,{a,Pose{delta*l.time},Pose{delta*r.time}});
+   Shape local=a;local.a.z*=-1;local.b.z*=-1; // Pose::at maps positive local depth to -Z.
+   auto h=first(blade,{local,Pose{delta*l.time},Pose{delta*r.time}});
    double time=l.time+(r.time-l.time)*h.t;
    if(h.t>1||time>=blocked_at-1e-6||time>=hit.time)continue;
    V p=mix(blade.local.a,blade.local.b,h.g.u);
@@ -146,7 +158,11 @@ inline Impact classify(const Fighter&f,int slot,const Path&path,const Mesh&oldBo
    double speed=f.act==Swipe?v.len():v.dot(f.front());
    if(speed<tune.minimum[f.act]||v.dot(h.g.n)>.05)continue;
    double ratio=clamp(.55+.45*speed/(f.act==Swipe?6.:3.15),.55,1.);
-   hit={slot,k,f.act,time,speed,std::round(ratio*tune.cap[f.act]),h.g.a,h.g.a-mix(a.a,a.b,h.g.v)-delta*time,v,mix(blade.start,blade.end,h.t)};
+   int region=k<2?k:(k<6?2+(k-2)/2:k-2);
+   V normal=h.g.n;
+   V axis=(a.a-a.b).unit(),side=axis.cross(std::abs(axis.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
+   V radial{side.dot(normal),axis.dot(normal),side.cross(axis).dot(normal)};
+   hit={slot,region,f.act,time,speed,std::round(ratio*tune.cap[f.act]),h.g.b,normal*a.r,v,mix(blade.start,blade.end,h.t),0,k,h.g.v,radial};
   }
  }
  return hit;

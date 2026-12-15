@@ -24,7 +24,7 @@ struct State{
  }
  explicit State(Settings s={}):cfg(s){
   score.target=cfg.target;score.continuous=cfg.continuous;
-  if(cfg.scenario){int lead=cfg.scenario-1;score.wins[lead]=2;score.wins[1-lead]=1;score.hp[lead]=40;}
+  if(cfg.scenario){round=4;int lead=cfg.scenario-1;score.wins[lead]=2;score.wins[1-lead]=1;score.hp[lead]=40;}
   reset();
  }
 };
@@ -51,7 +51,37 @@ template<class Policy> inline void decide(State&s,Frame&fr,Policy&policy){
 }
 template<class Policy> inline Frame step_with(State&s,const Commands&input,Policy&policy){
  Frame fr;int t=++s.tick;s.onset=s.separation=false;s.sliding=0;
- if(s.finish>=0)return fr;
+ if(s.finish>=0){
+  // Preserve the verdict. Continue CCD on the two lowering hands so the
+  // body animation never stretches a sleeve to a frozen world-space grip.
+  int elapsed=t-s.finish;
+  if(elapsed<=270&&(s.score.hp[0]<=0||s.score.hp[1]<=0)){
+   Pair from={s.players[0].actual,s.players[1].actual},goal=from;
+   for(int i=0;i<2;i++){
+    auto&x=s.players[i];
+    double fall=smooth(elapsed/204.);
+    Pose end=x.request;
+    if(s.score.hp[i]<=0){
+     end.p=x.pos+x.side()*(.55*x.grip)-x.front()*.67+V{0,.105,0};
+     end.yaw=x.face+.44*x.grip;end.pitch=.004;
+    }else{
+     end.p=x.pos+x.side()*(.27*x.grip)+x.front()*.34+V{0,1.01,0};
+     end.yaw=x.face+.08*x.grip;end.pitch=-.37;
+    }
+    Pose wanted=mix(x.request,end,fall);
+    goal[i].p=from[i].p+(wanted.p-from[i].p).limited(.022);
+    goal[i].yaw=move_to(from[i].yaw,wanted.yaw,.038);
+    goal[i].pitch=move_to(from[i].pitch,wanted.pitch,.031);
+   }
+   fr.path=solve(from,goal,solids(),solids());s.stalls+=fr.path.stalls;
+   auto solved=fr.path.sample(1);
+   for(int i=0;i<2;i++)s.players[i].actual=solved[i];
+   auto g=closest(solved,solids(),solids());s.clearance=g.d;
+   if(g.d>.002)s.bind_age=0;
+   else{s.crossing=(g.a+g.b)*.5;++s.bind_age;}
+  }
+  return fr;
+ }
  if(s.pause){if(--s.pause==0){++s.round;s.score.verdict={};s.reset();}return fr;}
  if(s.cfg.continuous){
   auto v=policy.apply({Damage{s.score.bleed[0]*dt},Damage{s.score.bleed[1]*dt}},true);

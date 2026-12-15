@@ -1,0 +1,11 @@
+PASS ordered, double, lethal, frozen results, fresh round, 1-2 reversal in both slots
+PASS wheel bursts, denied input, holds, within-tick edge ordering, fine and checked step
+slot=0 variant=0 first=140 longest=805 travel=1.559 cues=1 released=1
+slot=0 variant=1 first=140 longest=814 travel=0.269 cues=1 released=1
+slot=0 variant=2 first=140 longest=805 travel=1.463 cues=1 released=1
+slot=1 variant=0 first=140 longest=805 travel=1.559 cues=1 released=1
+slot=1 variant=1 first=140 longest=814 travel=0.269 cues=1 released=1
+slot=1 variant=2 first=140 longest=805 travel=1.463 cues=1 released=1
+PASS slot=0 block, manual return, first blood t=1128, rules swap, reverse seek, bind+draw branch, 30/60/120/144 frame schedules with stalls
+PASS slot=1 block, manual return, first blood t=1128, rules swap, reverse seek, bind+draw branch, 30/60/120/144 frame schedules with stalls
+PASS simultaneous loss, grip transition and attrition without a new impact

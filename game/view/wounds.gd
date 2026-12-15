@@ -12,7 +12,7 @@ func clear_all():
 func make(m,victim,level):
 	var rng=RandomNumberGenerator.new()
 	rng.seed=int(m.id)*8191+643
-	var target=victim.anchors[int(m.part)]
+	var target=victim.anchors[int(m.bone)]
 	var local=Basis(Vector3.UP,m.angle)*(g.vec(m.pos)-g.vec(m.anchor))
 	var n=Basis(Vector3.UP,m.angle)*g.vec(m.local)
 	var center=Vector3.ZERO
@@ -25,9 +25,11 @@ func make(m,victim,level):
 		center=Vector3(0,clampf(local.y-1.615,-.07,.081),0)
 		rad=Vector3(.085,.078,.098)
 	else:
-		center.y=clampf((local.y-(1.248 if m.part<=3 else .72))/.4,-.36,.38)
-		rad=Vector3(.1,.061,.092)
-		n=Vector3(n.x,.01,-abs(n.z)-.35)
+		var lower=m.bone in [3,5]
+		center.y=clampf(.5-m.along,-.45,.45)
+		rad=Vector3(.063,.03,.068) if lower else Vector3(.097,.04,.093)
+		n=g.vec(m.radial)
+		n.y=0.
 	if n.length()<.001:
 		n=Vector3.FORWARD
 	n=n.normalized()
@@ -43,24 +45,24 @@ func make(m,victim,level):
 	if level==2:
 		g.oval(patch,Vector3.ZERO,Vector3(.089,.029,.089),"e0cb89",10)
 	else:
-		g.oval(patch,Vector3.ZERO,Vector3(.114,.041,.087),pigment,16)
+		g.oval(patch,Vector3.ZERO,Vector3(.104,.027,.078),pigment,16)
 		for j in 11:
 			var angle=j*TAU/11.
 			var edge=Vector3(cos(angle)*.044,-.004,sin(angle)*.029)
 			var w=rng.randf_range(.019,.047)
-			g.oval(patch,edge,Vector3(w,.031,w),pigment,10)
+			g.oval(patch,edge,Vector3(w,.021,w),pigment,10)
 		if level==0:
-			g.oval(patch,Vector3(0,.017,0),Vector3(.087,.012,.022),"340e0a",14)
+			g.oval(patch,Vector3(0,.011,0),Vector3(.087,.012,.022),"340e0a",14)
 			for j in 10:
 				var x=(j-4.5)*.008
 				var z=(1 if j%2 else -1)*.012
-				g.rod(patch,Vector3(x,.016,z),Vector3(x+.006,.023,z*.52),.0023,"ac603e" if j%3 else "572218",6)
+				g.rod(patch,Vector3(x,.011,z),Vector3(x+.006,.014,z*.52),.0023,"ac603e" if j%3 else "572218",6)
 			if m.amount>=32:
-				g.oval(patch,Vector3(0,.021,0),Vector3(.069,.009,.01),g.mat("b13325",.27),14)
+				g.oval(patch,Vector3(0,.014,0),Vector3(.069,.009,.01),g.mat("b13325",.27),14)
 			for i in int(7+amount*11):
 				var velocity=g.vec(m.velocity).normalized()*rng.randf_range(.14,.65)+Vector3(rng.randf_range(-.51,.51),rng.randf_range(.12,1.10),rng.randf_range(-.42,.42))
 				var bead=g.oval(drops,g.vec(m.pos),Vector3.ONE*.018,g.mat("80130c",.27),8)
-				globules.append([bead,velocity,rng.randf_range(.008,.026)])
+				globules.append([bead,velocity,rng.randf_range(.004,.014)])
 	return {"patch":patch,"drops":drops,"beads":globules,"ink":pigment,"scale":amount}
 
 func show_events(s,fighters,level):
@@ -76,7 +78,7 @@ func show_events(s,fighters,level):
 		if not active.has(m.id):
 			active[m.id]=make(m,fighters[1-int(m.who)],level)
 		var row=active[m.id]
-		var scale_factor=(.62+row.scale*.50+.32*smoothstep(0.,1.65,age))*(.63 if level==1 else 1.)
+		var scale_factor=(.55+row.scale*.44+.26*smoothstep(0.,1.65,age))*(.63 if level==1 else 1.)
 		row.patch.scale=Vector3(scale_factor,1.,scale_factor*(2.1 if m.part>=2 else 1.))
 		row.ink.albedo_color=Color("a41810").lerp(Color("440e09"),smoothstep(.1,7.,age))
 		row.ink.roughness=lerpf(.36,.87,smoothstep(0.,6.,age))

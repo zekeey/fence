@@ -1,0 +1,1 @@
+slide: 341 touching ticks, travel 0.360 m, final clearance 0.480 m

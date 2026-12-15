@@ -216,7 +216,7 @@ func build(i):
 	for k in [1,-1]:
 		make_limbs(k)
 		shad.append(shadow())
-	anchors=[chest,head,arms[0][0],arms[1][0],legs[0][0],legs[1][0]]
+	anchors=[chest,head,arms[0][0],arms[0][1],arms[1][0],arms[1][1],legs[0][0],legs[1][0]]
 
 func solve(a,b,length_a,length_b,pole):
 	var d=a.direction_to(b)
@@ -251,14 +251,18 @@ func animate(s,first=false,reduced=false):
 		var k=1 if i==0 else -1
 		var hip=chest.to_global(Vector3(k*.105,-.08,0))
 		var foot=root.to_global(Vector3(k*.159,.054+maxf(sin(phase)*k,0.)*.052*walking,-k*(.26+.16*walking*cos(phase)+.19*lunge+.23*f)))
+		foot=foot.lerp(root.to_global(Vector3(.282*k,.084,-.438 if i==0 else -.307)),f)
 		var knee=solve(hip,foot,.489,.486,root.basis*Vector3(k*.32,.08,-1))
+		knee=knee.lerp(root.to_global(Vector3(.302*k,.219 if i==0 else .248,.025)),f)
+		knee.y=maxf(knee.y,.105)
 		g.align(legs[i][0],knee,hip)
 		g.align(legs[i][1],foot,knee)
-		legs[i][2].transform=Transform3D(root.basis*Basis(Vector3.UP,-k*.19),foot)
+		legs[i][2].transform=Transform3D(root.basis*Basis(Vector3.UP,-k*(.19+f*.58))*Basis(Vector3.RIGHT,f*.36),foot)
 		shad[i].position=Vector3(foot.x,.002,foot.z)
 		var shoulder=chest.to_global(Vector3(.204*k,.35,0))
 		var elbow_dir=root.basis*Vector3(k*.68,-1,.28)
 		var free=chest.to_global(Vector3(.405*k,.102+.10*hit,.231+.14*lunge))
+		free=free.lerp(root.to_global(Vector3(k*.51,.093,.77)),f)
 		var grip=clampf(1.35+2.65*k*p.grip,0,1)
 		var grip_point=blade.to_global(Vector3(0,0,(1.-grip)*.06-.007*k))
 		var hand=free.lerp(grip_point,grip)

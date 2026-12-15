@@ -35,7 +35,7 @@ struct Session{
    if(m.tick>s.tick|| (m.kind==Double&&m.round<s.round))continue;
    auto&h=m.hit;
    j.add("%s{\"t\":%d,\"round\":%d,\"id\":%d,\"who\":%d,\"part\":%d,\"move\":%d,\"amount\":%.5g,\"speed\":%.6g,\"sub\":%.8f,\"angle\":%.8g,\"pos\":",comma?",":"",m.tick,m.round,h.id,h.attacker,h.region,int(h.move),h.amount,h.speed,h.time,m.face);
-   j.v(h.point);j.add(",\"anchor\":");j.v(m.anchor);j.add(",\"local\":");j.v(h.local);j.add(",\"velocity\":");j.v(h.velocity);j.add("}");comma=true;
+   j.v(h.point);j.add(",\"radial\":");j.v(h.boneNormal);j.add(",\"bone\":%d,\"along\":%.6g",h.bone,h.along);j.add(",\"anchor\":");j.v(m.anchor);j.add(",\"local\":");j.v(h.local);j.add(",\"velocity\":");j.v(h.velocity);j.add("}");comma=true;
   }
   j.add("],\"events\":[");
   for(unsigned k=0;k<tape.contacts.size();k++)j.add("%s%d",k?",":"",tape.contacts[k]);

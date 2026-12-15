@@ -1,0 +1,5 @@
+result priority and threshold tests passed
+ 3.95s 1 2 21 11.39s 0 1 20 22.07s 0 1 20 42.81s 0 3 40 => 42.81 s, 3:1, result 3, cues 64, bind 4844, stalls 0
+ 6.92s 1 1 20 13.97s 0 3 40 22.22s 1 3 40 30.70s 0 4 60 => 30.70 s, 1:2, result 4, cues 35, bind 2925, stalls 0
+ 8.18s 0 2 25 16.73s 0 2 21 23.89s 0 4 60 => 23.89 s, 2:0, result 4, cues 25, bind 2774, stalls 0
+ 7.97s 0 3 40 11.57s 0 3 40 18.27s 0 2 16 => 18.27 s, 3:0, result 3, cues 31, bind 1632, stalls 0

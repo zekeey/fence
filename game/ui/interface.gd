@@ -1,0 +1,304 @@
+extends Control
+const serif=preload("res://art/fonts/CormorantGaramond_400Regular.ttf")
+const sans=preload("res://art/fonts/DMSans_400Regular.ttf")
+const bold=preload("res://art/fonts/DMSans_700Bold.ttf")
+const mono=preload("res://art/fonts/DMMono_400Regular.ttf")
+const paper=Color("f2ead8")
+const amber=Color("e4bd77")
+const faded=Color("c4c0b6")
+const ink=Color("111b20")
+const panels=Color("111b20e9")
+const edge=Color("e2d9bf46")
+const NAMES=["Luca","Matteo"]
+const CAMS=["Shoulder","Side","Elevated","Wide","First person","First person • close"]
+const LEVEL=["Still","Apprentice","Rival","Master","Repeat a lunge","Moving contact","Repeat a draw"]
+const FINISH=["","First blood","Double","Points","Death","Simultaneous death","Blood loss"]
+const ATTACK=["Guard","Swipe","Quick thrust","Lunge","Prepared thrust"]
+const PART=["Torso","Head","Right arm","Left arm","Right leg","Left leg"]
+var app
+var buttons={}
+var selected=""
+var gradient
+var factor=1.
+var offset=Vector2.ZERO
+var w=1440.
+var h=900.
+var scrub=Rect2()
+var hovered=Vector2.ZERO
+
+func _ready():
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	gradient=GradientTexture2D.new()
+	gradient.width=512
+	gradient.height=2
+	gradient.gradient=Gradient.new()
+	gradient.gradient.offsets=PackedFloat32Array([0.,.34,.58,1.])
+	gradient.gradient.colors=PackedColorArray([Color("0b151af9"),Color("101c22ef"),Color("10191f86"),Color("10191f00")])
+
+func rect(x,y,width,height,c):
+	draw_rect(Rect2(x,y,width,height),c)
+
+func txt(x,y,t,sz=20,c=paper,font=sans,align=0,span=-1):
+	draw_string(font,Vector2(x,y),str(t),align,span,sz,c)
+
+func mid(x,y,t,sz=20,c=paper,font=sans):
+	txt(x-656,y,t,sz,c,font,HORIZONTAL_ALIGNMENT_CENTER,1312)
+
+func right(x,y,t,sz=20,c=paper,font=sans):
+	txt(x-420,y,t,sz,c,font,HORIZONTAL_ALIGNMENT_RIGHT,420)
+
+func button(k,x,y,width,height,t,style=0):
+	var bounds=Rect2(x,y,width,height)
+	buttons[k]=bounds
+	var over=bounds.has_point(hovered)
+	var c=amber if over else paper
+	if style==1:
+		rect(x,y,width,height,Color("f2daaa") if over else amber)
+		txt(x+21,y+height*.5+8,t,23,ink,bold)
+		right(x+width-19,y+height*.5+8,"→",26,ink,sans)
+	elif style==2:
+		rect(x,y,width,height,Color("f8e1b222") if over else Color("142024ec"))
+		draw_rect(bounds,amber if over else edge,false,1.2)
+		mid(x+width*.5,y+height*.5+6,t,17,c,bold)
+	else:
+		if over:
+			rect(x,y,width,height,Color("f5dfac13"))
+		rect(x,y+height-1,width,1,edge)
+		txt(x+4,y+height*.5+8,t,23,c,sans)
+		right(x+width-10,y+height*.5+7,"›",26,c,sans)
+
+func option(k,x,y,width,label,value):
+	buttons[k]=Rect2(x,y,width,50)
+	var over=buttons[k].has_point(hovered)
+	txt(x,y+31,label,19,paper if not over else amber)
+	right(x+width-28,y+31,value,19,amber,bold)
+	right(x+width-5,y+31,"›",24,faded)
+	rect(x,y+49,width,1,edge)
+
+func get_button(pos):
+	hovered=pos/factor-offset
+	for k in buttons:
+		if buttons[k].has_point(hovered):
+			return k
+	return ""
+
+func panel():
+	draw_texture_rect(gradient,Rect2(0,0,w*.86,h),false)
+	rect(0,0,w,h,Color(0,0,0,.08))
+
+func title():
+	panel()
+	var x=114
+	var y=h*.5-354
+	txt(x+4,y+24,"F I R E N Z E     /     M A T T I N A",16,amber,mono)
+	txt(x-4,y+171,"L I N E A",123,paper,serif)
+	rect(x+4,y+195,455,1,edge)
+	txt(x+4,y+239,"First blood",34,paper,serif)
+	txt(x+4,y+276,"First to %d rounds. Death ends the match." % app.points,20,faded)
+	button("official",x,y+321,427,65,"Start duel",1)
+	button("setup",x,y+407,427,62,"Match setup")
+	button("learn",x,y+469,427,62,"Tutorial")
+	button("practice",x,y+531,427,62,"Practice")
+	button("options",x,y+593,427,62,"Controls & settings")
+	button("quit",x,y+655,427,62,"Quit")
+	right(w-56,h-46,"LINEA DUEL    /    0.1.0",15,paper,mono)
+
+func setup(practice):
+	panel()
+	var x=102
+	var y=(h-780)*.5
+	txt(x,y+53,"P R A C T I C E" if practice else "D U E L",17,amber,mono)
+	txt(x,y+137,"Training floor" if practice else "Match setup",64,paper,serif)
+	var continuous=app.continuous and not practice
+	if practice:
+		option("partner",x,y+178,514,"Partner",LEVEL[app.partner])
+		option("distance",x,y+232,514,"Opening distance","%.2f m" % app.distance)
+		option("markers",x,y+286,514,"Contact markers","On" if app.inspect else "Off")
+	else:
+		option("mode",x,y+178,514,"Rules","Continuous Duel" if continuous else "Official · First Blood")
+		option("skill",x,y+232,514,"Opponent",LEVEL[app.skill])
+		if continuous:
+			option("armour",x,y+286,514,"Protection","Plastron" if app.armour else "Cloth")
+			option("style",x,y+340,514,"Handling","Weighted" if app.style else "Light")
+		else:
+			option("score",x,y+286,514,"Rounds to win",str(app.points))
+	option("camera",x,y+394,514,"Camera",CAMS[app.cam])
+	option("side",x,y+448,514,"Your side",NAMES[app.slot])
+	var a="A single fight. Wounds and blood loss persist." if continuous else "Vitality carries over. A double replays the round."
+	if practice:
+		a="Slow time, advance one tick or take over a replay."
+	txt(x,y+564,a,18,faded)
+	button("train" if practice else "begin",x,y+606,514,63,"Enter practice" if practice else "Begin match",1)
+	button("home",x,y+690,514,54,"Main menu")
+
+func options():
+	rect(0,0,w,h,Color("101a20f7"))
+	var x=w*.5-626
+	var y=h*.5-410
+	txt(x,y+74,"Controls & settings",58,paper,serif)
+	txt(x,y+120,"Select an action, then press a key or mouse button. Assigning a used key swaps the two actions.",19,faded)
+	for i in range(1,21):
+		var xx=x+(0 if i<=10 else 415)
+		var yy=y+158+((i-1)%10)*51
+		option("key"+str(i),xx,yy,369,app.adapter.LABELS[i],"Press a key" if app.rebind==i else app.adapter.label(i))
+	x+=842
+	var prefs=[["sens","Sensitivity","%.2f" % app.adapter.sensitivity],["flip","Wheel","Reversed" if app.adapter.flip else "Normal"],["contrast","High contrast",on(app.contrast)],["audio","Audio","%d%%" % roundi(app.sounds.volume*100)],["reduced","Reduced motion",on(app.stage.reduced)],["blood","Blood",["Full","Reduced","Off"][app.stage.blood]],["camera","Camera",CAMS[app.cam]]]
+	for i in prefs.size():
+		var row=prefs[i]
+		option(row[0],x,y+158+i*51,389,row[1],row[2])
+	txt(x,y+570,"Mouse movement steers continuously.",18,faded)
+	txt(x,y+602,"Wheel up / down duplicates %s / %s." % [app.adapter.label(7 if app.adapter.flip else 6),app.adapter.label(6 if app.adapter.flip else 7)],18,faded)
+	txt(x,y+635,"Use the keys for wheel-free play.",18,faded)
+	button("defaults",x,y+706,170,50,"Restore defaults",2)
+	button("back",x+184,y+706,205,50,"Done",1)
+
+func on(v):
+	return "On" if v else "Off"
+
+func curriculum():
+	panel()
+	var x=98
+	var y=h*.5-391
+	txt(x,y+35,"T U T O R I A L",16,amber,mono)
+	txt(x,y+115,"Learn by playing",64,paper,serif)
+	for i in 8:
+		var t=app.lesson.TITLES[i]
+		button("trial"+str(i),x,y+152+i*66,536,63,"%02d     %s" % [i+1,t])
+		if app.progress&(1<<i):
+			right(x+490,y+194+i*66,"Done",16,amber,mono)
+	button("home",x,y+712,536,50,"Main menu",2)
+
+func scoreboard(s):
+	var cx=w*.5
+	var y=23
+	var alpha=1. if app.contrast else .86
+	rect(cx-389,y,778,84,Color(.048,.084,.098,alpha))
+	mid(cx,y+34,"R %02d" % s.round,16,amber,mono)
+	mid(cx,y+62,"DUEL" if app.is_continuous() else "TO %d" % app.actual_target,15,paper,mono)
+	for i in 2:
+		var slot=app.slot if i==0 else 1-app.slot
+		var f=s.p[slot]
+		var x=cx-364 if i==0 else cx+72
+		var color=Color("a2c7d8") if slot==0 else Color("dabc88")
+		txt(x,y+31,NAMES[slot].to_upper()+("   /   YOU" if i==0 else ""),17,paper,bold)
+		txt(x+157,y+31,"%03d  VP" % ceili(f.hp),16,color,mono)
+		if not app.is_continuous():
+			right(x+285,y+38,str(int(f.win)),33,paper,bold)
+		else:
+			right(x+287,y+31,"%.1f/s" % f.bleed,14,amber,mono)
+		rect(x,y+47,287,7,Color("4d5352"))
+		rect(x,y+47,2.87*f.hp,7,color)
+		rect(x,y+61,287,4,Color("4d5352"))
+		rect(x,y+61,2.87*(f.st-f.reserve),4,paper)
+		if f.reserve:
+			rect(x+(f.st-f.reserve)*2.87,y+61,2.87*f.reserve,4,amber)
+
+func live(s):
+	if not app.hud:
+		return
+	scoreboard(s)
+	var p=s.p[app.slot]
+	var a=app.adapter
+	if s.pause:
+		rect(w*.5-243,133,486,63,panels)
+		var title_text="Double   /   Round replayed" if s.reason==2 else "%s   /   First blood" % NAMES[int(s.winner)]
+		mid(w*.5,174,title_text,32,paper,serif)
+	elif s.t-p.deny<54:
+		mid(w*.5,151,"Recover before trying again",18,paper,bold)
+	if app.kind=="tutorial":
+		var l=app.lesson
+		var x=w*.5-541
+		rect(x,h-188,1082,162,panels)
+		txt(x+24,h-154,"%02d    /    %s     ·     %d of %d" % [l.lesson+1,l.TITLES[l.lesson],mini(l.phase+1,l.COUNTS[l.lesson]),l.COUNTS[l.lesson]],18,amber,bold)
+		var action=("Watch the demonstration.    %s   Skip" % a.label(10)) if l.demo else l.hint(a)
+		if l.done:
+			action="Trial complete.   %s   Continue" % a.label(19)
+		txt(x+24,h-117,action,23,paper,bold)
+		var data="Speed  %.1f / 3.4     %s     Bind  %.2f s     Reach  %.2f m     Draw  %d ms     Reserved  %d" % [p.speed,"Fine" if p.fine else "Normal",s.bind/240.,p.ext,roundi((s.t-p.start)/.24) if p.start>=0 else 0,p.reserve]
+		txt(x+24,h-84,l.failure if l.failure else data,16,faded,mono)
+		txt(x+24,h-49,"%s  Reset      %s  Retry      %s  Slow      %s  Swap      %s / %s  Lesson      %s  Pause" % [a.label(10),a.label(18),a.label(11),a.label(17),a.label(20),a.label(19),a.label(15)],16,faded)
+		if l.lesson==0 and l.history.size()>2:
+			var pts=PackedVector2Array()
+			for v in l.history:
+				pts.append(Vector2(x+1001,h-111)+Vector2(v.x,-v.y)*54.)
+			draw_polyline(pts,amber,2.)
+	elif app.kind=="practice":
+		rect(w*.5-516,h-119,1032,93,panels)
+		mid(w*.5,h-85,"%s   /   %s     ·     %.2f s contact     ·     %.0f ms draw     ·     %.2f m reach     ·     %.1f pressure" % [LEVEL[app.partner],ATTACK[int(p.act)],s.bind/240.,(s.t-p.start)/.24 if p.start>=0 else 0.,p.ext,p.press*6.],18,paper,mono)
+		mid(w*.5,h-51,"%s   Reset       %s   %s       %s   Tick       %s   Markers       %s   Review       %s   Camera       %s   Pause" % [a.label(10),a.label(11),app.rate_label(),a.label(12),a.label(16),a.label(13),a.label(9),a.label(15)],17,amber)
+	elif s.age<780 and s.round==1 and s.finish<0 and not s.pause:
+		rect(w*.5-502,h-80,1004,51,panels)
+		mid(w*.5,h-47,"Mouse   Steer / flick      %s   Fine      %s   Thrust      %s   Draw      %s   Lunge      %s   Camera      %s   Pause" % [a.label(5),a.label(6),a.label(7),a.label(8),a.label(9),a.label(15)],18,paper)
+	if app.frozen and app.kind!="official":
+		mid(w*.5,141,"Single tick     /     %s to resume" % a.label(11),19,amber,bold)
+
+func pause_screen(result):
+	panel()
+	var s=app.state
+	var x=99
+	var y=h*.5-356
+	if result:
+		var label="Match drawn" if s.winner<0 else "Match won"
+		txt(x,y+42,label.to_upper(),20,amber,mono)
+		txt(x,y+147,NAMES[int(s.winner)] if s.winner>=0 else "Draw",87,paper,serif)
+		txt(x,y+206,"%s    /    Luca  %d   –   %d  Matteo" % [FINISH[int(s.reason)],s.p[0].win,s.p[1].win],24,paper)
+		txt(x,y+254,"Vitality     %d   /   %d" % [ceili(s.p[0].hp),ceili(s.p[1].hp)],18,faded,mono)
+	else:
+		txt(x,y+140,"Paused",76,paper,serif)
+		txt(x,y+194,"Round %d     ·     %s" % [s.round,CAMS[app.cam]],21,faded)
+	button("again" if result else "resume",x,y+306,465,63,"Rematch" if result else "Resume",1)
+	button("review",x,y+395,465,59,"Review exchange")
+	button("options",x,y+458,465,59,"Controls & settings")
+	if not result:
+		button("again",x,y+521,465,59,"Restart match" if app.kind=="official" else "Restart trial")
+	button("home",x,y+584,465,59,"Main menu")
+	button("quit",x,y+647,465,59,"Quit")
+
+func review(s):
+	scoreboard(s)
+	var x=w*.5-636
+	var y=h-181
+	rect(x,y,1272,163,panels)
+	scrub=Rect2(x+24,y+49,1224,30)
+	var f=s.t/maxf(1.,s.end)
+	rect(x+24,y+61,1224,5,Color("596265"))
+	rect(x+24,y+61,1224*f,5,amber)
+	for e in s.events:
+		rect(x+24+1224*e/maxf(1.,s.end),y+56,2,15,paper)
+	draw_circle(Vector2(x+24+1224*f,y+63),8,amber)
+	txt(x+24,y+33,"REVIEW   %06d / %06d   ·   %.3f s   ·   Drag to orbit   ·   Wheel to zoom" % [s.t,s.end,s.t/240.],16,paper,mono)
+	right(x+1245,y+33,"Bind  %.3f s  ·  Gap  %.2f mm" % [s.bind/240.,s.gap*1000.],16,amber,mono)
+	var entries=[["prev","‹ Contact",121],["minus","−1",58],["play","Pause" if app.playing else "Play",84],["plus","+1",58],["next","Contact ›",121],["speed","%.2f ×" % app.replay_rate,91],["focus",["Centre","Hand","Impact"][app.stage.focus],99],["save","Save trace" if not app.saved else "Saved",117]]
+	if app.kind!="official":
+		entries.append(["take","Take over",117])
+	entries.append(["back","Return",110])
+	var dx=x+24
+	for e in entries:
+		button(e[0],dx,y+92,e[2],46,e[1],2)
+		dx+=e[2]+12
+	var detail="No scoring contact yet"
+	if s.marks:
+		var m=s.marks[-1]
+		detail="%s   ·   %s   ·   %s   ·   −%d VP   ·   %.2f m/s" % [NAMES[int(m.who)],ATTACK[int(m.move)],PART[int(m.part)],m.amount,m.speed]
+	rect(w*.5-326,120,652,44,panels)
+	mid(w*.5,149,detail,18,paper)
+
+func _draw():
+	if not app or not app.state:
+		return
+	buttons.clear()
+	factor=minf(size.x/1440.,size.y/900.)
+	w=size.x/factor
+	h=size.y/factor
+	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE*factor)
+	match app.page:
+		"home": title()
+		"setup": setup(false)
+		"practice": setup(true)
+		"options": options()
+		"lessons": curriculum()
+		"live": live(app.state)
+		"pause": pause_screen(false)
+		"result": pause_screen(true)
+		"review": review(app.state)

@@ -16,6 +16,7 @@ struct V {
  double dot(V a)const{return x*a.x+y*a.y+z*a.z;}
  double sq()const{return dot(*this);}
  double len()const{return std::sqrt(sq());}
+ V cross(V b)const{return {y*b.z-z*b.y,z*b.x-x*b.z,x*b.y-y*b.x};}
  V unit()const{return *this*(1/max(1e-14,len()));}
  V limited(double m)const{return *this*(m/max(m,len()));}
 };
@@ -116,7 +117,7 @@ inline Gap closest(Pair poses,const Mesh&a,const Mesh&b){
 }
 inline Path solve(Pair p,Pair goal,const Mesh&a,const Mesh&b){
  Path path; path.points.push_back({0,p}); double t=0;
- for(int step=0;step<14&&t<1;step++){
+ for(int step=0;step<20&&t<1;step++){
   double earliest=2;
   std::vector<Touch> group;
   for(int i=0;i<(int)a.size();i++)for(int j=0;j<(int)b.size();j++){
@@ -132,18 +133,36 @@ inline Path solve(Pair p,Pair goal,const Mesh&a,const Mesh&b){
   for(int k=0;k<2;++k)p[k]=mix(p[k],goal[k],u);
   t+=u*(1-t);
   if(u>0)path.points.push_back({t,p});
-  if(step==3||step==6||step==9)for(int k=0;k<2;k++)goal[k]=mix(p[k],goal[k],.18);
-  for(auto&touch:group){
-   path.contacts.push_back(touch);
+  if(step==4||step==8||step==12||step==16)for(int k=0;k<2;k++)goal[k]=mix(p[k],goal[k],.44);
+  for(auto&touch:group)path.contacts.push_back(touch);
+  // Reproject onto all active normal half-spaces. A new constraint may
+  // otherwise undo the previous correction in a crowded encounter.
+  for(int pass=0;pass<(step?10:1);++pass)for(auto &touch:path.contacts){
    V n=touch.gap.n;
    auto sa=a[touch.i],sb=b[touch.j];
    auto ga=world(goal[0],sa),gb=world(goal[1],sb);
    V va=mix(ga.a,ga.b,touch.gap.u),vb=mix(gb.a,gb.b,touch.gap.v);
    double loss=sa.r+sb.r-(va-vb).dot(n);
    double bias=.000038+min(.00065,(Sweep{sa,p[0],goal[0]}.bend()+Sweep{sb,p[1],goal[1]}.bend())*6.);
-   if(step>0)bias+=min(.001,step*.00011);
-   V shift=n*(max(0.,loss+bias)*.5);
-   goal[0].p=goal[0].p+shift;goal[1].p=goal[1].p-shift;
+   if(step>0)bias+=min(.00026,step*.000045);
+   if(step>5)bias=.000012;
+   if(loss+bias<=0)continue;
+   // Include rotational compliance when two or more normals constrain
+   // the same pair. The requested turn is a soft motor, not a hard pivot.
+   double invI=step>0?2.5:0,weight=2;
+   double yaw[2],pitch[2];
+   for(int k=0;k<2;k++){
+    V arm=(k?vb:va)-goal[k].p;
+    V jac=arm.cross(n)*(k?-1.:1.);
+    yaw[k]=-jac.y;
+    pitch[k]=jac.x*std::cos(goal[k].yaw)+jac.z*std::sin(goal[k].yaw);
+    weight+=invI*(yaw[k]*yaw[k]+pitch[k]*pitch[k]);
+   }
+   double lambda=(loss+bias)/weight;
+   for(int k=0;k<2;k++){
+    goal[k].p=goal[k].p+n*(k?-lambda:lambda);
+    goal[k].yaw+=lambda*invI*yaw[k];goal[k].pitch+=lambda*invI*pitch[k];
+   }
   }
  }
  if(t<1){++path.stalls;path.points.push_back({1,p});}

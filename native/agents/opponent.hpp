@@ -39,12 +39,13 @@ struct Agent {
     if(age>=until){
      ++cycle;fine=true;
      double choice=random();
-     double dist=contest?2.45:1.8;
+     double dist=contest?3.09:1.8;
      if(self.available()<14&&!self.preparing()){mode=4;until=age+305;release=-1;}
      else if(g>dist+.20){mode=0;until=age+36;}
-     else if(contest&&cycle%4==1&&g>1.95){mode=1;until=age+95+int(random()*135);}
+     else if(contest&&mode==0&&choice>.057){mode=1;until=age+830+int(random()*850)+(3-level)*75;}
+     else if(contest&&choice<.135&&g>1.95){mode=1;until=age+156+int(random()*167);}
      else if(choice<.16){mode=2;until=age+45+int(random()*70);}
-     else if(choice<.32&&contest){mode=1;until=age+55+int(random()*90);}
+     else if(choice<.32&&contest){mode=1;until=age+114+int(random()*96);}
      else{mode=3;until=age+104+int(random()*85)+(3-level)*34;}
      s=mode==1?(random()<.5?-1:1):mode==3&&random()<.37?(random()<.5?1:-1):0;
      aimx=(random()-.5)*error;aimy=(random()-.5)*error;
@@ -55,9 +56,16 @@ struct Agent {
       else release=age+42+int(random()*40);
      }
     }
-    if(mode==4){f=g<2.65?-1:0;s=0;aimx=.23;aimy=.04;}
-    if(mode==0)f=g>2.48?1:0;
-    if(mode==1){f=g>2.30?1:(g<1.99?-1:0);aimx=clamp(-view.tip*.12,-.16,.16);aimy=clamp((view.height-1.39)*.36,-.31,.31);}
+    if(mode==4){f=g<2.72?-1:0;s=0;aimx=cycle%2?.55:-.5;aimy=.4;}
+    if(mode==0)f=g>(contest?3.27:1.88)?1:0;
+    if(mode==1){
+     double bias=self.vel.dot(self.front())*.19;
+     f=g-bias>2.27?1:(g-bias<1.96?-1:0);
+     aimx=clamp(-view.tip*.12,-.16,.16)+.03*std::sin(age*.016+i);
+     aimy=clamp((view.height-1.39)*.36,-.31,.31)+.036*std::sin(age*.012+i);
+     if(age%108==0)s=random()<.52?0:random()<.5?1:-1;
+     if(view.reach>.53&&random()<.33)until=age+32;
+    }
     if(mode==2){f=-1;aimx=(cycle%2?.43:-.36);aimy=(cycle%3?.20:-.43);}
     if(mode==3){
      f=g>1.70?1:g<1.55?-1:0;
@@ -65,6 +73,8 @@ struct Agent {
      else if(release>0&&release-age<=26){aimx=.10+error*(random()-.5);aimy=-.112+error*(random()-.5);}
     }
     if(habits>=5&&level>1&&mode!=3){f=-1;aimx=.05;aimy=-.12;}
+    if(view.contact&&mode==1&&age%168==0&&random()<.045){mode=2;until=age+101;}
+    if(!contest&&mode==0){aimx=.37;aimy=.23;}
    }
   }
   if(age>=release&&release>=0){
