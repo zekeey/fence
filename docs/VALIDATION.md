@@ -1,6 +1,30 @@
-# Alpha validation
+# Misura 0.2.0 validation
 
-## What runs
+## Mac build
+
+The game was built with Apple Clang 21.0.0, Godot 4.8 stable and matching export templates on macOS 27.3 (26C60), arm64. The project retains the supplied 4.7.2 GDExtension header. The app and native library contain both arm64 and x86_64 slices. The ad hoc signature passed `codesign --verify --deep --strict` and the [offline ZIP audit](checks/misura-mac.txt).
+
+The packaged app launched in a normal window on Apple Silicon. Visual checks covered the title, built-in example in motion, timeline seeking, jumping to the next contact, single stepping, entering Practice and opening its live Review. The app was closed after verification. No Intel launch, downloaded-file Gatekeeper test, sound evaluation, trackpad playtest, performance study or human skill trial was performed. The package has no Developer ID signature or notarization.
+
+Two independent headless runs of the exported app exercised saving and replacing an isolated recording, reopening it on a fresh launch, restoring the original side and rules, stepping, reverse seeking, rejecting a damaged file, falling back to the example and starting a fresh match. The engine reported a certificate-store lookup error in the restricted headless environment. The game runs offline. The interactive launch was checked separately.
+
+The [native replay tests](checks/replay.txt) compared recorded state for each human slot with an AI partner, both AI slots, continuous rules and the example. The first contact in the example occurred at tick 140 and the point at tick 1128. Input, scoring, independent import and effects tests passed. All 40 automated lesson checks passed. The contact stress test reported zero missed, false or unresolved cases in 100,000 seeded pairs. All 200 paired AI matches finished. See the [Mac run summary](checks/misura-mac.txt).
+
+To run the package checks from the project root after extracting the app to `outputs`, use the following commands.
+
+```sh
+python3 tools/verify_mac.py outputs/Misura-macOS.zip
+codesign --verify --deep --strict outputs/Misura.app
+for scenario in smoke replay-save replay-open; do
+  CASE="$scenario" outputs/Misura.app/Contents/MacOS/Misura --headless --quit-after 3000 -- --qa
+done
+```
+
+## Original 0.1.0 validation
+
+The following sections are the original Linux report and playtest plan from `handoff-0.1.0`. The earlier in-memory playback limitation and absence of a Mac launch refer to that build. The visual sheet also shows the earlier build.
+
+### Original test environment
 
 The game runs offline on two input slots. In normal play, one receives live controls and the other receives commands based on delayed observations. The deterministic core runs at 240 Hz, uses double precision and has no dependency on a display. Rerun the suite from the source root after building the extension with `./tools/test.sh`.
 
