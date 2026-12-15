@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(slide_example LANGUAGES CXX)
+add_executable(slide main.cpp)
+target_compile_features(slide PRIVATE cxx_std_17)
+target_include_directories(slide PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../native/motion")
+enable_testing()
+add_test(NAME slide COMMAND slide)

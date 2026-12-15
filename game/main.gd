@@ -69,7 +69,7 @@ func _ready():
 	add_child(layer)
 	ui.app=self
 	layer.add_child(ui)
-	if not "--qa" in OS.get_cmdline_user_args():
+	if "--qa" not in OS.get_cmdline_user_args():
 		prefs(false)
 	go_home()
 	active=true

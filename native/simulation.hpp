@@ -35,7 +35,12 @@ template<class Policy> inline void decide(State&s,Frame&fr,Policy&policy){
  std::array<Damage,2>d{};double first_time=2;
  std::stable_sort(fr.hits.begin(),fr.hits.end(),[](const Impact&a,const Impact&b){return a.time<b.time;});
  if(!fr.hits.empty())first_time=fr.hits[0].time;
- if(!s.cfg.continuous&&fr.hits.size()>1&&(fr.hits.back().time-first_time)*dt>tune.simultaneous)fr.hits.resize(1);
+ if(fr.hits.size()>1&&(fr.hits.back().time-first_time)*dt>tune.simultaneous){
+  const auto&first=fr.hits.front();int victim=1-first.attacker;
+  double loss=first.amount;
+  if(s.players[victim].armour&&(first.region==0||first.region==2))loss=std::ceil(loss*.72);
+  if(!s.cfg.continuous||loss>=s.score.hp[victim])fr.hits.resize(1);
+ }
  for(auto&h:fr.hits){
   int v=1-h.attacker;h.id=++s.seq;
   if(s.players[v].armour&&(h.region==0||h.region==2))h.amount=std::ceil(h.amount*.72);
@@ -105,7 +110,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   return a.seq<b.seq;
  });
  for(auto&c:fr.commands){
-  auto&x=f[c.slot];x.input(c);if(c.key==Motion&&std::abs(c.x)+std::abs(c.y)>.0004)pushing[c.slot]=true;
+  auto&x=f[c.slot];x.input(c);if(c.key==Motion&&std::abs(c.x)+std::abs(c.y)>(x.filter.held[Fine]?.018:.007))pushing[c.slot]=true;
  }
  for(int i=0;i<2;i++){
   auto&x=f[i];auto&h=s.score.condition[i];

@@ -28,11 +28,11 @@ struct Agent {
     f=g>2.25?1:0;s=0;aimx=.105;aimy=-.12;
     if(age>until&&g<2.3){pulse(Leap);until=age+620;}
    }else if(level==5){ // gentle moving partner
-    f=g>2.48?1:(g<2.06?-1:0);s=0;
+    f=g>2.46?1:(g<1.78?-1:0);s=0;
     aimx=.015*std::sin(age*.012);aimy=.08*std::sin(age*.018);
    }else if(level==6){
-    f=g>1.88?1:0;aimx=.12;aimy=-.10;
-    if(age>until&&g<2){pulse(Pull);release=age+108;until=age+670;}
+    f=g>2.37?1:0;aimx=.12;aimy=-.10;
+    if(age>until&&g<2.14){pulse(Pull);release=age+108;until=age+670;}
    }else{
     double error=(4-level)*.065;
     if(view.reach<.265)habits=min(24,habits+1);else habits=max(0,habits-1);

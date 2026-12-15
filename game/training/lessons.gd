@@ -124,7 +124,7 @@ func observe(s,old,i):
 			if not success and p.act==0 and prev.act:
 				failure="The step or return ended outside the trial. Try again from rest."
 		4:
-			if phase==0: success=p.act==2 and prev.reserve==20 and p.ext>.001
+			if phase==0: success=p.act==2 and prev.reserve==20 and p.launch>=entry and p.st<=75.01
 			if phase==1: success=p.act==4 and p.ext>.1
 			if phase==2: success=p.feint>entry and prev.draw>.04
 			if phase==3: success=o.act==4 and o.stop and o.block>=o.launch and s.bind>0

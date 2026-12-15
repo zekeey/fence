@@ -17,3 +17,15 @@ Run `godot --path game res://test_view.tscn` with SHOT set to a writable absolut
 The interactive entry is `game/main.tscn`. Launch with `godot --path game`. Select Tutorial or Practice on the title screen. Use `CASE=smoke godot --headless --path game -- --qa` to exercise the application. Run `tools/test.sh` after building. Logs and deterministic exchanges are under `docs/checks`.
 
 The contact-plane solver was extended to resolve multiple normals and angular motion. A body-coordinate sign error uncovered by the reversal case is fixed. Matched runs now complete on both policies. The visible release on death follows a further constrained path. Next, validate the export, package the kit and inspect the final footage.
+
+## 04 · 0.1.0 offline alpha
+
+Use `game/project.godot` from the extracted repository, or open the packaged application. The working root for this pass was `/workspace/scratch/dd4cbeb6d67d/LINEA`. The Mac export is `outputs/LINEA-Duel-macOS.zip` and the delivered copy is `../dist/LINEA-Duel-0.1.0-macOS.zip`. The two MP4 files under `../dist` are silent game captures, 960 by 600 at 24 fps.
+
+The source ZIP includes a Git bundle. Clone the bundle to recover the history, then follow the build section of README.md. The separate module kit exports the native sources and tests, independent example, Godot consumers and module documentation. Its paths match [MODULES.md](MODULES.md).
+
+The final checks cover result priority, per-slot controls, moving contact, replay restoration, scoring substitution, 100,000 contact comparisons, paired AI runs, delayed inputs, training and effects. The Linux export and Mac data were exercised with a Linux executable. Both Mach-O slices and the nested library passed an offline package audit. See [VALIDATION.md](VALIDATION.md) for the unverified work.
+
+To regenerate the two captures, set SHOT to an existing absolute output folder and TRACE to the absolute path of `docs/checks/exchange.linea` or `docs/checks/behind.linea`. Launch `CASE=clip godot --path game --resolution 960x600 -- --qa` for the first and `CASE=end godot --path game --resolution 960x600 -- --qa` for the second. The output uses numbered PNG frames. Encode at 24 frames per second. The exchange includes the onset at tick 140, the blocked swipe at 412, a draw and cancellation at 513 and 590, the check at 687, redirection at 780, a stopped return near 827 and first blood at 1128. The second sequence records death at tick 176 and plays the deciding motion back at quarter speed.
+
+Next, run the Mac playtest protocol on real hardware. Prioritize control latency, hand transitions, torso and limb surface alignment and visual polish. Keep the reference capture camera and tick fixed when changing the rig.

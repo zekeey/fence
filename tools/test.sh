@@ -15,3 +15,5 @@ build/patterns > docs/checks/patterns.csv
 build/matches > docs/checks/matches.csv
 python3 tools/report.py
 CASE=smoke "${GODOT:-godot}" --headless --path game -- --qa
+"${GODOT:-godot}" --headless --path game --script "$PWD/tests/player.gd" | tee docs/checks/lessons.txt
+"${GODOT:-godot}" --headless --path game --script "$PWD/tests/effects.gd" | tee docs/checks/effects.txt

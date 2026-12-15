@@ -224,8 +224,8 @@ func live(s):
 				pts.append(Vector2(x+1001,h-111)+Vector2(v.x,-v.y)*54.)
 			draw_polyline(pts,amber,2.)
 	elif app.kind=="practice":
-		rect(w*.5-516,h-119,1032,93,panels)
-		mid(w*.5,h-85,"%s   /   %s     ·     %.2f s contact     ·     %.0f ms draw     ·     %.2f m reach     ·     %.1f pressure" % [LEVEL[app.partner],ATTACK[int(p.act)],s.bind/240.,(s.t-p.start)/.24 if p.start>=0 else 0.,p.ext,p.press*6.],18,paper,mono)
+		rect(w*.5-595,h-119,1190,93,panels)
+		mid(w*.5,h-85,"%s  /  %s  ·  %.2f s contact  ·  %.0f ms draw  ·  %.2f m reach  ·  %.1f pressure" % [LEVEL[app.partner],ATTACK[int(p.act)],s.bind/240.,(s.t-p.start)/.24 if p.start>=0 else 0.,p.ext,p.press*6.],16,paper,mono)
 		mid(w*.5,h-51,"%s   Reset       %s   %s       %s   Tick       %s   Markers       %s   Review       %s   Camera       %s   Pause" % [a.label(10),a.label(11),app.rate_label(),a.label(12),a.label(16),a.label(13),a.label(9),a.label(15)],17,amber)
 	elif s.age<780 and s.round==1 and s.finish<0 and not s.pause:
 		rect(w*.5-502,h-80,1004,51,panels)

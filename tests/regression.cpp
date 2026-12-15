@@ -135,4 +135,26 @@ static void attrition(){
  assert(step(x).hits.empty()&&x.score.verdict.reason==Loss);
  puts("PASS simultaneous loss, grip transition and attrition without a new impact");
 }
-int main(){events();inputs();binds();replay();attrition();}
+static void guard(){
+ for(int i:{0,1})for(bool swipe:{false,true})for(bool closed:{false,true}){
+  State s(blank(swipe?1.52:1.93));
+  for(int t=1;t<=218;t++){
+   Trace a{t};
+   if(t==1){
+    a.aim(1-i,-.72,closed?(swipe?-.48:.12):-.54);
+    a.aim(i,swipe?-.39:.098,swipe?-.104:-.127);
+   }
+   if(!swipe&&t==35)a.tap(i,Pull);
+   if(t==154){
+    if(swipe)a.key(i,Motion,.63,0);
+    else a.tap(i,Push);
+   }
+   step(s,a.cmds);
+  }
+  assert(s.players[1-i].serial==0);
+  if(closed)assert(s.players[i].stopped&&s.score.hp[1-i]==100);
+  else assert(s.score.wins[i]==1&&s.score.hp[1-i]<100);
+ }
+ puts("PASS same swipe and same prepared input in closed and open paths, no automatic reply");
+}
+int main(){events();inputs();binds();replay();attrition();guard();}

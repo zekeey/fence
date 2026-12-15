@@ -1,10 +1,10 @@
 Contact behaviour on
 Completed 100 / 100. Censored at 150 s 0.
-Live rounds 386. Median 6.885 s.
+Live rounds 385. Median 6.888 s.
 Completed matches including resets. Median 29.446 s.
-Rounds with moving contact 386. Recontacts 2539.
-Death finishes 63. Doubles 0. Solver holds 0.
-Launch totals (swipe, quick, lunge, prepared) 121, 163, 486, 136.
+Rounds with moving contact 385. Recontacts 2529.
+Death finishes 64. Doubles 0. Solver holds 0.
+Launch totals (swipe, quick, lunge, prepared) 121, 163, 483, 136.
 
 Contact behaviour off
 Completed 100 / 100. Censored at 150 s 0.

@@ -9,3 +9,4 @@ slot=1 variant=2 first=140 longest=805 travel=1.463 cues=1 released=1
 PASS slot=0 block, manual return, first blood t=1128, rules swap, reverse seek, bind+draw branch, 30/60/120/144 frame schedules with stalls
 PASS slot=1 block, manual return, first blood t=1128, rules swap, reverse seek, bind+draw branch, 30/60/120/144 frame schedules with stalls
 PASS simultaneous loss, grip transition and attrition without a new impact
+PASS same swipe and same prepared input in closed and open paths, no automatic reply
