@@ -2,7 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-namespace linea {
+namespace misura {
 enum Result{Live,Point,Double,Points,Death,Mutual,Loss};
 struct Verdict {Result reason=Live;int winner=-1;bool final()const{return reason>=Points;}};
 struct Damage{double amount=0;int region=0;};

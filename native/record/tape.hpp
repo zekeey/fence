@@ -1,6 +1,6 @@
 #pragma once
 #include "../simulation.hpp"
-namespace linea {
+namespace misura {
 struct Mark{int tick,round,kind;Impact hit;V anchor;double face;};
 struct Tape {
  static constexpr int version=1;

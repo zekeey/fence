@@ -1,6 +1,6 @@
 #include "scenes.hpp"
 #include <cstdio>
-using namespace linea;
+using namespace misura;
 int main(){
  puts("repetition,slot,trials,wins,losses,draws,timed_out");
  for(int pattern=0;pattern<4;pattern++)for(int i:{0,1}){

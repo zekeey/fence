@@ -47,7 +47,7 @@ var reset_token=0
 func prefs(write):
 	var config=ConfigFile.new()
 	if not write:
-		if config.load("user://linea.cfg")!=OK:
+		if config.load("user://misura.cfg")!=OK:
 			return
 	var links=[[self,["points","skill","slot","cam","progress","contrast"]],[adapter,["codes","sensitivity","flip"]],[sounds,["volume"]],[stage,["blood","reduced"]]]
 	for pair in links:
@@ -57,12 +57,12 @@ func prefs(write):
 			else:
 				pair[0].set(name_,config.get_value("v1",name_,pair[0].get(name_)))
 	if write:
-		config.save("user://linea.cfg")
+		config.save("user://misura.cfg")
 
 func _ready():
 	Input.use_accumulated_input=false
 	rng.randomize()
-	core=ClassDB.instantiate("LineaCore")
+	core=ClassDB.instantiate("MisuraCore")
 	add_child(stage)
 	add_child(sounds)
 	var layer=CanvasLayer.new()
@@ -166,7 +166,7 @@ func jump_contact(direction):
 	seek(dest)
 
 func trace():
-	var file=FileAccess.open("user://last-match.linea",FileAccess.WRITE)
+	var file=FileAccess.open("user://last-match.misura",FileAccess.WRITE)
 	if file:
 		file.store_string(core.call("run","T"))
 		file.close()

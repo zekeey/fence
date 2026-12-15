@@ -1,6 +1,6 @@
 #include "scenes.hpp"
 #include <cstdio>
-using namespace linea;
+using namespace misura;
 int main(){
  for(int i=0;i<2;i++)for(int end:{0,1}){
   auto c=blank(end?1.93:3.92);

@@ -23,16 +23,16 @@ def package(output):
     # Only local main and its tags belong in the handoff, never local configuration.
     with TemporaryDirectory(dir=output) as tmp:
         work = Path(tmp)
-        bundle = work / "LINEA.bundle"
+        bundle = work / "Misura.bundle"
         git("bundle", "create", str(bundle), "refs/heads/main", "--tags", "HEAD")
         git("bundle", "verify", str(bundle))
-        source = work / "LINEA-Source-and-Git.zip"
-        archive(source, "LINEA")
+        source = work / "Misura-Source-and-Git.zip"
+        archive(source, "Misura")
         with ZipFile(source, "a") as export:
             export.write(bundle, bundle.name, compress_type=ZIP_STORED)
 
-        kit = work / "LINEA-Modules.zip"
-        archive(kit, "LINEA-Modules", "native", "examples", "game", "tests", "tools",
+        kit = work / "Misura-Modules.zip"
+        archive(kit, "Misura-Modules", "native", "examples", "game", "tests", "tools",
                 "docs/MODULES.md", "docs/NOTICES.md", "docs/checks")
         demo = work / "example.zip"
         archive(demo, "Slide-only", "examples/slide", "native/motion/contact.hpp")
@@ -44,12 +44,12 @@ def package(output):
                 entry.filename = "Slide-only/" + Path(entry.filename).name
                 export.writestr(entry, content)
             export.writestr("START-HERE.md",
-                "# LINEA modules\n\n"
+                "# Misura modules\n\n"
                 "Enter `Slide-only` and run `./run.sh` with a C++17 compiler. "
                 "The example has no engine or game dependencies.\n\n"
-                "See [the module guide](LINEA-Modules/docs/MODULES.md) for each "
+                "See [the module guide](Misura-Modules/docs/MODULES.md) for each "
                 "interface, consumer and test. To run the integrated checks, enter "
-                "`LINEA-Modules` with Godot 4.7.2 stable and Python 3 available.\n\n"
+                "`Misura-Modules` with Godot 4.8 stable and Python 3 available.\n\n"
                 "```sh\n./tools/native.sh\ngodot --headless --path game --import\n"
                 "./tools/test.sh\n```\n")
 

@@ -1,6 +1,12 @@
-# LINEA Duel · Handoff
+# Misura · Handoff
 
-All paths start at the extracted LINEA directory. Use the corresponding commit to reproduce a milestone.
+## 06 · Misura 0.2.0
+
+Open `game/project.godot` in the extracted Misura directory. See [the README](../README.md) for build and launch commands. The supplied Git bundle was verified against its source before work began. The original six commits and three tags remain in the history. Current Mac exports use `outputs/Misura-macOS.zip`. No earlier installation or preferences are required.
+
+## Original milestones
+
+Entries 01–05 below describe the source as delivered at `handoff-0.1.0`. Paths, file names and test platforms refer to those revisions.
 
 ## 01 · First exchange
 

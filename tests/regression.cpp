@@ -3,7 +3,7 @@
 #include <cassert>
 #include <cstdio>
 #include <string>
-using namespace linea;
+using namespace misura;
 static void events(){
  for(int i:{0,1}){
   State x(blank(3));Frame f;

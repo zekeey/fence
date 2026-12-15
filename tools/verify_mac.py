@@ -45,22 +45,25 @@ def check(filename, data):
         assert hashes
         if ft==6:
             symbols=bytes(blob[strings:strings+nbytes])
-            assert b"_linea_init\x00" in symbols
+            assert b"_misura_init\x00" in symbols
         print(filename,arch,"ad hoc CodeDirectory. Verified",hashes,"page hashes.")
     assert len(cpus)==2
 
 with zipfile.ZipFile(sys.argv[1]) as z:
     assert z.testzip() is None
-    root="LINEA Duel.app/Contents/"
+    root="Misura.app/Contents/"
     info=plistlib.loads(z.read(root+"Info.plist"))
-    assert info["CFBundleIdentifier"]=="studio.linea.duel"
+    assert info["CFBundleIdentifier"]=="studio.misura.duel"
+    assert info["CFBundleName"]==info["CFBundleDisplayName"]==info["CFBundleExecutable"]=="Misura"
+    assert info["LSApplicationCategoryType"]=="public.app-category.games"
+    assert info["CFBundleShortVersionString"]==info["CFBundleVersion"]=="0.2.0"
     main="MacOS/"+info["CFBundleExecutable"]
     assert (z.getinfo(root+main).external_attr>>16)&0o111
-    assert z.read(root+"Resources/LINEA Duel.pck")[:4]==b"GDPC"
+    assert z.read(root+"Resources/Misura.pck")[:4]==b"GDPC"
     seals=plistlib.loads(z.read(root+"_CodeSignature/CodeResources"))
     for name,entry in seals["files2"].items():
         if "hash2" in entry:
             assert hashlib.sha256(z.read(root+name)).digest()==entry["hash2"]
-    for path in [main,"Frameworks/liblinea.dylib"]:
+    for path in [main,"Frameworks/libmisura.dylib"]:
         check(path,z.read(root+path))
     print("ZIP integrity, PCK header, executable bit and sealed file hashes verified.")

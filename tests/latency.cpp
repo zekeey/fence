@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <random>
 #include <map>
-using namespace linea;
+using namespace misura;
 struct Run {bool blocked;int winner;double travel;};
 Run run(State s,int i,int reaction,int late){
  V start;bool blocked=false;double travelled=0;

@@ -2,7 +2,7 @@
 #include "../native/bridge/session.hpp"
 #include <fstream>
 #include <cassert>
-using namespace linea;
+using namespace misura;
 int main(){
  for(int mode=0;mode<2;mode++){
   auto c=blank(mode?1.93:3.92);
@@ -19,6 +19,6 @@ int main(){
   }
   assert(s.score.wins[0]==1&&s.score.wins[1]==2*mode);
   if(mode)assert(s.finish>0&&s.score.verdict.winner==0);
-  std::ofstream(mode?"docs/checks/behind.linea":"docs/checks/exchange.linea")<<session.run("T");
+  std::ofstream(mode?"docs/checks/behind.misura":"docs/checks/exchange.misura")<<session.run("T");
  }
 }

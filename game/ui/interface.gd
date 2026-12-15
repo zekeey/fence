@@ -92,17 +92,17 @@ func title():
 	var x=114
 	var y=h*.5-354
 	txt(x+4,y+24,"F I R E N Z E     /     M A T T I N A",16,amber,mono)
-	txt(x-4,y+171,"L I N E A",123,paper,serif)
+	txt(x-4,y+171,"M I S U R A",103,paper,serif)
 	rect(x+4,y+195,455,1,edge)
 	txt(x+4,y+239,"First blood",34,paper,serif)
-	txt(x+4,y+276,"First to %d rounds. Death ends the match." % app.points,20,faded)
+	txt(x+4,y+276,"First to %d %s. Death ends the match." % [app.points, "round" if app.points==1 else "rounds"],20,faded)
 	button("official",x,y+321,427,65,"Start duel",1)
 	button("setup",x,y+407,427,62,"Match setup")
 	button("learn",x,y+469,427,62,"Tutorial")
 	button("practice",x,y+531,427,62,"Practice")
 	button("options",x,y+593,427,62,"Controls & settings")
 	button("quit",x,y+655,427,62,"Quit")
-	right(w-56,h-46,"LINEA DUEL    /    0.1.0",15,paper,mono)
+	right(w-56,h-46,"MISURA    /    "+str(ProjectSettings.get_setting("application/config/version")),15,paper,mono)
 
 func setup(practice):
 	panel()

@@ -1,7 +1,7 @@
 #include "../native/simulation.hpp"
 #include <cstdio>
 #include <cstdlib>
-using namespace linea;
+using namespace misura;
 int main(int argc,char**argv){
  int begin=argc>1?std::atoi(argv[1]):0, end=argc>2?std::atoi(argv[2]):100;
  for(int i=begin;i<end;i++)for(int mode:{1,0}){

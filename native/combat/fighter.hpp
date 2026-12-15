@@ -1,7 +1,7 @@
 #pragma once
 #include "../input/commands.hpp"
 #include "../motion/contact.hpp"
-namespace linea {
+namespace misura {
 using namespace motion;
 inline const Mesh& solids(){
  static const Mesh s={

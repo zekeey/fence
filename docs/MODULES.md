@@ -1,6 +1,6 @@
 # Reuse guide
 
-All paths are relative to the repository root. The standalone C++ kit uses the same directory layout. Preserve relative include paths. Compile with C++17 and `-ffp-contract=off`. Godot consumers use 4.7.2.
+All paths are relative to the repository root. The standalone C++ kit uses the same directory layout. Preserve relative include paths. Compile with C++17 and `-ffp-contract=off`. The current Godot consumers were tested with 4.8 stable.
 
 | Part and export path | Public contract | Dependencies and first use | Check |
 | --- | --- | --- | --- |
@@ -11,7 +11,7 @@ All paths are relative to the repository root. The standalone C++ kit uses the s
 | AI · `native/agents/opponent.hpp` | `observe`, `Agent::drive` | Combat and commands. Feed a public Sight sample and the agent's own fighter. Use level 0 for a command-driven slot. | `tests/matches.cpp`, `tests/patterns.cpp` |
 | Tutorial · `game/training/lessons.gd` | `init`, `demonstration`, `observe`, `hint` | Adapter and public state dictionaries. Update once per presented group of ticks. The demonstration restarts before the player takes over. | `tests/player.gd` |
 | Recording · `native/record/tape.hpp` | `Tape::advance`, `restore`, `branch` | Simulation. Keep one tape per match. The current checkpoint interval is 48 ticks. | `replay()` in `tests/regression.cpp` |
-| Host · `native/bridge/`, `game/bin/linea.gdextension` | `LineaCore.run(String)` | C interface and simulation. Construct via ClassDB as shown in `game/main.gd`. Build with the native script. | `CASE=smoke godot --headless --path game -- --qa` |
+| Host · `native/bridge/`, `game/bin/misura.gdextension` | `MisuraCore.run(String)` | C interface and simulation. Construct via ClassDB as shown in `game/main.gd`. Build with the native script. | `CASE=smoke godot --headless --path game -- --qa` |
 | Presentation · `game/view/`, `game/art/`, `game/ui/` | `Stage.view`, `Figure.animate`, `Sound.update` | Copy the Godot folders preserving res paths. Stage accepts state, camera, slot and optional markers. Interface uses the main controller. | `game/test_view.tscn`, `game/training/verification.gd` |
 | Surface effects · `game/view/wounds.gd` | `show_events(state, fighters, level)`, `clear_all` | Godot and mesh helper. Supply eight named-order anchors per figure, in torso, head, right upper and lower arm, left upper and lower arm, right and left thigh order. Level 0 is Full, 1 Reduced and 2 Off. | `tests/effects.gd` |
 
@@ -39,7 +39,7 @@ Local positive depth points toward world negative Z at zero yaw. Local Y is up. 
 
 ```cpp
 #include "native/record/tape.hpp"
-using namespace linea;
+using namespace misura;
 int main() {
     Settings cfg;
     cfg.levels[0] = cfg.levels[1] = 0;
@@ -52,6 +52,6 @@ int main() {
 }
 ```
 
-The host calls `N` for a new game, `A` for a batch, `S` to inspect, `B` to branch and `T` to export the trace. See `native/bridge/session.hpp` for field order. A trace starts with LINEA, format version, tuning version, seed, duration, initial gap, both controller levels, target, continuous flag, scenario, protection and handling. Rows store tick, slot, order, sequence, action, X, Y and device. Timed commands are portable text. Snapshots, resolved impacts and actor state are retained in memory for the current session. The exported trace reconstructs them by running the simulation. It does not serialize a native memory image.
+The host calls `N` for a new game, `A` for a batch, `S` to inspect, `B` to branch and `T` to export the trace. See `native/bridge/session.hpp` for field order. A trace starts with MISURA, format version, tuning version, seed, duration, initial gap, both controller levels, target, continuous flag, scenario, protection and handling. Rows store tick, slot, order, sequence, action, X, Y and device. Timed commands are portable text. Snapshots, resolved impacts and actor state are retained in memory for the current session. The exported trace reconstructs them by running the simulation. It does not serialize a native memory image.
 
 The scoring substitution test compares both solved paths through the first decision. No rating, accounts or multiplayer are implemented. A future authoritative host can reuse the two command streams. Confirm one terminal match result per unique match ID before any ranked rating update.

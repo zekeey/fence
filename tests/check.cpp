@@ -1,7 +1,7 @@
 #include "../native/simulation.hpp"
 #include <cstdio>
 #include <cassert>
-using namespace linea;
+using namespace misura;
 int main(){
  for(int i=0;i<2;i++){
   Score a;a.wins[i]=2;

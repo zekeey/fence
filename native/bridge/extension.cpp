@@ -14,9 +14,9 @@ struct Str{
  ~Str(){API(VariantGetPtrDestructor,"variant_get_ptr_destructor")(GDEXTENSION_VARIANT_TYPE_STRING)(&value);}
  void init(const char*s){API(StringNewWithUtf8Chars,"string_new_with_utf8_chars")(&value,s);}
 };
-using Session=linea::Session;
+using Session=misura::Session;
 void* make(void*,GDExtensionBool notify){
- Name base("RefCounted"),id("LineaCore");
+ Name base("RefCounted"),id("MisuraCore");
  auto obj=API(ClassdbConstructObject3,"classdb_construct_object3")(&base);
  API(ObjectSetInstance,"object_set_instance")(obj,&id,new Session);
  if(notify){
@@ -44,7 +44,7 @@ void route(void*,void*instance,const void*const*args,GDExtensionInt n,void*ret,G
 }
 void setup(void*,GDExtensionInitializationLevel l){
  if(l!=GDEXTENSION_INITIALIZATION_SCENE)return;
- Name id("LineaCore"),base("RefCounted"),method("run"),empty("");
+ Name id("MisuraCore"),base("RefCounted"),method("run"),empty("");
  GDExtensionClassCreationInfo6 ci{};ci.is_exposed=1;ci.create_instance_func=make;ci.free_instance_func=drop;
  API(ClassdbRegisterExtensionClass6,"classdb_register_extension_class6")(lib,&id,&base,&ci);
  Str hint;hint.init("");
@@ -55,10 +55,10 @@ void setup(void*,GDExtensionInitializationLevel l){
  API(ClassdbRegisterExtensionClassMethod,"classdb_register_extension_class_method")(lib,&id,&mi);
 }
 void cleanup(void*,GDExtensionInitializationLevel l){
- if(l==GDEXTENSION_INITIALIZATION_SCENE){Name id("LineaCore");API(ClassdbUnregisterExtensionClass,"classdb_unregister_extension_class")(lib,&id);}
+ if(l==GDEXTENSION_INITIALIZATION_SCENE){Name id("MisuraCore");API(ClassdbUnregisterExtensionClass,"classdb_unregister_extension_class")(lib,&id);}
 }
 }
-extern "C" __attribute__((visibility("default"))) GDExtensionBool linea_init(GDExtensionInterfaceGetProcAddress g,GDExtensionClassLibraryPtr l,GDExtensionInitialization*init){
+extern "C" __attribute__((visibility("default"))) GDExtensionBool misura_init(GDExtensionInterfaceGetProcAddress g,GDExtensionClassLibraryPtr l,GDExtensionInitialization*init){
  get=g;lib=l;
  *init={GDEXTENSION_INITIALIZATION_SCENE,nullptr,setup,cleanup};return true;
 }

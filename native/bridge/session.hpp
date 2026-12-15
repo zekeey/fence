@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
-namespace linea {
+namespace misura {
 struct Json {
  std::string buf;
  void v(V a){add("[%.9g,%.9g,%.9g]",a.x,a.y,a.z);}
@@ -65,7 +65,7 @@ struct Session{
    }
    case 'T':{
     Json out;auto&cfg=tape.state.cfg;
-    out.add("LINEA %d %d %u %d %.9g %d %d %d %d %d %d %d\n",Tape::version,tune.version,cfg.seed,tape.duration(),cfg.gap,cfg.levels[0],cfg.levels[1],cfg.target,cfg.continuous?1:0,cfg.scenario,cfg.armour,cfg.style);
+    out.add("MISURA %d %d %u %d %.9g %d %d %d %d %d %d %d\n",Tape::version,tune.version,cfg.seed,tape.duration(),cfg.gap,cfg.levels[0],cfg.levels[1],cfg.target,cfg.continuous?1:0,cfg.scenario,cfg.armour,cfg.style);
     for(auto&cs:tape.all)for(auto&c:cs)out.add("%d %d %d %d %d %.17g %.17g %d\n",c.tick,c.slot,c.order,c.seq,c.key,c.x,c.y,c.device);
     return out.buf;
    }

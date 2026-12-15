@@ -1,6 +1,6 @@
 #pragma once
 #include "../native/record/tape.hpp"
-namespace linea {
+namespace misura {
 struct Trace{
  int t;Commands cmds;
  void key(int i,int key,double x=1,double y=0,int device=0){

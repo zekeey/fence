@@ -2,6 +2,10 @@
 
 All game-specific source, model profiles, mesh construction, shaders, audio synthesis and result fixtures were created for this repository. The design brief is the provided input. The reference photographs linked in the visual sheet are external and are not included as game assets. No project-wide redistribution licence has been chosen.
 
+The Misura Mac build uses Godot 4.8 stable (6b1d9928d) with its matching macOS template, Apple Clang 21 and libc++. The C interface header remains from Godot 4.7.2. Godot's [MIT licence](../game/notices/Godot-LICENSE.txt) and [third-party notices](../game/notices/Godot-COPYRIGHT.txt) accompany the game.
+
+## Original 0.1.0 dependencies
+
 | Component | Version used | Terms and location |
 | --- | --- | --- |
 | Godot editor, runtime and official templates | 4.7.2 stable, ed1daf0bf | [MIT licence and third-party notices](https://godotengine.org/license/). The engine licence is also preserved at the top of the generated GDExtension header. |

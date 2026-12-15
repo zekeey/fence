@@ -14,7 +14,7 @@ func send(command):
 	return JSON.parse_string(core.call("run",command))
 
 func start():
-	core=ClassDB.instantiate("LineaCore")
+	core=ClassDB.instantiate("MisuraCore")
 	stage=load("res://view/stage.gd").new()
 	root.add_child(stage)
 	var baseline=[]

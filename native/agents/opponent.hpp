@@ -1,6 +1,6 @@
 #pragma once
 #include "../combat/fighter.hpp"
-namespace linea {
+namespace misura {
 struct Sight{
  double gap=10,reach=.4,tip=0,height=1.4;bool contact=false;
 };

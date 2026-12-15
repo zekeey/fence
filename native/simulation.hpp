@@ -1,7 +1,7 @@
 #pragma once
 #include "agents/opponent.hpp"
 #include "rules/results.hpp"
-namespace linea {
+namespace misura {
 struct Settings{
  int levels[2]={0,2},target=3,scenario=0,armour=0,style=0;
  unsigned seed=921;double gap=5.85;bool continuous=false,contest=true;

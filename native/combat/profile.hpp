@@ -1,5 +1,5 @@
 #pragma once
-namespace linea {
+namespace misura {
 struct Profile{
  int version=3,hz=240;
  int ready=84, expire=216, rearm=72, heavy_rearm=132, rest=144;

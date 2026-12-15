@@ -8,7 +8,7 @@ var state
 var capture=0
 
 func _ready():
-	core=ClassDB.instantiate("LineaCore")
+	core=ClassDB.instantiate("MisuraCore")
 	add_child(scene)
 	add_child(hud)
 	hud.position=Vector2(25,18)
@@ -39,7 +39,7 @@ func _process(delta):
 	if n>0:
 		state=JSON.parse_string(core.call("run",input.pack(n)))
 		scene.show_frame(state)
-		hud.text="LINEA    /    01     •     W A S D    Move      Mouse    Steer      LMB    Fine      E / Q    Extend / Draw      RMB    Lunge      R    Reset      Esc    Quit\n\n%d   /   %d          Contact   %.3f s        Events   %d" % [state.p[0].win,state.p[1].win,state.bind/240.,state.cues]
+		hud.text="MISURA    /    01     •     W A S D    Move      Mouse    Steer      LMB    Fine      E / Q    Extend / Draw      RMB    Lunge      R    Reset      Esc    Quit\n\n%d   /   %d          Contact   %.3f s        Events   %d" % [state.p[0].win,state.p[1].win,state.bind/240.,state.cues]
 	if capture==15:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(OS.get_environment("SHOT"))
