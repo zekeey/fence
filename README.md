@@ -26,7 +26,15 @@ Unzip the macOS download and open **Misura.app**. Target macOS 12 or later. The 
 
 The thick bar shows vitality. The thin one shows stamina and the gold portion is reserved. Official carries vitality between rounds. A sole nonfatal hit earns a point. A surviving double undoes the hit and replays the round. Death ends the entire match without a point. The default target is three.
 
-In Review, drag the timeline in either direction. Drag in the scene to orbit, use the wheel to zoom and press Space to play. Arrow keys move one tick. Change focus between the centre, the hand and the last impact. Take over in training to continue from the selected tick. Save trace writes `user://last-match.misura`. Bindings, presentation settings and completed lessons are saved in `user://misura.cfg`. On macOS the default user folder is `~/Library/Application Support/Godot/app_userdata/Misura/`.
+## Replays
+
+Choose **Watch example** on the title screen for a recorded exchange. Drag the timeline to scrub, drag the scene to orbit and use the wheel to zoom. Space pauses and resumes. The left and right arrows pause and step by one tick. The contact buttons pause on the previous or next event.
+
+During a match, press **V** for Review. **Save replay** writes the entire session up to the latest live tick, even if you are looking at an earlier point. **Watch saved replay** replaces the example on the title screen. Playback starts at normal speed, shows the recorded side and rules, and leaves your preferences alone. Use **Main menu** to exit playback.
+
+One saved replay is kept. Saving again replaces it. The limit is 30 minutes or 32 MiB, whichever comes first. A damaged file produces a message and leaves the example available. Reopened recordings are read-only. You can still use **Take over** in the current practice session or tutorial.
+
+On macOS, the default folder is `~/Library/Application Support/Godot/app_userdata/Misura/`. It contains `last-match.misura` and the settings file `misura.cfg`. The game does not read earlier projects' data.
 
 ## Git project
 
@@ -40,7 +48,7 @@ git status --short --branch
 git log --oneline --decorate
 ```
 
-The clone's initial origin points at the bundle. Removing it leaves a local project ready for a chosen remote. Branch `main` contains the game. Tag `exchange-01` preserves the first milestone, `v0.1.0-alpha.1` identifies the original game build and `handoff-0.1.0` includes the original clean-import build fix. All three tags predate Misura. No external repository was created or pushed.
+The clone's initial origin points at the bundle. Removing it leaves a local project ready for a chosen remote. Branch `main` contains the game. Tag `exchange-01` preserves the first milestone, `v0.1.0-alpha.1` identifies the original game build and `handoff-0.1.0` includes the original clean-import build fix. All three tags predate Misura. Tag `v0.2.0-alpha.1` identifies this release. No external repository was created or pushed.
 
 From the Git clone, run `python3 tools/package_source.py` on `main` to recreate the two source ZIPs in `outputs` using committed files. The module ZIP includes an independent `Slide-only` folder with a runnable C++17 example.
 
@@ -66,4 +74,4 @@ python3 tools/verify_mac.py outputs/Misura-macOS.zip
 
 On Linux x86_64, `./tools/native.sh` builds the local library. For the Mac export also run `ZIG=/path/to/zig ./tools/cross-mac.sh` with Zig 0.14.1 before exporting. The two releases share the same native source and extension manifest. The Linux test package can be built with `"$GODOT" --headless --path game --export-release Linux`. Launch `outputs/Misura` beside its PCK and shared library.
 
-See [the module guide](docs/MODULES.md), [visual comparisons](docs/visual/index.html), [versions and licences](docs/NOTICES.md) and [milestone handoff](docs/HANDOFF.md).
+See [the module guide](docs/MODULES.md), [original 0.1.0 visual comparisons](docs/visual/index.html), [versions and licences](docs/NOTICES.md) and [milestone handoff](docs/HANDOFF.md).

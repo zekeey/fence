@@ -17,6 +17,9 @@ func shot(id):
 
 func run():
 	app.sounds.muted=true
+	if kind in ["replay-save","replay-open"]:
+		await check_replay()
+		return
 	if kind=="smoke":
 		assert(app.state.t==0)
 		app.click("official")
@@ -141,3 +144,104 @@ func clip():
 			app.seek(100+roundi(k*2.5))
 			await shot("frame%04d"%index)
 			index+=1
+
+func wait_for_replay():
+	app.click("watch")
+	while app.replay.worker:
+		await get_tree().process_frame
+	await get_tree().process_frame
+
+func fail_replay(message):
+	printerr("FAIL ",message," ",app.replay_error)
+	get_tree().quit(1)
+
+# Two independent launches, using an isolated QA file and no player preferences.
+func check_replay():
+	app.replay.path="user://misura-test-only.misura"
+	var file_path=ProjectSettings.globalize_path(app.replay.path)
+	if kind=="replay-save":
+		if app.replay.has_save():
+			DirAccess.remove_absolute(file_path)
+		app.go_home()
+		await get_tree().process_frame
+		if not app.ui.buttons.has("watch") or app.ui.get_button(app.ui.buttons.watch.get_center()*app.ui.factor)!="watch":
+			return fail_replay("Title replay button")
+		await wait_for_replay()
+		if app.page!="review" or not app.playing or not app.playback.get("example",false):
+			return fail_replay("Example playback")
+		app.click("next")
+		if app.playing or app.state.t!=140:
+			return fail_replay("Pause at contact")
+		app.seek(1128)
+		if app.state.marks.size()!=1 or app.state.p[0].win!=1:
+			return fail_replay("Bundled exchange")
+		app.click("back")
+		if app.page!="home":
+			return fail_replay("Exit example")
+		app.slot=1
+		app.points=5
+		app.skill=2
+		app.continuous=true
+		app.game_seed=1731
+		app.start("official",0,false,true)
+		app.adapter.send(1)
+		app.advance(120)
+		app.adapter.send(1,0.)
+		for i in 4:
+			app.advance(120)
+		app.open_review()
+		app.seek(120)
+		app.click("save")
+		if not app.saved or not app.replay.has_save():
+			return fail_replay("Save from an earlier frame")
+		# A new save must replace the previous file, including its checksum.
+		app.back()
+		app.advance(48)
+		if app.saved:
+			return fail_replay("Stale saved indicator")
+		app.open_review()
+		app.click("save")
+		if not app.saved:
+			return fail_replay("Replace replay")
+		print("PASS example, first contact, first point, save and replace ",app.state.end)
+	else:
+		app.go_home()
+		if not app.has_replay:
+			return fail_replay("File missing on restart")
+		await wait_for_replay()
+		if app.page!="review" or not app.playing or app.state.t!=0 or app.state.end!=648:
+			return fail_replay("Reopen after restart")
+		if not app.is_continuous() or app.actual_target!=5 or app.view_slot()!=1:
+			return fail_replay("Restore recorded rules and slot")
+		if app.ui.buttons.has("take") or app.ui.buttons.has("save"):
+			return fail_replay("Saved playback must be read-only")
+		app.click("plus")
+		if app.playing or app.state.t!=1:
+			return fail_replay("Single step while playing")
+		app.seek(600)
+		var snapshot=JSON.stringify(app.state)
+		app.seek(48)
+		app.seek(600)
+		if JSON.stringify(app.state)!=snapshot:
+			return fail_replay("Saved game reverse seek")
+		app.back()
+		if app.page!="home" or app.slot!=0 or app.points!=3 or app.is_continuous():
+			return fail_replay("Replay changed preferences")
+		var file=FileAccess.open(file_path,FileAccess.READ_WRITE)
+		file.seek_end(-6)
+		file.store_string("zz")
+		file.close()
+		await wait_for_replay()
+		if app.page!="home" or not app.replay_error or app.has_replay:
+			return fail_replay("Corrupt file handling")
+		DirAccess.remove_absolute(file_path)
+		await wait_for_replay()
+		if app.page!="review" or not app.playback.get("example",false):
+			return fail_replay("Sample fallback")
+		app.back()
+		app.click("official")
+		app.advance(8)
+		if app.state.t!=8 or app.actual_target!=3:
+			return fail_replay("New game after playback")
+		print("PASS restart, timeline, rules, read-only replay, preferences and damaged save")
+	get_tree().quit()

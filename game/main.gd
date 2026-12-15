@@ -38,13 +38,23 @@ var replay_rate=.25
 var scrubbing=false
 var orbiting=false
 var saved=false
+var replay=preload("res://replay.gd").new()
+var playback={}
+var replay_error=""
+var has_replay=false
 var game_seed=341
 var rng=RandomNumberGenerator.new()
 var active=false
 var test=null
 var reset_token=0
 
+func _exit_tree():
+	if replay.worker:
+		replay.finish()
+
 func prefs(write):
+	if test:
+		return
 	var config=ConfigFile.new()
 	if not write:
 		if config.load("user://misura.cfg")!=OK:
@@ -92,13 +102,19 @@ func swap_page(dest):
 	ui.queue_redraw()
 
 func go_home():
+	playback.clear()
+	replay_error=""
+	has_replay=replay.has_save()
 	stage.injuries.clear_all()
 	state=send("N 0 0 5.85 3 0 117 0 0 0")
 	stage.view(state,7,0)
 	swap_page("home")
 
+func view_slot():
+	return playback.get("slot",slot)
+
 func is_continuous():
-	return kind=="official" and continuous
+	return playback.get("continuous",kind=="official" and continuous)
 
 func rate_label():
 	return "Normal speed" if slow else "Slow motion"
@@ -132,30 +148,35 @@ func start(which,trial=0,demo=false,keep_seed=false):
 	hud=true
 	frozen=false
 	saved=false
+	replay_error=""
 	reset_token+=1
 	swap_page("live")
 	show_world()
 
 func show_world():
-	stage.view(state,6 if page=="review" else cam,slot,(kind=="tutorial" or (kind=="practice" and inspect)) and hud and page=="live")
+	stage.view(state,6 if page=="review" else cam,view_slot(),(kind=="tutorial" or (kind=="practice" and inspect)) and hud and page=="live")
 	ui.queue_redraw()
 
 func open_review():
 	return_to=page
-	playing=false
+	replay_error=""
+	playing=not playback.is_empty()
+	replay_rate=1.0 if playing else .25
 	scrubbing=false
 	orbiting=false
 	stage.radius=clampf(2.01+(stage.geom.vec(state.p[0].pos)-stage.geom.vec(state.p[1].pos)).length()*.61,3.,7.7)
 	stage.orbit=-.47
 	stage.focus=0
 	swap_page("review")
-	seek(state.end)
+	seek(0 if playing else state.end)
 
 func seek(tick):
 	state=send("S %d" % clampi(int(tick),0,int(state.end)))
 	show_world()
 
 func jump_contact(direction):
+	playing=false
+	elapsed=0.
 	var dest=0 if direction<0 else state.end
 	for e in state.events:
 		if direction<0 and e<state.t:
@@ -166,15 +187,37 @@ func jump_contact(direction):
 	seek(dest)
 
 func trace():
-	var file=FileAccess.open("user://last-match.misura",FileAccess.WRITE)
-	if file:
-		file.store_string(core.call("run","T"))
-		file.close()
-		saved=true
+	if not playback.is_empty() or saved:
+		return
+	replay_error=replay.save(core,slot,int(state.end))
+	saved=replay_error.is_empty()
+
+func watch():
+	replay_error=""
+	if not replay.begin(not has_replay):
+		replay_error="Could not start the replay."
+
+func finish_watch():
+	var result=replay.finish()
+	if result.has("error"):
+		replay_error=result.error
+		has_replay=false
+		ui.queue_redraw()
+		return
+	playback=result
+	core=playback.core
+	actual_target=int(playback.target)
+	stage.injuries.clear_all()
+	state=send("S 0")
+	open_review()
 
 func back():
 	match page:
 		"review":
+			playing=false
+			if not playback.is_empty():
+				go_home()
+				return
 			state=send("S %d" % state.end)
 			swap_page(return_to)
 			show_world()
@@ -231,10 +274,13 @@ func click(k):
 		"style": style=not style
 		"resume": swap_page("live")
 		"review": open_review()
+		"watch": watch()
 		"prev": jump_contact(-1)
 		"next": jump_contact(1)
-		"minus": seek(state.t-1)
-		"plus": seek(state.t+1)
+		"minus","plus":
+			playing=false
+			elapsed=0.
+			seek(state.t+(-1 if k=="minus" else 1))
 		"play":
 			if state.t>=state.end: seek(0)
 			playing=not playing
@@ -244,6 +290,9 @@ func click(k):
 			stage.radius=3.7 if stage.focus==0 else 1.12
 			show_world()
 		"take":
+			if kind=="official" or not playback.is_empty():
+				return
+			saved=false
 			state=send("B %d" % state.t)
 			playing=false
 			frozen=false
@@ -265,7 +314,7 @@ func click(k):
 			stage.blood=0
 			contrast=false
 			stage.reduced=false
-	if page in ["options","setup","practice","home","pause"]:
+	if page in ["options","setup","practice","pause"]:
 		prefs(true)
 	ui.queue_redraw()
 
@@ -302,6 +351,7 @@ func live_action(a):
 				start(kind,0,false,true)
 		18:
 			if training:
+				saved=false
 				var dest=maxi(0,int(state.t)-360)
 				state=send("B %d" % dest)
 				if kind=="tutorial":
@@ -313,7 +363,7 @@ func live_action(a):
 				change_lesson(1 if a==19 else -1)
 
 func _input(e):
-	if not active or test:
+	if not active or test or replay.worker:
 		return
 	if e is InputEventKey and e.echo:
 		return
@@ -392,6 +442,7 @@ func _notification(what):
 		adapter.needs_release.clear()
 
 func advance(n):
+	saved=false
 	var old=state
 	if kind=="tutorial" and lesson.demo:
 		lesson.demonstration(state.t+n,adapter)
@@ -417,6 +468,10 @@ func advance(n):
 		swap_page("result")
 
 func _process(delta):
+	if replay.worker:
+		if not replay.worker.is_alive():
+			finish_watch()
+		return
 	if not active or test:
 		return
 	if page=="review" and playing:

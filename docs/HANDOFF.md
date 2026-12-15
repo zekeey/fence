@@ -4,6 +4,10 @@
 
 Open `game/project.godot` in the extracted Misura directory. See [the README](../README.md) for build and launch commands. The supplied Git bundle was verified against its source before work began. The original six commits and three tags remain in the history. Current Mac exports use `outputs/Misura-macOS.zip`. No earlier installation or preferences are required.
 
+Launch with `"$GODOT" --path game` after compiling and importing. **Watch example** opens `game/training/exchange.misura`. **Save replay** records the current session and **Watch saved replay** reopens it after a restart. Load tests cover both slots, recorded AI commands, continuous and points rules, reverse seeks, invalid commands and a damaged file. See [validation](VALIDATION.md) for Mac checks.
+
+The next playtest should cover real mouse and trackpad input, a longer replay, audio, and frame pacing on both architectures. Keep the original recording fixtures available for comparison.
+
 ## Original milestones
 
 Entries 01–05 below describe the source as delivered at `handoff-0.1.0`. Paths, file names and test platforms refer to those revisions.

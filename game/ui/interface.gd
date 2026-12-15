@@ -97,11 +97,15 @@ func title():
 	txt(x+4,y+239,"First blood",34,paper,serif)
 	txt(x+4,y+276,"First to %d %s. Death ends the match." % [app.points, "round" if app.points==1 else "rounds"],20,faded)
 	button("official",x,y+321,427,65,"Start duel",1)
-	button("setup",x,y+407,427,62,"Match setup")
-	button("learn",x,y+469,427,62,"Tutorial")
-	button("practice",x,y+531,427,62,"Practice")
-	button("options",x,y+593,427,62,"Controls & settings")
-	button("quit",x,y+655,427,62,"Quit")
+	button("setup",x,y+401,427,55,"Match setup")
+	button("learn",x,y+456,427,55,"Tutorial")
+	button("practice",x,y+511,427,55,"Practice")
+	var watch="Watch saved replay" if app.has_replay else "Watch example"
+	button("watch",x,y+566,427,55,"Opening replay…" if app.replay.worker else watch)
+	button("options",x,y+621,427,55,"Controls & settings")
+	button("quit",x,y+676,427,55,"Quit")
+	if app.replay_error:
+		txt(x+4,y+764,app.replay_error,18,amber)
 	right(w-56,h-46,"MISURA    /    "+str(ProjectSettings.get_setting("application/config/version")),15,paper,mono)
 
 func setup(practice):
@@ -177,11 +181,12 @@ func scoreboard(s):
 	mid(cx,y+34,"R %02d" % s.round,16,amber,mono)
 	mid(cx,y+62,"DUEL" if app.is_continuous() else "TO %d" % app.actual_target,15,paper,mono)
 	for i in 2:
-		var slot=app.slot if i==0 else 1-app.slot
+		var slot=app.view_slot() if i==0 else 1-app.view_slot()
 		var f=s.p[slot]
 		var x=cx-364 if i==0 else cx+72
 		var color=Color("a2c7d8") if slot==0 else Color("dabc88")
-		txt(x,y+31,NAMES[slot].to_upper()+("   /   YOU" if i==0 else ""),17,paper,bold)
+		var own_side=i==0 and not app.playback.get("example",false)
+		txt(x,y+31,NAMES[slot].to_upper()+("   /   YOU" if own_side else ""),17,paper,bold)
 		txt(x+157,y+31,"%03d  VP" % ceili(f.hp),16,color,mono)
 		if not app.is_continuous():
 			right(x+285,y+38,str(int(f.win)),33,paper,bold)
@@ -267,12 +272,18 @@ func review(s):
 	for e in s.events:
 		rect(x+24+1224*e/maxf(1.,s.end),y+56,2,15,paper)
 	draw_circle(Vector2(x+24+1224*f,y+63),8,amber)
-	txt(x+24,y+33,"REVIEW   %06d / %06d   ·   %.3f s   ·   Drag to orbit   ·   Wheel to zoom" % [s.t,s.end,s.t/240.],16,paper,mono)
+	var mode="REVIEW"
+	if not app.playback.is_empty():
+		mode="EXAMPLE" if app.playback.example else "SAVED REPLAY"
+	var info="%s   %06d / %06d   ·   %.3f s   ·   Drag to orbit   ·   Wheel to zoom" % [mode,s.t,s.end,s.t/240.]
+	txt(x+24,y+33,app.replay_error if app.replay_error else info,16,amber if app.replay_error else paper,mono)
 	right(x+1245,y+33,"Bind  %.3f s  ·  Gap  %.2f mm" % [s.bind/240.,s.gap*1000.],16,amber,mono)
-	var entries=[["prev","‹ Contact",121],["minus","−1",58],["play","Pause" if app.playing else "Play",84],["plus","+1",58],["next","Contact ›",121],["speed","%.2f ×" % app.replay_rate,91],["focus",["Centre","Hand","Impact"][app.stage.focus],99],["save","Save trace" if not app.saved else "Saved",117]]
-	if app.kind!="official":
-		entries.append(["take","Take over",117])
-	entries.append(["back","Return",110])
+	var entries=[["prev","‹ Contact",121],["minus","−1",58],["play","Pause" if app.playing else "Play",84],["plus","+1",58],["next","Contact ›",121],["speed",str(app.replay_rate)+" ×",91],["focus",["Centre","Hand","Impact"][app.stage.focus],99]]
+	if app.playback.is_empty():
+		entries.append(["save","Saved" if app.saved else "Save replay",132])
+		if app.kind!="official":
+			entries.append(["take","Take over",117])
+	entries.append(["back","Return" if app.playback.is_empty() else "Main menu",127])
 	var dx=x+24
 	for e in entries:
 		button(e[0],dx,y+92,e[2],46,e[1],2)
