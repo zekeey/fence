@@ -37,6 +37,13 @@ struct State{
     physics::BodyState(f).measure();
    }
   }
+  // Walking targets preload the soles. Place them on the paving before
+  // tick zero without turning that initial correction into velocity.
+  for(auto& f:players){
+   physics::BodyState body(f);
+   body.ground(false);
+   body.measure();
+  }
  }
 };
 struct Frame{
@@ -92,12 +99,26 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
  for(int i:{0,1}){
   auto&x=f[i];auto&h=s.score.condition[i];auto&d=x.dynamics;
   V dir=planar(f[1-i].pos-x.pos).unit();
-  if(!d.limp&&s.score.hp[i]>0&&dir.sq()>.5)
-   x.face+=clamp(std::remainder(std::atan2(dir.x,-dir.z)-x.face,2*pi),-.022,.022);
+  if(!d.limp&&s.score.hp[i]>0&&dir.sq()>.5){
+   double angle=std::remainder(std::atan2(dir.x,-dir.z)-x.face,2*pi);
+   double rate=clamp(angle*18.,-5.28,5.28);
+   d.turn_speed=move_to(d.turn_speed,rate,dt*39.);
+   x.face+=d.turn_speed*dt;
+  }else d.turn_speed=0;
   if(h[2]<=0&&x.transfer<0)x.transfer=t;
   if(x.transfer>=0){
    if(d.limp||d.stunned||d.down||d.control<.8)++x.transfer;
-   else x.grip=1-2*smooth((t-x.transfer-42.)/155.);
+   else{
+    double next=1-2*smooth((t-x.transfer-42.)/155.);
+    if(next<0&&d.holding==0){
+     // Keep the old hand closed if a contact obstructs the handover.
+     // The new hand has to travel to the solved grip under its own power.
+     auto&j=x.rig.joints;
+     if((j[10]-mix(j[Butt],j[Tip],palm_at(0.,1))).len()<.006)d.holding=1;
+     else{++x.transfer;next=0.;}
+    }
+    x.grip=next;
+   }
   }
   x.walk(t,.58+.0021*(h[4]+h[5]));
   if(!live)d.wish={};
@@ -111,12 +132,17 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
  auto report=physics::advance(f,s.score.hp[0]>0,s.score.hp[1]>0);
  fr.path.points={{0,old},{1,{f[0].actual,f[1].actual}}};
  auto g=report.closest;s.clearance=g.d;
- bool contact=g.d<.0003||report.crossed||(s.bind_age&&g.d<.003);
+ // Start feedback only on an actual contact. Allow an existing crossing
+ // a little separation so solver corrections do not retrigger the sound.
+ bool crossed=report.crossing.time<=1.;
+ bool contact=crossed||(s.bind_age&&g.d<.003);
  if(contact){
+  // A glancing contact may have separated again by the end of the tick.
+  if(crossed&&g.d>=.003)g=report.crossing.gap;
   auto centre=(g.a+g.b)*.5;
   s.onset=!s.bind_age;if(s.onset){s.cues++;s.last=t;}else s.sliding=(centre-s.crossing).len()*tune.hz;
   s.crossing=centre;++s.bind_age;
-  fr.path.contacts.push_back({1,0,0,g});
+  if(crossed)fr.path.contacts.push_back(report.crossing);
  }else{s.separation=s.bind_age>0;s.bind_age=0;}
  for(int i:{0,1}){
   auto&x=f[i];

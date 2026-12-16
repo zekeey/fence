@@ -5,8 +5,19 @@ var rng=RandomNumberGenerator.new()
 var sun
 var env
 var floor_mesh
+var contacts=PackedVector4Array()
 var buildings
 var patches=[]
+
+func update_contacts(players):
+	var index=0
+	for player in players:
+		for joint in [7,15,13,16,0,1]:
+			var p=player.rig[joint]
+			var radius=.144 if joint<2 else (.054 if joint>=15 else .066)
+			contacts[index]=Vector4(p[0],p[1],p[2],radius)
+			index+=1
+	floor_mesh.material_override.set_shader_parameter("contacts",contacts)
 
 func surface(color):
 	if not stone.has(color):
@@ -140,6 +151,7 @@ func batch(parent):
 				old.free()
 
 func _ready():
+	contacts.resize(12)
 	rng.seed=433
 	env=WorldEnvironment.new()
 	env.environment=Environment.new()

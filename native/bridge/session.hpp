@@ -38,7 +38,8 @@ struct Session{
    const auto&d=f.dynamics;
    j.add(R"(],"limp":%d,"down":%d,"support":%d,"attached":%d,"load":%.6g,"balance":%.6g,"control":%.6g,"stun":%d,"com":)",
          int(d.limp),int(d.down),d.support,int(d.attached),d.load,d.balance,d.control,d.stunned);
-   j.v(d.centre);j.add("}");
+   j.v(d.centre);
+   j.add(R"(,"holding":%d,"sole_load":%.6g})",d.holding,d.sole_load);
   }
   j.add("],\"marks\":[");bool comma=false;
   for(auto&m:tape.marks){

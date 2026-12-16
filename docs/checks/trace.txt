@@ -1,7 +1,16 @@
-contact tick 1656 player 0 damage 36
-contact tick 2465 player 0 damage 15
-contact tick 2510 player 0 damage 20
-contact tick 3688 player 1 damage 59
-contact tick 3948 player 0 damage 15
-contact tick 4051 player 0 damage 14
-First crossing 419. Player 1 recovered at 2369. Death 4051. End 4891.
+contact tick 971 player 1 damage 18
+contact tick 1173 player 0 damage 16
+tick 1185 player 0 down, sole load 644.4 N, vertical speed -0.161 m/s
+tick 1242 player 1 down, sole load 1218.4 N, vertical speed -0.725 m/s
+contact tick 1272 player 1 damage 20
+tick 1580 player 1 upright, sole load 862.9 N, vertical speed +0.307 m/s
+tick 1787 player 0 upright, sole load 685.9 N, vertical speed +0.331 m/s
+contact tick 2344 player 0 damage 39
+tick 2407 player 1 down, sole load 15.5 N, vertical speed -2.030 m/s
+contact tick 3106 player 0 damage 13
+contact tick 3292 player 0 damage 14
+tick 3903 player 1 upright, sole load 590.8 N, vertical speed +0.324 m/s
+contact tick 4442 player 1 damage 39
+tick 4505 player 0 down, sole load 67.6 N, vertical speed -1.997 m/s
+contact tick 4840 player 0 damage 17
+First crossing 340. Player 0 recovered at 1787. Death 4840. End 5680.

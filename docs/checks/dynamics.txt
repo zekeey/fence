@@ -1,0 +1,17 @@
+PASS 6601 starting distances, both slots, all soles grounded, clear contact volumes
+PASS both slots, four directions, acceleration, braking distance, reversal and settling
+PASS footwork, release at 1.267 m/s, coast 20.0 cm, reverse after 279 ms and 10.5 cm
+PASS steering reversal preserves momentum, weighted handling accelerates more slowly
+Seed 34034 from tick 2250, slot 1 at 2400, sole gap 0.000 mm, sole load 550.7 N, vertical speed -0.025 m/s
+Seed 34034 from tick 2250, slot 0 at 2400, sole gap 0.000 mm, sole load 550.7 N, vertical speed -0.025 m/s
+PASS original pressure pose and exchanged slots, continued loading without a lift
+PASS both fighters falling in contact, gravity and combined momentum over 85 ticks in all four loadouts
+PASS a high torso alone cannot clear a knockdown during free flight
+PASS unloading during a step, seed 34040, peak upright sole gap 2.670 mm
+PASS unloading during a step, seed 34533, peak upright sole gap 0.347 mm
+PASS knee-supported get-up, seed 34520, clearance 0.000 mm, peak rising speed 0.730 m/s
+PASS both slots step over loose objects at three distances while keeping a foot near the floor
+PASS a sideways shin contact leaves gait alone, underfoot reactions fade and supply no traction
+PASS handovers at rest, in motion, at reach and interrupted, maximum latch error 1.113 mm
+PASS slot 0 interrupted at 1272, upright 1787 with 685.9 N and +0.331 m/s, vitality 60.75
+PASS slot 1 interrupted at 3106, upright 3903 with 590.8 N and +0.324 m/s, vitality 11.83

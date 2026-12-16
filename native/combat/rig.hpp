@@ -9,7 +9,7 @@ inline V bend(V a,V b,double l,double r,V pole){
 }
 constexpr double length=1.265,grip_at=.135/length,guard_at=.239/length;
 inline double palm_at(double grip,int side){
- double shift=.074*(1.-smooth((std::abs(grip)-.53)/.46));
+ double shift=0.08*(1.-smooth((std::abs(grip)-.53)/.46));
  return grip_at+(side?-shift:shift)/length;
 }
 inline V pivot(const Points&p){return mix(p[Butt],p[Tip],grip_at);}
@@ -30,29 +30,40 @@ inline Points targets(const Fighter&f){
  Points j{};
  auto&d=f.dynamics;
  V r=f.side(),z=f.front();
+ // As weight transfers between feet, let the knees take up 125 ms of
+ // excess upward travel. Only the motor targets change.
+ double compression=!d.down&&d.support&&d.control>.95?clamp(.125*(d.velocity_cm.y-.24),0.,.085):0.;
  double lean=.06+f.extension*.21+f.lean*.06-.03*f.draw+.22*d.crouch;
  j[0]=f.pos+up*.926;
  j[1]=j[0]+up*std::sqrt(.434*.434-lean*lean)+z*lean;
  double turn=.23*f.grip+f.turn;
  V across=r*std::cos(turn)+z*std::sin(turn);
  j[Head]=j[1]+up*.266+z*.032;
- V travel=planar(d.wish*.65+d.velocity_cm*.35);
- if(travel.len()<.02)travel=z*.02;
- V step=travel.unit();
+ V travel=planar(d.pace*.55+d.velocity_cm*.45);
+ V step=travel/max(.67,travel.len());
  for(int i:{0,1}){
   int k=i?-1:1,b=2+i*6;
   j[b]=j[1]+across*(.193*k);
   V free=j[1]+r*(.26*k)+z*.28-up*.103;
   double hold=clamp(1.35+2.65*k*f.grip,0.,1.);
-  j[b+2]=mix(free,f.request.at({0,0,(palm_at(f.grip,i)-grip_at)*length}),hold);
-  j[b+1]=bend(j[b],j[b+2],.338,.319,r*(.44*k)-up-z*.12);
+  double palm=palm_at(f.grip,i);
+  V destination=f.request.at({0,0,(palm-grip_at)*length});
+  if(i==1&&d.holding==0&&hold>0){
+   auto&x=f.rig.joints;
+   destination=mix(x[Butt],x[Tip],palm);
+  }
+  j[b+2]=mix(free,destination,hold);
+  j[b+1]=bend(j[b],j[b+2],.338,.319,r*((.44+1.25*(1.-std::abs(f.grip)))*k)-up-z*.12);
   j[b+3]=j[0]+r*(.102*k);
   double phase=d.phase+(i?pi:0.);
   double swing=max(0.,std::sin(phase));
-  V foot=f.pos+r*((.157+.16*d.crouch)*k)+z*(k*.198*(1.-.50*d.gait))+up*d.crouch;
-  foot=foot-step*(.185*d.gait*std::cos(phase));
-  V catch_step=planar(d.velocity_cm-d.wish).limited(1.4)*(.095*swing);
-  double rise=.114*d.gait*swing;
+  V foot=f.pos+r*((.157+.16*d.crouch)*k)+z*(k*.198*(1.-.60*d.gait))+up*(d.crouch+compression+.023*d.gait);
+  foot=foot-step*(.16*d.gait*std::cos(phase));
+  V catch_step=planar(d.velocity_cm-d.pace).limited(1.4)*(.048*swing);
+  double rise=.145*d.gait*swing*(2.-swing);
+  // Let the loaded knee bend and bring the other foot down to take weight.
+  if(!d.down&&d.control>.82)
+   rise=max(rise*(1.-d.knee_flex[1-i]),.09*d.knee_flex[i]);
   j[b+5]=foot+catch_step+up*(ankle_height+rise);
   j[b+4]=bend(j[b+3],j[b+5],.459,.454,z+r*(.26*k));
   j[Toe+i]=j[b+5]+(z+r*(.18*k)).unit()*.169-up*.017;

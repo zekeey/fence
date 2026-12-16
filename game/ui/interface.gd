@@ -185,7 +185,15 @@ func scoreboard(s):
 		txt(x,y+31,NAMES[slot].to_upper()+("   /   YOU" if own_side else ""),17,paper,bold)
 		txt(x+157,y+31,"%03d  VP" % ceili(f.hp),16,color,mono)
 		right(x+287,y+31,"%.1f/s" % f.bleed,14,amber,mono)
-		var status="Fallen" if f.hp<=0 else ("Released" if f.limp else ("Down" if f.down and f.stun else ("Rising" if f.down else ("Staggered" if f.stun else ""))))
+		var status=""
+		if f.hp<=0:
+			status="Fallen"
+		elif f.limp:
+			status="Released"
+		elif f.down:
+			status="Down" if f.stun or f.control<.25 or f.vel[1]<-.2 else "Rising"
+		elif f.stun:
+			status="Staggered"
 		if status:
 			rect(x-8,y+84,110,29,panels)
 			txt(x,y+105,status,16,amber,bold)
@@ -250,7 +258,7 @@ func live(s):
 	elif app.kind=="practice":
 		rect(w*.5-595,h-119,1190,93,panels)
 		var o=s.p[1-app.slot]
-		mid(w*.5,h-85,"%s    /    Contact %.2f s    /    Partner support %d N    /    Balance %d%%" % [LEVEL[app.partner],s.bind/240.,roundi(o.load),roundi(100*o.balance)],16,paper,mono)
+		mid(w*.5,h-85,"%s   /   Contact %.2f s   /   Your feet %d N   /   Partner feet %d N   /   Floor %d N   /   Balance %d%%" % [LEVEL[app.partner],s.bind/240.,roundi(p.sole_load),roundi(o.sole_load),roundi(o.load),roundi(100*o.balance)],16,paper,mono)
 		mid(w*.5,h-51,"G   %s partner     Shift + G   Self     %s   Reset     %s   %s     %s   Tick     %s   Markers     %s   Review     %s   Camera" % ["Restore" if o.limp else "Drop",a.label(10),a.label(11),app.rate_label(),a.label(12),a.label(16),a.label(13),a.label(9)],17,amber)
 	elif s.age<780 and s.finish<0:
 		rect(w*.5-502,h-80,1004,51,panels)

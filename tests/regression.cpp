@@ -168,4 +168,25 @@ static void moving_surfaces(){
  assert(slip(tune.friction)<slip(0)*.4);
  puts("PASS swept moving endpoints and reduced tangential slip under load");
 }
-int main(){events();inputs();pressure();replay();attrition();guard();hands();moving_surfaces();}
+static void return_after_pressure(){
+ // A persistently short observed reach used to override every approach,
+ // even from the far side of the courtyard.
+ for(int slot:{0,1})for(int level:{2,3}){
+  State s(blank(5.85));auto& agent=s.bots[slot];
+  Sight seen;seen.gap=5.85;seen.reach=.10;
+  for(auto& view:agent.history)view=seen;
+  agent.habits=24;
+  agent.drive(1,0,slot,level,s.players[slot],seen);
+  assert(agent.f==1);
+ }
+ auto cfg=blank(5.25);cfg.seed=36001;cfg.levels[0]=2;cfg.armour=1;
+ State s(cfg);
+ double furthest=0.;
+ for(int t=1;t<=9600&&s.seq<2;t++){
+  step(s);
+  if(s.seq)furthest=max(furthest,(s.players[0].pos-s.players[1].pos).len());
+ }
+ assert(s.seq==2&&furthest<4.);
+ printf("PASS both slots approach at distance, seed 36001 second hit at %d, maximum separation %.2f m after contact\n",s.tick,furthest);
+}
+int main(){events();inputs();pressure();replay();attrition();guard();hands();moving_surfaces();return_after_pressure();}

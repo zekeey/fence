@@ -1,0 +1,33 @@
+Misura extended simulation checks at 240 Hz
+Seeds 34000-35999, all five modes. Includes the standard 500 duels.
+First 500 rows match matches.csv. Every run continues 840 ticks after death.
+Completed duels    10,000
+Total ticks    34,604,261
+Total hits    80,651
+Total falls    23,047
+Total recoveries    15,715
+Deaths by impact    8,746 duels
+Deaths by mutual    0 duels
+Deaths by blood loss    1,254 duels
+Duels with no unsupported upright ticks    9,965
+Duels with any whole-body flight    652
+Duels with whole-body flight during a powered rise    2
+Largest values (distances in metres, durations in ticks)
+ticks                       20187    seed 35749 mode 2
+air_ticks                       7    seed 35605 mode 0
+sole_gap                 0.011857    seed 35736 mode 0
+body_air_ticks                 39    seed 35559 mode 1
+body_gap                 0.115919    seed 34911 mode 1
+rising_ticks                    3    seed 35441 mode 3
+rising_gap               0.008890    seed 35441 mode 3
+highest                  0.963282    seed 35188 mode 3
+grip_gap                 0.001919    seed 35897 mode 0
+overlap               0.000001000    seed 34003 mode 3
+settling_overlap      0.000001000    seed 34153 mode 4
+self_overlap          0.000001000    seed 34000 mode 0
+settled_chest              0.5744    seed 34568 mode 4
+
+PASS 2400 dual-input runs of 4000 ticks, seeds 3000-5399
+Maxima: opposing overlap 0.001000 mm, self overlap 0.001000 mm, grip error 2.541 mm, unsupported 25 ticks, speed 25.94 m/s
+Longest unsupported interval ends at seed 4726 slot 1 tick 250
+Longest unsupported interval while upright with control above 82 percent, 1 ticks

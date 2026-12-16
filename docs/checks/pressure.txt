@@ -1,0 +1,9 @@
+Seed 34034, mode 2, slot 1, starting at the 0.4.0 pose at tick 2250
+v0.4.0-alpha.1
+Tick 2400    sole 41.301 mm    body floor load 0.0 N    vertical speed -0.157 m/s
+Longest unsupported interval    109 ticks    peak gap 42.336 mm at tick 2394
+Ticks 2318-2426    vertical impulse from floor +0.000 N s    from opponent +252.748 N s
+Working source
+Tick 2400    sole 0.000 mm    body floor load 550.7 N    vertical speed -0.025 m/s
+Longest unsupported interval    0 ticks    peak gap 0.000 mm
+Ticks 2318-2426    vertical impulse from floor +220.233 N s    from opponent +79.779 N s

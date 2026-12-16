@@ -11,7 +11,7 @@ var arms=[]
 var legs=[]
 var links=[]
 var sockets=[]
-var torso=[]
+var close_parts=[]
 var shell
 var joint
 var core
@@ -54,10 +54,11 @@ func build(i):
 	core=g.mat("386c83" if i==0 else "c78b56",.53,.07)
 	joint=g.mat("25343b",.53,.17)
 	root=g.node(self)
-	chest=shell_mesh([[-.15,.02,.028],[-.11,.134,.11],[.043,.157,.131],[.25,.13,.117],[.32,.135,.115],[.60,.18,.128],[.85,.217,.143],[.96,.211,.137],[1.08,.163,.099],[1.16,.082,.073],[1.17,0.,0.]],shell)
+	chest=shell_mesh([[-.15,.02,.028],[-.11,.134,.11],[.043,.157,.131],[.25,.13,.117],[.32,.135,.115],[.60,.18,.128],[.85,.217,.127],[.96,.211,.126],[1.08,.163,.099],[1.16,.082,.073],[1.17,0.,0.]],shell)
 	links.append([chest,0,1])
-	torso=[chest,link(5,11,.111,.111,core),link(1,14,.070,.063,joint)]
-	head=g.oval(self,Vector3.ZERO,Vector3(.205,.254,.224),shell,32)
+	var neck=link(1,14,.070,.063,joint)
+	var torso=[chest,link(5,11,.111,.111,core),neck]
+	head=g.oval(self,Vector3.ZERO,Vector3.ONE*.224,shell,32)
 	for side in 2:
 		var k=2+side*6
 		socket(k,.091,core)
@@ -68,10 +69,20 @@ func build(i):
 		socket(k+4,.079,joint)
 		socket(k+5,.066,joint)
 		socket(15+side,.054,core)
-		legs.append([link(k+3,k+4,.097,.078,shell),link(k+4,k+5,.078,.051,shell),link(k+5,15+side,.063,.053,core)])
+		legs.append([link(k+3,k+4,.097,.078,shell),link(k+4,k+5,.078,.051,shell),link(k+5,15+side,.060,.052,core)])
 	blade=g.sword(self)
+	# The compatibility renderer needs a material for the short fade from
+	# eye level to a view of the body during a fall. Never fade the hands.
+	for item in sockets:
+		if item[1] in [2,8]:
+			torso.append(item[0])
+	for part in torso+[head]:
+		var solid=part.material_override
+		var fade=solid.duplicate()
+		fade.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+		close_parts.append([part,solid,fade])
 
-func animate(s,first,_reduced):
+func animate(s,first,offset):
 	var p=s.p[who]
 	var x=[]
 	for point in p.rig:
@@ -87,11 +98,17 @@ func animate(s,first,_reduced):
 	chest.basis=basis3.scaled_local(Vector3(1.,x[0].distance_to(x[1]),1.))
 	var head_up=x[1].direction_to(x[14])
 	var right=forward.cross(head_up).normalized()
-	head.basis=Basis(right,head_up,right.cross(head_up)).scaled_local(Vector3(.205,.254,.224))
+	head.basis=Basis(right,head_up,right.cross(head_up)).scaled_local(Vector3.ONE*.224)
 	head.position=x[14]
-	for item in torso:
-		item.visible=not first
-	head.visible=not first
+	var alpha=smoothstep(.29,.54,offset) if first else 1.
+	for entry in close_parts:
+		var part=entry[0]
+		part.visible=alpha>0.
+		if alpha>0. and alpha<1.:
+			entry[2].albedo_color.a=alpha
+			part.material_override=entry[2]
+		elif part.material_override!=entry[1]:
+			part.material_override=entry[1]
 	var axis=x[17].direction_to(x[18])
 	var y_axis=(x[19]-x[20]).cross(axis).normalized()
 	blade.basis=Basis(axis.cross(y_axis),y_axis,-axis).scaled_local(Vector3(1.,1.,x[17].distance_to(x[18])/1.265))

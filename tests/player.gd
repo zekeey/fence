@@ -42,7 +42,7 @@ func trial(i,phase=0):
 	app.start("tutorial",phase,false)
 	app.advance(1)
 
-func finish_lesson(id,phase,seed_value):
+func finish_lesson(id,phase,seed_value,action_tick):
 	app.game_seed=seed_value
 	app.lesson.lesson=id
 	app.start("tutorial",phase,false,true)
@@ -56,11 +56,12 @@ func finish_lesson(id,phase,seed_value):
 			key(5,false)
 		if int(app.state.age)%300==100:
 			tap(7)
-		if int(app.state.age)%300==202:
+		if int(app.state.age)%300==action_tick:
 			tap(6)
 		app.advance(1)
 	key(1,false)
-	check(app.lesson.done or app.lesson.phase!=phase,"lesson %d trial %d seed %d" % [id+1,phase+1,seed_value])
+	check(app.state.finish>=0 and app.lesson.done==(app.state.winner==app.slot),"final lesson tracks the duel result at input tick %d" % action_tick)
+	return app.lesson.done
 
 func begin():
 	app=load("res://main.tscn").instantiate()
@@ -231,15 +232,30 @@ func begin():
 			app.back()
 			run_ticks(196)
 			check(app.lesson.phase==1 and app.state.t>390 and app.state.p[1-slot].hp<100,"damage persists through recovery")
-		run_ticks(219)
+		# Let the partner finish getting up before trying the next action.
+		for t in 350:
+			if not app.state.p[1-slot].down:
+				break
+			run_ticks(4)
+		var standing=app.state.p[1-slot]
+		check(not standing.down and standing.support>0 and standing.sole_load>0 and standing.hp<100 and not app.lesson.done,"lesson 7 recovery on loaded feet")
+		key(1)
+		run_ticks(33)
 		tap(7)
-		run_ticks(120)
+		run_ticks(11)
+		key(1,false)
+		run_ticks(109)
 		tap(6)
 		run_ticks(92)
 		check(app.lesson.done and app.state.winner==slot and app.state.marks.size()>=2,"lesson 7 continues in place through the last hit")
 		run_ticks(660)
 		check(app.state.p[1-slot].limp and not app.state.p[1-slot].attached and app.state.p[1-slot].rig[1][1]<.58,"defeated character falls and releases the grip")
-		finish_lesson(7,0,1300)
+		# The two schedules exercise losing, retrying and winning a full duel.
+		var lost=not finish_lesson(7,0,1300,210) and app.state.winner==1-slot
+		app.live_action(10)
+		check(lost and not app.lesson.done and app.state.t==0 and app.state.finish<0 and app.game_seed==1300,"lesson 8 loss and retry in slot %d" % slot)
+		var win=finish_lesson(7,0,1300,202)
+		check(win,"lesson 8 win in slot %d" % slot)
 		app.start("practice")
 		run_ticks(297)
 		app.open_review()

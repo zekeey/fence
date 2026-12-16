@@ -1,5 +1,18 @@
 shader_type spatial;
 varying vec3 place;
+// Pairs of solved endpoints (world position and radius). Keep the short
+// contact shadow in the shade of the arcade as well as in full sun.
+uniform vec4 contacts[12];
+float ground_shadow(vec2 p, vec4 a, vec4 b){
+ vec2 edge=b.xz-a.xz;
+ float t=clamp(dot(p-a.xz,edge)/max(dot(edge,edge),.000001),0.,1.);
+ vec4 joint=mix(a,b,t);
+ float gap=max(0.,joint.y-joint.w);
+ vec2 offset=p-joint.xz;
+ float width=joint.w*1.8+.48*gap;
+ float r2=dot(offset,offset)/(width*width);
+ return (1.-smoothstep(0.,.24,gap))*(.59*exp(-r2*1.7)+.20*exp(-r2*.29));
+}
 float hash(vec2 v){
 	vec3 p=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
 	p+=dot(p,p.yzx+33.33);
@@ -35,7 +48,11 @@ void fragment(){
 	else if(abs(rim-.135)<.017)stone*=1.4;
 	vec3 base=mix(stone*.41,stone,edge);
 	float fres=pow(1.-max(0.,dot(VIEW,NORMAL)),4.);
-	ALBEDO=base*(1.-wet*.34)+wet*vec3(.16,.19,.22)*fres;
+ float shadow=0.;
+ for(int i=0;i<12;i+=2){
+  shadow=max(shadow,ground_shadow(p,contacts[i],contacts[i+1]));
+ }
+ ALBEDO=(base*(1.-wet*.34)+wet*vec3(.16,.19,.22)*fres)*(1.-shadow);
 	ROUGHNESS=mix(.89,.26,wet)*(.95+.05*grit);
-	SPECULAR=.24+.46*wet;
+ SPECULAR=(.24+.46*wet)*(1.-shadow);
 }

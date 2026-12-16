@@ -6,7 +6,7 @@ struct ActionReport{
  int touched[2]={-1,-1};
  V point[2];
  double press[2]={};
- bool crossed=false;
+ Touch crossing{2.,0,0,{}};
  Gap closest;
 };
 struct Bounds{
@@ -21,6 +21,9 @@ struct Bounds{
          high.x>=o.low.x&&high.y>=o.low.y&&high.z>=o.low.z;
  }
 };
+inline bool grip_pair(int a,int b){
+ return b>=steel&&(a==3||a==5||a==10||a==11);
+}
 // Each endpoint carries its own share of the contact impulse, so a touch
 // away from the centre also rotates the segment and loads the next joint.
 struct Patch{
@@ -49,6 +52,9 @@ struct Patch{
   double speed=(f.act==Swipe||manual)?velocity.len():velocity.dot(f.front());
   double threshold=manual?tune.slide_speed:tune.minimum[f.act];
   if(closing<.11||approach<.08||speed<threshold)return;
+  // A grazing touch earlier in the substep may be on a different link.
+  // Make the feedback point and region agree with the damaging event.
+  out.touched[slot]=k;out.point[slot]=g.b;
   auto&hit=out.hit[slot];
   hit.attacker=slot;hit.region=region(k);hit.bone=k;hit.along=g.v;
   hit.move=f.act;hit.time=time;hit.point=g.b;hit.local=g.n*surfaces[k].r;
@@ -58,21 +64,48 @@ struct Patch{
   V axis=(seg.a-seg.b).unit(),side=axis.cross(std::abs(axis.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
   hit.boneNormal={side.dot(g.n),axis.dot(g.n),side.cross(axis).dot(g.n)};
  }
- void resolve(BodyState*both,double h,int substep,ActionReport&out){
+ Gap contact()const{
   auto sa=surfaces[a],sb=surfaces[b];
   Gap g=distance(shape(p->x,a),shape(q->x,b));
-  if(g.d>0)return;
+  // Restore the enclosing palm and forearm contacts gradually. A dropped
+  // object can come to rest in the palm before it has cleared every link.
+  if(p==q&&p->d.opening&&grip_pair(a,b))
+   g.d+=(sa.r+sb.r)*p->d.opening/release_ticks;
+  return g;
+ }
+ enum Pass{Sweep,Constrain,Polish};
+ bool resolve(BodyState*both,double h,int substep,ActionReport&out,Pass pass){
+  auto sa=surfaces[a],sb=surfaces[b];
+  Gap g=contact();
+  double fraction=-1.;
+  if(pass==Polish&&g.d>=-.000001)return false;
+  if(g.d>0){
+   // Check the actual motion once. Later passes refine the same instant.
+   if(pass!=Sweep||(p==q&&p->d.opening&&grip_pair(a,b)))return false;
+   auto hit=between({shape(p->old,a),shape(p->x,a)},
+                    {shape(q->old,b),shape(q->x,b)},g);
+   if(hit.t>1.)return false;
+   fraction=hit.t;g=hit.g;
+  }
   if(g.n.sq()<.5){
    g.n=(mix_at(p->old,sa,g.u)-mix_at(q->old,sb,g.v)).unit();
    if(g.n.sq()<.5)g.n={1,0,0};
   }
   V before=mix_at(p->old,sa,g.u)-mix_at(q->old,sb,g.v);
-  double depth=.000015-g.d;
   V slip=mix_at(p->x,sa,g.u)-mix_at(q->x,sb,g.v)-before;
+  double travelled=-slip.dot(g.n);
+  // For a graze remove only the motion into the impact plane remaining
+  // after contact. The earlier, unimpeded part of the path is unchanged.
+  double depth=.000015-g.d;
+  if(fraction>=0.){
+   depth+=(1.-fraction)*max(0.,travelled);
+   slip=slip*(1.-fraction);
+  }
   if(p!=q){
-   double travelled=-slip.dot(g.n);
-   double time=(substep+(travelled>1e-9?clamp(1.+g.d/travelled,0.,1.):0.))*h/dt;
-   if(a>=steel&&b>=steel)out.crossed=true;
+   if(fraction<0.)fraction=travelled>1e-9?clamp(1.+g.d/travelled,0.,1.):0.;
+   double time=(substep+fraction)*h/dt;
+   if(a>=steel&&b>=steel&&time<out.crossing.time)
+    out.crossing={time,a-steel,b-steel,g};
    if(a==steel&&b<steel)mark(*p,*q,int(p-both),b,g,h,time,out);
    if(b==steel&&a<steel)mark(*q,*p,int(q-both),a,{g.d,g.b,g.a,g.n*(-1.),g.v,g.u},h,time,out);
    if(a>=steel)out.press[p-both]+=depth;
@@ -80,14 +113,21 @@ struct Patch{
   }
   double friction=a>=steel&&b>=steel?.73:.42;
   V tangent=slip-g.n*slip.dot(g.n);
-  V delta=(g.n*depth-tangent.limited(friction*depth))/(weight(*p,sa,g.u)+weight(*q,sb,g.v));
+  V correction=g.n*depth;
+  if(pass!=Polish)correction=correction-tangent.limited(friction*depth);
+  V delta=correction/(weight(*p,sa,g.u)+weight(*q,sb,g.v));
+  if(p!=q){
+   p->load_foot(sa,g.u,g.n.y,delta.y);
+   q->load_foot(sb,g.v,-g.n.y,-delta.y);
+  }
   shift(*p,sa,g.u,delta);shift(*q,sb,g.v,delta*(-1.));
+  return true;
  }
 };
 inline bool self_pair(int a,int b,bool held){
  if(a>=steel)return false;
  if(b>=steel){
-  if(held&&(a==3||a==5||a==10||a==11))return false;
+  if(held&&grip_pair(a,b))return false;
   return true;
  }
  auto s=surfaces[a],t=surfaces[b];
@@ -105,14 +145,14 @@ inline bool self_pair(int a,int b,bool held){
 inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
  BodyState both[]={BodyState(f[0]),BodyState(f[1])};
  ActionReport out;
- int steps=1;
+ double fastest=0;
  for(int i:{0,1}){
   both[i].prepare(i?alive1:alive0);
-  for(V v:both[i].v)steps=max(steps,int(std::ceil(v.len()*dt/.010)));
+  for(V v:both[i].v)fastest=max(fastest,v.sq());
  }
- // Keep relative travel below the diameter of the narrowest collider.
- // Rebuild the candidate pairs on every substep, including after a fall.
- steps=clamp(steps,1,12);
+ // Target 10 mm per endpoint at the incoming speeds (20 mm in relative
+ // motion, below the narrowest 28 mm pair). Bound the work for outliers.
+ int steps=int(clamp(std::ceil(std::sqrt(fastest)*dt/.010),1.,64.));
  double h=dt/steps;
  for(int j=0;j<steps;j++){
   Bounds bounds[2][surfaces.size()];
@@ -125,33 +165,34 @@ inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
   for(int i:{0,1})for(int k=i;k<2;k++){
    for(int a=0;a<int(surfaces.size());a++)for(int b=(i==k?a+1:0);b<int(surfaces.size());b++){
     if(!bounds[i][a].shares(bounds[k][b]))continue;
-    if(i==k&&!self_pair(a,b,both[i].d.attached||both[i].d.opening))continue;
+    if(i==k&&!self_pair(a,b,both[i].d.attached))continue;
     if(distance(shape(both[i].x,a),shape(both[k].x,b)).d>.026)continue;
     patches[count++]={both+i,both+k,a,b};
    }
   }
   for(int pass=0;pass<10;pass++){
    for(auto&body:both)body.joints();
-   for(int k=0;k<count;k++)patches[k].resolve(both,h,j,out);
+   for(int k=0;k<count;k++)patches[k].resolve(both,h,j,out,pass?Patch::Constrain:Patch::Sweep);
    for(auto&body:both)body.ground();
   }
   // Converge the remaining inequalities when a joint or the floor
   // pushes a contact into another one on the last structural pass.
-  for(int pass=0;pass<28;pass++){
+  // Use normal corrections only here. Re-applying friction on each pass
+  // can wedge a light segment between a body and the ground.
+  for(int pass=0;pass<256;pass++){
+   // Tighten a stretched limb or grip only while the load calls for it.
+   // Leave the final passes free to separate the surfaces at rest.
+   bool strained=pass<40&&(both[0].strained()||both[1].strained());
+   if(strained)for(auto&body:both)body.joints();
    bool corrected=false;
-   for(int k=0;k<count;k++){
-    auto&c=patches[k];
-    if(c.p==c.q)continue;
-    if(distance(shape(c.p->x,c.a),shape(c.q->x,c.b)).d<-.000001){
-     c.resolve(both,h,j,out);corrected=true;
-    }
-   }
-   if(!corrected)break;
-   for(auto&body:both)body.ground();
+   for(int k=0;k<count;k++)
+    if(patches[k].resolve(both,h,j,out,Patch::Polish))corrected=true;
+   if(!corrected&&!strained)break;
+   for(auto&body:both)body.ground(false);
   }
   for(auto&body:both)body.finish(h);
  }
- for(auto&body:both)body.d.load=body.floor_impulse/(h*dt);
+ for(auto&body:both)body.complete(h);
  for(int a=steel;a<int(surfaces.size());a++)for(int b=steel;b<int(surfaces.size());b++){
   auto g=distance(shape(both[0].x,a),shape(both[1].x,b));if(g.d<out.closest.d)out.closest=g;
  }

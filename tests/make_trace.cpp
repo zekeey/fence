@@ -6,16 +6,22 @@ using namespace misura;
 int main(){
  Settings cfg;
  cfg.levels[0]=cfg.levels[1]=2;
- cfg.seed=34009;
+ cfg.seed=34267;
  Session session;
  session.tape=Tape(cfg); auto&s=session.tape.state;
  int down=-1,rise=-1,first=-1;
+ bool fallen[2]={};
  while(s.tick<18000&&(s.finish<0||s.tick-s.finish<840)){
   auto f=session.tape.advance();
   if(s.onset&&first<0)first=s.tick;
   for(auto h:f.hits)printf("contact tick %d player %d damage %.0f\n",s.tick,h.attacker,h.amount);
   if(s.finish<0)for(int i:{0,1}){
    auto&d=s.players[i].dynamics;
+   if(fallen[i]!=d.down){
+    printf("tick %d player %d %s, sole load %.1f N, vertical speed %+.3f m/s\n",
+           s.tick,i,d.down?"down":"upright",d.sole_load,d.velocity_cm.y);
+    fallen[i]=d.down;
+   }
    if(down<0&&d.down)down=i;
    if(i==down&&!d.down&&rise<0)rise=s.tick;
   }

@@ -11,7 +11,7 @@ inline Sight observe(const Fighter&self,const Fighter&other,bool bind){
 // One snapshot every 12 ticks. No access to the other slot's command stream.
 struct Agent {
  Sight history[9]; int at=0,decision=0,release=-1,cycle=0,until=0,mode=0,habits=0;
- double aimx=0,aimy=0;int f=0,s=0,crowded=0;bool fine=true;unsigned seed=13;
+ double aimx=0,aimy=0;int f=0,s=0,crowded=0,escapes=0;bool fine=true;unsigned seed=13;
  double random(){seed=1664525u*seed+1013904223u;return (seed>>8)/16777216.;}
  Commands drive(int tick,int age,int i,int level,const Fighter&self,Sight now,bool contest=true){
   Commands out;
@@ -25,7 +25,7 @@ struct Agent {
    decision=age+12;
    double g=view.gap;
    if(level==4){ // repeatable training pulse
-    f=g>2.25?1:0;s=0;aimx=.105;aimy=-.12;
+    f=g>2.25?1:0;s=0;aimx=.105;aimy=-.05;
     if(age>until&&g<2.3){pulse(Leap);until=age+620;}
    }else if(level==5){ // gentle moving partner
     f=g>2.46?1:(g<1.78?-1:0);s=0;
@@ -37,8 +37,12 @@ struct Agent {
     // A held advance can crowd both arms out of their useful range.
     // Use only delayed observations and ordinary locomotion to disengage.
     crowded=(view.pressed||g<1.64)?min(80,crowded+1):max(0,crowded-2);
-    if(crowded>=46&&mode!=5){
-     mode=5;until=age+345;release=-1;s=random()<.5?-1:1;crowded=0;
+    // Remember failed attempts until there is room to move freely again.
+    if(g>2.10)escapes=0;
+    if(crowded>=46&&mode!=5&&mode!=4){
+     ++escapes;mode=5;until=age+345;release=-1;s=random()<.5?-1:1;crowded=0;
+     // Avoid repeatedly backing into the boundary under sustained pressure.
+     if(planar(self.pos).len()>3.8)s=self.pos.dot(self.side())>0?-1:1;
     }
     double error=(4-level)*.065;
     if(view.reach<.265)habits=min(24,habits+1);else habits=max(0,habits-1);
@@ -62,7 +66,12 @@ struct Agent {
       else release=age+42+int(random()*40);
      }
     }
-    if(mode==4){f=g<2.72?-1:0;s=0;aimx=cycle%2?.55:-.5;aimy=.4;}
+    constexpr double retreat_gap=2.72;
+    if(mode==4){
+     // Moving the target against a loaded contact keeps restarting the
+     // stamina delay. Rest the arms and use ordinary footwork to get clear.
+     f=g<retreat_gap?-1:0;s=0;aimx=self.x;aimy=self.y;
+    }
     if(mode==0)f=g>(contest?3.27:1.88)?1:0;
     if(mode==1){
      double bias=self.vel.dot(self.front())*.19;
@@ -78,11 +87,15 @@ struct Agent {
      if(view.contact&&release-age>26){aimx=cycle%2?.45:-.4;aimy=-.33;}
      else if(release>0&&release-age<=26){aimx=.10+error*(random()-.5);aimy=-.112+error*(random()-.5);}
     }
-    if(habits>=5&&level>1&&mode!=3){f=-1;aimx=.05;aimy=-.12;}
+    // A short reach can persist after a fall or a change of hands.
+    // Once clear, let the normal approach resume even if it persists.
+    if(habits>=5&&level>1&&mode!=3&&g<retreat_gap){f=-1;aimx=.05;aimy=-.12;}
     if(view.contact&&mode==1&&age%168==0&&random()<.045){mode=2;until=age+101;}
     if(!contest&&mode==0){aimx=.37;aimy=.23;}
     if(mode==5){
-     f=-1;aimx=s>0?.72:-.76;aimy=.43;
+     // Vary the aim on a repeated escape instead of circling the same bind.
+     f=-1;aimx=s>0?.72:-.76;aimy=(escapes%2)?.43:-.46;
+     if(planar(self.pos).len()>4.25&&s)f=0;
      if(age+135>until)s=0;
     }
    }

@@ -6,6 +6,7 @@ namespace misura::physics {
 constexpr double kg[N]={13,16,3,2.1,1.2,5,5,1.45,3,2.1,1.2,5,5,1.45,5,.75,.75,.47,.44,.17,.17};
 constexpr double radius[N]={.144,.144,.096,.079,.069,.112,.095,.066,.096,.079,.069,.112,.095,.066,.112,.054,.054,.033,.014,.016,.016};
 constexpr int feet[]={7,13,15,16};
+constexpr int release_ticks=48;
 struct BodyState{
  Fighter&f;
  Dynamics&d;
@@ -14,6 +15,17 @@ struct BodyState{
  Points old{},goal{};
  double mass[N],inv[N],total=0;
  double floor_impulse=0;
+ std::array<double,4> soles{};
+ std::array<double,2> underfoot{};
+ void load_foot(Surface s,double t,double normal,double impulse){
+  // A supporting contact under the sole can lift the foot. A sideways
+  // knock against the shin should not pull a planted foot off the floor.
+  if(normal<=.5)return;
+  for(int i:{0,1}){
+   if(s.b==Toe+i)underfoot[i]+=impulse;
+   if(s.b==feet[i])underfoot[i]+=t*impulse;
+  }
+ }
  explicit BodyState(Fighter&player):f(player),d(f.dynamics),x(f.rig.joints),v(d.velocity){
   for(int a=0;a<N;a++){
    mass[a]=kg[a]*(a>=Butt?(f.heavy?1.6:1.):(a<=Chest&&f.armour?1.15:1.));
@@ -35,22 +47,15 @@ struct BodyState{
   f.actual=orientation(x,f.face);
  }
  void prepare(bool alive){
+  if(d.opening>0)--d.opening;
   if(!alive){
    d.limp=true;
-   if(d.attached)d.opening=true;
+   if(d.attached)d.opening=release_ticks;
    d.attached=false;
-  }
-  // Opening a hand cannot impart an impulse. Avoid solving the initial
-  // overlap between the enclosing palm and its handle as a fresh collision.
-  if(d.opening){
-   bool clear=true;
-   for(int a:{3,5,10,11})for(int b:{17,18,19})if(distance(shape(x,a),shape(x,b)).d<=.001)clear=false;
-   if(clear)d.opening=false;
   }
   if(d.stunned>0)--d.stunned;
   bool collapsed=x[0].y<.6||x[1].y<.91;
   if(collapsed)d.down=true;
-  if(x[0].y>.882&&x[1].y>1.21&&d.control>.8&&d.velocity_cm.y<.62)d.down=false;
   double lean=planar(x[1]-x[0]).len();
   V base=(x[7]+x[13])*.5;
   double outside=planar(d.centre-base).len();
@@ -62,10 +67,22 @@ struct BodyState{
   if(d.limp)d.control=0;
   else if(d.stunned)d.control=0;
   else d.control=move_to(d.control,1.,dt*(d.down?1.15:3.8));
-  if(d.control<.82||d.down)d.wish={};
-  double speed=max(planar(d.velocity_cm).len(),d.wish.len());
-  double gait=d.down?0.:clamp(speed/1.24,0.,1.);
-  d.gait=move_to(d.gait,gait,dt*6.);
+  // The step target takes time to turn, accelerate and brake. It never
+  // writes body velocity. Regain footing at the actual speed after a fall.
+  if(d.control<.82||d.down){d.wish={};d.pace={};}
+  else if(d.sole_load>0){
+   bool braking=d.wish.dot(d.pace)<d.pace.sq();
+   double rate=f.act==Lunge?19.:braking?13.:10.;
+   V change=d.wish-d.pace;
+   d.pace=d.pace+change.limited(rate*dt*d.control);
+  }else if(!d.support)d.pace=planar(d.velocity_cm).limited(1.8);
+  double speed=max(planar(d.velocity_cm).len()*.78,d.pace.len());
+  // Begin the cycle with the leading foot already ahead in the stance.
+  if(d.gait<.02&&d.wish.sq()>.2)d.phase=d.wish.dot(f.front())>.1?2.6:0.;
+  // Finish the swing early if the supporting leg has been lifted.
+  // The other foot can then reach the floor without adding a net force.
+  double gait=d.down||!d.support?0.:clamp(speed/1.24,0.,1.);
+  d.gait=move_to(d.gait,gait,dt*(d.support?6.:12.));
   d.phase+=(4.8+min(2.65,speed)*3.45)*dt*min(1.,d.gait*5.);
   f.request=f.desired();
   goal=targets(f);
@@ -76,6 +93,10 @@ struct BodyState{
   old=x;
   Points accel{};
   if(d.control>0){
+   // Ease off as the body rises. A braced knee can otherwise launch the
+   // whole figure before the soles take the load. Momentum stays intact.
+   double effort=d.control;
+   if(d.down)effort*=1.-.9*smooth((d.velocity_cm.y-.40)/.42);
    V offset=mean(goal)-d.centre;
    V sum{};
    for(int a=0;a<N;a++){
@@ -85,23 +106,47 @@ struct BodyState{
     double rate=shoe?52.:wrist?56.:a==3||a==9?39.:44.;
     if(f.heavy&&a>=Butt)rate*=.80;
     V error=goal[a]-x[a]-offset;
-    if(shoe)error.y-=.031;
+    if(shoe){
+     error.y-=.031-.052*d.velocity_cm.y;
+     // A heel can lose its load just before the other foot completes
+     // a swing. Reach down with the toes as the stance extends. If both
+     // soles unload, bring the other foot back too. The reaction stays
+     // internal and the usual acceleration limit still applies.
+     if(!d.down&&d.control>.82&&d.support<4){
+      double gap=x[a].y-radius[a];
+      bool reach=d.sole_load==0;
+      if(a>=Toe&&x[0].y>.926){
+       int ankle=feet[a-Toe];
+       double heel=x[ankle].y-radius[ankle];
+       if(heel<.003&&gap-heel>.018)reach=true;
+      }
+      if(reach)error.y=min(error.y,-gap-.070);
+     }
+    }
     V relative=v[a]-d.velocity_cm;
     V drive=error*(rate*rate)-relative*(rate*1.66);
-    double limit=shoe?340.:a>=Butt?460.:wrist?290.:180.;
-    accel[a]=drive.limited(limit)*d.control;
+    // Limit sustained effort at the extremities. With a rigid grip, driving
+    // every object mass at full strength can suspend the entire body.
+    double limit=shoe?340.:a>=Butt?150./(f.heavy?1.6:1.):wrist?155.:180.;
+    accel[a]=drive.limited(limit)*effort;
     sum=sum+accel[a]*mass[a];
    }
    double carried=d.attached?total:total-mass[Butt]-mass[Tip]-mass[GuardR]-mass[GuardL];
    for(int a=0;a<(d.attached?N:Butt);a++)accel[a]=accel[a]-sum/carried;
    // The motor pushes backwards through loaded soles. Ground friction
    // supplies the only net drive. A foot in the air supplies no traction.
-   if(d.support>0&&!d.down){
-    V desired=planar(d.wish-d.velocity_cm);
-    V push=desired.limited(1.1)*(carried*11.*d.control);
-    for(int a:feet)if(x[a].y<=radius[a]+.003)
-     accel[a]=accel[a]-push*(inv[a]/d.support);
-    for(int a=0;a<(d.attached?N:Butt);a++)accel[a]=accel[a]+push/carried;
+   if(d.support>0&&d.sole_load>0&&!d.down){
+    V desired=planar(mix(d.pace,d.wish,.55)-d.velocity_cm);
+    V push=(desired*(carried*15.*d.control)).limited(min(carried*10.,d.sole_load));
+    V reaction{};
+    for(int k=0;k<4;k++){
+     int a=feet[k];
+     if(x[a].y>radius[a]+.003||d.foot_load[k]==0)continue;
+     V change=push*(d.foot_load[k]/d.sole_load);
+     accel[a]=accel[a]-change*inv[a];
+     reaction=reaction+change;
+    }
+    for(int a=0;a<(d.attached?N:Butt);a++)accel[a]=accel[a]+reaction/carried;
    }
   }
   for(int a=0;a<N;a++){
@@ -155,28 +200,37 @@ struct BodyState{
   }
   stop(6,12,.186,1.025);stop(Head,0,.604,.701);
   if(d.attached){
-   for(int i:{0,1}){
-    double hold=clamp(1.35+2.65*(i?-f.grip:f.grip),0.,1.);
-    if(hold<=0)continue;
-    int a=4+i*6;
-    double t=palm_at(f.grip,i),l=1.-t;
-    V err=x[a]-mix(x[Butt],x[Tip],t);
-    // Only latch the receiving palm once within reach. Bound the approach
-    // impulse during a handover instead of snapping two hands together.
-    double reach=(i?-f.grip:f.grip)<.56?.00035:.003;
-    V q=err.limited(reach)*(hold/(inv[a]+l*l*inv[Butt]+t*t*inv[Tip]));
-    x[a]=x[a]-q*inv[a];x[Butt]=x[Butt]+q*(l*inv[Butt]);x[Tip]=x[Tip]+q*(t*inv[Tip]);
-   }
+   int a=4+d.holding*6;
+   double t=palm_at(f.grip,d.holding),l=1.-t;
+   V err=x[a]-mix(x[Butt],x[Tip],t);
+   // The latch is already closed. Use the full constraint so pressure
+   // cannot ratchet the handle out of the hand on consecutive ticks.
+   V q=err/(inv[a]+l*l*inv[Butt]+t*t*inv[Tip]);
+   x[a]=x[a]-q*inv[a];x[Butt]=x[Butt]+q*(l*inv[Butt]);x[Tip]=x[Tip]+q*(t*inv[Tip]);
   }
   rod();
  }
- void ground(){
+ bool strained()const{
+  // About 1.5 mm of stretch. Compare squared lengths to keep the
+  // common case cheap when the first ten passes have converged.
+  constexpr double tolerance=.0015;
+  auto off=[&](int a,int b,double target){
+   return std::abs((x[b]-x[a]).sq()-target*target)>2.*target*tolerance;
+  };
+  if(d.attached&&(x[4+6*d.holding]-mix(x[Butt],x[Tip],palm_at(f.grip,d.holding))).sq()>tolerance*tolerance)return true;
+  if(off(Butt,Tip,length)||off(GuardR,GuardL,.286)||off(0,1,.434))return true;
+  for(int k:{2,8})if(off(k,k+1,.338)||off(k+1,k+2,.319)||off(k+3,k+4,.459)||off(k+4,k+5,.454))return true;
+  return false;
+ }
+ void ground(bool friction=true){
   for(int a=0;a<N;a++){
    double penetration=radius[a]-x[a].y;
    if(penetration>0){
     if(a<Butt)floor_impulse+=penetration*mass[a];
+    for(int k=0;k<4;k++)if(a==feet[k])soles[k]+=penetration*mass[a];
     V slip=planar(x[a]-old[a]);
-    x[a]=x[a]+up*penetration-slip.limited(penetration*(a>=Butt?.47:.92));
+    x[a]=x[a]+up*penetration;
+    if(friction)x[a]=x[a]-slip.limited(penetration*(a>=Butt?.47:.92));
    }
    // Circular inside face of the courtyard boundary.
    V radial=planar(x[a]);
@@ -188,6 +242,24 @@ struct BodyState{
   for(int a=0;a<N;a++)v[a]=(x[a]-old[a])/h;
   f.stride+=planar(x[0]-old[0]).len();
   measure();
+ }
+ void complete(double h){
+  d.load=floor_impulse/(h*dt);
+  d.sole_load=0;
+  for(int k=0;k<4;k++){
+   d.foot_load[k]=soles[k]/(h*dt);
+   d.sole_load+=d.foot_load[k];
+  }
+  // Ease the knee over an obstruction, then relax over 125 ms.
+  // These loads never count as floor traction or a planted stance.
+  for(int i:{0,1}){
+   double load=underfoot[i]/(h*dt);
+   double contact=clamp((load/(total*gravity)-.08)/.30,0.,1.);
+   d.knee_flex[i]=max(contact,d.knee_flex[i]-dt*8.);
+  }
+  d.planted=d.support&&d.sole_load>total*gravity*.12?min(6,d.planted+1):0;
+  if(d.down&&d.planted>=6&&x[0].y>.882&&x[1].y>1.21&&d.control>.8&&
+     !d.limp&&!d.stunned&&std::abs(d.velocity_cm.y)<.62)d.down=false;
  }
 };
 }

@@ -27,9 +27,15 @@ struct Rig {
 };
 struct Dynamics {
  Points velocity{};
- V wish,centre,velocity_cm;
+ V wish,pace,centre,velocity_cm;
+ double sole_load=0,turn_speed=0;
+ std::array<double,4> foot_load{};
+ std::array<double,2> knee_flex{};
+ int holding=0;
+ int planted=0;
  double phase=0,gait=0,load=0,balance=1,control=1;
- int stunned=0;bool down=false,opening=false;
+ int stunned=0,opening=0;
+ bool down=false;
  double crouch=0;
  int support=0;
  bool limp=false,attached=true;
@@ -131,7 +137,10 @@ struct Fighter{
  Pose desired()const{
   double reach=.395+extension-.225*draw;
   V base=pos+V{0,1.13+.27*y+.08*draw+.24*extension,0}+front()*reach+side()*(.235*grip+.155*x+.08*draw*grip);
-  return {base,face-.335*grip+1.01*x+.12*extension*grip,.28+.85*y-.26*extension+.09*draw};
+  Pose standard={base,face-.335*grip+1.01*x+.12*extension*grip,.28+.85*y-.26*extension+.09*draw};
+  if(std::abs(grip)>.8)return standard;
+  // Pass through a reachable pose between the shoulders.
+  return mix(standard,Pose{pos+up*1.20+front()*.40,face,.24},smooth(1.-std::abs(grip)/.8));
  }
 };
 }

@@ -58,8 +58,8 @@ struct Hit {double t=2; Gap g; bool exhausted=false;};
 // At the middle pose take a separating plane. Every point's maximum deviation
 // from its chord is bounded by |local|*(|dyaw|+|dpitch|)^2 / 8. Projection
 // uses BOTH endpoints and both times. Traverse earliest unresolved half first.
-template<class Target>
-inline Hit search(const Sweep&a,const Target&b,double lo,double hi,Shape a0,Shape b0,Shape a1,Shape b1,
+template<class Target,class Source>
+inline Hit search(const Source&a,const Target&b,double lo,double hi,Shape a0,Shape b0,Shape a1,Shape b1,
                   double error,int depth,int&budget){
  double mid=(lo+hi)*.5;
  Shape am=a.at(mid),bm=b.at(mid);
@@ -101,6 +101,33 @@ struct MovingSegment {
  Shape start,end;
  Shape at(double t)const{return {mix(start.a,end.a,t),mix(start.b,end.b,t),start.r};}
 };
+// Endpoints move linearly over one solver substep. A positive end gap
+// alone cannot rule out a glancing hit. First try the final separating
+// plane at the start, which rejects most candidate pairs without a search.
+inline Hit between(MovingSegment a,MovingSegment b,Gap end){
+ auto x=a.start,y=b.start;
+ V n=end.n;
+ if(min(n.dot(x.a),n.dot(x.b))-max(n.dot(y.a),n.dot(y.b))>x.r+y.r)return {};
+ if(distance(x,y).d<=0.)return {}; // resolving a previous contact
+ int budget=128;
+ constexpr int depth=31;
+ auto h=search(a,b,0.,1.,x,y,a.end,b.end,0.,depth,budget);
+ if(h.t>1.||h.exhausted)return {};
+ // The interval search returns a lower bound with a 1e-12 m margin.
+ // If the upper bound is still just outside, advance through that margin
+ // at the approach speed. A near miss must never generate an impulse.
+ double t=min(1.,h.t+std::ldexp(1.,-depth));
+ Gap g=distance(a.at(t),b.at(t));
+ if(g.d>0.){
+  V da=mix(a.end.a-x.a,a.end.b-x.b,g.u);
+  V db=mix(b.end.a-y.a,b.end.b-y.b,g.v);
+  double closing=g.n.dot(db-da);
+  if(closing<=0.)return {};
+  t=min(1.,t+(2.*g.d+1e-12)/closing);
+  g=distance(a.at(t),b.at(t));
+ }
+ return g.d<=0.?Hit{t,g}:Hit{};
+}
 inline Hit first_moving(Sweep a,MovingSegment b){
  Shape x=a.at(0),y=b.start;
  double range=(a.end.p-a.start.p).len()+a.turn()*a.radius()+

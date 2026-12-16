@@ -35,9 +35,10 @@ func _ready():
 
 func view(s,cam,slot,markers=false):
 	mode=cam
-	for i in 2:
-		fighters[i].animate(s,i==slot and cam in [4,5] and s.finish<0,reduced)
-	injuries.show_events(s,fighters,blood)
+	court.update_contacts(s.p)
+	# Follow a collapse continuously, including during replay scrubbing.
+	var low=1.-smoothstep(.28,.92,s.p[slot].rig[0][1])
+	var other_low=1.-smoothstep(.28,.92,s.p[1-slot].rig[0][1])
 	var p=s.p[slot]
 	var a=geom.vec(p.pos)
 	var b=geom.vec(s.p[1-slot].pos)
@@ -52,13 +53,13 @@ func view(s,cam,slot,markers=false):
 	var gap=a.distance_to(b)
 	var aim=mid+u*1.12
 	var lens=39.
-	var eye=a-f*1.47+r*1.42+u*1.94
+	var eye=a-f*(1.47+.45*low)+r*1.42+u*1.94
 	match cam:
 		0:
-			aim=mid+u*(1.08 if not s.p[1-slot].down else .80)+r*.13
+			aim=mid.lerp(a,.38*low)+u*(1.08-.20*other_low-.55*low)+r*.13
 			lens=49
 		1:
-			eye=mid+r*maxf(4.72,gap*1.18)+u*1.49-f*.53
+			eye=mid+r*maxf(4.72+.70*maxf(low,other_low),gap*1.18)+u*1.49-f*.53
 			aim=mid+u*.90
 			lens=36.
 		2:
@@ -69,9 +70,15 @@ func view(s,cam,slot,markers=false):
 			lens=34.
 			aim=mid+u
 		4,5:
-			eye=geom.vec(p.rig[14])+u*(-.065 if cam==4 else -.128)-f*.094+r*(.024 if cam==4 else .115)
-			aim=eye+f*2.1-u*(.73 if cam==4 else .81)
-			lens=73. if cam==4 else 64.
+			# Keep the arms in view as the head moves forward over the knees.
+			# A continuous angle avoids a camera snap at either change of balance.
+			var head=geom.vec(p.rig[14])
+			var crouch=1.-smoothstep(.28,1.45,head.y)
+			eye=head-u*(.065 if cam==4 else .11)-f*(.17+.15*crouch)+r*(.018 if cam==4 else .085)
+			eye.y=maxf(.21,eye.y)
+			aim=eye+f*2.1-u*((.85 if cam==4 else .92)-.64*crouch+.24*other_low)
+			eye+=(-f*.99+u*.69+r*.74)*low
+			lens=76. if cam==4 else 69.
 		6:
 			aim=mid+u*1.22
 			if focus==1:
@@ -97,14 +104,45 @@ func view(s,cam,slot,markers=false):
 		eye=mid+r*maxf(4.15,gap*1.2)+u*1.6-f*.71
 		aim=mid+u*.86
 		lens=36.
-	elif cam in [4,5] and p.down:
-		eye.y=maxf(.21,eye.y)
-		aim=eye+f*2.1-u*.16
+	# Keep both hands in frame on narrower gameplay windows.
+	if cam<6:
+		var aspect=get_viewport().get_visible_rect().size.aspect()
+		if aspect<1.6:
+			lens=rad_to_deg(2.*atan(tan(deg_to_rad(lens)*.5)*1.6/aspect))
 	camera.position=eye
 	camera.fov=lens
 	camera.look_at(aim)
+	if s.finish<0 and cam in [0,4,5]:
+		var room=frame_hands(p)
+		if cam!=0 and room>0.:
+			# Stay over the near shoulder when a hand drops close to the body.
+			camera.position+=r*minf(.58,room*1.6)
+			camera.look_at(aim)
+			frame_hands(p)
+	for i in 2:
+		var first=i==slot and cam in [4,5] and s.finish<0
+		var offset=camera.position.distance_to(geom.vec(p.rig[14])) if first else 0.
+		fighters[i].animate(s,first,offset)
+	injuries.show_events(s,fighters,blood)
 	for i in 3:
 		overlay[i].visible=markers and (i<2 or s.bind>0)
 	overlay[0].position=geom.vec(p.want)
 	overlay[1].position=geom.vec(p.tip)
 	overlay[2].position=geom.vec(s.cross)
+
+# Pull back along the view ray as a palm approaches an edge. The soft
+# margin keeps the transition continuous without relying on previous frames.
+func frame_hands(p):
+	var aspect=get_viewport().get_visible_rect().size.aspect()
+	var spread=tan(deg_to_rad(camera.fov)*.5)
+	var padding=.075
+	var needed=-INF
+	for k in [4,10]:
+		var v=camera.to_local(geom.vec(p.rig[k]))
+		var size=maxf(absf(v.y)+padding,(absf(v.x)+padding)/aspect)
+		needed=maxf(needed,v.z+size/spread)
+	if needed>-padding:
+		var offset=needed if needed>padding else pow(needed+padding,2.)/(4.*padding)
+		camera.position+=camera.basis.z*minf(.48,offset)
+		return minf(.48,offset)
+	return 0.

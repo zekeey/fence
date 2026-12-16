@@ -1,22 +1,20 @@
-Misura 0.4.0    macOS 27.3    arm64    Godot 4.8.stable
-f8dc2ac7f5b7d8250aae34eb11166fe09b78d2a8937b904bb0130702bdd28457  Misura-0.4.0-macOS.zip
+Misura 0.4.1    macOS 27.3    arm64    Godot 4.8.stable
+4fe157d07ee94aaf134bb592c0eaaa21fa04960bc59c8b3558507908fce0849c  Misura-macOS.zip
 MacOS/Misura arm64 ad hoc CodeDirectory. Verified 34098 page hashes.
 MacOS/Misura x86_64 ad hoc CodeDirectory. Verified 37834 page hashes.
-Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 72 page hashes.
-Frameworks/libmisura.dylib arm64 ad hoc CodeDirectory. Verified 74 page hashes.
+Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 78 page hashes.
+Frameworks/libmisura.dylib arm64 ad hoc CodeDirectory. Verified 82 page hashes.
 ZIP integrity, PCK header, executable bit and sealed file hashes verified.
 Misura.app: valid on disk
 Misura.app: satisfies its Designated Requirement
-App launch checks (isolated preferences, matching binary from ZIP)
-Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
-
 PASS run, pause, review, practice branch 91.0
-Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
-
 PASS example, first contact, ongoing duel, final fall, save and replace 648.0
-Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
-
 PASS restart, timeline, rules, read-only replay, preferences and damaged save
-Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
-
 PASS both slots, 320 articulated poses, floor, collapse, standing and rewind
+PASS both hands in 3872 shoulder, side and first-person poses, feet and equipment in side view, maximum grip gap 0.635 mm
+PASS both figures and equipment above paving in 569 samples through settling, 0.1 mm tolerance
+PASS exported pose and floor checks at 1280x800
+PASS exported pose and floor checks at 1024x768
+PASS exported pose and floor checks at 1280x720
+PASS exported pose and floor checks at 800x800
+PASS installed output matches the verified ZIP

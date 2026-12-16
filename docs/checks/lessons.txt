@@ -9,7 +9,7 @@ PASS trial 6 slot 0 idle attempt and retry
 PASS trial 7 slot 0 idle attempt and retry
 PASS trial 8 slot 0 idle attempt and retry
 PASS remapped fine steering and three flicks
-hold diagnostic 549.0 phase 1
+hold diagnostic 599.0 phase 1
 PASS moving partner hold and separation
 PASS move the crossing with feet and fine steering
 PASS wheel-free quick, retract, step and check
@@ -34,9 +34,13 @@ PASS both hands present in first person
 PASS surviving a hit keeps the duel running
 PASS impact marker after reverse seek
 PASS damage persists through recovery
+PASS lesson 7 recovery on loaded feet
 PASS lesson 7 continues in place through the last hit
 PASS defeated character falls and releases the grip
-PASS lesson 8 trial 1 seed 1300
+PASS final lesson tracks the duel result at input tick 210
+PASS lesson 8 loss and retry in slot 0
+PASS final lesson tracks the duel result at input tick 202
+PASS lesson 8 win in slot 0
 PASS reverse seek
 PASS practice takeover
 PASS trial 1 slot 1 idle attempt and retry
@@ -48,7 +52,7 @@ PASS trial 6 slot 1 idle attempt and retry
 PASS trial 7 slot 1 idle attempt and retry
 PASS trial 8 slot 1 idle attempt and retry
 PASS remapped fine steering and three flicks
-hold diagnostic 549.0 phase 1
+hold diagnostic 599.0 phase 1
 PASS moving partner hold and separation
 PASS move the crossing with feet and fine steering
 PASS wheel-free quick, retract, step and check
@@ -73,9 +77,13 @@ PASS both hands present in first person
 PASS surviving a hit keeps the duel running
 PASS impact marker after reverse seek
 PASS damage persists through recovery
+PASS lesson 7 recovery on loaded feet
 PASS lesson 7 continues in place through the last hit
 PASS defeated character falls and releases the grip
-PASS lesson 8 trial 1 seed 1300
+PASS final lesson tracks the duel result at input tick 210
+PASS lesson 8 loss and retry in slot 1
+PASS final lesson tracks the duel result at input tick 202
+PASS lesson 8 win in slot 1
 PASS reverse seek
 PASS practice takeover
-Checks 74 failed 0
+Checks 82 failed 0

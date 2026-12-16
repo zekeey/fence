@@ -1,6 +1,8 @@
-# Misura 0.4.0
+# Misura 0.4.1
 
 Misura is an offline 3D physics game for macOS. Two plain articulated figures fight one continuous duel in a courtyard. **The duel ends only when a fighter dies.** A hit leaves both fighters where the collision put them. Momentum, wounds, stamina, damaged limbs and blood loss carry through the whole fight.
+
+Movement now takes time to start, stop and reverse. A planted foot can push against the floor, a free foot can swing, and contact can interrupt either action. The [pressure comparison](docs/visual/pressure-2400.png) shows the same starting pose and inputs in 0.4.0 and 0.4.1.
 
 ## Play
 
@@ -27,7 +29,9 @@ The thick bar shows vitality. The adjacent rate shows vitality lost per second. 
 
 ## Try the physics
 
-Enter Practice and choose the side camera. Tap **G** while the partner is moving. Watch the body continue forward and fold at the joints. Tap **G** again to restore muscle control. Use **T** for slow motion, **period** to advance one tick and **V** to inspect the fall. **Shift + G** runs the same experiment on your fighter. The Practice display reports the partner’s floor load and balance.
+Enter **Practice**, select a wide starting distance and use **C** to switch to the side view. Hold **W** for about a second, then release it. Watch the next step absorb your momentum. Hold **S** and switch directly to **W** to see the change of direction. Try the weighted handling option to compare steering.
+
+Choose a moving partner. Tap **G** while the partner is moving. Watch the body continue forward and fold at the joints. Tap **G** again to restore muscle control. Use **T** for slow motion, **period** to advance one tick and **V** to inspect the fall. **Shift + G** runs the same experiment on your fighter. **Your feet** and **Partner feet** show the upward force under each player’s soles in newtons. **Floor** includes all the partner’s body contacts, including a knee or hand. **Balance** describes the partner’s stance.
 
 The native simulation runs at 240 Hz. Each fighter uses 17 body masses and four additional masses for the held object. The solver integrates gravity, mass, velocity, joint limits, contact between the figures, selected self contacts, friction and floor support. Player input and AI set muscle targets. Internal forces balance in the air, so a movement command alone cannot accelerate the whole figure in flight. A walking figure needs traction.
 
@@ -47,7 +51,7 @@ During a match, press **V** for Review. **Save replay** writes the entire sessio
 
 One saved replay is kept. Saving again replaces it. The limit is 30 minutes or 32 MiB, whichever comes first. A damaged file produces a message and leaves the example available. Reopened recordings are read-only. You can still use **Take over** in the current practice session or tutorial.
 
-On macOS, settings and saves live under `~/Library/Application Support/Godot/app_userdata/Misura/`. This build uses `last-match-v6.misura`. The change to simulated bodies changes the result of old inputs. Earlier recordings are left intact. Use 0.3.1 for `last-match-v5.misura`, 0.3.0 for `last-match-v4.misura` and 0.2.0 for `last-match.misura`.
+On macOS, settings and saves live under `~/Library/Application Support/Godot/app_userdata/Misura/`. This build uses `last-match-v7.misura`. Earlier recordings stay in place because the updated physics changes how the same inputs play out. Use 0.4.0 for `last-match-v6.misura`, 0.3.1 for `last-match-v5.misura`, 0.3.0 for `last-match-v4.misura` and 0.2.0 for `last-match.misura`.
 
 ## Git project
 
@@ -61,7 +65,7 @@ git status --short --branch
 git log --oneline --decorate
 ```
 
-The clone’s initial origin points at the bundle. The game is on `main`. Tag `v0.4.0-alpha.1` identifies this release. The earlier builds and original LINEA Duel design remain in Git history. No external repository was created or pushed.
+The clone’s initial origin points at the bundle. The game is on `main`. Tag `v0.4.1-alpha.1` identifies this release. The earlier builds and original LINEA Duel design remain in Git history. No external repository was created or pushed.
 
 From the Git clone, run `python3 tools/package_source.py` on `main` to recreate the two source ZIPs in `outputs` using committed files. The module ZIP includes an independent `Slide-only` folder with a runnable C++17 example.
 
@@ -84,6 +88,10 @@ mkdir -p outputs
 "$GODOT" --headless --path game --export-release macOS
 python3 tools/verify_mac.py outputs/Misura-macOS.zip
 ```
+
+For the extended checks, run `python3 tools/endurance.py` after `./tools/test.sh`. This covers 10,000 duels including the standard 500, a separate 2,112 duels across opening distances and equipment settings, and 2,400 independent input sequences. It writes summaries to `docs/checks` and the per-duel data to `build/endurance.csv` and `build/setups.csv`.
+
+In the Git clone, `./tools/pressure.sh` compares the original 0.4.0 physics and your working source from the same recorded pose. It leaves the current branch and saved games alone. To check the movement and collision tests with AddressSanitizer and UndefinedBehaviorSanitizer, run `./tools/sanitizers.sh` with a compiler that supports them.
 
 On Linux x86_64, `./tools/native.sh` builds the local library. For the Mac export also run `ZIG=/path/to/zig ./tools/cross-mac.sh` with Zig 0.14.1 before exporting. The two releases share the same native source and extension manifest. The Linux test package can be built with `"$GODOT" --headless --path game --export-release Linux`. Launch `outputs/Misura` beside its PCK and shared library.
 

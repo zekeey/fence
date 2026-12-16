@@ -11,9 +11,17 @@ func begin(root):
 	call_deferred("run")
 
 func shot(id):
-	await RenderingServer.frame_post_draw
+	if kind=="duel-frames":
+		# A background window may never send frame_post_draw. Capture the
+		# requested simulation tick even when the window is covered.
+		await get_tree().process_frame
+		RenderingServer.force_draw(false)
+	else:
+		await RenderingServer.frame_post_draw
 	var err=get_viewport().get_texture().get_image().save_png(out+"/"+id+".png")
 	print("capture ",id," tick ",app.state.t," result ",err)
+	if err!=OK:
+		get_tree().quit(1)
 
 func run():
 	app.sounds.muted=true
@@ -27,6 +35,7 @@ func run():
 			return fail_replay("Bundled duel")
 		app.swap_page("live")
 		app.kind="official"
+		app.playback={"slot":0,"example":true}
 		app.cam=1
 		app.hud=true
 		app.stage.blood=1
@@ -60,6 +69,9 @@ func run():
 		app.show_world()
 		await shot("shoulder")
 		get_tree().quit()
+		return
+	if kind=="hands":
+		check_hands()
 		return
 	if kind=="ground":
 		check_ground()
@@ -334,3 +346,77 @@ func check_ground():
 		app.back()
 	print("PASS both slots, ",samples," articulated poses, floor, collapse, standing and rewind")
 	get_tree().quit()
+
+# Replay the actual crossing and falls through the presentation code. Check
+# each player's hands in shoulder, side and both first-person cameras.
+func check_hands():
+	var trace=FileAccess.get_file_as_string("res://training/exchange.misura")
+	var meta=app.send("L"+trace)
+	if not meta.has("duration"):
+		return fail_replay("Could not load the example")
+	var samples=0
+	var moving=[false,false]
+	var recovering=[false,false]
+	var crossing=false
+	var worst=0.
+	var meshes=[]
+	var floor_mesh=app.stage.court.floor_mesh
+	var paving=(floor_mesh.global_transform*floor_mesh.get_aabb()).end.y
+	for actor in app.stage.fighters:
+		for part in actor.get_children()+actor.blade.get_children():
+			if part is MeshInstance3D:
+				meshes.append([part,part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]])
+	var poses=0
+	for tick in range(0,int(meta.duration)+1,10):
+		var s=app.send("S %d" % tick)
+		app.stage.view(s,1,0)
+		# The ankle and toe can both be clear while the shell between
+		# them intersects the paving. Include the final settling interval.
+		for item in meshes:
+			var xf=item[0].global_transform
+			if (xf*item[0].get_aabb()).position.y>=paving-.0001:
+				continue
+			for v in item[1]:
+				if (xf*v).y<paving-.0001:
+					return fail_replay("Mesh below paving at %d" % tick)
+		poses+=1
+		if s.finish>=0:
+			continue
+		crossing=crossing or s.bind>20
+		for slot in 2:
+			var p=s.p[slot]
+			moving[slot]=moving[slot] or Vector2(p.vel[0],p.vel[2]).length()>.6
+			recovering[slot]=recovering[slot] or (p.down and p.vel[1]>.1 and p.control>.5)
+			var actor=app.stage.fighters[slot]
+			for camera in [0,1,4,5]:
+				app.stage.view(s,camera,slot)
+				for side in 2:
+					var palm=actor.arms[side][2]
+					var joint=actor.g.vec(p.rig[4+side*6])
+					if not palm.is_visible_in_tree() or palm.position.distance_to(joint)>.00001:
+						return fail_replay("Missing or displaced hand at %d" % tick)
+					if not in_frame(app.stage.camera,joint):
+						return fail_replay("Palm outside camera %d, slot %d at %d" % [camera,slot,tick])
+					if side==int(p.holding) and p.attached:
+						var a=actor.blade.to_global(Vector3(0,0,.135))
+						var b=actor.blade.to_global(Vector3(0,0,-.104))
+						worst=maxf(worst,Geometry3D.get_closest_point_to_segment(joint,a,b).distance_to(joint))
+				if camera==1:
+					for player in s.p:
+						for k in [0,1,4,7,10,13,14,15,16,17,18,19,20]:
+							if not in_frame(app.stage.camera,actor.g.vec(player.rig[k])):
+								return fail_replay("Joint %d outside side view at %d" % [k,tick])
+				samples+=1
+	if worst>.007 or not crossing or moving.has(false) or recovering.has(false):
+		return fail_replay("Grip or pose coverage, worst error %.3f mm" % (worst*1000))
+	print("PASS both hands in ",samples," shoulder, side and first-person poses, feet and equipment in side view, maximum grip gap %.3f mm" % (worst*1000))
+	print("PASS both figures and equipment above paving in ",poses," samples through settling, 0.1 mm tolerance")
+	get_tree().quit()
+
+# Headless builds have no render-server frustum. Our cameras preserve
+# vertical FOV, so test the same projection directly in camera space.
+func in_frame(camera,point):
+	var local=camera.to_local(point)
+	var half_height=-local.z*tan(deg_to_rad(camera.fov)*.5)
+	var size=get_viewport().get_visible_rect().size
+	return -local.z>camera.near and -local.z<camera.far and absf(local.y)<half_height and absf(local.x)<half_height*size.aspect()

@@ -41,4 +41,36 @@ inline Commands finish(int t,int slot=0){
  if(t==154)a.tap(slot,Push);
  return a.cmds;
 }
+inline double body_clearance(const Fighter& f){
+ double gap=1e9;
+ for(int a=0;a<Butt;a++)gap=min(gap,f.rig.joints[a].y-physics::radius[a]);
+ return gap;
+}
+struct Overlap {double opposing=0,self=0;};
+inline Overlap measure_overlap(const State& s){
+ // Independently sample all opposing and enabled self contacts at the end
+ // of the tick. Do not reuse the candidate list or the reported contacts.
+ std::array<Shape,surfaces.size()> parts[2];
+ std::array<physics::Bounds,surfaces.size()> boxes[2];
+ for(int i:{0,1})for(size_t a=0;a<surfaces.size();a++){
+  parts[i][a]=shape(s.players[i].rig.joints,int(a));
+  boxes[i][a]=physics::Bounds::enclose(parts[i][a]);
+ }
+ Overlap worst;
+ for(size_t a=0;a<surfaces.size();a++)for(size_t b=0;b<surfaces.size();b++)
+  if(boxes[0][a].shares(boxes[1][b]))
+   worst.opposing=max(worst.opposing,-distance(parts[0][a],parts[1][b]).d);
+ for(int i:{0,1}){
+  auto& d=s.players[i].dynamics;
+  for(int a=0;a<steel;a++)for(int b=a+1;b<int(surfaces.size());b++){
+   if(!boxes[i][a].shares(boxes[i][b])||!physics::self_pair(a,b,d.attached))continue;
+   double depth=-distance(parts[i][a],parts[i][b]).d;
+   // Only the palm/forearm and released handle have a temporary allowance.
+   if(d.opening&&physics::grip_pair(a,b))
+    depth-=(surfaces[a].r+surfaces[b].r)*d.opening/physics::release_ticks;
+   worst.self=max(worst.self,depth);
+  }
+ }
+ return worst;
+}
 }

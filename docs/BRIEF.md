@@ -1,4 +1,4 @@
-# Misura 0.4.0 design
+# Misura 0.4.1 design
 
 Two plain, articulated figures share a courtyard. The player should be able to watch a contact at quarter speed, see where the force went, and understand why a fighter held their balance or fell.
 
@@ -12,7 +12,9 @@ Only death ends the duel. Vitality can reach zero through impact or ongoing bloo
 
 Use a fixed simulation tick and one physical model for both players. Input and AI request motion. Gravity, mass, muscle forces, contact, joint limits and traction determine the positions displayed. Preserve the figures’ momentum when control weakens. Let the feet find support before the torso rises. When a fighter dies, remove muscle power and release the grip. The final pose should depend on the motion and contacts at the time.
 
-Keep the hands, feet and held objects visible in the side view. Use the same solved joints in the other cameras. Give sustained contact friction and let later body contact register even when the two held objects are still touching. Prevent repeated damage from a single resting contact.
+A direction change should take part of a step. Carry velocity through braking and a reversal. Drive the body through the load on each sole and let a free foot swing over obstacles. Give the knees room to flex under pressure. Stand up only after the soles have taken weight for several ticks.
+
+Keep the hands, feet and held objects visible in the side view. Use the same solved joints in the other cameras. As a player falls, pull the close cameras back to show the body and hands. Give sustained contact friction and let later body contact register even when the two held objects are still touching. Prevent repeated damage from a single resting contact.
 
 ## Learn by doing
 

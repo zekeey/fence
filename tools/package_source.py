@@ -30,6 +30,16 @@ def package(output):
         archive(source, "Misura")
         with ZipFile(source, "a") as export:
             export.write(bundle, bundle.name, compress_type=ZIP_STORED)
+            export.writestr("START-HERE.md",
+                "# Misura 0.4.1\n\n"
+                "See [the handoff](Misura/docs/HANDOFF.md) for the movement changes, "
+                "the pressure test and replay times. [Validation](Misura/docs/VALIDATION.md) "
+                "lists results and remaining limits.\n\n"
+                "Use the editable `Misura` directory or restore the complete local history.\n\n"
+                "```sh\ngit clone Misura.bundle Misura-dev\ncd Misura-dev\n"
+                "git remote remove origin\ngit describe --tags --exact-match\n```\n\n"
+                "Follow [the build instructions](Misura/README.md#build-from-source) "
+                "with Godot 4.8 stable, Python 3 and C++17.\n")
 
         kit = work / "Misura-Modules.zip"
         archive(kit, "Misura-Modules", "native", "examples", "game", "tests", "tools",

@@ -83,7 +83,7 @@ func sword(parent):
 	capsule(n,Vector3(0,0,-.104),Vector3(0,0,-1.13),.014,steel)
 	capsule(n,Vector3(-.143,0,-.104),Vector3(.143,0,-.104),.015,hilt)
 	capsule(n,Vector3(0,0,.112),Vector3(0,0,-.095),.021,"3a241c")
-	capsule(n,Vector3(0,0,.115),Vector3(0,0,.135),.034,hilt)
+	capsule(n,Vector3(0,0,.115),Vector3(0,0,.135),.032,hilt)
 	return n
 
 func place_sword(n,p):

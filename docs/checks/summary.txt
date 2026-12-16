@@ -1,18 +1,27 @@
-Rival vs Rival    100 / 100 finished    median 12.76 s    longest 26.91 s
+Rival vs Rival    100 / 100 finished    median 14.05 s    longest 27.81 s
+    Direct 85    blood loss 15    mutual 0
+Advance as Luca    100 / 100 finished    median 16.17 s    longest 71.55 s
+    Direct 83    blood loss 17    mutual 0
+Advance as Matteo    100 / 100 finished    median 15.84 s    longest 50.02 s
     Direct 88    blood loss 12    mutual 0
-Advance as Luca    100 / 100 finished    median 15.76 s    longest 104.18 s
-    Direct 76    blood loss 24    mutual 0
-Advance as Matteo    100 / 100 finished    median 15.95 s    longest 226.82 s
-    Direct 84    blood loss 16    mutual 0
-Weighted and reinforced    100 / 100 finished    median 14.41 s    longest 26.35 s
-    Direct 89    blood loss 11    mutual 0
-Rival without contact preference    100 / 100 finished    median 8.36 s    longest 19.12 s
-    Direct 87    blood loss 13    mutual 0
-Ticks    1,837,288
-Hits    3,718
-Falls    1,058
-Recoveries    749
-Max highest    1.0227
-Max air_ticks    109
-Max overlap    0.00038083
-Max settled_chest    0.504
+Weighted and reinforced    100 / 100 finished    median 14.45 s    longest 28.70 s
+    Direct 86    blood loss 14    mutual 0
+Rival without contact preference    100 / 100 finished    median 9.33 s    longest 16.42 s
+    Direct 90    blood loss 10    mutual 0
+Ticks    1,777,375
+Hits    4,047
+Falls    1,142
+Recoveries    788
+Duels with no unsupported upright ticks    500 / 500
+Max highest    0.946921
+Max air_ticks    0
+Max sole_gap    0.00267
+Max body_air_ticks    23
+Max body_gap    0.064714
+Max rising_ticks    0
+Max rising_gap    0.002043
+Max grip_gap    0.001499
+Max overlap    1e-06
+Max settling_overlap    9.99e-07
+Max self_overlap    1e-06
+Max settled_chest    0.4765

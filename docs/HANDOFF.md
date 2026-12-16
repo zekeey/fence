@@ -1,17 +1,22 @@
-# Misura 0.4.0 handoff
+# Misura 0.4.1 handoff
 
-Use the [README](../README.md) for controls and build steps. The release is on `main` at `v0.4.0-alpha.1`. The [current design](BRIEF.md) calls for one uninterrupted duel through death.
+The source bundle contains `main` at `v0.4.1-alpha.1` and the earlier releases. [Build instructions and controls](../README.md) cover the Mac app and the editable project. The [design brief](BRIEF.md) describes one uninterrupted duel through death.
 
-## Check the change in game
+## See the changes
 
-1. Open **Watch example** on a fresh profile. At 6.90 seconds Matteo loses his balance. He recovers at 9.87 seconds and the fight continues. The last hit lands at 16.88 seconds. Drag the timeline back across the fall and orbit the camera.
-2. Open **Practice** and choose a moving partner. Press **G** to cut the partner’s muscle power, then press it again to restore control. Repeat with **Shift + G** for your own fighter. Try different directions of travel. Watch the foot support and balance readings.
-3. Try tutorial lesson seven. The first damaging hit leaves the lesson running with the same fighters and injuries. Lesson eight is a complete duel against Rival.
+1. In **Practice**, select the side camera with **C**. From a wide gap hold **W** for one second and release it. Watch the next foot land as the body slows. Hold **S** and switch to **W**. Use **T** for quarter speed or **period** to inspect individual ticks. The foot readings show where the load goes.
+2. Press **G** to release the moving partner’s muscles, then press it again. **Shift + G** does the same to your fighter. A recovering body needs six consecutive ticks of load through its feet, sufficient control, a high enough torso and a low vertical speed to finish standing.
+3. Open **Watch example** on a fresh profile. The two Rival controllers use seed 34267. Luca takes a second hit as he rises at tick 1272 and stands at 1787. Matteo’s later recovery is interrupted at 3106. He stands again at 3903. The fight ends at 4840. Scrub to 5680 to see the final resting pose.
+4. Lesson seven continues after a damaging hit. Lesson eight requires a full win. Both lessons support the other side.
 
-## Code and recording changes
+## Reproduce the pressure bug
 
-The native simulation updates the bodies throughout movement, impact, recovery and death. Start with [the physics solver](../native/physics/world.hpp), [body constraints](../native/physics/body.hpp) and [tick loop](../native/simulation.hpp). The renderer consumes the resulting joint positions. The [module guide](MODULES.md) covers the host and recording interfaces.
+The 0.4.0 case is seed 34034, mode 2. The original release went 109 consecutive ticks without support in slot 1. [The saved pose](../tests/pressure_pose.hpp) starts at tick 2250 and includes the next 200 ticks of commands. It isolates the contact from later AI and gait changes.
 
-Recordings use input format 1 and tuning profile 6. Earlier files stay in place. To reopen a profile 5 save, use 0.3.1. The old release notes and tests remain in the bundle under the earlier release tags. The full milestone log through 0.3.1 is available with `git show v0.3.1-alpha.1:docs/HANDOFF.md`.
+Run `./tools/pressure.sh` in the Git clone to [compare the floor and opponent impulses](checks/pressure.txt) against 0.4.0. At tick 2400 the updated figure has 550.7 N of floor support. [The regression](../tests/dynamics.cpp) in `./tools/test.sh` also exchanges the slots. Compare [the measurements](checks/dynamics.txt) with [the same view at tick 2400](visual/pressure-2400.png).
 
-See [validation](VALIDATION.md) for the Mac build checks, automated runs and remaining limits. Further manual testing should focus on the feel of recovery when another hit interrupts it and on performance on Intel hardware.
+## Code and recordings
+
+Start with the [tick loop](../native/simulation.hpp), [body constraints](../native/physics/body.hpp), [contact solver](../native/physics/world.hpp) and [motor targets](../native/combat/rig.hpp). The [module guide](MODULES.md) explains load, pose and replay fields. [Validation](VALIDATION.md) covers the standard and extended samples, tests of glancing contacts between substeps, camera coverage, Mac export and known limits.
+
+Recordings use input format 1, tuning profile 7 and `last-match-v7.misura`. Keep earlier recordings in place. Open profile 6 with 0.4.0 and profile 5 with 0.3.1. The original 0.4.0 project remains at `v0.4.0-alpha.1` in the bundle.
