@@ -1,7 +1,7 @@
 #pragma once
 namespace misura {
 struct Profile{
- int version=5,hz=240;
+ int version=6,hz=240;
  int ready=84, expire=216, rearm=72, heavy_rearm=132, rest=144;
  int wheel_quiet=38, swipe_history=8, plant=56;
  double speeds[3]={1.80,1.45,1.25},regen=18,pressure=6;

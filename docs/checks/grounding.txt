@@ -1,4 +1,3 @@
-Seed 34009 tick 6923 opponent height 0.000000 m
-PASS points slot 0, 100 games, 533023 ticks, 432532 bound, zero vertical drift, grounded support foot, no overlaps or stalls
-PASS points slot 1, 100 games, 484390 ticks, 395358 bound, zero vertical drift, grounded support foot, no overlaps or stalls
-PASS continuous slot 0, 100 games, 237677 ticks, 167389 bound, zero vertical drift, grounded support foot, no overlaps or stalls
+PASS airborne momentum and gravitational acceleration with muscles on and off
+PASS moving collapse, return through foot support, stable resting load, both slots
+PASS opposing initial velocities produce different landings, continued gravity and independent equipment

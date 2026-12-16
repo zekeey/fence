@@ -1,5 +1,5 @@
 extends RefCounted
-const TITLES=["Follow the cursor","Catch and hold","Move the X","Choose the distance","Read the draw","Answer manually","Score a point","Unassisted match"]
+const TITLES=["Follow the cursor","Catch and hold","Move the X","Choose the distance","Read the draw","Answer manually","Knockdown and recovery","Unassisted duel"]
 const PARTNERS=[0,5,5,0,6,4,0,2]
 const GAPS=[4.2,3.1,2.68,5.45,3.8,3.45,1.93,5.85]
 const COUNTS=[4,2,2,4,4,3,2,1]
@@ -10,7 +10,6 @@ var start_cross=null
 var failure=""
 var until_tick=0
 var done=false
-var scored=false
 var state_changed=false
 var demo=0
 var history=[]
@@ -31,7 +30,6 @@ func init(id,trial=0,show_demo=true):
 	reset_step()
 
 func reset_step():
-	scored=false
 	entry=0
 	arc_start=0.
 	fine_start=0.
@@ -82,21 +80,18 @@ func hint(input):
 		["Tap %s and let the arm reach full extension." % a,"Tap %s then %s immediately to pull back early." % [a,b],"Tap %s and let the step finish." % l,"Tap %s then %s before the step finishes." % [l,retreat]],
 		["Tap %s then %s before the bar fills." % [b,a],"Tap %s. When the bar fills, tap %s." % [b,a],"Tap %s twice to cancel the draw." % b,"Hold %s and move slightly left to catch the incoming attack." % fine],
 		["Hold %s and move slightly left to catch the approach." % fine,"Adjust the mouse, then tap %s to answer." % a,"Catch the next approach. Hold %s and adjust left." % fine],
-		["Score one hit against the still partner. Try %s." % l,"You trail 1–2. Reduce the partner’s remaining 40 VP to zero."],
-		["Win a first-to-three match without guidance."]]
+		["Land a damaging hit on the still partner. Try %s." % l,"Keep fighting. Watch the partner recover and bring vitality to zero."],
+		["Win a continuous duel against the Rival."]]
 	return tasks[lesson][mini(phase,COUNTS[lesson]-1)]
 
 func status(s,p,a):
-	if scored:
-		return "The next drill starts with the score at 1–2."
 	if done:
 		return "All steps complete. Your progress is saved."
 	if demo:
 		return "Watch first. Press %s to skip and take control." % a.label(10)
 	if failure:
 		return failure
-	if s.pause:
-		return "The next round starts in %.1f s." % (s.pause/240.)
+	if p.down: return "Your fighter is getting up. Control returns with balance."
 	if s.t<p.lock and p.start<0 and not (lesson==3 and phase in [1,3] and p.act and p.returning<0):
 		return "Recovering   ·   %.2f s until ready" % ((p.lock-s.t)/240./pace())
 	match lesson:
@@ -121,8 +116,8 @@ func status(s,p,a):
 		5:
 			return "60% speed   ·   The partner repeats the same approach."
 		6:
-			return "A light touch makes a sound. A scoring hit changes the VP above."
-	return "First to three points wins."
+			return "The same duel continues after each hit. Watch the vitality bars."
+	return "Only death ends the duel."
 
 func demonstration(t,adapter):
 	var prev=demo-1
@@ -149,8 +144,6 @@ func observe(s,old,i):
 	var p=s.p[i]
 	var o=s.p[1-i]
 	var prev=old.p[i]
-	if old.round!=s.round:
-		rebase(s,i)
 	if s.t>=until_tick:
 		failure=""
 	if lesson==0:
@@ -169,7 +162,7 @@ func observe(s,old,i):
 	var fresh=p.serial!=prev.serial and launched
 	if fresh or p.start>prev.start:
 		failure=""
-	var caught=o.intercepted>entry and s.t-o.intercepted>=56 and not s.pause and s.finish<0
+	var caught=o.intercepted>entry and s.t-o.intercepted>=62 and s.finish<0
 	var success=false
 	# Use events retained at 240 Hz. A displayed frame can contain an entire
 	# gesture, including the release, or miss peak extension completely.
@@ -229,16 +222,19 @@ func observe(s,old,i):
 		5:
 			if phase!=1: success=caught
 			else: success=launched and (p.peak>.04 or p.last_move==1) and (p.arc-arc_start>.012 or p.last_move==1)
-		6,7:
-			success=s.finish>=0 and s.winner==i and (lesson==7 or (phase==0 and s.reason==3) or (phase==1 and s.reason==4))
-	# Let the impact, sound and point register before resetting the scene.
-	if success and lesson==6 and phase==0 and s.t-s.finish<180:
-		scored=true
-		failure=""
-		return
+		6:
+			if phase==0:
+				for m in s.marks:
+					if m.t>entry and m.who==i:
+						success=true
+						break
+			else:
+				success=s.finish>=0 and s.winner==i
+		7:
+			success=s.finish>=0 and s.winner==i
 	if p.deny>prev.deny:
 		feedback(s,"Still recovering or short of stamina. Release and try again.")
-	if s.finish>=0 and not success:
+	if s.finish>=0 and not success and s.winner!=i:
 		feedback(s,"Trial ended. Reset this step to try again.")
 	if success:
 		phase+=1

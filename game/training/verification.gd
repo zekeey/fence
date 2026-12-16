@@ -20,6 +20,47 @@ func run():
 	if kind in ["replay-save","replay-open"]:
 		await check_replay()
 		return
+	if kind=="duel-frames":
+		var trace=FileAccess.get_file_as_string("res://training/exchange.misura")
+		var meta=app.send("L"+trace)
+		if not meta.has("duration"):
+			return fail_replay("Bundled duel")
+		app.swap_page("live")
+		app.kind="official"
+		app.cam=1
+		app.hud=true
+		app.stage.blood=1
+		for t in range(0,int(meta.duration),10):
+			app.state=app.send("S %d" % t)
+			app.show_world()
+			await shot("motion%04d" % int(t/10))
+		get_tree().quit()
+		return
+	if kind=="figures":
+		await shot("title")
+		app.click("practice")
+		app.click("train")
+		app.cam=1
+		app.advance(1)
+		await shot("side")
+		app.advance(212)
+		await shot("contact")
+		app.adapter.release_body(1)
+		app.advance(151)
+		await shot("fall")
+		app.advance(214)
+		await shot("floor")
+		app.adapter.release_body(1)
+		app.advance(226)
+		await shot("rising")
+		app.advance(222)
+		app.advance(222)
+		await shot("stood")
+		app.cam=0
+		app.show_world()
+		await shot("shoulder")
+		get_tree().quit()
+		return
 	if kind=="ground":
 		check_ground()
 		return
@@ -83,7 +124,7 @@ func run():
 		app.state=app.send("A 210 0")
 		if app.state.marks and app.state.marks.size()==1:
 			app.show_world()
-			await shot("first-blood")
+			await shot("first-hit")
 			app.cam=6
 			app.stage.focus=2
 			app.stage.radius=1.19
@@ -117,7 +158,6 @@ func clip():
 			events[t]=[]
 		events[t].append("%s %s %s %s %s %s" % [fields[1],fields[3],fields[4],fields[5],fields[6],fields[7]])
 	app.state=app.send("N 0 0 %s %s %s %s %s %s %s" % [header[5],header[8],header[9],header[3],header[10],header[11],header[12]])
-	app.actual_target=int(header[8])
 	app.cam=1
 	app.kind="official"
 	app.swap_page("live")
@@ -173,18 +213,23 @@ func check_replay():
 		if app.page!="review" or not app.playing or not app.playback.get("example",false):
 			return fail_replay("Example playback")
 		app.click("next")
-		if app.playing or app.state.t!=140:
+		if app.playing or app.state.t<=0 or app.state.bind<=0:
 			return fail_replay("Pause at contact")
-		app.seek(844)
-		if app.state.marks.size()!=1 or app.state.p[1].win!=1:
-			return fail_replay("Bundled exchange")
+		app.seek(app.state.end)
+		if app.state.marks.size()<2 or app.state.finish<0 or app.state.winner<0:
+			return fail_replay("Bundled duel")
+		var loser=app.state.p[1-int(app.state.winner)]
+		if not loser.limp or loser.attached or loser.rig[1][1]>.55:
+			return fail_replay("Final physical pose")
+		var initial=app.state.marks[0].t
+		app.seek(initial+5)
+		if app.state.marks.is_empty() or app.state.finish>=0 or app.state.pause:
+			return fail_replay("Early round break")
 		app.click("back")
 		if app.page!="home":
 			return fail_replay("Exit example")
 		app.slot=1
-		app.points=5
 		app.skill=2
-		app.continuous=true
 		app.game_seed=1731
 		app.start("official",0,false,true)
 		app.adapter.send(1)
@@ -206,7 +251,7 @@ func check_replay():
 		app.click("save")
 		if not app.saved:
 			return fail_replay("Replace replay")
-		print("PASS example, first contact, first point, save and replace ",app.state.end)
+		print("PASS example, first contact, ongoing duel, final fall, save and replace ",app.state.end)
 	else:
 		app.go_home()
 		if not app.has_replay:
@@ -214,7 +259,7 @@ func check_replay():
 		await wait_for_replay()
 		if app.page!="review" or not app.playing or app.state.t!=0 or app.state.end!=648:
 			return fail_replay("Reopen after restart")
-		if not app.is_continuous() or app.actual_target!=5 or app.view_slot()!=1:
+		if not app.playback.continuous or app.view_slot()!=1:
 			return fail_replay("Restore recorded rules and slot")
 		if app.ui.buttons.has("take") or app.ui.buttons.has("save"):
 			return fail_replay("Saved playback must be read-only")
@@ -228,7 +273,7 @@ func check_replay():
 		if JSON.stringify(app.state)!=snapshot:
 			return fail_replay("Saved game reverse seek")
 		app.back()
-		if app.page!="home" or app.slot!=0 or app.points!=3 or app.is_continuous():
+		if app.page!="home" or app.slot!=0:
 			return fail_replay("Replay changed preferences")
 		var file=FileAccess.open(file_path,FileAccess.READ_WRITE)
 		file.seek_end(-6)
@@ -244,53 +289,48 @@ func check_replay():
 		app.back()
 		app.click("official")
 		app.advance(8)
-		if app.state.t!=8 or app.actual_target!=3:
+		if app.state.t!=8:
 			return fail_replay("New game after playback")
 		print("PASS restart, timeline, rules, read-only replay, preferences and damaged save")
 	get_tree().quit()
 
-# Test the rendered soles, including mesh scale and the court's world transform.
-# Leave the presentation-only fall after the final result outside this check.
+# Check the exported meshes, dynamic floor support and replayable motor switch.
 func check_ground():
 	var floor_mesh=app.stage.court.floor_mesh
 	var paving=(floor_mesh.global_transform*floor_mesh.get_aabb()).end.y
 	var samples=0
-	var bound=0
-	var stepped=[false,false]
-	app.game_seed=34009
-	app.points=3
-	app.skill=2
-	app.continuous=false
 	for slot in 2:
 		app.slot=slot
-		app.start("official",0,false,true)
-		while app.state.t<8000 and app.state.finish<0:
-			var n=8
-			if app.state.pause>0:
-				n=mini(n,int(app.state.pause))
-			elif app.state.age<=1:
-				n=1
-				if app.state.age==1:
-					app.adapter.send(1)
-			app.advance(n)
-			if app.state.bind:
-				bound+=1
-			for actor in app.stage.fighters:
-				var lowest=INF
-				for leg in actor.legs:
-					var sole=leg[2].get_child(1)
-					var bottom=(sole.global_transform*sole.get_aabb()).position.y
-					lowest=minf(lowest,bottom)
-					if bottom>paving+.03:
-						stepped[actor.who]=true
-				if absf(lowest-paving)>.00001 or absf(actor.root.global_position.y-paving)>.00001:
-					printerr("FAIL ground player ",actor.who," tick ",app.state.t," sole ",lowest," paving ",paving)
-					get_tree().quit(1)
-					return
-				samples+=1
-	if bound<50 or not (stepped[0] and stepped[1]):
-		printerr("FAIL expected movement and sustained contact")
-		get_tree().quit(1)
-		return
-	print("PASS both slots, ",samples," rendered stances on paving, ",bound," frames of contact")
+		app.partner=0
+		app.distance=4.25
+		app.start("practice",0,false,true)
+		app.advance(90)
+		app.adapter.release_body(1-slot)
+		var low=INF
+		for frame in 160:
+			if frame==48:
+				app.adapter.release_body(1-slot)
+			app.advance(8)
+			var actor=app.stage.fighters[1-slot]
+			var body=app.state.p[1-slot]
+			low=minf(low,actor.chest.position.y)
+			if actor.root.position.distance_to(actor.g.vec(body.rig[0]))>.0001 or actor.head.position.distance_to(actor.g.vec(body.rig[14]))>.0001:
+				return fail_replay("Detached rendered link")
+			for pair in actor.sockets:
+				var sphere=pair[0]
+				var bottom=(sphere.global_transform*sphere.get_aabb()).position.y
+				if bottom<paving-.0001:
+					return fail_replay("Ground penetration")
+			samples+=1
+		if low>.48 or app.state.p[1-slot].down or app.state.p[1-slot].rig[1][1]<1.18:
+			return fail_replay("Drop and recovery")
+		app.open_review()
+		app.seek(366)
+		var fallen=JSON.stringify(app.state)
+		app.seek(80)
+		app.seek(366)
+		if fallen!=JSON.stringify(app.state) or not app.state.p[1-slot].limp:
+			return fail_replay("Rewind in free motion")
+		app.back()
+	print("PASS both slots, ",samples," articulated poses, floor, collapse, standing and rewind")
 	get_tree().quit()

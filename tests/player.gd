@@ -46,8 +46,8 @@ func finish_lesson(id,phase,seed_value):
 	app.game_seed=seed_value
 	app.lesson.lesson=id
 	app.start("tutorial",phase,false,true)
-	for tick in 5200:
-		if app.lesson.done or app.lesson.phase!=phase or (app.state.finish>=0 and not app.lesson.scored):
+	for tick in 14000:
+		if app.lesson.done or app.lesson.phase!=phase or app.state.finish>=0:
 			break
 		if app.state.age==1:
 			key(1)
@@ -59,9 +59,6 @@ func finish_lesson(id,phase,seed_value):
 		if int(app.state.age)%300==202:
 			tap(6)
 		app.advance(1)
-		if app.state.pause>0:
-			key(1,false)
-			app.advance(mini(235,int(app.state.pause)))
 	key(1,false)
 	check(app.lesson.done or app.lesson.phase!=phase,"lesson %d trial %d seed %d" % [id+1,phase+1,seed_value])
 
@@ -145,7 +142,7 @@ func begin():
 		run_ticks(7)
 		check(app.lesson.phase==3,"wheel-free early release, full release and feint")
 		key(5)
-		steer(-.7875,0)
+		steer(-.2625,0)
 		key(5,false)
 		run_ticks(430)
 		check(app.lesson.done,"intercept prepared attempt")
@@ -154,18 +151,18 @@ func begin():
 		key(5)
 		steer(-.7875,0)
 		key(5,false)
-		run_ticks(325)
+		run_ticks(413)
 		key(5)
 		steer(.1625,0)
 		key(5,false)
 		tap(6)
 		run_ticks(905)
-		check(not app.lesson.done and app.state.p[1-slot].win>0,"taking a hit never passes the next interception")
+		check(not app.lesson.done and app.state.p[slot].hp<100,"taking a hit never passes the next interception")
 		trial(5)
 		key(5)
 		steer(-.2625,0)
 		key(5,false)
-		run_ticks(325)
+		run_ticks(413)
 		print("manual phase ",app.lesson.phase)
 		key(5)
 		steer(.1625,0)
@@ -205,35 +202,44 @@ func begin():
 		run_ticks(52)
 		check(app.lesson.phase==1 and app.lesson.entry==48,"takeover ignores actions from before the branch")
 		for actor in app.stage.fighters:
-			var palm=actor.arms[0][2]
+			var q=app.state.p[actor.who]
 			var free=actor.arms[1][2]
-			var elbow=app.stage.geom.vec(app.state.p[actor.who].rig[9])
-			check(palm.position.distance_to(actor.blade.position)<.00001 and palm.basis.z.dot(actor.blade.basis.z)>.9999 and palm.basis.determinant()>.999,"palm follows the grip with a proper rotation")
-			check((-free.basis.z).dot(elbow.direction_to(free.position))>.999,"free glove follows the forearm")
+			var real_hand=app.stage.geom.vec(q.rig[4])
+			check(actor.arms[0][2].position.distance_to(real_hand)<.00001 and actor.blade.position.distance_to(real_hand)<.006,"hand follows the physical grip")
+			check(free.position.distance_to(app.stage.geom.vec(q.rig[10]))<.00001,"free hand follows the simulated arm")
 			var forward=-actor.root.basis.z
-			check((free.position-actor.chest.global_position).dot(forward)>.23,"free hand in front of the chest")
+			check((free.position-actor.chest.global_position).dot(forward)>.09,"free hand in front of the chest")
 		app.stage.view(app.state,4,slot)
 		var me=app.stage.fighters[slot]
-		check(me.arms[0][2].is_visible_in_tree() and me.arms[1][2].is_visible_in_tree(),"both gloves present in first person")
+		check(me.arms[0][2].is_visible_in_tree() and me.arms[1][2].is_visible_in_tree(),"both hands present in first person")
 		trial(6)
-		tap(8)
-		run_ticks(96)
-		check(app.lesson.scored and app.state.p[slot].win==1 and app.state.marks.size()==1,"point stays visible before the next drill")
-		var event=app.state.marks[0]
-		var mark=app.stage.injuries.active[event.id].patch
-		var contact=app.stage.geom.vec(event.pos)
-		check(mark.global_position.distance_to(contact)<.0001,"impact marker at the swept contact point")
-		app.open_review()
-		app.seek(0)
-		app.seek(event.t)
-		mark=app.stage.injuries.active[event.id].patch
-		check(mark.global_position.distance_to(contact)<.0001,"impact marker after reverse seek")
-		app.back()
-		run_ticks(196)
-		check(app.lesson.phase==1 and app.state.p[1-slot].win==2,"second scoring drill starts after the point")
-		finish_lesson(6,0,1310+slot)
-		finish_lesson(6,1,1310)
-		finish_lesson(7,0,1310)
+		key(5)
+		steer(.245,-.3175)
+		key(5,false)
+		tap(7)
+		run_ticks(120)
+		tap(6)
+		run_ticks(84)
+		check(app.lesson.phase==1 and app.state.finish<0 and app.state.t>200 and not app.state.pause and app.state.marks.size()>0,"surviving a hit keeps the duel running")
+		if app.state.marks.size():
+			var event=app.state.marks[0]
+			app.open_review()
+			app.seek(0)
+			app.seek(event.t)
+			var mark=app.stage.injuries.active[event.id].patch
+			check(mark.global_position.distance_to(app.stage.geom.vec(event.pos))<.0001,"impact marker after reverse seek")
+			app.back()
+			run_ticks(196)
+			check(app.lesson.phase==1 and app.state.t>390 and app.state.p[1-slot].hp<100,"damage persists through recovery")
+		run_ticks(219)
+		tap(7)
+		run_ticks(120)
+		tap(6)
+		run_ticks(92)
+		check(app.lesson.done and app.state.winner==slot and app.state.marks.size()>=2,"lesson 7 continues in place through the last hit")
+		run_ticks(660)
+		check(app.state.p[1-slot].limp and not app.state.p[1-slot].attached and app.state.p[1-slot].rig[1][1]<.58,"defeated character falls and releases the grip")
+		finish_lesson(7,0,1300)
 		app.start("practice")
 		run_ticks(297)
 		app.open_review()

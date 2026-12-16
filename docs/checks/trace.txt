@@ -1,2 +1,7 @@
-event 0 tick 844 part 0 amount 17
-event 1 tick 176 part 0 amount 60
+contact tick 1656 player 0 damage 36
+contact tick 2465 player 0 damage 15
+contact tick 2510 player 0 damage 20
+contact tick 3688 player 1 damage 59
+contact tick 3948 player 0 damage 15
+contact tick 4051 player 0 damage 14
+First crossing 419. Player 1 recovered at 2369. Death 4051. End 4891.

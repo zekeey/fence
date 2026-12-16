@@ -52,7 +52,7 @@ inline const char* load_trace(const char* text, Tape& destination) {
         Command c;
         if (!fields(c.tick, c.slot, c.order, c.seq, c.key, c.x, c.y, c.device) ||
             c.tick < tick || c.tick > duration || c.slot < 0 || c.slot > 1 ||
-            c.key < Motion || c.key > Clear || c.order < 0 || c.seq < 0 ||
+            c.key < Motion || c.key > Release || c.order < 0 || c.seq < 0 ||
             !std::isfinite(c.x) || !std::isfinite(c.y) ||
             std::abs(c.x) > 100000 || std::abs(c.y) > 100000 ||
             c.device < 0 || c.device > 1) return "command";

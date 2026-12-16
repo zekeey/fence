@@ -14,21 +14,29 @@ inline const Mesh& solids(){
 constexpr double pi=3.141592653589793;
 inline double move_to(double a,double b,double d){return a+clamp(b-a,-d,d);}
 inline double smooth(double x){x=clamp(x,0.,1.);return x*x*(3-2*x);}
-// The courtyard constrains player translation and velocity to XZ. The
-// hands, upper body and individual stepping feet still move in 3D.
-inline V planar(V v){return {v.x,0,v.z};}
-inline constexpr double ankle_height=.054;
-inline double grip_weight(double grip,int side){
- return clamp(1.35+2.65*(side?-1.:1.)*grip,0.,1.);
-}
+inline V planar(V a){return {a.x,0,a.z};}
+constexpr V up{0,1,0};
+constexpr double gravity=9.81,ankle_height=.065;
+// Pelvis, sternum, two chains of shoulder/elbow/hand and hip/knee/ankle,
+// head, two toes, then four points defining the independent held object.
+enum PointId {Pelvis=0,Chest=1,Head=14,Toe=15,Butt=17,Tip=18,GuardR=19,GuardL=20,N=21};
+using Points=std::array<V,N>;
 struct Rig {
- // Chest centre, chest angles, then shoulder/elbow/palm and hip/knee/ankle per side.
- std::array<V,14> joints{};
- // Preserve the same interpolated torso axes at a fractional hit time.
+ Points joints{};
  V across,top,forward;
+};
+struct Dynamics {
+ Points velocity{};
+ V wish,centre,velocity_cm;
+ double phase=0,gait=0,load=0,balance=1,control=1;
+ int stunned=0;bool down=false,opening=false;
+ double crouch=0;
+ int support=0;
+ bool limp=false,attached=true;
 };
 struct Fighter{
  Rig rig;
+ Dynamics dynamics;
  double stroke_x=0,stroke_y=0,arc=0,fine_arc=0,peak=0,turn=0;
  Action last_move=Idle;
  int intercepted=-1000;
@@ -113,45 +121,17 @@ struct Fighter{
   turn=move_to(turn,clamp(x*.18,-.12,.12),.008);
   int f=filter.held[Forward]-filter.held[Back],s=filter.held[Right]-filter.held[Left];
   V desire=(front()*(f*tune.speeds[f<0?2:0])+side()*(s*tune.speeds[1]))*(mobility*(armour?.87:1.)/max(1.,std::sqrt(double(f*f+s*s))));
-  if(act==Lunge&&age<tune.plant)desire={};
-  vel=planar(vel+(desire-vel).limited(dt*10.));
-  V delta=vel*dt;
   if(act==Lunge&&age<tune.plant){
    if(checked>=launch)brake=max(0.,brake-.087);
-   delta=delta+step_dir*(.59*brake*mobility*(smooth((age+1.)/tune.plant)-smooth(double(age)/tune.plant)));
+   desire=step_dir*(3.05*brake*mobility);
   }
   lean=act==Lunge?std::sin(pi*clamp(age/119.,0.,1.)):0;
-  pos=planar(pos+delta).limited(5.05);
+  dynamics.wish=desire;
  }
  Pose desired()const{
   double reach=.395+extension-.225*draw;
   V base=pos+V{0,1.13+.27*y+.08*draw+.24*extension,0}+front()*reach+side()*(.235*grip+.155*x+.08*draw*grip);
   return {base,face-.335*grip+1.01*x+.12*extension*grip,.28+.85*y-.26*extension+.09*draw};
- }
- Pose motor(double control){
-  request=desired();double rate=control*(heavy?.86:1.)*(in_body?.58:1.);
-  Pose to=actual;
-  to.p=actual.p+(request.p-actual.p).limited(tune.motor_step*rate);
-  to.yaw=move_to(actual.yaw,request.yaw,tune.motor_yaw*rate);to.pitch=move_to(actual.pitch,request.pitch,tune.motor_pitch*rate);
-  return to;
- }
- void resistance(int t,Pose motor,bool pushing){
-  V blocked=actual.p-motor.p;
-  if(blocked.len()>.000002){
-   this->blocked=t;
-   if(act!=Idle&&return_tick<0){
-    stopped=true;
-    if(act!=Swipe&&(actual.p-request.p).dot(front())<-.08)retract_now(t);
-   }
-   // Discard angular input that the motor could not apply during contact.
-   // The next outward movement should take effect immediately.
-   if(std::abs(actual.yaw-motor.yaw)>.0001)
-    x=clamp(x+(actual.yaw-motor.yaw)/1.01,-1.,1.);
-   if(std::abs(actual.pitch-motor.pitch)>.0001)
-    y=clamp(y+(actual.pitch-motor.pitch)/.85,-1.,1.);
-  }
-  pressure=pushing?clamp((blocked.len()-.00025)*130.,0.,1.):0;
-  if(pressure>0&&available()>1e-8)exert(t,min(available(),tune.pressure*dt*pressure));
  }
 };
 }

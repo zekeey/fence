@@ -28,18 +28,21 @@ struct Session{
    j.add("%s{\"pos\":",i?",":"");j.v(f.pos);j.add(",\"vel\":");j.v(f.vel);
    j.add(",\"hand\":");j.v(f.actual.p);j.add(",\"tip\":");j.v(f.actual.at({0,0,1.13}));j.add(",\"want\":");j.v(f.request.at({0,0,1.13}));
    j.add(",\"face\":%.10g,\"yaw\":%.10g,\"pitch\":%.10g,\"x\":%.6f,\"y\":%.6f,\"win\":%d,\"hp\":%.4f,\"st\":%.5f,\"reserve\":%d,\"draw\":%.5g,\"ext\":%.5g,\"grip\":%.6g,\"stride\":%.7g,\"press\":%.7g,\"speed\":%.6g,\"slope\":%.5g,\"act\":%d,\"start\":%d,\"launch\":%d,\"returning\":%d,\"lock\":%d,\"deny\":%d,\"block\":%d,\"check\":%d,\"feint\":%d,\"retract\":%d,\"stop\":%d,\"fine\":%d,\"serial\":%d,\"armour\":%d,\"bleed\":%.4g,\"health\":[",
-    f.face,f.actual.yaw,f.actual.pitch,f.x,f.y,sc.wins[i],sc.hp[i],f.stamina,f.preparing()?20:0,f.draw,f.extension,f.grip,f.stride,f.pressure,f.filter.speed,f.slope,
+    f.face,f.actual.yaw,f.actual.pitch,f.x,f.y,0,sc.hp[i],f.stamina,f.preparing()?20:0,f.draw,f.extension,f.grip,f.stride,f.pressure,f.filter.speed,f.slope,
     int(f.act),f.begin,f.launch,f.return_tick,f.unlock,f.denied,f.blocked,f.checked,f.feint,f.retract,int(f.stopped),int(f.filter.held[Fine]),f.serial,int(f.armour),sc.bleed[i]);
    for(int k=0;k<6;k++)j.add("%s%.4g",k?",":"",sc.condition[i][k]);
    j.add(R"(],"last_move":%d,"intercepted":%d,"fine_arc":%.8g,"arc":%.8g,"stroke_x":%.8g,"stroke_y":%.8g,"peak":%.8g,"early":%d,"full":%d,"released":%d,"touching":%d,"rig":[)",
          int(f.last_move),f.intercepted,f.fine_arc,f.arc,f.stroke_x,f.stroke_y,f.peak,f.early,f.full,f.released,int(f.in_body));
    bool comma=false;
    for(auto v:f.rig.joints){if(comma)j.add(",");j.v(v);comma=true;}
-   j.add("]}");
+   const auto&d=f.dynamics;
+   j.add(R"(],"limp":%d,"down":%d,"support":%d,"attached":%d,"load":%.6g,"balance":%.6g,"control":%.6g,"stun":%d,"com":)",
+         int(d.limp),int(d.down),d.support,int(d.attached),d.load,d.balance,d.control,d.stunned);
+   j.v(d.centre);j.add("}");
   }
   j.add("],\"marks\":[");bool comma=false;
   for(auto&m:tape.marks){
-   if(m.tick>s.tick|| (m.kind==Double&&m.round<s.round))continue;
+   if(m.tick>s.tick)continue;
    auto&h=m.hit;
    j.add("%s{\"t\":%d,\"round\":%d,\"id\":%d,\"who\":%d,\"part\":%d,\"move\":%d,\"amount\":%.5g,\"speed\":%.6g,\"sub\":%.8f,\"angle\":%.8g,\"pos\":",comma?",":"",m.tick,m.round,h.id,h.attacker,h.region,int(h.move),h.amount,h.speed,h.time,m.face);
    j.v(h.point);j.add(",\"radial\":");j.v(h.boneNormal);j.add(",\"bone\":%d,\"along\":%.6g",h.bone,h.along);j.add(",\"anchor\":");j.v(m.anchor);
@@ -47,6 +50,10 @@ struct Session{
     j.add(R"(,"chest_point":)");j.v(m.chest_point);
     j.add(R"(,"chest_normal":)");j.v(m.chest_normal);
    }
+   auto seg=shape(s.players[1-h.attacker].rig.joints,h.bone);
+   V axis=(seg.a-seg.b).unit(),side=axis.cross(std::abs(axis.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
+   V normal=axis.sq()<.1?h.local.unit():side*h.boneNormal.x+axis*h.boneNormal.y+side.cross(axis)*h.boneNormal.z;
+   j.add(R"(,"surface":)");j.v(s.tick==m.tick?h.point:mix(seg.a,seg.b,h.along)+normal*seg.r);
    j.add(",\"local\":");j.v(h.local);j.add(",\"velocity\":");j.v(h.velocity);j.add("}");comma=true;
   }
   j.add("],\"events\":[");

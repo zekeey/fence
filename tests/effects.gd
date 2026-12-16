@@ -42,9 +42,11 @@ func start():
 			var count=stage.injuries.active.size()
 			if tick<first:
 				check(count==0,"mark before first")
+			elif level==2:
+				check(count==0,"markers disabled")
 			elif tick<=first+1:
 				check(count==1,"first mark count")
-			elif level<2 and tick>first+303:
+			elif level==0 and tick>first+303:
 				check(count==s.marks.size(),"mark persistence")
 			stage.view(s,6,1)
 			check(stage.injuries.active.size()==count,"duplicate mark")

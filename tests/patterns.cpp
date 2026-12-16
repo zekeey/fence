@@ -6,7 +6,7 @@ int main(){
  for(int pattern=0;pattern<4;pattern++)for(int i:{0,1}){
   int win=0,lose=0,draw=0,timeout=0;
   for(int test=0;test<12;test++){
-   Settings c=blank(5.85);c.seed=1300+test;c.levels[1-i]=2;c.target=1;
+   Settings c=blank(5.85);c.seed=1300+test;c.levels[1-i]=2;
    State s(c);
    while(s.finish<0&&s.tick<240*40){
     Trace a{s.tick+1};

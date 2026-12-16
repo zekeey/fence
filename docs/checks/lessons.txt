@@ -9,7 +9,7 @@ PASS trial 6 slot 0 idle attempt and retry
 PASS trial 7 slot 0 idle attempt and retry
 PASS trial 8 slot 0 idle attempt and retry
 PASS remapped fine steering and three flicks
-hold diagnostic 642.0 phase 1
+hold diagnostic 549.0 phase 1
 PASS moving partner hold and separation
 PASS move the crossing with feet and fine steering
 PASS wheel-free quick, retract, step and check
@@ -24,20 +24,19 @@ PASS early retract in the same frame
 PASS short draw and release in one frame
 PASS feint does not need a rendered draw
 PASS takeover ignores actions from before the branch
-PASS palm follows the grip with a proper rotation
-PASS free glove follows the forearm
+PASS hand follows the physical grip
+PASS free hand follows the simulated arm
 PASS free hand in front of the chest
-PASS palm follows the grip with a proper rotation
-PASS free glove follows the forearm
+PASS hand follows the physical grip
+PASS free hand follows the simulated arm
 PASS free hand in front of the chest
-PASS both gloves present in first person
-PASS point stays visible before the next drill
-PASS impact marker at the swept contact point
+PASS both hands present in first person
+PASS surviving a hit keeps the duel running
 PASS impact marker after reverse seek
-PASS second scoring drill starts after the point
-PASS lesson 7 trial 1 seed 1310
-PASS lesson 7 trial 2 seed 1310
-PASS lesson 8 trial 1 seed 1310
+PASS damage persists through recovery
+PASS lesson 7 continues in place through the last hit
+PASS defeated character falls and releases the grip
+PASS lesson 8 trial 1 seed 1300
 PASS reverse seek
 PASS practice takeover
 PASS trial 1 slot 1 idle attempt and retry
@@ -49,7 +48,7 @@ PASS trial 6 slot 1 idle attempt and retry
 PASS trial 7 slot 1 idle attempt and retry
 PASS trial 8 slot 1 idle attempt and retry
 PASS remapped fine steering and three flicks
-hold diagnostic 642.0 phase 1
+hold diagnostic 549.0 phase 1
 PASS moving partner hold and separation
 PASS move the crossing with feet and fine steering
 PASS wheel-free quick, retract, step and check
@@ -64,20 +63,19 @@ PASS early retract in the same frame
 PASS short draw and release in one frame
 PASS feint does not need a rendered draw
 PASS takeover ignores actions from before the branch
-PASS palm follows the grip with a proper rotation
-PASS free glove follows the forearm
+PASS hand follows the physical grip
+PASS free hand follows the simulated arm
 PASS free hand in front of the chest
-PASS palm follows the grip with a proper rotation
-PASS free glove follows the forearm
+PASS hand follows the physical grip
+PASS free hand follows the simulated arm
 PASS free hand in front of the chest
-PASS both gloves present in first person
-PASS point stays visible before the next drill
-PASS impact marker at the swept contact point
+PASS both hands present in first person
+PASS surviving a hit keeps the duel running
 PASS impact marker after reverse seek
-PASS second scoring drill starts after the point
-PASS lesson 7 trial 1 seed 1311
-PASS lesson 7 trial 2 seed 1310
-PASS lesson 8 trial 1 seed 1310
+PASS damage persists through recovery
+PASS lesson 7 continues in place through the last hit
+PASS defeated character falls and releases the grip
+PASS lesson 8 trial 1 seed 1300
 PASS reverse seek
 PASS practice takeover
-Checks 76 failed 0
+Checks 74 failed 0

@@ -1,23 +1,27 @@
 from pathlib import Path
 import csv, statistics
-folder=Path(__file__).resolve().parents[1]/"docs"/"checks"
-rows=list(csv.reader((folder/"matches.csv").open()))
-out=[]
-for mode in ("1","0"):
-    def read(kind):
-        return [list(map(int,r[1:])) for r in rows if r[0]==kind and r[2]==mode]
-    matches=read("match")
-    rounds=read("round")
-    assert len(matches)==100
-    completed=[r for r in matches if r[10]]
-    out.append("Contact behaviour "+("on" if mode=="1" else "off"))
-    out.append(f"Completed {len(completed)} / 100. Censored at 150 s {100-len(completed)}.")
-    out.append(f"Live rounds {len(rounds)}. Median {statistics.median([r[3]/240 for r in rounds]):.3f} s.")
-    out.append(f"Completed matches including resets. Median {statistics.median([r[-1]/240 for r in completed]):.3f} s.")
-    out.append(f"Rounds with moving contact {sum(r[4] for r in rounds)}. Recontacts {sum(max(0,r[5]-1) for r in rounds)}.")
-    out.append(f"Death finishes {sum(r[10]==4 for r in matches)}. Doubles {sum(r[10]==2 for r in rounds)}. Solver holds {sum(r[-2] for r in matches)}.")
-    out.append("Launch totals (swipe, quick, lunge, prepared) "+", ".join(str(sum(r[i] for r in matches)) for i in range(6,10))+".")
-    out.append("")
-text="\n".join(out)
-print(text)
-(folder/"summary.txt").write_text(text)
+
+folder = Path(__file__).resolve().parents[1] / "docs" / "checks"
+with (folder / "matches.csv").open() as handle:
+    rows = list(csv.DictReader(handle))
+out = []
+for mode, name in enumerate(("Rival vs Rival", "Advance as Luca", "Advance as Matteo",
+                             "Weighted and reinforced", "Rival without contact preference")):
+    group = [r for r in rows if int(r["mode"]) == mode]
+    assert len(group) == 100
+    ends = [int(r["ticks"]) / 240 for r in group if int(r["ticks"]) > 0]
+    direct = sum(int(r["reason"]) == 4 for r in group)
+    loss = sum(int(r["reason"]) == 6 for r in group)
+    mutual = sum(int(r["reason"]) == 5 for r in group)
+    out.append(f"{name}    {len(ends)} / 100 finished    median {statistics.median(ends):.2f} s    longest {max(ends):.2f} s")
+    out.append(f"    Direct {direct}    blood loss {loss}    mutual {mutual}")
+    assert len(ends) == direct + loss + mutual == 100
+for key in ("ticks", "hits", "falls", "recoveries"):
+    out.append(f"{key.capitalize()}    {sum(int(r[key]) for r in rows):,}")
+for key in ("highest", "air_ticks", "overlap", "settled_chest"):
+    out.append(f"Max {key}    {max(float(r[key]) for r in rows):g}")
+assert max(float(r["overlap"]) for r in rows) < .001
+assert max(float(r["settled_chest"]) for r in rows) < .60
+text = "\n".join(out) + "\n"
+print(text, end="")
+(folder / "summary.txt").write_text(text)

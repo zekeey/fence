@@ -38,6 +38,10 @@ func send(k,x=1.,y=0.,wheel=0):
 	seq+=1
 	queue.append([Time.get_ticks_usec(),slot,seq,k,x,y,wheel])
 
+func release_body(who):
+	seq+=1
+	queue.append([Time.get_ticks_usec(),who,seq,10,1.,0.,0])
+
 func ingest(e):
 	var a=action(e)
 	if a==0:

@@ -2,16 +2,16 @@
 #include "../combat/fighter.hpp"
 namespace misura {
 struct Sight{
- double gap=10,reach=.4,tip=0,height=1.4;bool contact=false;
+ double gap=10,reach=.4,tip=0,height=1.4;bool contact=false,pressed=false;
 };
 inline Sight observe(const Fighter&self,const Fighter&other,bool bind){
  V tip=other.actual.at({0,0,1.13});
- return {(other.pos-self.pos).len(),(other.actual.p-other.pos).dot(other.front()),(tip-self.pos).dot(self.side()),tip.y,bind};
+ return {(other.pos-self.pos).len(),(other.actual.p-other.pos).dot(other.front()),(tip-self.pos).dot(self.side()),tip.y,bind,self.in_body};
 }
 // One snapshot every 12 ticks. No access to the other slot's command stream.
 struct Agent {
  Sight history[9]; int at=0,decision=0,release=-1,cycle=0,until=0,mode=0,habits=0;
- double aimx=0,aimy=0;int f=0,s=0;bool fine=true;unsigned seed=13;
+ double aimx=0,aimy=0;int f=0,s=0,crowded=0;bool fine=true;unsigned seed=13;
  double random(){seed=1664525u*seed+1013904223u;return (seed>>8)/16777216.;}
  Commands drive(int tick,int age,int i,int level,const Fighter&self,Sight now,bool contest=true){
   Commands out;
@@ -31,9 +31,15 @@ struct Agent {
     f=g>2.46?1:(g<1.78?-1:0);s=0;
     aimx=.015*std::sin(age*.012);aimy=.08*std::sin(age*.018);
    }else if(level==6){
-    f=g>2.37?1:0;aimx=.12;aimy=-.10;
-    if(age>until&&g<2.14){pulse(Pull);release=age+108;until=age+670;}
+    f=g>2.49?1:0;aimx=.12;aimy=-.10;
+    if(age>until&&g<2.55){pulse(Pull);release=age+108;until=age+670;}
    }else{
+    // A held advance can crowd both arms out of their useful range.
+    // Use only delayed observations and ordinary locomotion to disengage.
+    crowded=(view.pressed||g<1.64)?min(80,crowded+1):max(0,crowded-2);
+    if(crowded>=46&&mode!=5){
+     mode=5;until=age+345;release=-1;s=random()<.5?-1:1;crowded=0;
+    }
     double error=(4-level)*.065;
     if(view.reach<.265)habits=min(24,habits+1);else habits=max(0,habits-1);
     if(age>=until){
@@ -75,6 +81,10 @@ struct Agent {
     if(habits>=5&&level>1&&mode!=3){f=-1;aimx=.05;aimy=-.12;}
     if(view.contact&&mode==1&&age%168==0&&random()<.045){mode=2;until=age+101;}
     if(!contest&&mode==0){aimx=.37;aimy=.23;}
+    if(mode==5){
+     f=-1;aimx=s>0?.72:-.76;aimy=.43;
+     if(age+135>until)s=0;
+    }
    }
   }
   if(age>=release&&release>=0){

@@ -20,11 +20,11 @@ Run run(State s,int i,int reaction,int late){
   auto&f=s.players[1-i];
   if(f.launch==815&&f.stopped&&s.bind_age)blocked=true;
  }
- return {blocked,s.score.verdict.winner,travelled};
+ return {blocked,s.score.hp[i]<100?1-i:s.score.hp[1-i]<100?i:-1,travelled};
 }
 int main(){
  std::mt19937 rng(21823);
- puts("defender,delay_ms,jitter_ms,trials,base_blocks,delayed_blocks,retained,block_changed,result_changed,mean_travel_m");
+ puts("defender,delay_ms,jitter_ms,trials,base_blocks,delayed_blocks,retained,block_changed,damaged_side_changed,mean_travel_m");
  for(int i:{0,1}){
   State s(blank(3.92));
   for(int t=1;t<=774;t++)step(s,exchange(t,i));

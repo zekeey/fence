@@ -1,53 +1,72 @@
 #include "scenes.hpp"
 #include <cassert>
 #include <cstdio>
-#include <cstdlib>
 using namespace misura;
-
-// Reproduce holding Advance against the Rival on every restart. Seed 34009
-// previously lifted player 1 by 1.100696 m on tick 6923.
-static void pressure(int player,bool continuous){
- int ticks=0,bound=0,matches=0;
- double lift=0,hand=0;
- for(unsigned seed=34000;seed<34100;++seed){
-  auto cfg=blank(5.85);
-  cfg.levels[1-player]=2;
-  cfg.seed=seed;
-  cfg.continuous=continuous;
-  cfg.armour=continuous && seed%2;
-  State s(cfg);
-  while(s.finish<0&&s.tick<36000){
-   Trace input{s.tick+1};
-   if(s.age==1)input.key(player,Forward);
-   step(s,input.cmds);
-   ++ticks;
-   if(s.bind_age)++bound;
-   for(int i:{0,1}){
-    const auto &p=s.players[i];
-    double l=p.rig.joints[7].y,r=p.rig.joints[13].y;
-    if(p.pos.y!=0||p.vel.y!=0||min(l,r)!=ankle_height||
-       !(max(l,r)<=ankle_height+.052001)||s.stalls||
-       !(body_gap(p.actual,body(s.players[1-i]))>=-1e-7)){
-     std::fprintf(stderr,"grounding failure seed %u player %d continuous %d tick %d slot %d y %g vy %g feet %g %g stalls %d\n",
-                  seed,player,continuous,s.tick,i,p.pos.y,p.vel.y,l,r,s.stalls);
-     std::abort();
-    }
-    lift=max(lift,max(l,r)-ankle_height);
-    hand=max(hand,std::abs(p.actual.p.y-p.request.p.y));
-   }
-   if(!continuous&&player==0&&seed==34009&&s.tick==6923)
-    std::printf("Seed 34009 tick 6923 opponent height %.6f m\n",s.players[1].pos.y);
+static V centre(Fighter&f,bool velocity){
+ physics::BodyState b(f);
+ V sum{};
+ for(int i=0;i<N;i++)sum=sum+(velocity?b.v[i]:b.x[i])*b.mass[i];
+ return sum/b.total;
+}
+static void drop(){
+ for(bool powered:{true,false}){
+  State s(blank(5.85));
+  for(int t=0;t<160;t++)step(s);
+  auto&f=s.players[0];auto&d=f.dynamics;
+  for(auto&x:f.rig.joints)x.y+=1.5;
+  for(auto&v:d.velocity)v={.75,0,0};
+  d.limp=!powered;physics::BodyState(f).measure();
+  for(int t=1;t<=75;t++){
+   Trace row{s.tick+1}; // issue advance while entirely off the ground
+   if(t==1)row.key(0,Forward);
+   step(s,row.cmds);
+   V v=centre(f,true);
+   assert(!d.support&&d.load==0);
+   assert(std::abs(v.x-.75)<1e-8&&std::abs(v.y+gravity*t*dt)<1e-8);
   }
-  assert(s.finish>=0);
-  ++matches;
  }
- // Keep real steps, prolonged contact and vertical wrist deflection.
- assert(lift>.04&&hand>.05&&bound>10000);
- std::printf("PASS %s slot %d, %d games, %d ticks, %d bound, zero vertical drift, grounded support foot, no overlaps or stalls\n",
-             continuous?"continuous":"points",player,matches,ticks,bound);
+ puts("PASS airborne momentum and gravitational acceleration with muscles on and off");
 }
-int main(){
- pressure(0,false);
- pressure(1,false);
- pressure(0,true);
+static void recovery(){
+ for(int i:{0,1}){
+  State s(blank(5.85));
+  double lowest=2.,high=0;
+  auto&f=s.players[i];
+  for(int t=1;t<=1850;t++){
+   Trace row{t};
+   if(t==1)row.key(i,Forward);
+   if(t==201||t==700)row.key(i,Release);
+   if(t==211)row.key(i,Forward,0);
+   step(s,row.cmds);
+   auto&j=f.rig.joints;
+   lowest=min(lowest,j[1].y);high=max(high,j[0].y);
+   for(int n=0;n<N;n++)assert(j[n].y>=physics::radius[n]-1e-9);
+   if(t==690)assert(f.dynamics.down&&f.dynamics.limp);
+  }
+  assert(lowest<.6&&high<1.12&&f.rig.joints[1].y>1.25);
+  assert(!f.dynamics.down&&f.dynamics.support&&f.dynamics.attached);
+  assert(std::abs(f.dynamics.load-physics::BodyState(f).total*gravity)<60);
+ }
+ puts("PASS moving collapse, return through foot support, stable resting load, both slots");
 }
+static void fatal(){
+ State base(blank(5.85));
+ for(int t=0;t<220;t++)step(base);
+ V landed[2];
+ for(int i:{0,1}){
+  State s=base;auto&f=s.players[0];auto&d=f.dynamics;
+  for(auto&v:d.velocity)v.x=i?1.7:-1.7;
+  s.score.hp[0]=.01;s.score.bleed[0]=3.;
+  for(int t=0;t<960;t++){
+   step(s);
+   assert(s.finish==221&&s.score.verdict.reason==Loss&&!d.attached&&d.limp&&d.control==0);
+   if(t==0)assert(std::abs(centre(f,true).x)>1.35);
+  }
+  landed[i]=f.rig.joints[1];
+  assert(landed[i].y<.5&&f.rig.joints[Tip].y<.30);
+  assert((pivot(f.rig.joints)-f.rig.joints[4]).len()>.07);
+ }
+ assert(landed[1].x-landed[0].x>.65);
+ puts("PASS opposing initial velocities produce different landings, continued gravity and independent equipment");
+}
+int main(){drop();recovery();fatal();}

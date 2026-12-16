@@ -7,87 +7,87 @@ inline V bend(V a,V b,double l,double r,V pole){
  double x=(s*s+l*l-r*r)/(2*s);
  return a+d*x+(pole-d*pole.dot(d)).unit()*std::sqrt(max(0.,l*l-x*x));
 }
-inline Rig blend(const Rig&a,const Rig&b,double t){
- Rig out;
- // Normalizing these axes after a partial step inflates the torso beyond
- // the swept surface. Interpolate the basis just like the limb endpoints.
- out.across=mix(a.across,b.across,t);
- out.top=mix(a.top,b.top,t);
- out.forward=mix(a.forward,b.forward,t);
- for(unsigned i=0;i<out.joints.size();i++)out.joints[i]=mix(a.joints[i],b.joints[i],t);
- // Blend the signed step height so a change of support foot passes
- // through double support. Blending two elevated feet can lift both.
- double lift=out.joints[7].y-out.joints[13].y;
- out.joints[7].y=ankle_height+max(0.,lift);
- out.joints[13].y=ankle_height+max(0.,-lift);
- return out;
+constexpr double length=1.265,grip_at=.135/length,guard_at=.239/length;
+inline double palm_at(double grip,int side){
+ double shift=.074*(1.-smooth((std::abs(grip)-.53)/.46));
+ return grip_at+(side?-shift:shift)/length;
 }
-inline Rig skeleton(const Fighter&f){
- Rig rig;auto&j=rig.joints;
- V up={0,1,0},r=f.side(),z=f.front();
- double phase=f.stride*2*pi/.99,walk=clamp(f.vel.len()/.9,0.,1.);
- double rise=std::abs(std::sin(phase))*.016*walk;
- j[0]=f.pos+up*(1.006+rise-.084*f.lean)+z*(.016+.29*f.extension-.06*f.draw);
- j[1]={-.105-f.extension*.29+.11*f.draw,.30*f.grip+f.turn,0};
- V across=r*std::cos(j[1].y)+z*std::sin(j[1].y);
- V front=z*std::cos(j[1].y)-r*std::sin(j[1].y);
- V top=up*std::cos(j[1].x)-front*std::sin(j[1].x);
- V forward=front*std::cos(j[1].x)+up*std::sin(j[1].x);
- rig.across=across;rig.top=top;rig.forward=forward;
+inline V pivot(const Points&p){return mix(p[Butt],p[Tip],grip_at);}
+inline Pose orientation(const Points&p,double base){
+ V d=(p[Tip]-p[Butt]).unit();
+ double yaw=std::atan2(d.x,-d.z);
+ return {pivot(p),base+std::remainder(yaw-base,2*pi),std::asin(clamp(d.y,-1.,1.))};
+}
+inline void axes(Rig&rig){
+ auto&p=rig.joints;
+ rig.top=(p[Chest]-p[Pelvis]).unit();
+ rig.forward=rig.top.cross(p[2]-p[8]).unit();
+ rig.across=rig.forward.cross(rig.top).unit();
+}
+// Desired relative lengths and directions for the muscles. Only spawn writes
+// these positions into a live body. Once running, motors produce forces.
+inline Points targets(const Fighter&f){
+ Points j{};
+ auto&d=f.dynamics;
+ V r=f.side(),z=f.front();
+ double lean=.06+f.extension*.21+f.lean*.06-.03*f.draw+.22*d.crouch;
+ j[0]=f.pos+up*.926;
+ j[1]=j[0]+up*std::sqrt(.434*.434-lean*lean)+z*lean;
+ double turn=.23*f.grip+f.turn;
+ V across=r*std::cos(turn)+z*std::sin(turn);
+ j[Head]=j[1]+up*.266+z*.032;
+ V travel=planar(d.wish*.65+d.velocity_cm*.35);
+ if(travel.len()<.02)travel=z*.02;
+ V step=travel.unit();
  for(int i:{0,1}){
-  int k=i?-1:1,b=2+6*i;
-  j[b]=j[0]+top*.35+across*(.204*k);
-  // Keep the free palm ahead of the chest in the facing frame on both
-  // sides. The same target also drives the elbow and the contact volumes.
-  double sway=.014*walk*std::sin(phase)*k;
-  V free=j[0]+r*(.205*k)+up*(.292+sway+.027*f.draw)+z*(.288+.035*f.lean-.5*sway);
-  double hold=grip_weight(f.grip,i);
-  double shift=(1-smooth(std::abs(f.grip)*2.4))*.038;
-  j[b+2]=mix(free,f.actual.at({0,0,k*shift}),hold);
-  V pole=mix(r*(k*.39)-up+z*.09,r*(k*.68)-up-z*.28,hold);
-  j[b+1]=bend(j[b],j[b+2],.364,.348,pole);
-  j[b+3]=j[0]+across*(k*.105)-top*.08;
-  j[b+5]=f.pos+r*(k*.159)+up*(ankle_height+max(std::sin(phase)*k,0.)*.052*walk)+
-         z*(k*(.26+.16*walk*std::cos(phase)+.19*f.lean));
-  j[b+4]=bend(j[b+3],j[b+5],.489,.486,r*(k*.32)+up*.08+z);
-  j[b+4].y=max(.105,j[b+4].y);
+  int k=i?-1:1,b=2+i*6;
+  j[b]=j[1]+across*(.193*k);
+  V free=j[1]+r*(.26*k)+z*.28-up*.103;
+  double hold=clamp(1.35+2.65*k*f.grip,0.,1.);
+  j[b+2]=mix(free,f.request.at({0,0,(palm_at(f.grip,i)-grip_at)*length}),hold);
+  j[b+1]=bend(j[b],j[b+2],.338,.319,r*(.44*k)-up-z*.12);
+  j[b+3]=j[0]+r*(.102*k);
+  double phase=d.phase+(i?pi:0.);
+  double swing=max(0.,std::sin(phase));
+  V foot=f.pos+r*((.157+.16*d.crouch)*k)+z*(k*.198*(1.-.50*d.gait))+up*d.crouch;
+  foot=foot-step*(.185*d.gait*std::cos(phase));
+  V catch_step=planar(d.velocity_cm-d.wish).limited(1.4)*(.095*swing);
+  double rise=.114*d.gait*swing;
+  j[b+5]=foot+catch_step+up*(ankle_height+rise);
+  j[b+4]=bend(j[b+3],j[b+5],.459,.454,z+r*(.26*k));
+  j[Toe+i]=j[b+5]+(z+r*(.18*k)).unit()*.169-up*.017;
  }
- return rig;
+ j[Butt]=f.request.at({0,0,-.135});
+ j[Tip]=f.request.at({0,0,1.13});
+ j[GuardR]=f.request.at({.143,0,.104});
+ j[GuardL]=f.request.at({-.143,0,.104});
+ return j;
 }
-// Stable anchor IDs are shared with Figure and the replay marks.
-using Body=std::array<Shape,17>;
-inline int anchor(int k){return k<12?k:0;}
-inline int region(int k){
- if(k>=12)return 0;
- if(k<2)return k;
- if(k<6)return 2+(k-2)/2;
- if(k<10)return 4+(k%2);
- return 2+k%2;
+struct Surface {int a,b; double r;};
+inline constexpr std::array<Surface,20> surfaces{{
+ {0,1,.144},{Head,Head,.112},{2,3,.079},{3,4,.062},{8,9,.079},{9,10,.062},
+ {5,6,.095},{11,12,.095},{6,7,.066},{12,13,.066},{4,4,.069},{10,10,.069},
+ {5,11,.112},{2,8,.096},{1,Head,.073},{7,15,.054},{13,16,.054},
+ {Butt,Tip,.014},{GuardL,GuardR,.016},{Butt,Butt,.033}
+}};
+constexpr int steel=17;
+using Body=std::array<Shape,steel>;
+inline Shape shape(const Points&j,int i){
+ auto s=surfaces[i];return {j[s.a],j[s.b],s.r};
 }
 inline Body body(const Rig&rig){
- Body shapes;auto&j=rig.joints;
- V across=rig.across,top=rig.top,forward=rig.forward;
- auto band=[&](int k,double height,double half_width,double radius){
-  V c=j[0]+top*height;
-  shapes[k]={c-across*(half_width-radius),c+across*(half_width-radius),radius};
- };
- band(0,.213,.187,.133);
- band(12,.003,.171,.129);
- band(13,.099,.158,.117);
- band(14,.304,.214,.144);
- band(15,.36,.228,.107);
- shapes[16]={j[0]+top*.39,j[0]+top*.523+forward*.018,.088};
- V head=j[0]+top*.607+forward*.024;
- shapes[1]={head-top*.031+forward*.016,head+top*.055,.098};
- for(int i:{0,1}){
-  int b=2+i*6;
-  shapes[2+i*2]={j[b],j[b+1],.098};
-  shapes[3+i*2]={j[b+1],j[b+2],.069};
-  shapes[6+i]={j[b+3],j[b+4],.111};
-  shapes[8+i]={j[b+4],j[b+5],.071};
-  shapes[10+i]={j[b+2],j[b+2],.055};
- }
- return shapes;
+ Body b;
+ for(int k=0;k<steel;k++)b[k]=shape(rig.joints,k);
+ return b;
 }
 inline Body body(const Fighter&f){return body(f.rig);}
+inline int anchor(int k){return k;}
+inline int region(int k){
+ if(k==1)return 1;
+ if(k>=2&&k<6)return 2+(k-2)/2;
+ if(k>=6&&k<10)return 4+(k%2);
+ if(k==10||k==11)return 2+k%2;
+ if(k==15||k==16)return 4+k-15;
+ return 0;
+}
 }

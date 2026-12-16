@@ -9,7 +9,7 @@ var orbit=-.68
 var elevation=.21
 var radius=3.9
 var target=null
-var blood=0
+var blood=1
 var reduced=false
 var shade=false
 var focus=0
@@ -36,12 +36,16 @@ func _ready():
 func view(s,cam,slot,markers=false):
 	mode=cam
 	for i in 2:
-		fighters[i].animate(s,i==slot and cam in [4,5],reduced)
+		fighters[i].animate(s,i==slot and cam in [4,5] and s.finish<0,reduced)
 	injuries.show_events(s,fighters,blood)
 	var p=s.p[slot]
 	var a=geom.vec(p.pos)
 	var b=geom.vec(s.p[1-slot].pos)
+	a.y=0
+	b.y=0
 	var f=a.direction_to(b)
+	if f.length_squared()<.5:
+		f=Vector3.FORWARD
 	var r=f.cross(Vector3.UP)
 	var u=Vector3.UP
 	var mid=(a+b)*.5
@@ -51,11 +55,11 @@ func view(s,cam,slot,markers=false):
 	var eye=a-f*1.47+r*1.42+u*1.94
 	match cam:
 		0:
-			aim=mid+u*1.22+r*.13
+			aim=mid+u*(1.08 if not s.p[1-slot].down else .80)+r*.13
 			lens=49
 		1:
-			eye=mid+r*maxf(3.81,gap*1.11)+u*1.49-f*.53
-			aim=mid+u*1.015
+			eye=mid+r*maxf(4.72,gap*1.18)+u*1.49-f*.53
+			aim=mid+u*.90
 			lens=36.
 		2:
 			eye=mid+r*1.9+u*4.63-f*maxf(2.8,gap*.83)
@@ -65,7 +69,7 @@ func view(s,cam,slot,markers=false):
 			lens=34.
 			aim=mid+u
 		4,5:
-			eye=a+u*(1.542 if cam==4 else 1.476)-f*.115+r*(.024 if cam==4 else .115)
+			eye=geom.vec(p.rig[14])+u*(-.065 if cam==4 else -.128)-f*.094+r*(.024 if cam==4 else .115)
 			aim=eye+f*2.1-u*(.73 if cam==4 else .81)
 			lens=73. if cam==4 else 64.
 		6:
@@ -87,6 +91,15 @@ func view(s,cam,slot,markers=false):
 			eye=a+f*1.5-r*1.26+u*1.58
 			aim=a+u*1.33
 			lens=34.
+	if s.finish>=0 and cam<6:
+		# Keep the falling body and the surviving player in frame, even
+		# when the local player was using a first-person camera.
+		eye=mid+r*maxf(4.15,gap*1.2)+u*1.6-f*.71
+		aim=mid+u*.86
+		lens=36.
+	elif cam in [4,5] and p.down:
+		eye.y=maxf(.21,eye.y)
+		aim=eye+f*2.1-u*.16
 	camera.position=eye
 	camera.fov=lens
 	camera.look_at(aim)

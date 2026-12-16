@@ -9,7 +9,7 @@ static void round_trip(Settings cfg, int length, bool manual = false) {
     Session live, loaded;
     live.tape = Tape(cfg);
     for (int t = 1; t <= length; ++t) {
-        live.tape.advance(manual ? exchange(t) : Commands{});
+        live.tape.advance(manual ? finish(t) : Commands{});
     }
     std::string trace = live.run("T");
     auto meta = loaded.run(("L" + trace).c_str());
@@ -22,7 +22,7 @@ static void round_trip(Settings cfg, int length, bool manual = false) {
         assert(live.run(cmd.c_str()) == loaded.run(cmd.c_str()));
     }
     if (manual) {
-        assert(loaded.tape.marks.size() == 1 && loaded.tape.marks.front().tick == 844);
+        assert(loaded.tape.marks.size() == 1 && loaded.tape.marks.front().tick > 154);
     } else {
         assert(live.tape.state.finish > 0);
         assert(!live.tape.marks.empty());
@@ -53,26 +53,26 @@ int main() {
     mixed_match(0);
     mixed_match(1);
     std::puts("PASS mixed player and bot recordings from both sides");
-    round_trip(blank(3.92), 1370, true);
+    round_trip(blank(1.93), 1370, true);
     Settings match;
     match.levels[0] = match.levels[1] = 2;
     match.seed = 1001;
     round_trip(match, 12000);
     match.continuous = true;
     match.armour = match.style = 1;
-    match.target = 5;
+    match.seed = 34009;
     round_trip(match, 36000);
     std::puts("PASS trace reconstruction, AI, continuous rules, contacts, results and reverse seeks");
 
     Session session;
     session.run("A 67 0");
     auto before = session.run("T");
-    std::string header = "LMISURA 1 5 123 40 3.92 0 0 3 0 0 0 0\n";
+    std::string header = "LMISURA 1 6 123 40 3.92 0 0 3 0 0 0 0\n";
     for (auto& bad : std::vector<std::string>{
-        "L", "Lother", "LMISURA 1 4 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 3 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 2 3 1 4 5.0 0 0 3 0 0 0 0", "LMISURA 1 20 1 4 5.0 0 0 3 0 0 0 0",
-        "LMISURA 1 5 1 99999999 5.0 0 0 3 0 0 0 0", "LMISURA 1 5 1 4 nan 0 0 3 0 0 0 0",
-        "LMISURA 1 5 1 4 5.0 0 0 3 0 4 0 0", header + "3 0 0",
-        header + "1 2 0 1 1 1 0 0", header + "1 0 0 1 10 1 0 0",
+        "L", "Lother", "LMISURA 1 5 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 4 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 3 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 2 3 1 4 5.0 0 0 3 0 0 0 0", "LMISURA 1 20 1 4 5.0 0 0 3 0 0 0 0",
+        "LMISURA 1 6 1 99999999 5.0 0 0 3 0 0 0 0", "LMISURA 1 6 1 4 nan 0 0 3 0 0 0 0",
+        "LMISURA 1 6 1 4 5.0 0 0 3 0 4 0 0", header + "3 0 0",
+        header + "1 2 0 1 1 1 0 0", header + "1 0 0 1 11 1 0 0",
         header + "1 0 0 1 1 1 0 0 extra", header + "41 0 0 1 1 1 0 0",
         header + "2 0 0 1 1 1 0 0\n1 0 1 2 1 0 0 0",
         header + "3 0 0 1 0 nan 0 0", header + "3 0 0 1 0 1e500 0 0"}) {

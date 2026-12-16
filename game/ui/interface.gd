@@ -12,7 +12,7 @@ const edge=Color("e2d9bf46")
 const NAMES=["Luca","Matteo"]
 const CAMS=["Shoulder","Side","Elevated","Wide","First person","First person • close"]
 const LEVEL=["Still","Apprentice","Rival","Master","Repeat a lunge","Moving contact","Repeat a draw"]
-const FINISH=["","First blood","Double","Points","Death","Simultaneous death","Blood loss"]
+const FINISH=["","","","","Death","Simultaneous death","Blood loss"]
 const ATTACK=["Guard","Swipe","Quick thrust","Lunge","Prepared thrust"]
 const PART=["Torso","Head","Right arm","Left arm","Right leg","Left leg"]
 var app
@@ -94,8 +94,8 @@ func title():
 	txt(x+4,y+24,"F I R E N Z E     /     M A T T I N A",16,amber,mono)
 	txt(x-4,y+171,"M I S U R A",103,paper,serif)
 	rect(x+4,y+195,455,1,edge)
-	txt(x+4,y+239,"First blood",34,paper,serif)
-	txt(x+4,y+276,"First to %d %s. Death ends the match." % [app.points, "round" if app.points==1 else "rounds"],20,faded)
+	txt(x+4,y+239,"Duel to the death",34,paper,serif)
+	txt(x+4,y+276,"One continuous fight. Every wound carries over.",20,faded)
 	button("official",x,y+321,427,65,"Start duel",1)
 	button("setup",x,y+401,427,55,"Match setup")
 	button("learn",x,y+456,427,55,"Tutorial")
@@ -114,24 +114,19 @@ func setup(practice):
 	var y=(h-780)*.5
 	txt(x,y+53,"P R A C T I C E" if practice else "D U E L",17,amber,mono)
 	txt(x,y+137,"Training floor" if practice else "Match setup",64,paper,serif)
-	var continuous=app.continuous and not practice
 	if practice:
 		option("partner",x,y+178,514,"Partner",LEVEL[app.partner])
 		option("distance",x,y+232,514,"Opening distance","%.2f m" % app.distance)
 		option("markers",x,y+286,514,"Contact markers","On" if app.inspect else "Off")
 	else:
-		option("mode",x,y+178,514,"Rules","Continuous Duel" if continuous else "Official · First Blood")
-		option("skill",x,y+232,514,"Opponent",LEVEL[app.skill])
-		if continuous:
-			option("armour",x,y+286,514,"Protection","Plastron" if app.armour else "Cloth")
-			option("style",x,y+340,514,"Handling","Weighted" if app.style else "Light")
-		else:
-			option("score",x,y+286,514,"Rounds to win",str(app.points))
+		option("skill",x,y+178,514,"Opponent",LEVEL[app.skill])
+		option("armour",x,y+232,514,"Protection","Reinforced" if app.armour else "Standard")
+		option("style",x,y+286,514,"Handling","Weighted" if app.style else "Light")
 	option("camera",x,y+394,514,"Camera",CAMS[app.cam])
 	option("side",x,y+448,514,"Your side",NAMES[app.slot])
-	var a="A single fight. Wounds and blood loss persist." if continuous else "Vitality carries over. A double replays the round."
+	var a="Hits can knock you down. Only death ends the duel."
 	if practice:
-		a="Slow time, advance one tick or take over a replay."
+		a="G releases or restores the partner’s muscles. Shift + G controls yours."
 	txt(x,y+564,a,18,faded)
 	button("train" if practice else "begin",x,y+606,514,63,"Enter practice" if practice else "Begin match",1)
 	button("home",x,y+690,514,54,"Main menu")
@@ -147,7 +142,7 @@ func options():
 		var yy=y+158+((i-1)%10)*51
 		option("key"+str(i),xx,yy,369,app.adapter.LABELS[i],"Press a key" if app.rebind==i else app.adapter.label(i))
 	x+=842
-	var prefs=[["sens","Sensitivity","%.2f" % app.adapter.sensitivity],["flip","Wheel","Reversed" if app.adapter.flip else "Normal"],["contrast","High contrast",on(app.contrast)],["audio","Audio","%d%%" % roundi(app.sounds.volume*100)],["reduced","Reduced motion",on(app.stage.reduced)],["blood","Blood",["Full","Reduced","Off"][app.stage.blood]],["camera","Camera",CAMS[app.cam]]]
+	var prefs=[["sens","Sensitivity","%.2f" % app.adapter.sensitivity],["flip","Wheel","Reversed" if app.adapter.flip else "Normal"],["contrast","High contrast",on(app.contrast)],["audio","Audio","%d%%" % roundi(app.sounds.volume*100)],["reduced","Reduced motion",on(app.stage.reduced)],["blood","Hit markers",["Persistent","Brief","Off"][app.stage.blood]],["camera","Camera",CAMS[app.cam]]]
 	for i in prefs.size():
 		var row=prefs[i]
 		option(row[0],x,y+158+i*51,389,row[1],row[2])
@@ -178,8 +173,9 @@ func scoreboard(s):
 	var y=23
 	var alpha=1. if app.contrast else .86
 	rect(cx-389,y,778,84,Color(.048,.084,.098,alpha))
-	mid(cx,y+34,"R %02d" % s.round,16,amber,mono)
-	mid(cx,y+62,"DUEL" if app.is_continuous() else "TO %d" % app.actual_target,15,paper,mono)
+	mid(cx,y+34,"DUEL",15,amber,mono)
+	var tick=s.finish if s.finish>=0 else s.t
+	mid(cx,y+62,"%02d:%02d" % [int(tick/14400.),int(tick/240.)%60],16,paper,mono)
 	for i in 2:
 		var slot=app.view_slot() if i==0 else 1-app.view_slot()
 		var f=s.p[slot]
@@ -188,10 +184,11 @@ func scoreboard(s):
 		var own_side=i==0 and not app.playback.get("example",false)
 		txt(x,y+31,NAMES[slot].to_upper()+("   /   YOU" if own_side else ""),17,paper,bold)
 		txt(x+157,y+31,"%03d  VP" % ceili(f.hp),16,color,mono)
-		if not app.is_continuous():
-			right(x+285,y+38,str(int(f.win)),33,paper,bold)
-		else:
-			right(x+287,y+31,"%.1f/s" % f.bleed,14,amber,mono)
+		right(x+287,y+31,"%.1f/s" % f.bleed,14,amber,mono)
+		var status="Fallen" if f.hp<=0 else ("Released" if f.limp else ("Down" if f.down and f.stun else ("Rising" if f.down else ("Staggered" if f.stun else ""))))
+		if status:
+			rect(x-8,y+84,110,29,panels)
+			txt(x,y+105,status,16,amber,bold)
 		rect(x,y+47,287,7,Color("4d5352"))
 		rect(x,y+47,2.87*f.hp,7,color)
 		rect(x,y+61,287,4,Color("4d5352"))
@@ -214,7 +211,7 @@ func touch_cue(s,reviewing=false):
 		draw_arc(center,radius,0.,TAU,32,Color(amber,1.-age/48.),2.3,true)
 	if not reviewing and app.kind!="official" and not app.frozen:
 		rect(w*.5-182,121,364,42,panels)
-		mid(w*.5,149,"Light contact   ·   %s   ·   No point" % PART[int(s.touch_region)],17,amber,bold)
+		mid(w*.5,149,"Light contact   ·   %s   ·   No damage" % PART[int(s.touch_region)],17,amber,bold)
 
 func live(s):
 	if not app.hud:
@@ -222,11 +219,7 @@ func live(s):
 	scoreboard(s)
 	var p=s.p[app.slot]
 	var a=app.adapter
-	if s.pause:
-		rect(w*.5-243,133,486,63,panels)
-		var title_text="Double   /   Round replayed" if s.reason==2 else "%s   /   First blood" % NAMES[int(s.winner)]
-		mid(w*.5,174,title_text,32,paper,serif)
-	elif soft_touch(s) and s.t-s.touch<92:
+	if soft_touch(s) and s.t-s.touch<92:
 		touch_cue(s)
 	elif s.t-p.deny<54 and app.kind!="tutorial":
 		mid(w*.5,151,"Recover before trying again",18,paper,bold)
@@ -240,8 +233,6 @@ func live(s):
 			action="Watch   /   "+action
 		if l.done:
 			action="Lesson complete.   Enter or %s   %s" % [a.label(19),"Lessons" if l.lesson==7 else "Continue"]
-		elif l.scored:
-			action="First blood   /   One point"
 		elif s.finish>=0 and not l.demo:
 			action="Press %s to try this step again." % a.label(10)
 		txt(x+24,h-117,action,23,paper,bold)
@@ -258,9 +249,10 @@ func live(s):
 			draw_polyline(pts,amber,2.)
 	elif app.kind=="practice":
 		rect(w*.5-595,h-119,1190,93,panels)
-		mid(w*.5,h-85,"%s  /  %s  ·  %.2f s contact  ·  %.0f ms draw  ·  %.2f m reach  ·  %.1f pressure" % [LEVEL[app.partner],ATTACK[int(p.act)],s.bind/240.,(s.t-p.start)/.24 if p.start>=0 else 0.,p.ext,p.press*6.],16,paper,mono)
-		mid(w*.5,h-51,"%s   Reset       %s   %s       %s   Tick       %s   Markers       %s   Review       %s   Camera       %s   Pause" % [a.label(10),a.label(11),app.rate_label(),a.label(12),a.label(16),a.label(13),a.label(9),a.label(15)],17,amber)
-	elif s.age<780 and s.round==1 and s.finish<0 and not s.pause:
+		var o=s.p[1-app.slot]
+		mid(w*.5,h-85,"%s    /    Contact %.2f s    /    Partner support %d N    /    Balance %d%%" % [LEVEL[app.partner],s.bind/240.,roundi(o.load),roundi(100*o.balance)],16,paper,mono)
+		mid(w*.5,h-51,"G   %s partner     Shift + G   Self     %s   Reset     %s   %s     %s   Tick     %s   Markers     %s   Review     %s   Camera" % ["Restore" if o.limp else "Drop",a.label(10),a.label(11),app.rate_label(),a.label(12),a.label(16),a.label(13),a.label(9)],17,amber)
+	elif s.age<780 and s.finish<0:
 		rect(w*.5-502,h-80,1004,51,panels)
 		mid(w*.5,h-47,"Mouse   Steer / flick      %s   Fine      %s   Thrust      %s   Draw      %s   Lunge      %s   Camera      %s   Pause" % [a.label(5),a.label(6),a.label(7),a.label(8),a.label(9),a.label(15)],18,paper)
 	if app.frozen and app.kind!="official":
@@ -275,11 +267,11 @@ func pause_screen(result):
 		var label="Match drawn" if s.winner<0 else "Match won"
 		txt(x,y+42,label.to_upper(),20,amber,mono)
 		txt(x,y+147,NAMES[int(s.winner)] if s.winner>=0 else "Draw",87,paper,serif)
-		txt(x,y+206,"%s    /    Luca  %d   –   %d  Matteo" % [FINISH[int(s.reason)],s.p[0].win,s.p[1].win],24,paper)
+		txt(x,y+206,"%s    /    %.1f s    /    %d hits" % [FINISH[int(s.reason)],s.finish/240.,s.marks.size()],24,paper)
 		txt(x,y+254,"Vitality     %d   /   %d" % [ceili(s.p[0].hp),ceili(s.p[1].hp)],18,faded,mono)
 	else:
 		txt(x,y+140,"Paused",76,paper,serif)
-		txt(x,y+194,"Round %d     ·     %s" % [s.round,CAMS[app.cam]],21,faded)
+		txt(x,y+194,"Duel     ·     %.1f s     ·     %s" % [s.t/240.,CAMS[app.cam]],21,faded)
 	button("again" if result else "resume",x,y+306,465,63,"Rematch" if result else "Resume",1)
 	button("review",x,y+395,465,59,"Review exchange")
 	button("options",x,y+458,465,59,"Controls & settings")
@@ -317,9 +309,9 @@ func review(s):
 		button(e[0],dx,y+92,e[2],46,e[1],2)
 		dx+=e[2]+12
 	touch_cue(s,true)
-	var detail="No scoring contact yet"
+	var detail="No damaging contact yet"
 	if soft_touch(s):
-		detail="%s   ·   Light contact   ·   %s   ·   No point" % [NAMES[int(s.touch_slot)],PART[int(s.touch_region)]]
+		detail="%s   ·   Light contact   ·   %s   ·   No damage" % [NAMES[int(s.touch_slot)],PART[int(s.touch_region)]]
 	elif s.marks:
 		var m=s.marks[-1]
 		detail="%s   ·   %s   ·   %s   ·   −%d VP   ·   %.2f m/s" % [NAMES[int(m.who)],"Sliding contact" if m.move==0 else ATTACK[int(m.move)],PART[int(m.part)],m.amount,m.speed]

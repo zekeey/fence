@@ -1,15 +1,18 @@
-Contact behaviour on
-Completed 100 / 100. Censored at 150 s 0.
-Live rounds 389. Median 7.071 s.
-Completed matches including resets. Median 30.000 s.
-Rounds with moving contact 389. Recontacts 2212.
-Death finishes 53. Doubles 1. Solver holds 0.
-Launch totals (swipe, quick, lunge, prepared) 75, 78, 489, 101.
-
-Contact behaviour off
-Completed 100 / 100. Censored at 150 s 0.
-Live rounds 364. Median 2.260 s.
-Completed matches including resets. Median 12.633 s.
-Rounds with moving contact 63. Recontacts 103.
-Death finishes 80. Doubles 0. Solver holds 0.
-Launch totals (swipe, quick, lunge, prepared) 281, 362, 39, 236.
+Rival vs Rival    100 / 100 finished    median 12.76 s    longest 26.91 s
+    Direct 88    blood loss 12    mutual 0
+Advance as Luca    100 / 100 finished    median 15.76 s    longest 104.18 s
+    Direct 76    blood loss 24    mutual 0
+Advance as Matteo    100 / 100 finished    median 15.95 s    longest 226.82 s
+    Direct 84    blood loss 16    mutual 0
+Weighted and reinforced    100 / 100 finished    median 14.41 s    longest 26.35 s
+    Direct 89    blood loss 11    mutual 0
+Rival without contact preference    100 / 100 finished    median 8.36 s    longest 19.12 s
+    Direct 87    blood loss 13    mutual 0
+Ticks    1,837,288
+Hits    3,718
+Falls    1,058
+Recoveries    749
+Max highest    1.0227
+Max air_ticks    109
+Max overlap    0.00038083
+Max settled_chest    0.504

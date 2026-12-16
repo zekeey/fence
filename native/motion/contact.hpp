@@ -13,6 +13,7 @@ struct V {
  V operator+(V a)const{return {x+a.x,y+a.y,z+a.z};}
  V operator-(V a)const{return {x-a.x,y-a.y,z-a.z};}
  V operator*(double f)const{return {x*f,y*f,z*f};}
+ V operator/(double f)const{return *this*(1./f);}
  double dot(V a)const{return x*a.x+y*a.y+z*a.z;}
  double sq()const{return dot(*this);}
  double len()const{return std::sqrt(sq());}

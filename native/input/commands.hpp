@@ -5,7 +5,7 @@
 #include <algorithm>
 #include "../combat/profile.hpp"
 namespace misura {
-enum Key {Motion=0,Forward,Back,Left,Right,Fine,Push,Pull,Leap,Clear};
+enum Key {Motion=0,Forward,Back,Left,Right,Fine,Push,Pull,Leap,Clear,Release};
 struct Command {int slot=0,tick=0,order=0,seq=0,key=0; double x=0,y=0; int device=0;};
 using Commands=std::vector<Command>;
 struct Filter{

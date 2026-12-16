@@ -15,15 +15,12 @@ var page="home"
 var kind="official"
 var previous="home"
 var return_to="home"
-var points=3
-var actual_target=3
 var skill=2
 var slot=0
-var cam=0
+var cam=1
 var distance=3.25
 var partner=5
 var progress=0
-var continuous=false
 var armour=false
 var style=false
 var contrast=false
@@ -59,7 +56,7 @@ func prefs(write):
 	if not write:
 		if config.load("user://misura.cfg")!=OK:
 			return
-	var links=[[self,["points","skill","slot","cam","progress","contrast"]],[adapter,["codes","sensitivity","flip"]],[sounds,["volume"]],[stage,["blood","reduced"]]]
+	var links=[[self,["skill","slot","cam","progress","contrast"]],[adapter,["codes","sensitivity","flip"]],[sounds,["volume"]],[stage,["blood","reduced"]]]
 	for pair in links:
 		for name_ in pair[1]:
 			if write:
@@ -95,7 +92,8 @@ func swap_page(dest):
 	page=dest
 	elapsed=0
 	adapter.flush()
-	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if page=="live" else Input.MOUSE_MODE_VISIBLE
+	if not test:
+		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if page=="live" else Input.MOUSE_MODE_VISIBLE
 	if page!="live":
 		sounds.hush()
 	ui.hovered=Vector2(-1,-1)
@@ -106,15 +104,12 @@ func go_home():
 	replay_error=""
 	has_replay=replay.has_save()
 	stage.injuries.clear_all()
-	state=send("N 0 0 5.85 3 0 117 0 0 0")
+	state=send("N 0 0 5.85 1 1 117 0 0 0")
 	stage.view(state,7,0)
 	swap_page("home")
 
 func view_slot():
 	return playback.get("slot",slot)
-
-func is_continuous():
-	return playback.get("continuous",kind=="official" and continuous)
 
 func rate_label():
 	return "Normal speed" if slow else "Slow motion"
@@ -128,23 +123,18 @@ func start(which,trial=0,demo=false,keep_seed=false):
 	var level=skill
 	var gap=5.85
 	var scenario=0
-	actual_target=points
 	if which=="practice":
 		level=partner
 		gap=distance
-		actual_target=5
 	elif which=="tutorial":
 		lesson.init(lesson.lesson,trial,demo)
 		gap=lesson.gap()
 		level=lesson.guide()
-		actual_target=1 if lesson.lesson==6 and trial==0 else 3
-		if lesson.lesson==6 and trial==1:
-			scenario=2-slot
 	stage.injuries.clear_all()
 	sounds.seen=0
 	sounds.last_impact=0
 	sounds.last_touch=0
-	state=send("N %d %d %.3f %d %d %d %d %d %d" % [0 if slot==0 else level,level if slot==0 else 0,gap,actual_target,int(is_continuous()),game_seed,scenario,int(armour),int(style)])
+	state=send("N %d %d %.3f %d %d %d %d %d %d" % [0 if slot==0 else level,level if slot==0 else 0,gap,1,1,game_seed,scenario,int(armour and which!="tutorial"),int(style and which!="tutorial")])
 	hud=true
 	frozen=false
 	saved=false
@@ -206,7 +196,6 @@ func finish_watch():
 		return
 	playback=result
 	core=playback.core
-	actual_target=int(playback.target)
 	stage.injuries.clear_all()
 	state=send("S 0")
 	open_review()
@@ -248,7 +237,6 @@ func click(k):
 		start("tutorial",0,true)
 	match k:
 		"official":
-			continuous=false
 			start("official")
 		"setup","practice":
 			swap_page(k)
@@ -262,8 +250,6 @@ func click(k):
 		"begin": start("official")
 		"train": start("practice")
 		"again": start(kind,0,kind=="tutorial")
-		"mode": continuous=not continuous
-		"score": points=points%5+1
 		"skill": skill=skill%3+1
 		"camera": cam=(cam+1)%6
 		"side": slot=1-slot
@@ -390,7 +376,8 @@ func _input(e):
 			return
 		if kind=="tutorial" and lesson.demo and action<=8:
 			return
-		if state.pause>0 and action<=8:
+		if kind=="practice" and e is InputEventKey and e.pressed and e.keycode==KEY_G and action<0:
+			adapter.release_body(slot if e.shift_pressed else 1-slot)
 			return
 		var cmd=adapter.ingest(e)
 		if cmd>=9:
@@ -452,8 +439,6 @@ func advance(n):
 	if kind=="tutorial" and lesson.demo:
 		lesson.demonstration(state.t+n,adapter)
 	state=send(adapter.pack(n))
-	if state.round!=old.round or (state.pause and not old.pause):
-		adapter.flush()
 	if kind=="tutorial":
 		if lesson.demo and state.t>=lesson.DEMO_TICKS:
 			start(kind,0,false,true)
@@ -464,12 +449,12 @@ func advance(n):
 			if lesson.done:
 				progress|=1<<lesson.lesson
 				if not test: prefs(true)
-			elif (lesson.lesson==6 and lesson.phase==1) or (lesson.lesson==4 and lesson.phase==3):
+			elif lesson.lesson==4 and lesson.phase==3:
 				start(kind,lesson.phase,false,true)
 				return
 	sounds.update(state)
 	show_world()
-	if state.finish>=0 and state.t-state.finish>=254 and kind!="tutorial":
+	if state.finish>=0 and state.t-state.finish>=840 and kind!="tutorial":
 		swap_page("result")
 
 func _process(delta):
@@ -489,7 +474,7 @@ func _process(delta):
 				playing=false
 				ui.queue_redraw()
 	elif page=="live" and not frozen:
-		if kind=="tutorial" and (lesson.done or (state.finish>=0 and state.t-state.finish>=240)):
+		if kind=="tutorial" and ((lesson.done and state.finish<0) or (state.finish>=0 and state.t-state.finish>=840)):
 			adapter.queue.clear()
 			return
 		var rate=lesson.pace() if kind=="tutorial" else 1.
