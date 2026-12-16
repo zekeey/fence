@@ -6,7 +6,7 @@ All paths are relative to the repository root. The standalone C++ kit uses the s
 | --- | --- | --- | --- |
 | Contact · `native/motion/contact.hpp` | `first(Sweep,Sweep)`, `first_moving(Sweep,MovingSegment)`, `solve(Pair,Pair,Mesh,Mesh,friction=0)`, `Path::sample` | Standard library only. Copy this one header and use the example below. | `examples/slide/run.sh`, `tests/stress.cpp` |
 | Commands · `native/input/commands.hpp`, `game/input.gd` | `Command`, `Filter::edge`, `Filter::flick`, `ingest`, `pack` | Import the profile with the header. The optional device adapter uses Godot InputEvent objects. Give it a slot and call ingest in arrival order. | `tests/player.gd`, `inputs()` in regression |
-| Combat · `native/combat/` | `Fighter::input`, `walk`, `motor`, `skeleton`, `body`, `encounter` | Commands, contact, profile. Apply inputs and solve both motors. Sweep the resulting paths against the moving joints and resolve any remaining contact. See `native/simulation.hpp`. | `tests/check.cpp`, `guard()` in regression |
+| Combat · `native/combat/` | `Fighter::input`, `walk`, `motor`, `skeleton`, `body`, `encounter`, `separate` | Commands, contact, profile. Apply inputs and solve both motors. Sweep the resulting paths against the moving joints and resolve any remaining contact. See `native/simulation.hpp`. | `tests/check.cpp`, `tests/grounding.cpp`, `guard()` in regression |
 | Rules · `native/rules/results.hpp` | `Score::apply`, `CountOnly::apply` | Standard library only. Damage is indexed by the recipient. Set target and continuous before the first decision. | `events()`, `attrition()` and `replay()` in regression |
 | AI · `native/agents/opponent.hpp` | `observe`, `Agent::drive` | Combat and commands. Feed a public Sight sample and the agent's own fighter. Use level 0 for a command-driven slot. | `tests/matches.cpp`, `tests/patterns.cpp` |
 | Tutorial · `game/training/lessons.gd` | `init`, `demonstration`, `observe`, `hint` | Adapter and public state dictionaries. Update once per presented group of ticks. The demonstration restarts before the player takes over. | `tests/player.gd` |
@@ -36,7 +36,7 @@ int main() {
 
 Local positive depth points toward world negative Z at zero yaw. Local Y is up. A Shape has two centreline endpoints and a radius. Supply separated starting shapes. Output points carry normalized substep times. Do not smooth the endpoints independently. This example handles two rigid compounds. The module does not manage an arbitrary many-body world.
 
-For a target with moving endpoints, construct a `MovingSegment` from its initial and final world-space shapes. Keep the radius constant. The two endpoints move independently and the contact routine tests the entire interval. The game sweeps against 17 shapes per player. A moving arm can make contact even when its centre is stationary.
+For a target with moving endpoints, construct a `MovingSegment` from its initial and final world-space shapes. Keep the radius constant. The two endpoints move independently and the contact routine tests the entire interval. The game sweeps against 17 shapes per player. Player translation and velocity stay on the XZ plane. In crowded contacts the solver proposes a horizontal stance correction of up to 2 mm per player and up to 4 mm of independent wrist movement. It accepts the proposal only after sweeping the adjusted poses again. A moving arm can make contact even when its centre is stationary.
 
 ## Supply two independent command streams
 

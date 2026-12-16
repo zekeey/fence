@@ -15,6 +15,11 @@ inline Rig blend(const Rig&a,const Rig&b,double t){
  out.top=mix(a.top,b.top,t);
  out.forward=mix(a.forward,b.forward,t);
  for(unsigned i=0;i<out.joints.size();i++)out.joints[i]=mix(a.joints[i],b.joints[i],t);
+ // Blend the signed step height so a change of support foot passes
+ // through double support. Blending two elevated feet can lift both.
+ double lift=out.joints[7].y-out.joints[13].y;
+ out.joints[7].y=ankle_height+max(0.,lift);
+ out.joints[13].y=ankle_height+max(0.,-lift);
  return out;
 }
 inline Rig skeleton(const Fighter&f){
@@ -36,13 +41,13 @@ inline Rig skeleton(const Fighter&f){
   // sides. The same target also drives the elbow and the contact volumes.
   double sway=.014*walk*std::sin(phase)*k;
   V free=j[0]+r*(.205*k)+up*(.292+sway+.027*f.draw)+z*(.288+.035*f.lean-.5*sway);
-  double hold=clamp(1.35+2.65*k*f.grip,0.,1.);
+  double hold=grip_weight(f.grip,i);
   double shift=(1-smooth(std::abs(f.grip)*2.4))*.038;
   j[b+2]=mix(free,f.actual.at({0,0,k*shift}),hold);
   V pole=mix(r*(k*.39)-up+z*.09,r*(k*.68)-up-z*.28,hold);
   j[b+1]=bend(j[b],j[b+2],.364,.348,pole);
   j[b+3]=j[0]+across*(k*.105)-top*.08;
-  j[b+5]=f.pos+r*(k*.159)+up*(.054+max(std::sin(phase)*k,0.)*.052*walk)+
+  j[b+5]=f.pos+r*(k*.159)+up*(ankle_height+max(std::sin(phase)*k,0.)*.052*walk)+
          z*(k*(.26+.16*walk*std::cos(phase)+.19*f.lean));
   j[b+4]=bend(j[b+3],j[b+5],.489,.486,r*(k*.32)+up*.08+z);
   j[b+4].y=max(.105,j[b+4].y);

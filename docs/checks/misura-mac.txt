@@ -1,5 +1,5 @@
-Misura 0.3.0    macOS 27.3    arm64    Godot 4.8.stable
-46aabd873de8fe6b27abb5a5fbf383c490da59dcc7e5914c1747c261bd97d7b9  Misura-0.3.0-macOS.zip
+Misura 0.3.1    macOS 27.3    arm64    Godot 4.8.stable
+a426d07aac7a1518c212459e9411b23921fc6bb376c5f67d814c77c141da5c15  Misura-0.3.1-macOS.zip
 MacOS/Misura arm64 ad hoc CodeDirectory. Verified 34098 page hashes.
 MacOS/Misura x86_64 ad hoc CodeDirectory. Verified 37834 page hashes.
 Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 78 page hashes.
@@ -17,3 +17,6 @@ PASS example, first contact, first point, save and replace 648.0
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS restart, timeline, rules, read-only replay, preferences and damaged save
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS both slots, 3506 rendered stances on paving, 1485 frames of contact

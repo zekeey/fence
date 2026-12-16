@@ -108,6 +108,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
  Body prev[2]={body(f[0]),body(f[1])};
  Rig old_rig[2]={f[0].rig,f[1].rig};
  V prior[2]={f[0].pos,f[1].pos};
+ double stride[2]={f[0].stride,f[1].stride};
  bool pushing[2]={};
  for(int i=0;i<2;i++){
   f[i].before(t);
@@ -131,7 +132,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   x.walk(t,.58+.0021*(h[4]+h[5]));
   // Shed the component of walking into an already constrained hand before
   // computing this tick's body geometry. Never move a target after testing it.
-  V debt=x.actual.p-x.request.p,travel=x.pos-prior[i];
+  V debt=planar(x.actual.p-x.request.p),travel=x.pos-prior[i];
   if(debt.len()>.115 && travel.dot(debt)<0){
    V n=debt.unit();
    x.pos=x.pos-n*travel.dot(n);
@@ -142,7 +143,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   // Load on the crossing resists walking straight through a bind. Only
   // limit inward translation, so circling and disengaging stay responsive.
   for(int i:{0,1}){
-   V n=(prior[1-i]-prior[i]).unit();
+   V n=planar(prior[1-i]-prior[i]).unit();
    auto&x=f[i];
    double into=(x.pos-prior[i]).dot(n);
    double load=clamp((x.actual.p-x.request.p).len()/.10,0.,1.);
@@ -153,11 +154,12 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
    }
   }
  }
- V axis=(f[1].pos-f[0].pos);double gap=axis.len();axis=axis.unit();
+ V axis=planar(f[1].pos-f[0].pos);double gap=axis.len();axis=axis.unit();
  double limit=min(1.60,s.cfg.gap);
  if(gap<limit){V delta=axis*((limit-gap)*.5);f[0].pos=f[0].pos-delta;f[1].pos=f[1].pos+delta;}
  for(int i=0;i<2;i++){
   auto&x=f[i];V dir=axis*(i?-1.:1.);
+  x.stride+=(x.pos-prior[i]).len();
   x.face+=std::remainder(std::atan2(dir.x,-dir.z)-x.face,2*pi);
   auto&h=s.score.condition[i];
   wanted[i]=x.motor(.48+.002*(h[0]+h[1])+.0012*h[x.grip>0?2:3]);
@@ -176,7 +178,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
    if(amount<1){
     f[i].rig=blend(old_rig[i],f[i].rig,amount);
     for(int j:{0,1}){
-     double k=j?-1:1,hold=clamp(1.35+2.65*k*f[i].grip,0.,1.);
+     double k=j?-1:1,hold=grip_weight(f[i].grip,j);
      if(hold>.999)f[i].rig.joints[4+6*j]=now[i].at({0,0,k*(1-smooth(std::abs(f[i].grip)*2.4))*.038});
     }
    }
@@ -200,47 +202,9 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
    if(amount==1.&&!brush[i].valid()&&e[i].hit.amount>0)fr.hits.push_back(e[i].hit);
    if(!brush[i].valid())brush[i]=e[i];
   }
-  if(pass==19){
-   // Crowded simultaneous constraints: the wrist cannot always absorb all
-   // of the reaction. Distribute up to 2 mm to each stance, conservatively
-   // checking the entire rigid displacement before accepting it.
-   V delta=(prior[0]-prior[1]).unit()*.002;
-   for(int sweep=0;sweep<6;sweep++){
-    auto project=[&](Gap g,double sign){
-     if(g.d>.006)return;
-     V normal=g.n*sign;
-     delta=delta+normal*max(0.,.00009-g.d-delta.dot(normal));
-    };
-    for(auto&a:solids())for(auto&b:solids())
-     project(distance(world(old[0],a),world(old[1],b)),1);
-    for(int i:{0,1})for(auto&link:prev[1-i])
-     project(distance(world(old[i],solids()[0]),link),i?-1.:1.);
-   }
-   delta=delta.limited(.004);
-   Pair release=old;
-   for(int i:{0,1})release[i].p=old[i].p+delta*(i?-.5:.5);
-   bool safe=delta.len()>1e-6;
-   for(auto&a:solids())for(auto&b:solids())
-    if(motion::first({a,old[0],release[0]},{b,old[1],release[1]}).t<=1)safe=false;
-   for(int i:{0,1}){
-    V shift=release[i].p-old[i].p;
-    for(auto&link:prev[1-i]){
-     Shape end{link.a-shift,link.b-shift,link.r};
-     if(first_moving({solids()[0],old[i],release[i]},{link,end}).t<=1)safe=false;
-    }
-   }
-   if(safe){
-    now=release;
-    for(int i:{0,1}){
-     auto&x=f[i];V shift=release[i].p-old[i].p;
-     x.actual=now[i];x.pos=prior[i]+shift;x.vel=x.vel*.45;
-     x.rig=old_rig[i];
-     for(unsigned j=0;j<x.rig.joints.size();j++)if(j!=1)x.rig.joints[j]=x.rig.joints[j]+shift;
-     next[i]=body(x);
-    }
-    fr.path.points={{0,old},{1,now}};fr.path.contacts.clear();
-    break;
-   }
+  if(pass==19&&separate(old,prior,old_rig,prev,f,next,now)){
+   fr.path.points={{0,old},{1,now}};fr.path.contacts.clear();
+   break;
   }
   if(!fr.hits.empty()||pass==24){
    if(fr.hits.empty())++s.stalls;
@@ -272,6 +236,8 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
  auto g=closest(now,solids(),solids());s.clearance=g.d;
  for(int i:{0,1}){
   auto&x=f[i];
+  // Only the travel accepted by the final sweep advances the next step.
+  x.stride=stride[i]+(x.pos-prior[i]).len();
   if(brush[i].valid()&&!x.in_body&&(s.touch_slot!=i||t-s.touch_tick>14||!fr.hits.empty())){
    s.touch_tick=t;s.touch_slot=i;s.touch_region=brush[i].hit.region;
    s.touch_point=brush[i].hit.point;++s.touch_count;

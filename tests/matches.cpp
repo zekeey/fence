@@ -15,6 +15,11 @@ int main(int argc,char**argv){
     ++active;elapsed++;
     auto f=step(s);
     for(int slot:{0,1}){
+     const auto&p=s.players[slot];
+     if(p.pos.y!=0||p.vel.y!=0||min(p.rig.joints[7].y,p.rig.joints[13].y)!=ankle_height){
+      fprintf(stderr,"lost ground seed %u mode %d tick %d slot %d\n",c.seed,mode,s.tick,slot);
+      return 1;
+     }
      double clearance=body_gap(s.players[slot].actual,body(s.players[1-slot]));
      if(clearance< -1e-7){
       fprintf(stderr,"overlap seed %u mode %d tick %d slot %d gap %.10f\n",c.seed,mode,s.tick,slot,clearance);

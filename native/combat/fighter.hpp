@@ -14,6 +14,13 @@ inline const Mesh& solids(){
 constexpr double pi=3.141592653589793;
 inline double move_to(double a,double b,double d){return a+clamp(b-a,-d,d);}
 inline double smooth(double x){x=clamp(x,0.,1.);return x*x*(3-2*x);}
+// The courtyard constrains player translation and velocity to XZ. The
+// hands, upper body and individual stepping feet still move in 3D.
+inline V planar(V v){return {v.x,0,v.z};}
+inline constexpr double ankle_height=.054;
+inline double grip_weight(double grip,int side){
+ return clamp(1.35+2.65*(side?-1.:1.)*grip,0.,1.);
+}
 struct Rig {
  // Chest centre, chest angles, then shoulder/elbow/palm and hip/knee/ankle per side.
  std::array<V,14> joints{};
@@ -107,14 +114,14 @@ struct Fighter{
   int f=filter.held[Forward]-filter.held[Back],s=filter.held[Right]-filter.held[Left];
   V desire=(front()*(f*tune.speeds[f<0?2:0])+side()*(s*tune.speeds[1]))*(mobility*(armour?.87:1.)/max(1.,std::sqrt(double(f*f+s*s))));
   if(act==Lunge&&age<tune.plant)desire={};
-  vel=vel+(desire-vel).limited(dt*10.);
+  vel=planar(vel+(desire-vel).limited(dt*10.));
   V delta=vel*dt;
   if(act==Lunge&&age<tune.plant){
    if(checked>=launch)brake=max(0.,brake-.087);
    delta=delta+step_dir*(.59*brake*mobility*(smooth((age+1.)/tune.plant)-smooth(double(age)/tune.plant)));
   }
   lean=act==Lunge?std::sin(pi*clamp(age/119.,0.,1.)):0;
-  stride+=delta.len();pos=(pos+delta).limited(5.05);
+  pos=planar(pos+delta).limited(5.05);
  }
  Pose desired()const{
   double reach=.395+extension-.225*draw;

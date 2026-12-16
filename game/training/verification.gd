@@ -20,6 +20,9 @@ func run():
 	if kind in ["replay-save","replay-open"]:
 		await check_replay()
 		return
+	if kind=="ground":
+		check_ground()
+		return
 	if kind=="smoke":
 		assert(app.state.t==0)
 		app.click("official")
@@ -244,4 +247,50 @@ func check_replay():
 		if app.state.t!=8 or app.actual_target!=3:
 			return fail_replay("New game after playback")
 		print("PASS restart, timeline, rules, read-only replay, preferences and damaged save")
+	get_tree().quit()
+
+# Test the rendered soles, including mesh scale and the court's world transform.
+# Leave the presentation-only fall after the final result outside this check.
+func check_ground():
+	var floor_mesh=app.stage.court.floor_mesh
+	var paving=(floor_mesh.global_transform*floor_mesh.get_aabb()).end.y
+	var samples=0
+	var bound=0
+	var stepped=[false,false]
+	app.game_seed=34009
+	app.points=3
+	app.skill=2
+	app.continuous=false
+	for slot in 2:
+		app.slot=slot
+		app.start("official",0,false,true)
+		while app.state.t<8000 and app.state.finish<0:
+			var n=8
+			if app.state.pause>0:
+				n=mini(n,int(app.state.pause))
+			elif app.state.age<=1:
+				n=1
+				if app.state.age==1:
+					app.adapter.send(1)
+			app.advance(n)
+			if app.state.bind:
+				bound+=1
+			for actor in app.stage.fighters:
+				var lowest=INF
+				for leg in actor.legs:
+					var sole=leg[2].get_child(1)
+					var bottom=(sole.global_transform*sole.get_aabb()).position.y
+					lowest=minf(lowest,bottom)
+					if bottom>paving+.03:
+						stepped[actor.who]=true
+				if absf(lowest-paving)>.00001 or absf(actor.root.global_position.y-paving)>.00001:
+					printerr("FAIL ground player ",actor.who," tick ",app.state.t," sole ",lowest," paving ",paving)
+					get_tree().quit(1)
+					return
+				samples+=1
+	if bound<50 or not (stepped[0] and stepped[1]):
+		printerr("FAIL expected movement and sustained contact")
+		get_tree().quit(1)
+		return
+	print("PASS both slots, ",samples," rendered stances on paving, ",bound," frames of contact")
 	get_tree().quit()

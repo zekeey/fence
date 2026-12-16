@@ -1,5 +1,11 @@
 # Misura · Handoff
 
+## 08 · Misura 0.3.1
+
+Sustained pressure used to transfer the height difference between a requested and a blocked hand to the whole fighter. A second correction could also separate the players vertically. Movement, velocity and separation now stay on the courtyard plane. The solver can move the wrists independently and checks the proposed motion for new contacts. The walk cycle follows the accepted travel and switches support feet through a moment with both feet down.
+
+The [grounding checks](checks/grounding.txt) cover the original failure, both player slots and Continuous Duel. The [Mac check](checks/misura-mac.txt) measures the visible soles against the paving. The bundled recording and new saves use tuning version 5. Keep 0.3.0 for replays made with tuning version 4.
+
 ## 07 · Misura 0.3.0
 
 Build and run from the [README](../README.md). The [validation notes](VALIDATION.md) describe the regression cases. In the example, the first crossing occurs at tick 140. Matteo now scores at tick 844 while the blades are in contact. The earlier result at tick 1128 came from skipping a valid contact. Use the previous release to view the original saved replay. The new example and new saves use tuning version 4.

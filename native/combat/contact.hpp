@@ -90,4 +90,86 @@ inline double body_gap(Pose pose,const Body&links){
  for(auto&s:links)gap=min(gap,distance(blade,s).d);
  return gap;
 }
+// In a crowded contact, pushing the stances apart along one 3D normal can
+// lift a player. Solve for one horizontal separation and two small, independent
+// wrist offsets instead. Shoulders and feet move only with the stance.
+struct Relief {
+ V stance,wrist[2];
+ double hold[2][2];
+ double arm(int slot,int bone,double along) const {
+  if(bone==10||bone==11)return hold[slot][bone-10];
+  if(bone<2||bone>5)return 0;
+  return hold[slot][(bone-2)/2]*.5*((bone%2)+along);
+ }
+ struct Plane { V normal; double gap,a,b; };
+ std::vector<Plane> planes;
+ void include(Gap g,int slot,double target){
+  if(g.d<=.006)planes.push_back({g.n*(slot?-1.:1.),g.d,slot?target:1.,slot?1.:target});
+ }
+ void project(){
+  // The same near contacts constrain each pass. Weights are the fraction
+  // of each wrist's motion carried by the point on its arm or held object.
+  for(int sweep=0;sweep<16;sweep++){
+   bool changed=false;
+   for(auto &plane:planes){
+    auto [n,gap,a,b]=plane;
+    double need=.00009-gap-n.dot(stance+wrist[0]*a-wrist[1]*b);
+    if(need<=0)continue;
+    V floor=planar(n);
+    double impulse=need/(floor.sq()+a*a+b*b);
+    stance=stance+floor*impulse;
+    wrist[0]=wrist[0]+n*(a*impulse);
+    wrist[1]=wrist[1]-n*(b*impulse);
+    changed=true;
+   }
+   if(!changed)break;
+  }
+ }
+};
+inline bool separate(const Pair&old,const V prior[2],const Rig rig[2],const Body prev[2],
+                     Fighter*f,Body next[2],Pair&now){
+ Relief r{};
+ r.stance=planar(prior[0]-prior[1]).unit()*.002;
+ for(int i:{0,1})for(int j:{0,1})
+  r.hold[i][j]=grip_weight(f[i].grip,j);
+ for(auto&a:solids())for(auto&b:solids())
+  r.include(distance(world(old[0],a),world(old[1],b)),0,1.);
+ for(int i:{0,1})for(unsigned k=0;k<prev[1-i].size();k++){
+  auto g=distance(world(old[i],solids()[0]),prev[1-i][k]);
+  r.include(g,i,r.arm(1-i,k,g.v));
+ }
+ r.project();
+ // Limit the whole solution together. Independent clipping can invalidate
+ // the direction of a correction when several surfaces are touching.
+ double scale=.004/max({.004,r.stance.len(),r.wrist[0].len(),r.wrist[1].len()});
+ Pair release=old;
+ Rig moved[2]={rig[0],rig[1]};
+ Body links[2];
+ V shift[2];
+ for(int i:{0,1}){
+  shift[i]=r.stance*((i?-.5:.5)*scale);
+  V wrist=r.wrist[i]*scale;
+  release[i].p=old[i].p+shift[i]+wrist;
+  auto&j=moved[i].joints;
+  for(unsigned k=0;k<j.size();k++)if(k!=1)j[k]=j[k]+shift[i];
+  for(int k:{0,1}){
+   j[3+6*k]=j[3+6*k]+wrist*(.5*r.hold[i][k]);
+   j[4+6*k]=j[4+6*k]+wrist*r.hold[i][k];
+  }
+  links[i]=body(moved[i]);
+ }
+ // The projection is only a proposal. Sweep every moving surface before
+ // committing any part of the new stance or the new hand position.
+ for(auto&a:solids())for(auto&b:solids())
+  if(motion::first({a,old[0],release[0]},{b,old[1],release[1]}).t<=1)return false;
+ for(int i:{0,1})for(unsigned k=0;k<prev[1-i].size();k++)
+  if(first_moving({solids()[0],old[i],release[i]},{prev[1-i][k],links[1-i][k]}).t<=1)return false;
+ for(int i:{0,1}){
+  auto&x=f[i];
+  x.actual=release[i];x.pos=prior[i]+shift[i];x.vel=x.vel*.45;
+  x.rig=moved[i];next[i]=links[i];
+ }
+ now=release;
+ return true;
+}
 }

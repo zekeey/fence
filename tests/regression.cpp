@@ -216,27 +216,33 @@ static void moving_surfaces(){
 }
 static void body_contacts(){
  for(int i:{0,1}){
-  auto cfg=blank(3.25);cfg.levels[1-i]=5;
-  Tape tape(cfg);auto &s=tape.state;
-  int soft=0,bound=0;
-  for(int t=1;t<=880;t++){
-   Trace a{t};
-   if(t==1)a.key(i,Forward);
-   auto frame=tape.advance(a.cmds);
-   if(s.touch_tick==t&&s.bind_age&&frame.hits.empty()&&!soft)soft=t;
-   for(auto&hit:frame.hits)if(hit.move==Idle&&s.bind_age)++bound;
-   for(int j:{0,1})assert(body_gap(s.players[j].actual,body(s.players[1-j]))>=-2e-6);
+  // At 3.25 m the first contact now scores directly. Starting farther
+  // back also exercises a soft touch and a branch before the point.
+  for(double gap:{3.25,3.75}){
+   auto cfg=blank(gap);cfg.levels[1-i]=5;
+   Tape tape(cfg);auto &s=tape.state;
+   int soft=0,bound=0;
+   for(int t=1;t<=880;t++){
+    Trace a{t};
+    if(t==1)a.key(i,Forward);
+    auto frame=tape.advance(a.cmds);
+    if(s.touch_tick==t&&s.bind_age&&frame.hits.empty()&&!soft)soft=t;
+    for(auto&hit:frame.hits)if(hit.move==Idle&&s.bind_age)++bound;
+    for(int j:{0,1})assert(body_gap(s.players[j].actual,body(s.players[1-j]))>=-2e-6);
+   }
+   assert(bound==1&&s.seq==1&&s.stalls==0);
+   if(gap==3.25)continue;
+   assert(soft>0);
+   assert(std::find(tape.contacts.begin(),tape.contacts.end(),soft)!=tape.contacts.end());
+   tape.branch(soft);
+   assert(s.touch_tick==soft&&!s.seq&&s.bind_age);
+   for(int t=soft+1;t<=soft+500;t++){
+    Trace a{t};
+    if(t==soft+1){a.key(i,Forward,0);a.key(i,Back);}
+    tape.advance(a.cmds);
+   }
+   assert(!s.bind_age&&!s.stalls);
   }
-  assert(soft>0&&bound==1&&s.seq==1&&s.stalls==0);
-  assert(std::find(tape.contacts.begin(),tape.contacts.end(),soft)!=tape.contacts.end());
-  tape.branch(soft);
-  assert(s.touch_tick==soft&&!s.seq&&s.bind_age);
-  for(int t=soft+1;t<=soft+500;t++){
-   Trace a{t};
-   if(t==soft+1){a.key(i,Forward,0);a.key(i,Back);}
-   tape.advance(a.cmds);
-  }
-  assert(!s.bind_age&&!s.stalls);
   // Two idle surfaces already touching must never create a point or
   // repeatedly retrigger the feedback while the contact is held.
   State quiet(blank(1.52));
