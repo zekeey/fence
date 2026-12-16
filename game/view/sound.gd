@@ -3,6 +3,7 @@ var channels=[]
 var volume=.63
 var seen=0
 var last_impact=0
+var last_touch=0
 var last_action=[-1,-1]
 var muted=false
 
@@ -63,6 +64,9 @@ func update(s):
 	var count=s.marks.size()
 	if count>last_impact:
 		tone(2,.84)
+	elif s.touch_count>last_touch and s.t-s.touch<60:
+		tone(4,.32)
+	last_touch=s.touch_count
 	last_impact=count
 	if s.bind and s.slide>.028 and s.pause==0 and s.finish<0 and volume>0 and not muted:
 		if not channels[1].playing:

@@ -111,7 +111,7 @@ func make_head():
 
 func make_coat():
 	profile(chest,[[.31,.078,.075,0],[.51,.066,.065,-.014],[.588,.071,.069,-.03]],skin,16)
-	profile(chest,[[-.139,.184,.136,0,.052],[-.103,.193,.14,0,.04],[.032,.15,.116,.005,.019],[.12,.158,.116,0,.026],[.224,.185,.135,-.003,.017],[.297,.213,.144,-.008,.009],[.371,.235,.128,-.006],[.42,.176,.109,.0],[.447,.096,.083,-.002]],coat)
+	profile(chest,[[-.139,.184,.136,0,.052],[-.103,.193,.14,0,.04],[.032,.15,.116,.005,.019],[.12,.158,.116,0,.026],[.224,.185,.135,-.003,.017],[.297,.213,.144,-.008,.009],[.371,.235,.128,-.006],[.422,.204,.121,-.004],[.445,.151,.097,-.003],[.454,.094,.083,-.002]],coat)
 	profile(chest,[[.41,.105,.096,0,.05],[.452,.101,.091,-.004,.043],[.493,.087,.081,-.009,.034],[.509,.093,.087,-.010,.05]],linen,28,14)
 	profile(chest,[[.398,.111,.102,0],[.416,.112,.103,0],[.472,.094,.086,-.005]],trim)
 	for i in 10:
@@ -138,19 +138,23 @@ func make_coat():
 		profile(chest,[[-.14,.187,.139,0,.052],[-.128,.19,.141,0,.052]],trim)
 	guard=profile(chest,[[.155,.17,.13,0],[.23,.207,.152,-.005],[.33,.224,.163,0],[.396,.209,.14,0],[.428,.101,.106,-.003]],g.mat("615a49",.42,.52))
 
-func make_hand(sign_x):
+func make_hand(k):
+	# Local -Z follows the grip. The index finger is forward, with the
+	# thumb on the inside and the knuckles on the outside of each hand.
 	var palm=g.node(self)
-	o(palm,0,0,0,.093,.089,.127,glove)
-	o(palm,sign_x*.03,.002,.012,.049,.077,.111,leather)
+	o(palm,k*.022,.006,.004,.062,.088,.118,glove,18)
+	o(palm,k*.016,.012,.042,.070,.080,.075,glove)
+	o(palm,k*.042,.009,.002,.022,.064,.098,leather)
 	for j in 4:
-		var z=-.038+j*.025
-		var kn=o(palm,.012*sign_x,-.029,z,.077,.045,.026,glove,12)
-		kn.rotation.z=.24*sign_x
-		o(palm,-.025*sign_x,-.019,z,.032,.046,.025,glove,12)
-		line(palm,Vector3(.044*sign_x,-.012,z),Vector3(.038*sign_x,.011,z+.003),.0016,"815338")
-	var thumb=o(palm,-.025*sign_x,.028,-.02,.038,.04,.093,glove)
-	thumb.rotation.y=-sign_x*.4
-	thumb.rotation.x=.23
+		var z=-.042+j*.027
+		var w=1.-.045*j
+		o(palm,k*.032,-.022,z,.046*w,.048*w,.030,glove,12)
+		o(palm,k*.001,-.033,z,.071*w,.029*w,.027,glove,12).rotation.z=k*.12
+		o(palm,-k*.026,-.014,z,.029*w,.052*w,.027,glove,12).rotation.z=-k*.35
+		line(palm,Vector3(.052*k,-.011,z),Vector3(.051*k,.021,z+.003),.0014,"b68a57")
+	o(palm,-k*.005,.031,.01,.067,.043,.093,glove,16).rotation.y=k*.43
+	o(palm,-k*.027,.026,-.025,.039,.045,.076,glove,16).rotation.x=-.29
+	o(palm,-k*.039,.012,-.048,.032,.044,.039,glove,14)
 	return palm
 
 func make_limbs(k):
@@ -164,8 +168,8 @@ func make_limbs(k):
 	o(foot,0,-.026,-.055,.149,.051,.305,"281f1a")
 	legs.append([hip,shin,foot])
 	var sleeve=g.node(self)
-	profile(sleeve,[[-.59,.072,.069,0,.028],[-.44,.085,.081,0,.05],[-.38,.093,.083,0,.041],[-.19,.091,.085,0,.05],[.08,.102,.10,0,.049],[.32,.117,.108,0,.044],[.39,.117,.117,0,.050],[.49,.084,.08,0,.023]],linen if who==0 else coat,20)
-	profile(sleeve,[[.16,.115,.107,0,.045],[.24,.121,.113,0,.048],[.45,.123,.122,0,.05],[.56,.083,.098,0]],coat,22)
+	profile(sleeve,[[-.761,.015,.015,0],[-.69,.065,.065,0],[-.59,.072,.069,0,.028],[-.44,.085,.081,0,.05],[-.38,.093,.083,0,.041],[-.19,.091,.085,0,.05],[.08,.102,.10,0,.049],[.32,.117,.108,0,.044],[.39,.117,.117,0,.050],[.49,.084,.08,0,.023]],linen if who==0 else coat,20)
+	profile(sleeve,[[.16,.115,.107,0,.045],[.24,.121,.113,0,.048],[.45,.123,.122,0,.05],[.56,.107,.105,0],[.67,.078,.078,0],[.735,.047,.047,0],[.77,.008,.008,0]],coat,22)
 	profile(sleeve,[[.12,.113,.108,0,.04],[.17,.117,.111,0,.044]],trim,22)
 	var fore=g.node(self)
 	profile(fore,[[-.404,.039,.040,0],[-.32,.052,.057,0,.012],[-.04,.071,.075,0,.048],[.21,.082,.078,0,.068],[.3,.084,.084,0,.055],[.36,.072,.075,0,.042],[.43,.091,.088,0,.052],[.56,.070,.069,0]],linen,18)
@@ -216,7 +220,7 @@ func build(i):
 	for k in [1,-1]:
 		make_limbs(k)
 		shad.append(shadow())
-	anchors=[chest,head,arms[0][0],arms[0][1],arms[1][0],arms[1][1],legs[0][0],legs[1][0]]
+	anchors=[chest,head,arms[0][0],arms[0][1],arms[1][0],arms[1][1],legs[0][0],legs[1][0],legs[0][1],legs[1][1],arms[0][2],arms[1][2]]
 
 func solve(a,b,length_a,length_b,pole):
 	var d=a.direction_to(b)
@@ -233,43 +237,51 @@ func animate(s,first=false,reduced=false):
 	for m in s.marks:
 		if m.who!=who and s.t-m.t<80:
 			hit=sin(PI*(s.t-m.t)/80.)
-	var breath=sin(s.t*.018+who*1.4)*(.002 if reduced else .006)
-	var phase=p.stride*TAU/.99
-	var walking=clampf(g.vec(p.vel).length()/.9,0,1)
-	var rise=absf(sin(phase))*.016*walking
-	var lunge=sin(PI*clampf((s.t-p.launch)/119.,0.,1.)) if p.act==3 else 0.
+	# Live limbs and contacts use the same resolved joints in every camera.
+	# The fall is a presentation-only pose after the final result.
+	var joints=p.rig
+	var origin=g.vec(joints[0])
+	var angles=g.vec(joints[1])
 	root.position=g.vec(p.pos)
 	root.rotation.y=-p.face
-	chest.position=Vector3(0,1.006+rise+breath-.084*lunge-.88*f,-.016-.29*p.ext+.06*p.draw+.56*f)
-	chest.rotation=Vector3(-.105-p.ext*.29+.11*p.draw+.14*hit+f*1.64,.30*p.grip+clampf(p.x*.18,-.12,.12),.019*who+fall*.13)
-	head.rotation=Vector3(.047+p.ext*.22-.14*hit+.006*breath,-chest.rotation.y,.015)
+	chest.global_position=origin+root.basis*Vector3(0,-.88*f,.56*f)
+	chest.rotation=angles+Vector3(f*1.64,0,fall*.13)
+	var breath=sin(s.t*.018+who*1.4)*(.001 if reduced else .005)
+	head.rotation=Vector3(.047+p.ext*.22-.14*hit+breath,-chest.rotation.y,.015)
 	chest.visible=not first
 	head.visible=not first
 	guard.visible=bool(p.armour)
 	g.place_sword(blade,p)
 	for i in 2:
 		var k=1 if i==0 else -1
-		var hip=chest.to_global(Vector3(k*.105,-.08,0))
-		var foot=root.to_global(Vector3(k*.159,.054+maxf(sin(phase)*k,0.)*.052*walking,-k*(.26+.16*walking*cos(phase)+.19*lunge+.23*f)))
-		foot=foot.lerp(root.to_global(Vector3(.282*k,.084,-.438 if i==0 else -.307)),f)
-		var knee=solve(hip,foot,.489,.486,root.basis*Vector3(k*.32,.08,-1))
-		knee=knee.lerp(root.to_global(Vector3(.302*k,.219 if i==0 else .248,.025)),f)
-		knee.y=maxf(knee.y,.105)
+		var j=2+6*i
+		var hip=g.vec(joints[j+3]).lerp(chest.to_global(Vector3(k*.105,-.08,0)),f)
+		var foot=g.vec(joints[j+5]).lerp(root.to_global(Vector3(.282*k,.084,-.438 if i==0 else -.307)),f)
+		var knee=g.vec(joints[j+4]).lerp(root.to_global(Vector3(.302*k,.219 if i==0 else .248,.025)),f)
 		g.align(legs[i][0],knee,hip)
 		g.align(legs[i][1],foot,knee)
 		legs[i][2].transform=Transform3D(root.basis*Basis(Vector3.UP,-k*(.19+f*.58))*Basis(Vector3.RIGHT,f*.36),foot)
 		shad[i].position=Vector3(foot.x,.002,foot.z)
-		var shoulder=chest.to_global(Vector3(.204*k,.35,0))
-		var elbow_dir=root.basis*Vector3(k*.68,-1,.28)
-		var free=chest.to_global(Vector3(.405*k,.102+.10*hit,.231+.14*lunge))
-		free=free.lerp(root.to_global(Vector3(k*.51,.093,.77)),f)
+		var shoulder=g.vec(joints[j]).lerp(chest.to_global(Vector3(.204*k,.35,0)),f)
 		var grip=clampf(1.35+2.65*k*p.grip,0,1)
-		var grip_point=blade.to_global(Vector3(0,0,(1.-grip)*.06-.007*k))
-		var hand=free.lerp(grip_point,grip)
-		var elbow=solve(shoulder,hand,.364,.348,elbow_dir)
+		var hand=g.vec(joints[j+2])
+		if grip>=.999:
+			var shift=(1.-smoothstep(0.,1.,absf(p.grip)*2.4))*.038
+			hand=blade.transform*Vector3(0,0,-k*shift)
+		var elbow=g.vec(joints[j+1])
+		if s.finish>=0 and (s.p[0].hp<=0 or s.p[1].hp<=0):
+			hand=hand.lerp(chest.to_global(Vector3(k*.225,.205,-.18)),f)
+			hand=hand.lerp(blade.position,grip)
+			elbow=solve(shoulder,hand,.364,.348,root.basis*Vector3(k*.68,-1,.28))
 		arms[i][0].visible=not first
-		arms[i][1].visible=not first or grip>.05
-		arms[i][2].visible=not first or grip>.05
+		arms[i][1].visible=true
+		arms[i][2].visible=true
 		g.align(arms[i][0],elbow,shoulder)
 		g.align(arms[i][1],hand,elbow)
-		arms[i][2].transform=Transform3D(root.basis.slerp(blade.basis,grip),hand)
+		# Keep the free glove continuous with its wrist instead of pointing
+		# it back along the sleeve. Rotate the gripping palm around local Z.
+		var direction=elbow.direction_to(hand)
+		var up=Vector3.UP if absf(direction.y)<.98 else root.basis.z
+		var free_basis=Basis.looking_at(direction,up)*Basis(Vector3.FORWARD,k*.31)
+		var hold_basis=blade.basis*Basis(Vector3.BACK,k*.40)
+		arms[i][2].transform=Transform3D(free_basis.slerp(hold_basis,grip).orthonormalized(),hand)

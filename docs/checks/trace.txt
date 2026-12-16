@@ -1,2 +1,2 @@
-event 0 tick 1128 part 0 amount 40
+event 0 tick 844 part 0 amount 17
 event 1 tick 176 part 0 amount 60

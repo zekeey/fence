@@ -1,7 +1,7 @@
 #pragma once
 #include "../simulation.hpp"
 namespace misura {
-struct Mark{int tick,round,kind;Impact hit;V anchor;double face;};
+struct Mark{int tick,round,kind;Impact hit;V anchor;double face;V chest_point,chest_normal;};
 struct Tape {
  static constexpr int version=1;
  State state;
@@ -14,10 +14,14 @@ struct Tape {
  Frame advance(Commands cmds={}){
   int round=state.round;
   inputs.push_back(cmds);Frame f=step(state,cmds);all.push_back(f.commands);
-  if(state.onset)contacts.push_back(state.tick);
+  if(state.onset||state.touch_tick==state.tick)contacts.push_back(state.tick);
   for(auto&h:f.hits){
    auto&v=state.players[1-h.attacker];
-   marks.push_back({state.tick,round,int(state.score.verdict.reason),h,v.pos,v.face});
+   // Save the impact in the chest frame at the hit, even when the
+   // first rendered frame is later or the user seeks past the contact.
+   auto local=[&](V d){return V{d.dot(v.rig.across),d.dot(v.rig.top),-d.dot(v.rig.forward)};};
+   marks.push_back({state.tick,round,int(state.score.verdict.reason),h,v.pos,v.face,
+                    local(h.point-v.rig.joints[0]),local(h.local.unit())});
    if(contacts.empty()||contacts.back()!=state.tick)contacts.push_back(state.tick);
   }
   if(state.tick%48==0)checkpoints.push_back(state);

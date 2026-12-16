@@ -1,24 +1,36 @@
-# Misura 0.2.0 validation
+# Misura 0.3.0 validation
+
+## Contact and input
+
+The supplied example and the Practice opening exposed two different problems. An earlier clash suppressed a later scoring hit. A blade moving outside an attack could also pass through a body. The original recording can be recovered from the previous release tag.
+
+| Reproduction | 0.2.0 | 0.3.0 |
+| --- | --- | --- |
+| Replay the same commands from the bundled exchange | A torso overlap at tick 843 went unscored. The other player scored at 1128. | The first crossing remains at tick 140. A hit during contact scores once at tick 844. |
+| Moving contact partner, opening gap 3.25 m, hold Advance for 880 ticks | 364 overlapping shape samples in active play, with 57.02 mm maximum penetration | A light contact at tick 195 and a scoring contact at tick 205. Zero overlapping samples beyond the 0.002 mm regression tolerance. |
+| Sweep a rotating limb past a stationary sample | Tracking the centre misses the sweep | Testing both endpoints detects the intermediate contact. |
+
+The [regressions](checks/regression.txt) exercise both slots, disengagement, held contact, sliding resistance, real and blocked approaches, free arm contact and the new forward hand positions. The [stress run](checks/stress.txt) compared 100,000 seeded rigid sweeps with an independent reference. It found zero missed contacts, false positives or unresolved cases. The response checks found zero unsafe samples. In [200 paired AI matches](checks/summary.txt), all matches completed with zero solver holds. The match runner checks the body clearance in both directions on every active tick, including hits. None exceeded the 0.0001 mm penetration tolerance in 851,725 active ticks. These are simulation tests against the collision shapes. Fine details of the rendered clothing and fingers are approximated.
+
+The [player tests](checks/lessons.txt) passed 76 checks including both slots, sub-frame inputs, individual retries, a missed interception, an actual second interception, both first-person gloves, scoring, reverse seeks and positions of impact markers. [Effects tests](checks/effects.txt) reproduced the same simulation in all three display modes. The [replay tests](checks/replay.txt) include mixed players and bots, a continuous duel, malformed recordings and rejection of the previous tuning version. The saved replay uses a separate path so the earlier file remains available in 0.2.0.
 
 ## Mac build
 
-The game was built with Apple Clang 21.0.0, Godot 4.8 stable and matching export templates on macOS 27.3 (26C60), arm64. The project retains the supplied 4.7.2 GDExtension header. The app and native library contain both arm64 and x86_64 slices. The ad hoc signature passed `codesign --verify --deep --strict` and the [offline ZIP audit](checks/misura-mac.txt).
+Built with Apple Clang 21.0.0, Godot 4.8 stable and matching export templates on macOS 27.3 (26C60), arm64. Both executable and extension contain arm64 and x86_64. The ad hoc signature passed the [package audit](checks/misura-mac.txt) and `codesign --verify --deep --strict`. Three headless launches exercised the original game flow, the bundled exchange, saving and replacing an isolated replay, reopening it after restart, stepping and reverse seeking, corrupt-file handling and the example fallback.
 
-The packaged app launched in a normal window on Apple Silicon. Visual checks covered the title, built-in example in motion, timeline seeking, jumping to the next contact, single stepping, entering Practice and opening its live Review. The app was closed after verification. No Intel launch, downloaded-file Gatekeeper test, sound evaluation, trackpad playtest, performance study or human skill trial was performed. The package has no Developer ID signature or notarization.
+Interactive Apple Silicon checks covered the tutorial, moving contact, switching sides and cameras, and reviewing a sliding hit. Side and first-person views showed both free hands in front of the chest. The scoring drill showed the point before advancing to the next scenario. No Intel launch, downloaded-file Gatekeeper test or human playability study was performed. The app has no Developer ID signature or Apple notarization.
 
-Two independent headless runs of the exported app exercised saving and replacing an isolated recording, reopening it on a fresh launch, restoring the original side and rules, stepping, reverse seeking, rejecting a damaged file, falling back to the example and starting a fresh match. The engine reported a certificate-store lookup error in the restricted headless environment. The game runs offline. The interactive launch was checked separately.
-
-The [native replay tests](checks/replay.txt) compared recorded state for each human slot with an AI partner, both AI slots, continuous rules and the example. The first contact in the example occurred at tick 140 and the point at tick 1128. Input, scoring, independent import and effects tests passed. All 40 automated lesson checks passed. The contact stress test reported zero missed, false or unresolved cases in 100,000 seeded pairs. All 200 paired AI matches finished. See the [Mac run summary](checks/misura-mac.txt).
-
-To run the package checks from the project root after extracting the app to `outputs`, use the following commands.
+From the project directory, run `./tools/native.sh`, import with Godot, then run `./tools/test.sh`. To repeat package checks after extracting the release to `outputs`, run the following.
 
 ```sh
-python3 tools/verify_mac.py outputs/Misura-macOS.zip
+python3 tools/verify_mac.py outputs/Misura-0.3.0-macOS.zip
 codesign --verify --deep --strict outputs/Misura.app
 for scenario in smoke replay-save replay-open; do
   CASE="$scenario" outputs/Misura.app/Contents/MacOS/Misura --headless --quit-after 3000 -- --qa
 done
 ```
+
+The earlier Misura validation is preserved in the `v0.2.0-alpha.1` tag. The historical section below records the supplied project's results.
 
 ## Original 0.1.0 validation
 

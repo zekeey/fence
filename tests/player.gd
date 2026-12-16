@@ -31,6 +31,12 @@ func run_ticks(n):
 	for i in ceili(n/4.):
 		app.advance(mini(4,n-4*i))
 
+# Deliver queued input on tick 1 so a simulated long frame has repeatable
+# timing, independent of how long the test runner spends inside ingest().
+func long_frame(ticks):
+	app.adapter.start=Time.get_ticks_usec()
+	app.advance(ticks)
+
 func trial(i,phase=0):
 	app.lesson.lesson=i
 	app.start("tutorial",phase,false)
@@ -41,7 +47,7 @@ func finish_lesson(id,phase,seed_value):
 	app.lesson.lesson=id
 	app.start("tutorial",phase,false,true)
 	for tick in 5200:
-		if app.lesson.done or app.lesson.phase!=phase or app.state.finish>=0:
+		if app.lesson.done or app.lesson.phase!=phase or (app.state.finish>=0 and not app.lesson.scored):
 			break
 		if app.state.age==1:
 			key(1)
@@ -143,9 +149,21 @@ func begin():
 		key(5,false)
 		run_ticks(430)
 		check(app.lesson.done,"intercept prepared attempt")
+		# A body hit during the return used to count as the next block.
 		trial(5)
 		key(5)
 		steer(-.7875,0)
+		key(5,false)
+		run_ticks(325)
+		key(5)
+		steer(.1625,0)
+		key(5,false)
+		tap(6)
+		run_ticks(905)
+		check(not app.lesson.done and app.state.p[1-slot].win>0,"taking a hit never passes the next interception")
+		trial(5)
+		key(5)
+		steer(-.2625,0)
 		key(5,false)
 		run_ticks(325)
 		print("manual phase ",app.lesson.phase)
@@ -155,6 +173,64 @@ func begin():
 		tap(6)
 		run_ticks(905)
 		check(app.lesson.done,"manual answer and second interception")
+		trial(0,1)
+		steer(-.42,0)
+		steer(.48,0)
+		long_frame(60)
+		check(app.lesson.phase==2,"flick retains its direction after reversal and recovery in one frame")
+		trial(3)
+		tap(6)
+		long_frame(82)
+		check(app.lesson.phase==1,"peak extension between rendered frames")
+		tap(6)
+		tap(7)
+		long_frame(60)
+		check(app.lesson.phase==2,"early retract in the same frame")
+		trial(4)
+		tap(7)
+		tap(6)
+		long_frame(60)
+		check(app.lesson.phase==1,"short draw and release in one frame")
+		trial(4,2)
+		tap(7)
+		tap(7)
+		long_frame(40)
+		check(app.lesson.phase==3,"feint does not need a rendered draw")
+		trial(3,1)
+		tap(6)
+		run_ticks(90)
+		app.open_review()
+		app.seek(48)
+		app.click("take")
+		run_ticks(52)
+		check(app.lesson.phase==1 and app.lesson.entry==48,"takeover ignores actions from before the branch")
+		for actor in app.stage.fighters:
+			var palm=actor.arms[0][2]
+			var free=actor.arms[1][2]
+			var elbow=app.stage.geom.vec(app.state.p[actor.who].rig[9])
+			check(palm.position.distance_to(actor.blade.position)<.00001 and palm.basis.z.dot(actor.blade.basis.z)>.9999 and palm.basis.determinant()>.999,"palm follows the grip with a proper rotation")
+			check((-free.basis.z).dot(elbow.direction_to(free.position))>.999,"free glove follows the forearm")
+			var forward=-actor.root.basis.z
+			check((free.position-actor.chest.global_position).dot(forward)>.23,"free hand in front of the chest")
+		app.stage.view(app.state,4,slot)
+		var me=app.stage.fighters[slot]
+		check(me.arms[0][2].is_visible_in_tree() and me.arms[1][2].is_visible_in_tree(),"both gloves present in first person")
+		trial(6)
+		tap(8)
+		run_ticks(96)
+		check(app.lesson.scored and app.state.p[slot].win==1 and app.state.marks.size()==1,"point stays visible before the next drill")
+		var event=app.state.marks[0]
+		var mark=app.stage.injuries.active[event.id].patch
+		var contact=app.stage.geom.vec(event.pos)
+		check(mark.global_position.distance_to(contact)<.0001,"impact marker at the swept contact point")
+		app.open_review()
+		app.seek(0)
+		app.seek(event.t)
+		mark=app.stage.injuries.active[event.id].patch
+		check(mark.global_position.distance_to(contact)<.0001,"impact marker after reverse seek")
+		app.back()
+		run_ticks(196)
+		check(app.lesson.phase==1 and app.state.p[1-slot].win==2,"second scoring drill starts after the point")
 		finish_lesson(6,0,1310+slot)
 		finish_lesson(6,1,1310)
 		finish_lesson(7,0,1310)

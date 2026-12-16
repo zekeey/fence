@@ -1,46 +1,19 @@
-Misura 0.2.0    macOS 27.3    arm64    Godot 4.8.stable
-5956c73238737408af28a7c97a8da1df9004b151ad06c79d613e2fac8416284a  Misura-macOS.zip
+Misura 0.3.0    macOS 27.3    arm64    Godot 4.8.stable
+46aabd873de8fe6b27abb5a5fbf383c490da59dcc7e5914c1747c261bd97d7b9  Misura-0.3.0-macOS.zip
 MacOS/Misura arm64 ad hoc CodeDirectory. Verified 34098 page hashes.
 MacOS/Misura x86_64 ad hoc CodeDirectory. Verified 37834 page hashes.
-Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 58 page hashes.
-Frameworks/libmisura.dylib arm64 ad hoc CodeDirectory. Verified 66 page hashes.
+Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 78 page hashes.
+Frameworks/libmisura.dylib arm64 ad hoc CodeDirectory. Verified 82 page hashes.
 ZIP integrity, PCK header, executable bit and sealed file hashes verified.
-outputs/Misura.app: valid on disk
-outputs/Misura.app: satisfies its Designated Requirement
-
+Misura.app: valid on disk
+Misura.app: satisfies its Designated Requirement
 App launch checks (isolated preferences, matching binary from ZIP)
-ERROR: Condition "ret != noErr" is true. Returning: ""
-   at: get_system_ca_certificates (platform/macos/os_macos.mm:1015)
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS run, pause, review, practice branch 91.0
-ERROR: Condition "ret != noErr" is true. Returning: ""
-   at: get_system_ca_certificates (platform/macos/os_macos.mm:1015)
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS example, first contact, first point, save and replace 648.0
-ERROR: Condition "ret != noErr" is true. Returning: ""
-   at: get_system_ca_certificates (platform/macos/os_macos.mm:1015)
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS restart, timeline, rules, read-only replay, preferences and damaged save
-
-Source test suite
-seed 7642026 | pairs 100000 | reference hits 39427 | unresolved 0 | missed 0 | false 0 | response cases 9829 | unsafe samples 0 | minimum 1.48446595423e-06 m | budget holds 0
-Contact behaviour on
-Completed 100 / 100. Censored at 150 s 0.
-Live rounds 385. Median 6.888 s.
-Completed matches including resets. Median 29.446 s.
-Rounds with moving contact 385. Recontacts 2529.
-Death finishes 64. Doubles 0. Solver holds 0.
-Launch totals (swipe, quick, lunge, prepared) 121, 163, 483, 136.
-
-Contact behaviour off
-Completed 100 / 100. Censored at 150 s 0.
-Live rounds 408. Median 1.837 s.
-Completed matches including resets. Median 13.515 s.
-Rounds with moving contact 43. Recontacts 180.
-Death finishes 7. Doubles 2. Solver holds 0.
-Launch totals (swipe, quick, lunge, prepared) 239, 312, 33, 275.
-Checks 40 failed 0
-Effects, seek and reuse errors 0

@@ -199,6 +199,23 @@ func scoreboard(s):
 		if f.reserve:
 			rect(x+(f.st-f.reserve)*2.87,y+61,2.87*f.reserve,4,amber)
 
+func soft_touch(s):
+	return s.touch>=0 and (not s.marks or s.touch>s.marks[-1].t)
+
+func touch_cue(s,reviewing=false):
+	if not soft_touch(s) or s.t-s.touch>=92:
+		return
+	var camera=app.stage.camera
+	var point=app.stage.geom.vec(s.touch_point)
+	var age=s.t-s.touch
+	if age<48 and not camera.is_position_behind(point):
+		var center=camera.unproject_position(point)/factor
+		var radius=13. if app.stage.reduced else 8.+age*.33
+		draw_arc(center,radius,0.,TAU,32,Color(amber,1.-age/48.),2.3,true)
+	if not reviewing and app.kind!="official" and not app.frozen:
+		rect(w*.5-182,121,364,42,panels)
+		mid(w*.5,149,"Light contact   ·   %s   ·   No point" % PART[int(s.touch_region)],17,amber,bold)
+
 func live(s):
 	if not app.hud:
 		return
@@ -209,20 +226,31 @@ func live(s):
 		rect(w*.5-243,133,486,63,panels)
 		var title_text="Double   /   Round replayed" if s.reason==2 else "%s   /   First blood" % NAMES[int(s.winner)]
 		mid(w*.5,174,title_text,32,paper,serif)
-	elif s.t-p.deny<54:
+	elif soft_touch(s) and s.t-s.touch<92:
+		touch_cue(s)
+	elif s.t-p.deny<54 and app.kind!="tutorial":
 		mid(w*.5,151,"Recover before trying again",18,paper,bold)
 	if app.kind=="tutorial":
 		var l=app.lesson
 		var x=w*.5-541
 		rect(x,h-188,1082,162,panels)
 		txt(x+24,h-154,"%02d    /    %s     ·     %d of %d" % [l.lesson+1,l.TITLES[l.lesson],mini(l.phase+1,l.COUNTS[l.lesson]),l.COUNTS[l.lesson]],18,amber,bold)
-		var action=("Watch the demonstration.    %s   Skip" % a.label(10)) if l.demo else l.hint(a)
+		var action=l.hint(a)
+		if l.demo:
+			action="Watch   /   "+action
 		if l.done:
-			action="Trial complete.   %s   Continue" % a.label(19)
+			action="Lesson complete.   Enter or %s   %s" % [a.label(19),"Lessons" if l.lesson==7 else "Continue"]
+		elif l.scored:
+			action="First blood   /   One point"
+		elif s.finish>=0 and not l.demo:
+			action="Press %s to try this step again." % a.label(10)
 		txt(x+24,h-117,action,23,paper,bold)
-		var data="Speed  %.1f / 3.4     %s     Bind  %.2f s     Reach  %.2f m     Draw  %d ms     Reserved  %d" % [p.speed,"Fine" if p.fine else "Normal",s.bind/240.,p.ext,roundi((s.t-p.start)/.24) if p.start>=0 else 0,p.reserve]
-		txt(x+24,h-84,l.failure if l.failure else data,16,faded,mono)
-		txt(x+24,h-49,"%s  Reset      %s  Retry      %s  Slow      %s  Swap      %s / %s  Lesson      %s  Pause" % [a.label(10),a.label(18),a.label(11),a.label(17),a.label(20),a.label(19),a.label(15)],16,faded)
+		txt(x+24,h-84,l.status(s,p,a),17,amber if l.failure else faded,sans)
+		var fraction=clampf(float(s.t)/l.DEMO_TICKS,0.,1.) if l.demo else (1. if l.done else l.amount)
+		if l.demo or l.done or l.lesson in [1,2] or (l.lesson==0 and l.phase==0) or (l.lesson==4 and l.phase<2):
+			rect(x+24,h-74,880,3,edge)
+			rect(x+24,h-74,880*fraction,3,amber)
+		txt(x+24,h-48,"%s  Reset step      %s  Rewind      %s  %s      %s  Swap      %s / %s  Lesson      %s  Pause" % [a.label(10),a.label(18),a.label(11),"Resume" if app.frozen else ("25% speed" if app.slow else "Slow"),a.label(17),a.label(20),a.label(19),a.label(15)],16,faded)
 		if l.lesson==0 and l.history.size()>2:
 			var pts=PackedVector2Array()
 			for v in l.history:
@@ -288,10 +316,13 @@ func review(s):
 	for e in entries:
 		button(e[0],dx,y+92,e[2],46,e[1],2)
 		dx+=e[2]+12
+	touch_cue(s,true)
 	var detail="No scoring contact yet"
-	if s.marks:
+	if soft_touch(s):
+		detail="%s   ·   Light contact   ·   %s   ·   No point" % [NAMES[int(s.touch_slot)],PART[int(s.touch_region)]]
+	elif s.marks:
 		var m=s.marks[-1]
-		detail="%s   ·   %s   ·   %s   ·   −%d VP   ·   %.2f m/s" % [NAMES[int(m.who)],ATTACK[int(m.move)],PART[int(m.part)],m.amount,m.speed]
+		detail="%s   ·   %s   ·   %s   ·   −%d VP   ·   %.2f m/s" % [NAMES[int(m.who)],"Sliding contact" if m.move==0 else ATTACK[int(m.move)],PART[int(m.part)],m.amount,m.speed]
 	rect(w*.5-326,120,652,44,panels)
 	mid(w*.5,149,detail,18,paper)
 

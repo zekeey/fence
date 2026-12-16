@@ -17,7 +17,7 @@ int main(){
    if(!mode&&n==831)assert(s.players[1].stopped);
    for(auto h:f.hits)printf("event %d tick %d part %d amount %.0f\n",mode,n,h.bone,h.amount);
   }
-  assert(s.score.wins[0]==1&&s.score.wins[1]==2*mode);
+  assert(s.score.wins[0]==mode&&s.score.wins[1]==1+mode);
   if(mode)assert(s.finish>0&&s.score.verdict.winner==0);
   std::ofstream(mode?"docs/checks/behind.misura":"game/training/exchange.misura")<<session.run("T");
  }

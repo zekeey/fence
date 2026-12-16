@@ -172,8 +172,8 @@ func check_replay():
 		app.click("next")
 		if app.playing or app.state.t!=140:
 			return fail_replay("Pause at contact")
-		app.seek(1128)
-		if app.state.marks.size()!=1 or app.state.p[0].win!=1:
+		app.seek(844)
+		if app.state.marks.size()!=1 or app.state.p[1].win!=1:
 			return fail_replay("Bundled exchange")
 		app.click("back")
 		if app.page!="home":

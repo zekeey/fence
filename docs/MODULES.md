@@ -4,9 +4,9 @@ All paths are relative to the repository root. The standalone C++ kit uses the s
 
 | Part and export path | Public contract | Dependencies and first use | Check |
 | --- | --- | --- | --- |
-| Contact · `native/motion/contact.hpp` | `first(Sweep,Sweep)`, `solve(Pair,Pair,Mesh,Mesh)`, `Path::sample` | Standard library only. Copy this one header and use the example below. | `examples/slide/run.sh`, `tests/stress.cpp` |
+| Contact · `native/motion/contact.hpp` | `first(Sweep,Sweep)`, `first_moving(Sweep,MovingSegment)`, `solve(Pair,Pair,Mesh,Mesh,friction=0)`, `Path::sample` | Standard library only. Copy this one header and use the example below. | `examples/slide/run.sh`, `tests/stress.cpp` |
 | Commands · `native/input/commands.hpp`, `game/input.gd` | `Command`, `Filter::edge`, `Filter::flick`, `ingest`, `pack` | Import the profile with the header. The optional device adapter uses Godot InputEvent objects. Give it a slot and call ingest in arrival order. | `tests/player.gd`, `inputs()` in regression |
-| Combat · `native/combat/` | `Fighter::input`, `walk`, `motor`, `body`, `classify` | Commands, contact, profile. Apply inputs, solve both motors, then classify resolved paths. See `native/simulation.hpp`. | `tests/check.cpp`, `guard()` in regression |
+| Combat · `native/combat/` | `Fighter::input`, `walk`, `motor`, `skeleton`, `body`, `encounter` | Commands, contact, profile. Apply inputs and solve both motors. Sweep the resulting paths against the moving joints and resolve any remaining contact. See `native/simulation.hpp`. | `tests/check.cpp`, `guard()` in regression |
 | Rules · `native/rules/results.hpp` | `Score::apply`, `CountOnly::apply` | Standard library only. Damage is indexed by the recipient. Set target and continuous before the first decision. | `events()`, `attrition()` and `replay()` in regression |
 | AI · `native/agents/opponent.hpp` | `observe`, `Agent::drive` | Combat and commands. Feed a public Sight sample and the agent's own fighter. Use level 0 for a command-driven slot. | `tests/matches.cpp`, `tests/patterns.cpp` |
 | Tutorial · `game/training/lessons.gd` | `init`, `demonstration`, `observe`, `hint` | Adapter and public state dictionaries. Update once per presented group of ticks. The demonstration restarts before the player takes over. | `tests/player.gd` |
@@ -14,7 +14,7 @@ All paths are relative to the repository root. The standalone C++ kit uses the s
 | Saved replay · `game/replay.gd` | `save`, `begin`, `finish` | Godot file access and a dedicated MisuraCore instance. Join the worker before shutdown. | `CASE=replay-save` followed by `CASE=replay-open` with `-- --qa` |
 | Host · `native/bridge/`, `game/bin/misura.gdextension` | `MisuraCore.run(String)` | C interface and simulation. Construct via ClassDB as shown in `game/main.gd`. Build with the native script. | `CASE=smoke godot --headless --path game -- --qa` |
 | Presentation · `game/view/`, `game/art/`, `game/ui/` | `Stage.view`, `Figure.animate`, `Sound.update` | Copy the Godot folders preserving res paths. Stage accepts state, camera, slot and optional markers. Interface uses the main controller. | `game/test_view.tscn`, `game/training/verification.gd` |
-| Surface effects · `game/view/wounds.gd` | `show_events(state, fighters, level)`, `clear_all` | Godot and mesh helper. Supply eight named-order anchors per figure, in torso, head, right upper and lower arm, left upper and lower arm, right and left thigh order. Level 0 is Full, 1 Reduced and 2 Off. | `tests/effects.gd` |
+| Surface effects · `game/view/wounds.gd` | `show_events(state, fighters, level)`, `clear_all` | Godot and mesh helper. Supply 12 anchors in order. Use torso, head, right upper arm, right forearm, left upper arm, left forearm, right and left thighs, right and left shins, then right and left hands. Level 0 is Full, 1 Reduced and 2 Off. | `tests/effects.gd` |
 
 ## Import only motion
 
@@ -35,6 +35,8 @@ int main() {
 ```
 
 Local positive depth points toward world negative Z at zero yaw. Local Y is up. A Shape has two centreline endpoints and a radius. Supply separated starting shapes. Output points carry normalized substep times. Do not smooth the endpoints independently. This example handles two rigid compounds. The module does not manage an arbitrary many-body world.
+
+For a target with moving endpoints, construct a `MovingSegment` from its initial and final world-space shapes. Keep the radius constant. The two endpoints move independently and the contact routine tests the entire interval. The game sweeps against 17 shapes per player. A moving arm can make contact even when its centre is stationary.
 
 ## Supply two independent command streams
 

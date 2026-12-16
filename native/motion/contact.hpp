@@ -57,7 +57,8 @@ struct Hit {double t=2; Gap g; bool exhausted=false;};
 // At the middle pose take a separating plane. Every point's maximum deviation
 // from its chord is bounded by |local|*(|dyaw|+|dpitch|)^2 / 8. Projection
 // uses BOTH endpoints and both times. Traverse earliest unresolved half first.
-inline Hit search(const Sweep&a,const Sweep&b,double lo,double hi,Shape a0,Shape b0,Shape a1,Shape b1,
+template<class Target>
+inline Hit search(const Sweep&a,const Target&b,double lo,double hi,Shape a0,Shape b0,Shape a1,Shape b1,
                   double error,int depth,int&budget){
  double mid=(lo+hi)*.5;
  Shape am=a.at(mid),bm=b.at(mid);
@@ -93,6 +94,28 @@ inline Hit first(Sweep a,Sweep b){
  int budget=768;
  return search(a,b,0,1,x,y,a.at(1),b.at(1),a.bend()+b.bend(),31,budget);
 }
+// A deforming segment has two independent endpoint trajectories. Reusing
+// a rigid centre displacement misses e.g. a rotating forearm with a fixed elbow.
+struct MovingSegment {
+ Shape start,end;
+ Shape at(double t)const{return {mix(start.a,end.a,t),mix(start.b,end.b,t),start.r};}
+};
+inline Hit first_moving(Sweep a,MovingSegment b){
+ Shape x=a.at(0),y=b.start;
+ double range=(a.end.p-a.start.p).len()+a.turn()*a.radius()+
+              max((b.end.a-y.a).len(),(b.end.b-y.b).len());
+ auto g=distance(x,y);
+ if(g.d>range+1e-11)return {};
+ // At a previous time of impact the shapes may be touching to roundoff.
+ // Sweep from the current clearance, allowing separation but no deeper move.
+ if(g.d<1e-9){
+  if(g.d<0 && distance(a.at(1),b.end).d<g.d*.5)return {0,g};
+  double inset=1e-8-g.d;
+  y.r-=inset;b.start.r=y.r;b.end.r=y.r;
+ }
+ int budget=768;
+ return search(a,b,0,1,x,y,a.at(1),b.end,a.bend(),31,budget);
+}
 using Pair=std::array<Pose,2>;
 struct Node{double time; Pair poses;};
 struct Touch{double time;int i,j; Gap gap;};
@@ -115,7 +138,7 @@ inline Gap closest(Pair poses,const Mesh&a,const Mesh&b){
  }
  return g;
 }
-inline Path solve(Pair p,Pair goal,const Mesh&a,const Mesh&b){
+inline Path solve(Pair p,Pair goal,const Mesh&a,const Mesh&b,double friction=0){
  Path path; path.points.push_back({0,p}); double t=0;
  for(int step=0;step<20&&t<1;step++){
   double earliest=2;
@@ -149,6 +172,16 @@ inline Path solve(Pair p,Pair goal,const Mesh&a,const Mesh&b){
    if(loss+bias<=0)continue;
    // Include rotational compliance when two or more normals constrain
    // the same pair. The requested turn is a soft motor, not a hard pivot.
+   // Resist the relative travel of the two *material* points, not the
+   // apparent speed of the geometric crossing. Apply friction only once.
+   if(friction>0 && step==0 && pass==0 && loss>0){
+    auto ca=world(p[0],sa),cb=world(p[1],sb);
+    V rel=(va-mix(ca.a,ca.b,touch.gap.u))-(vb-mix(cb.a,cb.b,touch.gap.v));
+    V slip=rel-n*rel.dot(n);
+    V drag=(slip*.78).limited(friction*loss);
+    goal[0].p=goal[0].p-drag*.5;
+    goal[1].p=goal[1].p+drag*.5;
+   }
    double invI=step>0?2.5:0,weight=2;
    double yaw[2],pitch[2];
    for(int k=0;k<2;k++){

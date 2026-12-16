@@ -14,6 +14,13 @@ int main(int argc,char**argv){
    if(!s.pause){
     ++active;elapsed++;
     auto f=step(s);
+    for(int slot:{0,1}){
+     double clearance=body_gap(s.players[slot].actual,body(s.players[1-slot]));
+     if(clearance< -1e-7){
+      fprintf(stderr,"overlap seed %u mode %d tick %d slot %d gap %.10f\n",c.seed,mode,s.tick,slot,clearance);
+      return 1;
+     }
+    }
     if(s.onset)start=s.crossing;
     if(s.bind_age>=36&&(s.crossing-start).len()>.022)moved=true;
     for(auto&x:s.players)if(x.launch==s.tick)counts[x.act]++;

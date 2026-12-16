@@ -1,6 +1,6 @@
 # Misura
 
-An offline 3D duelling game for macOS. Misura 0.2.0 continues the supplied LINEA Duel source at `4fad5f0`. Its Godot project, native extension, macOS bundle and preferences have separate names. The 240 Hz C++17 simulation and courtyard come from that specific revision.
+An offline 3D duelling game for macOS. Misura 0.3.0 continues the supplied LINEA Duel source at `4fad5f0`. Its Godot project, native extension, macOS bundle and preferences have separate names. The 240 Hz C++17 simulation and courtyard come from that specific revision.
 
 See the [original design](docs/BRIEF.md), [handoff](docs/HANDOFF.md) and [validation notes](docs/VALIDATION.md).
 
@@ -26,6 +26,12 @@ Unzip the macOS download and open **Misura.app**. Target macOS 12 or later. The 
 
 The thick bar shows vitality. The thin one shows stamina and the gold portion is reserved. Official carries vitality between rounds. A sole nonfatal hit earns a point. A surviving double undoes the hit and replays the round. Death ends the entire match without a point. The default target is three.
 
+## Contact and training
+
+The hands and sleeves follow the same joints used to detect a touch. Both players keep their free glove in front of the chest. Crossed blades resist sliding under pressure. A clash can redirect a move and still allow a later hit. A light touch stops at the body and gives a short sound. Practice and Tutorial also show an amber ring and identify the area touched. Review includes these contacts on the timeline. A committed movement through a crossing can score once. Resting on someone or being pushed into them by the simulation awards no point.
+
+A demonstration runs before each guided lesson. Press **R** to skip it or reset just the current step. Timed actions run more slowly in selected drills. Press **Enter** or the right arrow after completing a lesson. The seventh lesson uses a stationary partner for two scoring scenarios. The eighth is an unaided match.
+
 ## Replays
 
 Choose **Watch example** on the title screen for a recorded exchange. Drag the timeline to scrub, drag the scene to orbit and use the wheel to zoom. Space pauses and resumes. The left and right arrows pause and step by one tick. The contact buttons pause on the previous or next event.
@@ -34,7 +40,7 @@ During a match, press **V** for Review. **Save replay** writes the entire sessio
 
 One saved replay is kept. Saving again replaces it. The limit is 30 minutes or 32 MiB, whichever comes first. A damaged file produces a message and leaves the example available. Reopened recordings are read-only. You can still use **Take over** in the current practice session or tutorial.
 
-On macOS, the default folder is `~/Library/Application Support/Godot/app_userdata/Misura/`. It contains `last-match.misura` and the settings file `misura.cfg`. The game does not read earlier projects' data.
+On macOS, the default folder is `~/Library/Application Support/Godot/app_userdata/Misura/`. Misura 0.3.0 writes `last-match-v4.misura` and keeps the settings in `misura.cfg`. The updated collision rules change replay outcomes. Open the older `last-match.misura` with Misura 0.2.0. Installing 0.3.0 leaves that file untouched.
 
 ## Git project
 
@@ -48,7 +54,7 @@ git status --short --branch
 git log --oneline --decorate
 ```
 
-The clone's initial origin points at the bundle. Removing it leaves a local project ready for a chosen remote. Branch `main` contains the game. Tag `exchange-01` preserves the first milestone, `v0.1.0-alpha.1` identifies the original game build and `handoff-0.1.0` includes the original clean-import build fix. All three tags predate Misura. Tag `v0.2.0-alpha.1` identifies this release. No external repository was created or pushed.
+The clone's initial origin points at the bundle. Removing it leaves a local project ready for a chosen remote. Branch `main` contains the game. Tag `exchange-01` preserves the first milestone, `v0.1.0-alpha.1` identifies the original game build and `handoff-0.1.0` includes the original clean-import build fix. All three tags predate Misura. Tag `v0.2.0-alpha.1` preserves the previous build. Tag `v0.3.0-alpha.1` identifies this release. No external repository was created or pushed.
 
 From the Git clone, run `python3 tools/package_source.py` on `main` to recreate the two source ZIPs in `outputs` using committed files. The module ZIP includes an independent `Slide-only` folder with a runnable C++17 example.
 

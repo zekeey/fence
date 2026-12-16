@@ -72,8 +72,11 @@ func view(s,cam,slot,markers=false):
 			aim=mid+u*1.22
 			if focus==1:
 				aim=geom.vec(p.hand)
-			if focus==2 and s.marks.size()>0:
-				aim=geom.vec(s.marks[-1].pos)
+			if focus==2:
+				if s.touch>=0 and (not s.marks or s.touch>s.marks[-1].t):
+					aim=geom.vec(s.touch_point)
+				elif s.marks:
+					aim=geom.vec(s.marks[-1].pos)
 			eye=aim+((r*cos(orbit)+f*sin(orbit))*cos(elevation)+u*sin(elevation))*radius
 			lens=38.
 		7:

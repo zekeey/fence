@@ -11,7 +11,7 @@ using Commands=std::vector<Command>;
 struct Filter{
  bool held[9]={}; int wheel_at=-1000,last=-1000;
  double samples[9]={},ys[9]={}; int stamp[9]={};
- bool armed=true; double speed=0;
+ bool armed=true; double speed=0,stroke_x=0,stroke_y=0;
  void forget(){std::fill_n(samples,9,0);std::fill_n(ys,9,0);armed=true;last=-1000;speed=0;}
  bool edge(const Command&c){
   if(c.key==Clear){*this=Filter{};return false;}
@@ -40,7 +40,7 @@ struct Filter{
   if(speed<tune.quiet_rate)armed=true;
   if(std::abs(x)>1e-5)last=tick;
   if(armed&&std::abs(dx)>=tune.swipe_travel&&std::abs(dx)>.81*path&&speed>=tune.swipe_rate){
-   armed=false;slope=dy/dx;return true;
+   armed=false;stroke_x=dx;stroke_y=dy;slope=dy/dx;return true;
   }
   return false;
  }

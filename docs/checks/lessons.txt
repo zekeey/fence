@@ -1,4 +1,4 @@
-Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
 
 PASS trial 1 slot 0 idle attempt and retry
 PASS trial 2 slot 0 idle attempt and retry
@@ -15,8 +15,26 @@ PASS move the crossing with feet and fine steering
 PASS wheel-free quick, retract, step and check
 PASS wheel-free early release, full release and feint
 PASS intercept prepared attempt
+PASS taking a hit never passes the next interception
 manual phase 1
 PASS manual answer and second interception
+PASS flick retains its direction after reversal and recovery in one frame
+PASS peak extension between rendered frames
+PASS early retract in the same frame
+PASS short draw and release in one frame
+PASS feint does not need a rendered draw
+PASS takeover ignores actions from before the branch
+PASS palm follows the grip with a proper rotation
+PASS free glove follows the forearm
+PASS free hand in front of the chest
+PASS palm follows the grip with a proper rotation
+PASS free glove follows the forearm
+PASS free hand in front of the chest
+PASS both gloves present in first person
+PASS point stays visible before the next drill
+PASS impact marker at the swept contact point
+PASS impact marker after reverse seek
+PASS second scoring drill starts after the point
 PASS lesson 7 trial 1 seed 1310
 PASS lesson 7 trial 2 seed 1310
 PASS lesson 8 trial 1 seed 1310
@@ -37,11 +55,29 @@ PASS move the crossing with feet and fine steering
 PASS wheel-free quick, retract, step and check
 PASS wheel-free early release, full release and feint
 PASS intercept prepared attempt
+PASS taking a hit never passes the next interception
 manual phase 1
 PASS manual answer and second interception
+PASS flick retains its direction after reversal and recovery in one frame
+PASS peak extension between rendered frames
+PASS early retract in the same frame
+PASS short draw and release in one frame
+PASS feint does not need a rendered draw
+PASS takeover ignores actions from before the branch
+PASS palm follows the grip with a proper rotation
+PASS free glove follows the forearm
+PASS free hand in front of the chest
+PASS palm follows the grip with a proper rotation
+PASS free glove follows the forearm
+PASS free hand in front of the chest
+PASS both gloves present in first person
+PASS point stays visible before the next drill
+PASS impact marker at the swept contact point
+PASS impact marker after reverse seek
+PASS second scoring drill starts after the point
 PASS lesson 7 trial 1 seed 1311
 PASS lesson 7 trial 2 seed 1310
 PASS lesson 8 trial 1 seed 1310
 PASS reverse seek
 PASS practice takeover
-Checks 40 failed 0
+Checks 76 failed 0

@@ -19,6 +19,9 @@ struct Session{
   j.add("{\"t\":%d,\"end\":%d,\"age\":%d,\"round\":%d,\"pause\":%d,\"finish\":%d,\"reason\":%d,\"winner\":%d,\"bind\":%d,\"cues\":%d,\"last\":%d,\"slide\":%.7g,\"gap\":%.8g,\"stalls\":%d,\"cross\":",
    s.tick,tape.duration(),s.age,s.round,s.pause,s.finish,int(sc.verdict.reason),sc.verdict.winner,s.bind_age,s.cues,s.last,s.sliding,s.clearance,s.stalls);
   j.v(s.crossing);
+  j.add(R"(,"touch":%d,"touch_count":%d,"touch_slot":%d,"touch_region":%d,"touch_point":)",
+        s.touch_tick,s.touch_count,s.touch_slot,s.touch_region);
+  j.v(s.touch_point);
   j.add(",\"p\":[");
   for(int i=0;i<2;i++){
    const auto&f=s.players[i];
@@ -28,6 +31,10 @@ struct Session{
     f.face,f.actual.yaw,f.actual.pitch,f.x,f.y,sc.wins[i],sc.hp[i],f.stamina,f.preparing()?20:0,f.draw,f.extension,f.grip,f.stride,f.pressure,f.filter.speed,f.slope,
     int(f.act),f.begin,f.launch,f.return_tick,f.unlock,f.denied,f.blocked,f.checked,f.feint,f.retract,int(f.stopped),int(f.filter.held[Fine]),f.serial,int(f.armour),sc.bleed[i]);
    for(int k=0;k<6;k++)j.add("%s%.4g",k?",":"",sc.condition[i][k]);
+   j.add(R"(],"last_move":%d,"intercepted":%d,"fine_arc":%.8g,"arc":%.8g,"stroke_x":%.8g,"stroke_y":%.8g,"peak":%.8g,"early":%d,"full":%d,"released":%d,"touching":%d,"rig":[)",
+         int(f.last_move),f.intercepted,f.fine_arc,f.arc,f.stroke_x,f.stroke_y,f.peak,f.early,f.full,f.released,int(f.in_body));
+   bool comma=false;
+   for(auto v:f.rig.joints){if(comma)j.add(",");j.v(v);comma=true;}
    j.add("]}");
   }
   j.add("],\"marks\":[");bool comma=false;
@@ -35,7 +42,12 @@ struct Session{
    if(m.tick>s.tick|| (m.kind==Double&&m.round<s.round))continue;
    auto&h=m.hit;
    j.add("%s{\"t\":%d,\"round\":%d,\"id\":%d,\"who\":%d,\"part\":%d,\"move\":%d,\"amount\":%.5g,\"speed\":%.6g,\"sub\":%.8f,\"angle\":%.8g,\"pos\":",comma?",":"",m.tick,m.round,h.id,h.attacker,h.region,int(h.move),h.amount,h.speed,h.time,m.face);
-   j.v(h.point);j.add(",\"radial\":");j.v(h.boneNormal);j.add(",\"bone\":%d,\"along\":%.6g",h.bone,h.along);j.add(",\"anchor\":");j.v(m.anchor);j.add(",\"local\":");j.v(h.local);j.add(",\"velocity\":");j.v(h.velocity);j.add("}");comma=true;
+   j.v(h.point);j.add(",\"radial\":");j.v(h.boneNormal);j.add(",\"bone\":%d,\"along\":%.6g",h.bone,h.along);j.add(",\"anchor\":");j.v(m.anchor);
+   if(h.bone==0){
+    j.add(R"(,"chest_point":)");j.v(m.chest_point);
+    j.add(R"(,"chest_normal":)");j.v(m.chest_normal);
+   }
+   j.add(",\"local\":");j.v(h.local);j.add(",\"velocity\":");j.v(h.velocity);j.add("}");comma=true;
   }
   j.add("],\"events\":[");
   for(unsigned k=0;k<tape.contacts.size();k++)j.add("%s%d",k?",":"",tape.contacts[k]);

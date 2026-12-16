@@ -104,7 +104,9 @@ static void replay(){
   }
   assert(counter.total==1&&tape.marks.size()==1&&tick_of_blood);
   auto before=tape.restore(tick_of_blood-1),after=tape.restore(tick_of_blood);
-  assert(!before.seq&&after.seq==1&&after.score.wins[i]==1);
+  assert(tick_of_blood==844&&before.players[1-i].stopped&&before.bind_age>0);
+  assert(!before.seq&&after.seq==1&&after.score.wins[1-i]==1);
+  assert(after.touch_tick==tick_of_blood&&after.touch_slot==1-i);
   auto mid=tape.restore(518);
   assert(mid.players[i].preparing()&&mid.bind_age);
   for(int hz:{30,60,120,144}){
@@ -137,12 +139,13 @@ static void attrition(){
 }
 static void guard(){
  for(int i:{0,1})for(bool swipe:{false,true})for(bool closed:{false,true}){
-  State s(blank(swipe?1.52:1.93));
+  State s(blank(1.75));
   for(int t=1;t<=218;t++){
    Trace a{t};
    if(t==1){
-    a.aim(1-i,-.72,closed?(swipe?-.48:.12):-.54);
-    a.aim(i,swipe?-.39:.098,swipe?-.104:-.127);
+    if(swipe)a.aim(1-i,0,closed?.55:-.54);
+    else a.aim(1-i,-.40,closed?-.54:.55);
+    a.aim(i,swipe?-.39:.098,swipe?-.18:-.127);
    }
    if(!swipe&&t==35)a.tap(i,Pull);
    if(t==154){
@@ -157,4 +160,95 @@ static void guard(){
  }
  puts("PASS same swipe and same prepared input in closed and open paths, no automatic reply");
 }
-int main(){events();inputs();binds();replay();attrition();guard();}
+static void hands(){
+ for(int i:{0,1}){
+  // The free hand must stay forward in the fighter's own frame even
+  // when the active side changes and the character turns or leans.
+  Fighter f;
+  for(double grip:{1.,-1.})for(double lean:{0.,.5,1.})for(double draw:{0.,1.}){
+   f.face=i?pi-.45:.23;f.pos={1,0,2};f.grip=grip;f.lean=lean;
+   f.draw=draw;f.extension=draw==0?.30:0;f.turn=.10*grip;
+   f.actual=f.desired();f.rig=skeleton(f);
+   int side=grip>0?1:0;
+   auto&j=f.rig.joints;
+   auto free=j[4+6*side];
+   assert((free-j[0]).dot(f.front())>.24);
+   assert((free-j[2+6*side]).dot(f.front())>.20);
+   assert((body(f)[10+side].a-free).len()<1e-9);
+   assert((j[4+6*(1-side)]-f.actual.p).len()<1e-9);
+  }
+  // This path used to miss the free arm when it was behind the torso.
+  State s(blank(1.75));
+  int contacts=0;
+  for(int t=1;t<=218;t++){
+   Trace a{t};
+   if(t==1){a.aim(1-i,-.40,-.85);a.aim(i,-.39,-.18);}
+   if(t==154)a.key(i,Motion,.63,0);
+   auto frame=step(s,a.cmds);
+   for(auto&hit:frame.hits){
+    assert(s.bind_age>0&&hit.attacker==i&&hit.region==3&&hit.bone==5);
+    ++contacts;
+   }
+  }
+  assert(contacts==1&&s.score.wins[i]==1);
+ }
+ puts("PASS mirrored forward hands, free arm contact during a bind and single point");
+}
+static void moving_surfaces(){
+ // A moving segment sweeps through a stationary sample between two clear
+ // endpoints. Its centre never moves, so tracking only the centre misses it.
+ Sweep sample{{{.4,0,-.2},{.4,0,.2},.01},{},{}};
+ MovingSegment limb{{{-.5,-.3,0},{.5,.3,0},.04},{{-.5,.3,0},{.5,-.3,0},.04}};
+ auto h=first_moving(sample,limb);
+ assert(distance(sample.at(0),limb.start).d>0&&distance(sample.at(1),limb.end).d>0);
+ assert(h.t>.35&&h.t<.5&&!h.exhausted);
+ Mesh a={{{0,-.4,0},{0,.4,0},.014}},b={{{-.4,0,0},{.4,0,0},.014}};
+ Pair from={Pose{{0,0,.029}},Pose{}},to=from;
+ to[0].p={.009,0,.009};
+ auto slip=[&](double friction){
+  auto path=solve(from,to,a,b,friction);
+  auto p=path.sample(1);
+  assert(!path.contacts.empty()&&closest(p,a,b).d>=0);
+  return p[0].p.x-p[1].p.x;
+ };
+ assert(slip(tune.friction)<slip(0)*.4);
+ puts("PASS swept moving endpoints and reduced tangential slip under load");
+}
+static void body_contacts(){
+ for(int i:{0,1}){
+  auto cfg=blank(3.25);cfg.levels[1-i]=5;
+  Tape tape(cfg);auto &s=tape.state;
+  int soft=0,bound=0;
+  for(int t=1;t<=880;t++){
+   Trace a{t};
+   if(t==1)a.key(i,Forward);
+   auto frame=tape.advance(a.cmds);
+   if(s.touch_tick==t&&s.bind_age&&frame.hits.empty()&&!soft)soft=t;
+   for(auto&hit:frame.hits)if(hit.move==Idle&&s.bind_age)++bound;
+   for(int j:{0,1})assert(body_gap(s.players[j].actual,body(s.players[1-j]))>=-2e-6);
+  }
+  assert(soft>0&&bound==1&&s.seq==1&&s.stalls==0);
+  assert(std::find(tape.contacts.begin(),tape.contacts.end(),soft)!=tape.contacts.end());
+  tape.branch(soft);
+  assert(s.touch_tick==soft&&!s.seq&&s.bind_age);
+  for(int t=soft+1;t<=soft+500;t++){
+   Trace a{t};
+   if(t==soft+1){a.key(i,Forward,0);a.key(i,Back);}
+   tape.advance(a.cmds);
+  }
+  assert(!s.bind_age&&!s.stalls);
+  // Two idle surfaces already touching must never create a point or
+  // repeatedly retrigger the feedback while the contact is held.
+  State quiet(blank(1.52));
+  for(int t=1;t<=420;t++){
+   Trace a{t};
+   if(t==240)a.key(i,Back);
+   assert(step(quiet,a.cmds).hits.empty());
+   for(int j:{0,1})assert(body_gap(quiet.players[j].actual,body(quiet.players[1-j]))>=-2e-6);
+  }
+  assert(quiet.touch_count==2&&!quiet.stalls&&!quiet.players[i].in_body);
+  assert((quiet.players[i].pos-quiet.players[1-i].pos).len()>2.);
+ }
+ puts("PASS both slots, soft touch, moving contact, single point, release and no overlap");
+}
+int main(){events();inputs();binds();replay();attrition();guard();hands();moving_surfaces();body_contacts();}

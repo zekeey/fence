@@ -17,12 +17,12 @@ static void round_trip(Settings cfg, int length, bool manual = false) {
     assert(loaded.tape.state.cfg.continuous == cfg.continuous);
     assert(loaded.tape.state.cfg.target == cfg.target);
     assert(loaded.tape.duration() == length);
-    for (int tick : {0, 1, 47, 48, 49, 138, 518, 1127, 1128, length, 47, length - 1}) {
+    for (int tick : {0, 1, 47, 48, 49, 138, 518, 843, 844, length, 47, length - 1}) {
         std::string cmd = "S " + std::to_string(tick);
         assert(live.run(cmd.c_str()) == loaded.run(cmd.c_str()));
     }
     if (manual) {
-        assert(loaded.tape.marks.size() == 1 && loaded.tape.marks.front().tick == 1128);
+        assert(loaded.tape.marks.size() == 1 && loaded.tape.marks.front().tick == 844);
     } else {
         assert(live.tape.state.finish > 0);
         assert(!live.tape.marks.empty());
@@ -67,11 +67,11 @@ int main() {
     Session session;
     session.run("A 67 0");
     auto before = session.run("T");
-    std::string header = "LMISURA 1 3 123 40 3.92 0 0 3 0 0 0 0\n";
+    std::string header = "LMISURA 1 4 123 40 3.92 0 0 3 0 0 0 0\n";
     for (auto& bad : std::vector<std::string>{
-        "L", "Lother", "LMISURA 2 3 1 4 5.0 0 0 3 0 0 0 0", "LMISURA 1 20 1 4 5.0 0 0 3 0 0 0 0",
-        "LMISURA 1 3 1 99999999 5.0 0 0 3 0 0 0 0", "LMISURA 1 3 1 4 nan 0 0 3 0 0 0 0",
-        "LMISURA 1 3 1 4 5.0 0 0 3 0 4 0 0", header + "3 0 0",
+        "L", "Lother", "LMISURA 1 3 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 2 3 1 4 5.0 0 0 3 0 0 0 0", "LMISURA 1 20 1 4 5.0 0 0 3 0 0 0 0",
+        "LMISURA 1 4 1 99999999 5.0 0 0 3 0 0 0 0", "LMISURA 1 4 1 4 nan 0 0 3 0 0 0 0",
+        "LMISURA 1 4 1 4 5.0 0 0 3 0 4 0 0", header + "3 0 0",
         header + "1 2 0 1 1 1 0 0", header + "1 0 0 1 10 1 0 0",
         header + "1 0 0 1 1 1 0 0 extra", header + "41 0 0 1 1 1 0 0",
         header + "2 0 0 1 1 1 0 0\n1 0 1 2 1 0 0 0",

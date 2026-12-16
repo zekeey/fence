@@ -1,42 +1,72 @@
 extends RefCounted
-const TITLES=["Follow the cursor","Catch and hold","Move the X","Choose the distance","Read the draw","Answer manually","Win the match","Unassisted match"]
-const PARTNERS=[0,5,5,0,6,4,1,2]
-const GAPS=[4.2,3.1,2.68,5.45,3.8,3.45,5.85,5.85]
+const TITLES=["Follow the cursor","Catch and hold","Move the X","Choose the distance","Read the draw","Answer manually","Score a point","Unassisted match"]
+const PARTNERS=[0,5,5,0,6,4,0,2]
+const GAPS=[4.2,3.1,2.68,5.45,3.8,3.45,1.93,5.85]
 const COUNTS=[4,2,2,4,4,3,2,1]
+const DEMO_TICKS=270
 var lesson=0
 var phase=0
-var last=0
-var meters=0.
-var bind_steps=0
 var start_cross=null
 var failure=""
+var until_tick=0
 var done=false
+var scored=false
 var state_changed=false
 var demo=0
 var history=[]
 var entry=0
-var fired=false
+var arc_start=0.
+var fine_start=0.
+var moved=false
+var had_bind=false
+var amount=0.
 
 func init(id,trial=0,show_demo=true):
 	lesson=id
 	phase=trial
-	last=0
-	meters=0.
-	bind_steps=0
-	start_cross=null
-	failure=""
 	done=false
 	state_changed=false
 	demo=1 if show_demo and id!=7 else 0
 	history.clear()
+	reset_step()
+
+func reset_step():
+	scored=false
 	entry=0
-	fired=false
+	arc_start=0.
+	fine_start=0.
+	amount=0.
+	moved=false
+	had_bind=false
+	start_cross=null
+	failure=""
+	until_tick=0
+
+# A retry or takeover may start midway through a recorded action. Only
+# actions begun after the new baseline count toward the current task.
+func rebase(s,i):
+	reset_step()
+	entry=s.t
+	arc_start=s.p[i].arc
+	fine_start=s.p[i].fine_arc
+	had_bind=s.bind>0
+	if had_bind:
+		start_cross=Vector3(s.cross[0],s.cross[1],s.cross[2])
 
 func guide():
 	return PARTNERS[lesson] if lesson!=4 or phase==3 else 0
 
 func gap():
 	return 3.0 if lesson==4 and phase==3 else GAPS[lesson]
+
+func pace():
+	if demo:
+		return .52
+	if lesson==3 and phase in [1,3]:
+		return .4
+	if (lesson==4 and phase==3) or lesson==5:
+		return .6
+	return 1.
 
 func hint(input):
 	var a=input.label(6)
@@ -46,30 +76,72 @@ func hint(input):
 	var retreat=input.label(2)
 	var sidestep=input.label(4)
 	var tasks=[
-		["Trace a slow arc. Keep speed below 3.4, then stop.","Flick left without holding %s." % fine,"After recovery, flick right.","Draw a quick diagonal with a clear horizontal stroke."],
-		["Approach until the blades touch. Let the crossing move for two seconds.","Use %s to withdraw until the blades separate." % retreat],
-		["Use %s to shift the crossing point without steering." % sidestep,"Hold %s and steer gently without moving your feet." % fine],
-		["Use %s for a quick thrust. Let the arm return." % a,"Use %s, then %s before full reach." % [a,b],"Use %s and allow the step to finish." % l,"Use %s then tap %s before the foot lands." % [l,retreat]],
-		["Use %s then %s in under 350 ms." % [b,a],"Use %s and wait 350–899 ms before %s." % [b,a],"Press %s twice deliberately. The 15 spent stays spent." % b,"Watch the other hand draw. Intercept the committed attempt."],
-		["Intercept the repeated approach.","Steer to a new line and make your own return.","Catch the partner's next movement."],
-		["Score first blood. One nonfatal hit wins this trial.","You trail 1–2. Win by death before your rival scores."],
+		["Hold %s and move the mouse in a slow arc." % fine,"Release %s and flick the mouse left." % fine,"Flick the mouse right.","Flick diagonally up or down with a sideways sweep."],
+		["Keep the mouse still. Let the partner approach and hold the X for 2 seconds.","Once the blades cross, hold %s until they separate." % retreat],
+		["When the blades cross, tap %s to move the X sideways." % sidestep,"Stop walking. Hold %s and move the mouse a little." % fine],
+		["Tap %s and let the arm reach full extension." % a,"Tap %s then %s immediately to pull back early." % [a,b],"Tap %s and let the step finish." % l,"Tap %s then %s before the step finishes." % [l,retreat]],
+		["Tap %s then %s before the bar fills." % [b,a],"Tap %s. When the bar fills, tap %s." % [b,a],"Tap %s twice to cancel the draw." % b,"Hold %s and move slightly left to catch the incoming attack." % fine],
+		["Hold %s and move slightly left to catch the approach." % fine,"Adjust the mouse, then tap %s to answer." % a,"Catch the next approach. Hold %s and adjust left." % fine],
+		["Score one hit against the still partner. Try %s." % l,"You trail 1–2. Reduce the partner’s remaining 40 VP to zero."],
 		["Win a first-to-three match without guidance."]]
 	return tasks[lesson][mini(phase,COUNTS[lesson]-1)]
+
+func status(s,p,a):
+	if scored:
+		return "The next drill starts with the score at 1–2."
+	if done:
+		return "All steps complete. Your progress is saved."
+	if demo:
+		return "Watch first. Press %s to skip and take control." % a.label(10)
+	if failure:
+		return failure
+	if s.pause:
+		return "The next round starts in %.1f s." % (s.pause/240.)
+	if s.t<p.lock and p.start<0 and not (lesson==3 and phase in [1,3] and p.act and p.returning<0):
+		return "Recovering   ·   %.2f s until ready" % ((p.lock-s.t)/240./pace())
+	match lesson:
+		0:
+			if phase==0: return "Steering   ·   %d%%" % roundi(amount*100)
+			return "Ready   ·   Make one short, fast mouse movement."
+		1:
+			if phase==0: return "Contact   ·   %.2f / 2.00 s" % (s.bind/240.)
+			return "Hold %s to retreat." % a.label(2) if had_bind else "Let the partner come to you."
+		2:
+			if not s.bind: return "Waiting for contact. Press %s to recenter." % a.label(10)
+			return "Crossing moved   ·   %d%%" % roundi(amount*100)
+		3:
+			if phase in [1,3]: return "Slow motion   ·   40% speed   ·   Press the two controls in quick succession."
+			return "Ready   ·   Let the move finish before the next step."
+		4:
+			if phase==3: return "60% speed   ·   Keep the crossing in place as the partner moves."
+			if p.start<0: return "Ready   ·   %s starts the draw." % a.label(7)
+			if phase==2: return "Tap %s again to cancel." % a.label(7)
+			if s.t-p.start>=84: return "Full draw   ·   %.2f s left" % ((216-s.t+p.start)/240.)
+			return "Drawing   ·   %d / 350 ms" % roundi((s.t-p.start)/.24)
+		5:
+			return "60% speed   ·   The partner repeats the same approach."
+		6:
+			return "A light touch makes a sound. A scoring hit changes the VP above."
+	return "First to three points wins."
 
 func demonstration(t,adapter):
 	var prev=demo-1
 	demo=t+1
 	var samples=[
-		[[4,5,1.,0.],[18,0,.34,.14],[48,5,0.,0.],[72,0,-.55,0.],[158,0,.56,.25]],
-		[[4,1,1.,0.],[80,1,0.,0.],[120,5,1.,0.],[144,0,.045,.14]],
-		[[4,4,1.,0.],[64,4,0.,0.],[79,5,1.,0.],[114,0,.12,.03]],
-		[[8,6,1.,0.],[9,6,0.,0.],[90,8,1.,0.],[91,8,0.,0.],[118,2,1.,0.],[128,2,0.,0.]],
-		[[6,7,1.,0.],[7,7,0.,0.],[110,6,1.,0.],[111,6,0.,0.]],
-		[[4,1,1.,0.],[104,1,0.,0.],[184,0,.23,-.1]],
-		[[2,1,1.,0.],[91,1,0.,0.],[141,6,1.,0.]]]
+		[[4,5,1.,0.],[25,0,-.19,.16],[53,0,.23,.22],[78,0,.35,-.16],[100,5,0.,0.],[125,0,-.55,0.],[213,0,.56,.25]],
+		[],
+		[[114,4,1.,0.],[159,4,0.,0.],[191,5,1.,0.],[218,0,.12,.03]],
+		[[8,6,1.,0.],[9,6,0.,0.],[99,8,1.,0.],[100,8,0.,0.],[130,2,1.,0.],[144,2,0.,0.]],
+		[[6,7,1.,0.],[7,7,0.,0.],[48,6,1.,0.],[49,6,0.,0.],[136,7,1.,0.],[137,7,0.,0.],[230,6,1.,0.],[231,6,0.,0.]],
+		[[4,5,1.,0.],[44,0,-.27,0.],[65,5,0.,0.]],
+		[[31,8,1.,0.],[32,8,0.,0.]]]
 	for item in samples[lesson]:
 		if prev<item[0] and t>=item[0]:
 			adapter.send(item[1],item[2],item[3])
+
+func feedback(s,text):
+	failure=text
+	until_tick=s.t+220
 
 func observe(s,old,i):
 	if done or demo or not old:
@@ -77,72 +149,99 @@ func observe(s,old,i):
 	var p=s.p[i]
 	var o=s.p[1-i]
 	var prev=old.p[i]
-	var travel=Vector2(p.x-prev.x,p.y-prev.y)
-	history.append(Vector2(p.x,p.y))
-	if history.size()>78:
-		history.pop_front()
-	if p.serial!=prev.serial:
-		last=s.t
-		fired=true
+	if old.round!=s.round:
+		rebase(s,i)
+	if s.t>=until_tick:
+		failure=""
+	if lesson==0:
+		history.append(Vector2(p.x,p.y))
+		if history.size()>78:
+			history.pop_front()
 	if not s.bind:
 		start_cross=null
 	elif start_cross==null:
+		had_bind=true
 		start_cross=Vector3(s.cross[0],s.cross[1],s.cross[2])
 	var displacement=0.
 	if start_cross!=null:
 		displacement=start_cross.distance_to(Vector3(s.cross[0],s.cross[1],s.cross[2]))
+	var launched=p.launch>entry
+	var fresh=p.serial!=prev.serial and launched
+	if fresh or p.start>prev.start:
+		failure=""
+	var caught=o.intercepted>entry and s.t-o.intercepted>=56 and not s.pause and s.finish<0
 	var success=false
+	# Use events retained at 240 Hz. A displayed frame can contain an entire
+	# gesture, including the release, or miss peak extension completely.
 	match lesson:
 		0:
 			if phase==0:
-				if p.speed<3.4 and p.act==0:
-					meters+=travel.length()
-				success=meters>.24
-			elif p.act==1 and s.t==last:
-				success=(phase==1 and travel.x<0) or (phase==2 and travel.x>0) or (phase==3 and absf(p.slope)>.24)
-				failure="Wrong direction. Let the hand settle, then try again."
-			elif p.fine and phase>0:
-				failure="Fine steering suppresses swipes. Release it."
+				amount=clampf((p.arc-arc_start)/.20,0.,1.)
+				success=amount>=1.
+			elif fresh and p.last_move==1:
+				success=(phase==1 and p.stroke_x<0) or (phase==2 and p.stroke_x>0) or (phase==3 and absf(p.slope)>.24)
+				if not success: feedback(s,"Wrong direction. Let the hand settle and try again.")
+			elif p.fine:
+				feedback(s,"Release fine steering before flicking.")
+			elif prev.fine:
+				failure=""
 		1:
 			if phase==0:
-				bind_steps=maxi(bind_steps,s.bind)
-				success=s.bind>=480 and displacement>.012
-				if old.bind and not s.bind:
-					failure="Separated at %.2f s. Relax your mouse and hold contact." % (old.bind/240.)
+				amount=clampf(s.bind/480.,0.,1.)
+				success=s.bind>=480
+				if old.bind and not s.bind: feedback(s,"Contact broke. Reset or wait for the partner to return.")
+				if s.bind: failure=""
 			else:
-				success=old.bind>0 and not s.bind and absf(p.vel[2])>.1
+				var retreat=p.vel[0]*sin(p.face)-p.vel[2]*cos(p.face)
+				moved=moved or retreat<-.08
+				success=had_bind and moved and not s.bind
 		2:
-			var moving=Vector3(p.vel[0],0,p.vel[2]).length()>.08
-			success=s.bind>8 and displacement>.012 and p.press<.05 and ((phase==0 and moving and travel.length()<.001) or (phase==1 and not moving and p.fine and travel.length()>.0001))
-			if p.press>.05:
-				failure="Pressure is spending stamina. Ease off."
+			var speed=Vector2(p.vel[0],p.vel[2]).length()
+			var lateral=absf(p.vel[0]*cos(p.face)+p.vel[2]*sin(p.face))
+			if not s.bind:
+				moved=false
+				fine_start=p.fine_arc
+			elif phase==0:
+				moved=moved or lateral>.08
+			elif speed<.16:
+				moved=moved or p.fine_arc-fine_start>.008
+			else:
+				fine_start=p.fine_arc
+			amount=clampf(displacement/.012,0.,1.) if moved else 0.
+			success=s.bind>0 and amount>=1.
 		3:
-			if phase==0: success=p.act==2 and p.ext>.295
-			if phase==1: success=p.act==2 and p.retract>entry and p.retract-p.launch<30 and prev.ext>.005
-			if phase==2: success=p.act==3 and s.t-p.launch>=56 and p.check<p.launch and p.launch>entry
-			if phase==3: success=p.check>entry and p.act==3 and s.t-p.launch>56
-			if not success and p.act==0 and prev.act:
-				failure="The step or return ended outside the trial. Try again from rest."
+			if phase==0: success=launched and p.last_move==2 and p.peak>.295
+			if phase==1: success=launched and p.last_move==2 and p.released>=p.launch and p.released-p.launch<30
+			if phase==2: success=launched and p.last_move==3 and s.t-p.launch>=56 and p.check<p.launch
+			if phase==3: success=launched and p.last_move==3 and p.check>=p.launch
+			if not success and launched and p.act==0 and prev.act:
+				feedback(s,"Let the arm settle and try the step again.")
 		4:
-			if phase==0: success=p.act==2 and prev.reserve==20 and p.launch>=entry and p.st<=75.01
-			if phase==1: success=p.act==4 and p.ext>.1
-			if phase==2: success=p.feint>entry and prev.draw>.04
-			if phase==3: success=o.act==4 and o.stop and o.block>=o.launch and s.bind>0
-			if p.start<0 and prev.reserve and p.act==0:
-				failure="Reservation returned. The initial 15 stays spent."
+			if phase==0: success=p.early>entry
+			if phase==1: success=p.full>entry and p.peak>.1
+			if phase==2: success=p.feint>entry
+			if phase==3: success=caught and o.last_move==4
+			if phase==0 and p.full>entry and fresh: feedback(s,"Too late. Press the second control sooner.")
+			if phase==1 and p.early>entry and fresh: feedback(s,"Too early. Wait for the bar to fill.")
+			if p.start<0 and prev.reserve and p.act==0 and p.feint<=entry:
+				feedback(s,"The draw expired. Start a fresh draw.")
+			if phase<2 and p.start>=0: amount=clampf((s.t-p.start)/84.,0.,1.)
 		5:
-			if phase!=1: success=o.act!=0 and o.stop and o.launch>entry and o.block>=o.launch
-			else: success=p.launch>entry and (p.ext>.04 or (p.act==1 and p.speed>3.4)) and absf(p.x)>.045
+			if phase!=1: success=caught
+			else: success=launched and (p.peak>.04 or p.last_move==1) and (p.arc-arc_start>.012 or p.last_move==1)
 		6,7:
 			success=s.finish>=0 and s.winner==i and (lesson==7 or (phase==0 and s.reason==3) or (phase==1 and s.reason==4))
-			if s.finish>=0 and not success:
-				failure="The match ended before the objective. Retry this trial."
-	if p.deny>0 and s.t-p.deny<71:
-		failure="Still recovering or short of stamina. Use a fresh input."
-	if success:
-		entry=s.t
-		phase+=1
+	# Let the impact, sound and point register before resetting the scene.
+	if success and lesson==6 and phase==0 and s.t-s.finish<180:
+		scored=true
 		failure=""
-		start_cross=null
+		return
+	if p.deny>prev.deny:
+		feedback(s,"Still recovering or short of stamina. Release and try again.")
+	if s.finish>=0 and not success:
+		feedback(s,"Trial ended. Reset this step to try again.")
+	if success:
+		phase+=1
+		rebase(s,i)
 		state_changed=true
 		done=phase>=COUNTS[lesson]

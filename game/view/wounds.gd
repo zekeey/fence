@@ -18,18 +18,27 @@ func make(m,victim,level):
 	var center=Vector3.ZERO
 	var rad=Vector3(.173,.18,.143)
 	if m.part==0:
-		center=Vector3(0,clampf(local.y-1.006,-.09,.35),-.01)
-		rad.x=.165+.046*clampf(center.y/.33,0,1)
-		n.y=clampf(n.y,-.32,.35)
+		center=g.vec(m.chest_point)
+		n=g.vec(m.chest_normal)
+		rad=Vector3.ZERO
 	elif m.part==1:
 		center=Vector3(0,clampf(local.y-1.615,-.07,.081),0)
 		rad=Vector3(.085,.078,.098)
 	else:
-		var lower=m.bone in [3,5]
-		center.y=clampf(.5-m.along,-.45,.45)
+		var lower=m.bone in [3,5,8,9]
+		center.y=.5-m.along
 		rad=Vector3(.063,.03,.068) if lower else Vector3(.097,.04,.093)
 		n=g.vec(m.radial)
-		n.y=0.
+		# The upper sleeve ends in a rounded cap. Keep impacts on that
+		# surface when the contact normal points along the arm.
+		if m.bone in [2,4]:
+			rad.y=.098/maxf(.01,target.basis.y.length())
+		else:
+			n.y=0.
+	if m.bone in [10,11]:
+		center=Vector3.ZERO
+		n=target.global_basis.inverse()*g.vec(m.local)
+		rad=Vector3(.045,.047,.048)
 	if n.length()<.001:
 		n=Vector3.FORWARD
 	n=n.normalized()

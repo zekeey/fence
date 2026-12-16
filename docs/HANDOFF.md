@@ -1,5 +1,11 @@
 # Misura · Handoff
 
+## 07 · Misura 0.3.0
+
+Build and run from the [README](../README.md). The [validation notes](VALIDATION.md) describe the regression cases. In the example, the first crossing occurs at tick 140. Matteo now scores at tick 844 while the blades are in contact. The earlier result at tick 1128 came from skipping a valid contact. Use the previous release to view the original saved replay. The new example and new saves use tuning version 4.
+
+Both fighters now bring the free hand in front of the torso. The simulation sends joint positions to the renderer and uses them to track contact. The tutorial consumes recorded gesture and contact events. Short inputs persist through a frame and retries establish a new starting point. Tests include free arm contact, both slots, genuine and missed interceptions, and takeover during a move.
+
 ## 06 · Misura 0.2.0
 
 Open `game/project.godot` in the extracted Misura directory. See [the README](../README.md) for build and launch commands. The supplied Git bundle was verified against its source before work began. The original six commits and three tags remain in the history. Current Mac exports use `outputs/Misura-macOS.zip`. No earlier installation or preferences are required.

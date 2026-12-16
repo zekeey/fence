@@ -1,5 +1,5 @@
 result priority and threshold tests passed
- 3.95s 1 2 21 11.39s 0 1 20 22.07s 0 1 20 45.77s 1 3 40 50.49s 0 3 40 => 50.49 s, 3:2, result 3, cues 59, bind 5831, stalls 0
- 6.92s 1 1 20 13.97s 0 3 40 22.22s 1 3 40 30.70s 0 4 60 => 30.70 s, 1:2, result 4, cues 35, bind 2925, stalls 0
- 8.18s 0 2 25 16.73s 0 2 21 23.89s 0 4 60 => 23.89 s, 2:0, result 4, cues 25, bind 2774, stalls 0
- 7.97s 0 3 40 11.57s 0 3 40 18.27s 0 2 16 => 18.27 s, 3:0, result 3, cues 31, bind 1632, stalls 0
+ 2.26s 1 3 40 9.71s 0 1 20 17.41s 0 3 40 25.46s 0 0 20 => 25.46 s, 3:1, result 3, cues 26, bind 2433, stalls 0
+ 6.89s 0 1 20 13.88s 0 3 27 22.38s 0 3 40 => 22.38 s, 3:0, result 3, cues 21, bind 2596, stalls 0
+ 8.35s 1 2 25 18.60s 1 4 60 25.57s 0 3 40 33.73s 0 4 60 => 33.73 s, 1:2, result 4, cues 28, bind 3575, stalls 0
+ 7.29s 0 0 20 10.88s 0 3 40 14.68s 0 3 40 => 14.68 s, 2:0, result 4, cues 13, bind 1384, stalls 0

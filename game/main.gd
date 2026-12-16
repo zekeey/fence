@@ -121,6 +121,7 @@ func rate_label():
 
 func start(which,trial=0,demo=false,keep_seed=false):
 	kind=which
+	slow=false
 	adapter.slot=slot
 	if not keep_seed:
 		game_seed=rng.randi_range(111,9999999)
@@ -139,11 +140,10 @@ func start(which,trial=0,demo=false,keep_seed=false):
 		actual_target=1 if lesson.lesson==6 and trial==0 else 3
 		if lesson.lesson==6 and trial==1:
 			scenario=2-slot
-		if lesson.demo and lesson.lesson==6:
-			gap=3.0
 	stage.injuries.clear_all()
 	sounds.seen=0
 	sounds.last_impact=0
+	sounds.last_touch=0
 	state=send("N %d %d %.3f %d %d %d %d %d %d" % [0 if slot==0 else level,level if slot==0 else 0,gap,actual_target,int(is_continuous()),game_seed,scenario,int(armour),int(style)])
 	hud=true
 	frozen=false
@@ -298,6 +298,7 @@ func click(k):
 			frozen=false
 			if kind=="tutorial":
 				lesson.init(lesson.lesson,mini(lesson.phase,lesson.COUNTS[lesson.lesson]-1),false)
+				lesson.rebase(state,slot)
 			swap_page("live")
 			show_world()
 		"save": trace()
@@ -356,6 +357,7 @@ func live_action(a):
 				state=send("B %d" % dest)
 				if kind=="tutorial":
 					lesson.init(lesson.lesson,mini(lesson.phase,lesson.COUNTS[lesson.lesson]-1),false)
+					lesson.rebase(state,slot)
 				adapter.flush()
 				show_world()
 		19,20:
@@ -383,6 +385,9 @@ func _input(e):
 			return
 	if page=="live":
 		var action=adapter.action(e)
+		if kind=="tutorial" and lesson.done and e is InputEventKey and e.pressed and e.keycode==KEY_ENTER:
+			change_lesson(1)
+			return
 		if kind=="tutorial" and lesson.demo and action<=8:
 			return
 		if state.pause>0 and action<=8:
@@ -450,7 +455,7 @@ func advance(n):
 	if state.round!=old.round or (state.pause and not old.pause):
 		adapter.flush()
 	if kind=="tutorial":
-		if lesson.demo and state.t>=254:
+		if lesson.demo and state.t>=lesson.DEMO_TICKS:
 			start(kind,0,false,true)
 			return
 		lesson.observe(state,old,slot)
@@ -487,7 +492,10 @@ func _process(delta):
 		if kind=="tutorial" and (lesson.done or (state.finish>=0 and state.t-state.finish>=240)):
 			adapter.queue.clear()
 			return
-		elapsed+=minf(delta,.25)*240*(.25 if slow and kind!="official" else 1.)
+		var rate=lesson.pace() if kind=="tutorial" else 1.
+		if slow and kind!="official":
+			rate=minf(rate,.25)
+		elapsed+=minf(delta,.25)*240*rate
 		var n=int(elapsed)
 		elapsed-=n
 		if n>0:
