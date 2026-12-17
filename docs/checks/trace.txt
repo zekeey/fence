@@ -1,19 +1,17 @@
-tick 1669 event 1 recipient 0 cut part 0 loss 15.00 VP rate +0.296/s
-tick 1857 event 2 recipient 1 cut part 2 loss 14.00 VP rate +0.251/s
-tick 1930 player 1 down, sole load 1122.0 N, vertical speed -0.530 m/s
-tick 1947 event 3 recipient 1 point part 3 loss 20.00 VP rate +0.350/s disabled
-tick 2025 player 0 down, sole load 857.0 N, vertical speed -0.224 m/s
-tick 2281 player 0 upright, sole load 699.6 N, vertical speed +0.324 m/s
-tick 2296 event 4 recipient 1 cut part 1 loss 13.00 VP rate +0.192/s
-tick 2641 event 5 recipient 1 scratch part 1 loss 2.00 VP rate +0.000/s
-tick 2912 event 6 recipient 1 point part 0 loss 25.00 VP rate +0.438/s
-tick 2912 player 1 upright, sole load 745.5 N, vertical speed +0.343 m/s
-tick 2986 player 1 down, sole load 81.8 N, vertical speed -1.937 m/s
-tick 3008 event 6 withdrawn after 96 ticks, rate +1.313/s, total 2.543/s
-tick 3595 player 1 upright, sole load 734.0 N, vertical speed +0.309 m/s
-tick 3691 event 7 recipient 0 point part 0 loss 24.00 VP rate +0.410/s
-tick 3730 event 7 withdrawn after 39 ticks, rate +1.229/s, total 1.935/s
-tick 3761 player 0 down, sole load 107.9 N, vertical speed -2.176 m/s
-tick 4213 event 8 recipient 0 cut part 0 loss 14.00 VP rate +0.243/s
-tick 4432 event 9 recipient 0 critical part 1 loss 38.51 VP rate +0.000/s
-First crossing 344. Player 1 recovered at 2912. Death 4432. End 5272.
+tick 976 event 1 recipient 1 cut part 0 loss 19.00 VP rate +0.485/s
+tick 1045 player 1 down, sole load 1135.0 N, vertical speed -0.856 m/s
+tick 1296 event 2 recipient 1 cut part 3 loss 13.00 VP rate +0.201/s
+tick 1321 event 3 recipient 1 scratch part 0 loss 2.00 VP rate +0.000/s
+tick 1780 event 4 recipient 1 point part 0 loss 17.00 VP rate +0.257/s
+tick 1868 event 4 withdrawn after 88 ticks, rate +0.772/s, total 1.715/s
+tick 1931 event 5 recipient 1 scratch part 1 loss 2.00 VP rate +0.000/s
+tick 2406 player 1 upright, sole load 724.1 N, vertical speed +0.317 m/s
+tick 2686 event 6 recipient 0 point part 0 loss 35.00 VP rate +0.555/s
+tick 2686 event 7 recipient 1 cut part 2 loss 18.00 VP rate +0.445/s disabled
+tick 2738 player 0 down, sole load 52.2 N, vertical speed -1.980 m/s
+tick 2752 player 1 down, sole load 1665.2 N, vertical speed -0.844 m/s
+tick 2826 event 6 withdrawn after 140 ticks, rate +1.664/s, total 2.218/s
+tick 3072 player 1 upright, sole load 690.3 N, vertical speed +0.330 m/s
+tick 3433 player 0 upright, sole load 742.9 N, vertical speed +0.308 m/s
+tick 3896 event 8 recipient 0 critical part 0 loss 54.79 VP rate +0.000/s
+First crossing 377. Player 1 recovered at 2406. Death 3896. End 4736.

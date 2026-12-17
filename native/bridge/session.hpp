@@ -42,8 +42,8 @@ struct Session{
    j.add(R"(,"holding":%d,"sole_load":%.6g)",d.holding,d.sole_load);
    auto& e=s.players[1-i].engagement;
    auto& o=s.opening[i];
-   j.add(R"(,"impaired":%d,"ready_hand":%d,"embedded":%d,"entry":%d,"depth":%.6g,"opened":%d,"increase":%.6g})",
-         f.impaired,int(f.ready_hand()),e.depth>.0001?e.id:0,e.start,e.depth,o.tick,o.increase);
+   j.add(R"(,"impaired":%d,"ready_hand":%d,"pulling":%d,"embedded":%d,"entry":%d,"depth":%.6g,"opened":%d,"increase":%.6g})",
+         f.impaired,int(f.ready_hand()),int(f.engagement.pulling),e.lodged()?e.id:0,e.start,e.depth,o.tick,o.increase);
   }
   j.add("],\"marks\":[");bool comma=false;
   for(auto&m:tape.marks){

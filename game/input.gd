@@ -1,5 +1,5 @@
 extends RefCounted
-const LABELS=["Aim","Advance","Retreat / check","Move left","Move right","Fine steering","Thrust","Draw / retract","Lunge","Camera","Reset","Slow motion","Single tick","Review","Show HUD","Pause","Inspect","Swap sides","Retry","Next lesson","Previous lesson"]
+const LABELS=["Aim","Advance","Retreat / check","Move left","Move right","Fine steering","Thrust","Draw / pull free","Lunge","Camera","Reset","Slow motion","Single tick","Review","Show HUD","Pause","Inspect","Swap sides","Retry","Next lesson","Previous lesson"]
 var codes=[0,KEY_W,KEY_S,KEY_A,KEY_D,-1,KEY_E,KEY_Q,-2,KEY_C,KEY_R,KEY_T,KEY_PERIOD,KEY_V,KEY_H,KEY_ESCAPE,KEY_F,KEY_X,KEY_Z,KEY_RIGHT,KEY_LEFT]
 var queue=[]
 var sensitivity=1.0

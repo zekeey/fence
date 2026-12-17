@@ -3,4 +3,4 @@ PASS repeated scratches never finish, disable or bleed, ordinary wounds drain at
 PASS slot 0, handover then disarmed, movement 1.43 to 0.25 m/s, loss of both legs leaves figure down
 PASS slot 1, handover then disarmed, movement 1.43 to 0.25 m/s, loss of both legs leaves figure down
 PASS earlier critical, simultaneous criticals and a scratch followed by a valid response
-PASS held ticks 38 / 95, 2 withdrawals, per-tick health and bleed accounting, seek, save and branch
+PASS held ticks 139 / 87, 2 withdrawals, per-tick health and bleed accounting, seek, save and branch

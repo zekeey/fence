@@ -45,12 +45,15 @@ struct Dynamics {
 struct Engagement{
  int link=-1,id=0,start=0;
  double allowance=0,depth=0,peak=0,extra=0;
+ bool pulling=false;
  bool active()const{return link>=0;}
+ bool lodged()const{return active()&&depth>.0001;}
 };
 struct Fighter{
  Rig rig;
  Dynamics dynamics;
  Engagement engagement;
+ double recovery=0,effort_blend=0,pullback=0;
  bool contact_spent=false,scratched=false;
  int manual_wait=0;
  int impaired=0;
@@ -79,12 +82,14 @@ struct Fighter{
  double available()const{return max(0.,stamina-(preparing()?tune.reserve:0));}
  void exert(int tick,double cost){stamina=max(0.,stamina-cost);rest=tick+tune.rest;}
  void retract_now(int tick){
-  return_from=extension;return_tick=tick;retract=tick;
+  return_from=extension;return_tick=tick;retract=tick;recovery=0;
+  unlock=max(launch+rearm(),tick+tune.back[act]);
  }
+ int rearm()const{return act==Lunge||act==Prepared?tune.heavy_rearm:tune.rearm;}
  bool start(int tick,Action a){
-  if(!ready_hand()||(a==Lunge&&leg_loss())||act!=Idle||preparing()||tick<unlock||available()+1e-8<tune.costs[a]){denied=tick;return false;}
+  if(!ready_hand()||engagement.active()||(a==Lunge&&leg_loss())||act!=Idle||preparing()||tick<unlock||available()+1e-8<tune.costs[a]){denied=tick;return false;}
   act=last_move=a;launch=tick;peak=0;return_tick=-1;stopped=spent=false;++serial;
-  exert(tick,tune.costs[a]);unlock=tick+((a==Lunge||a==Prepared)?tune.heavy_rearm:tune.rearm);
+  exert(tick,tune.costs[a]);unlock=tick+max(rearm(),tune.out[a]+tune.back[a]);
   if(a==Lunge){
    step_dir=(front()+side()*((filter.held[Right]-filter.held[Left])*.34)).unit()*(filter.held[Back]?.65:1.);
    brake=1;
@@ -110,6 +115,14 @@ struct Fighter{
   }
   if(!filter.edge(c))return;
   if(!ready_hand()&&(c.key==Pull||c.key==Push||c.key==Leap)){denied=t;return;}
+  // A single key or wheel pulse asks for a steady pull, never a new
+  // preparation. Continue passing directional input and release edges.
+  if(c.key==Pull&&engagement.lodged()){
+   engagement.pulling=true;released=t;begin=-1000;
+   if(act!=Idle&&return_tick<0)retract_now(t);
+   if(act==Lunge)checked=t;
+   return;
+  }
   if(c.key==Back&&act==Lunge&&t-launch<tune.plant&&return_tick<0){
    checked=t;retract_now(t);return;
   }
@@ -130,16 +143,28 @@ struct Fighter{
   steering={};
   if(manual_wait>0)--manual_wait;
   if(preparing()&&tick-begin>=tune.expire)begin=-1000;
-  if(act!=Idle&&return_tick>=0&&tick-return_tick>=tune.back[act]){act=Idle;extension=0;return_tick=-1;}
+  if(act!=Idle&&return_tick>=0&&recovery>=tune.back[act]){act=Idle;extension=0;return_tick=-1;}
   filter.idle(tick);
  }
  void walk(int t,double mobility){
   if(leg_loss())mobility*=leg_loss()==2?0.:.38;
   int age=t-launch;
-  draw=move_to(draw,preparing()?1.:0.,preparing()?.038:.072);
+  bool pulling=engagement.pulling&&ready_hand();
+  pullback=move_to(pullback,pulling?1.:0.,pulling?.017:.014);
+  if(pulling){rest=t+tune.rest;unlock=max(unlock,t+24);}
+  draw=move_to(draw,preparing()?1.:0.,preparing()?.038:.050);
+  bool steering_now=steering.sq()>1e-10||act!=Idle||preparing()||pullback>0;
+  effort_blend=steering_now?1.:max(0.,effort_blend-dt*4.);
   if(act!=Idle){
    if(age>=tune.out[act]&&return_tick<0)retract_now(t);
-   extension=return_tick<0?tune.extension[act]*smooth((age+1.)/tune.out[act]):return_from*(1-smooth(double(t-return_tick+1)/tune.back[act]));
+   if(return_tick<0)extension=tune.extension[act]*smooth((age+1.)/tune.out[act]);
+   else{
+    // Slow the arm, never the clock. On release, resume from the actual
+    // return phase, so the arm cannot jump straight back to guard.
+    recovery+=engagement.lodged()?(pulling?tune.pull_return:tune.held_return):1.;
+    extension=return_from*(1-smooth(recovery/tune.back[act]));
+    unlock=max(unlock,t+1+int(std::ceil(tune.back[act]-recovery)));
+   }
    peak=max(peak,extension);rest=t+tune.rest;
   }else if(preparing())rest=t+tune.rest;else if(t>=rest)stamina=min(100.,stamina+tune.regen*dt);
   turn=move_to(turn,clamp(x*.18,-.12,.12),.008);
@@ -147,13 +172,13 @@ struct Fighter{
   V desire=(front()*(f*tune.speeds[f<0?2:0])+side()*(s*tune.speeds[1]))*(mobility*(armour?.87:1.)/max(1.,std::sqrt(double(f*f+s*s))));
   if(act==Lunge&&age<tune.plant){
    if(checked>=launch)brake=max(0.,brake-.087);
-   desire=step_dir*(3.05*brake*mobility);
+   desire=step_dir*(tune.lunge_speed*brake*mobility);
   }
-  lean=act==Lunge?std::sin(pi*clamp(age/119.,0.,1.)):0;
+  lean=act==Lunge?std::sin(pi*clamp(double(age)/(tune.out[Lunge]+tune.back[Lunge]),0.,1.)):0;
   dynamics.wish=desire;
  }
  Pose desired()const{
-  double reach=.395+extension-.225*draw;
+  double reach=.395+extension-.225*draw-.18*pullback;
   V base=pos+V{0,1.13+.27*y+.08*draw+.24*extension,0}+front()*reach+side()*(.235*grip+.155*x+.08*draw*grip);
   Pose standard={base,face-.335*grip+1.01*x+.12*extension*grip,.28+.85*y-.26*extension+.09*draw};
   if(std::abs(grip)>.8)return standard;

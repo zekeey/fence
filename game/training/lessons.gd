@@ -162,7 +162,10 @@ func observe(s,old,i):
 	var fresh=p.serial!=prev.serial and launched
 	if fresh or p.start>prev.start:
 		failure=""
-	var caught=o.intercepted>entry and s.t-o.intercepted>=62 and s.finish<0
+	# The partner may still land a hit after first touching the guard.
+	# Wait until the outgoing move is over before awarding a catch.
+	var still_attacking=o.launch==o.intercepted and o.act!=0 and o.returning<0
+	var caught=o.intercepted>entry and not still_attacking and s.finish<0
 	var success=false
 	# Use events retained at 240 Hz. A displayed frame can contain an entire
 	# gesture, including the release, or miss peak extension completely.
@@ -203,9 +206,11 @@ func observe(s,old,i):
 			amount=clampf(displacement/.012,0.,1.) if moved else 0.
 			success=s.bind>0 and amount>=1.
 		3:
-			if phase==0: success=launched and p.last_move==2 and p.peak>.295
-			if phase==1: success=launched and p.last_move==2 and p.released>=p.launch and p.released-p.launch<30
-			if phase==2: success=launched and p.last_move==3 and s.t-p.launch>=56 and p.check<p.launch
+			# A retained peak and return event work across changes to the
+			# attack clock, even if the move ends inside one displayed frame.
+			if phase==0: success=launched and p.last_move==2 and p.peak>=.30
+			if phase==1: success=launched and p.last_move==2 and p.released>=p.launch and p.peak<.30
+			if phase==2: success=launched and p.last_move==3 and (p.returning>=p.launch or p.act==0) and p.check<p.launch
 			if phase==3: success=launched and p.last_move==3 and p.check>=p.launch
 			if not success and launched and p.act==0 and prev.act:
 				feedback(s,"Let the arm settle and try the step again.")

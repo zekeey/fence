@@ -143,6 +143,38 @@ struct Patch{
   return true;
  }
 };
+// The normal belongs to the original moving link, not the trimmed
+// collider. Consume a single force budget across all structural passes.
+// Resistance is dissipative and can never draw a separated pair together.
+struct ExitDrag{
+ Surface link{};
+ V normal{};
+ double along=0,amount=0,budget=0;
+ void prepare(BodyState& holder,BodyState& other,double h,int passes){
+  const auto& e=holder.f.engagement;
+  if(!e.lodged()||!holder.d.attached||e.allowance<=0.)return;
+  V tip=holder.old[Tip];
+  Gap g=distance({tip,tip,surfaces[steel].r},shape(other.old,e.link));
+  if(g.d>=0.||g.n.sq()<.5)return;
+  link=surfaces[e.link];along=g.v;normal=g.n;
+  double depth=clamp(-g.d/(.35*e.allowance),0.,1.);
+  double drag=1.-std::exp(-h*tune.exit_drag*depth/passes);
+  amount=drag/(holder.inv[Tip]+Patch::weight(other,link,along));
+  budget=tune.exit_force*h*h*depth;
+ }
+ void solve(BodyState& holder,BodyState& other){
+  if(budget<=0.)return;
+  V travel=holder.x[Tip]-holder.old[Tip]
+          -(Patch::mix_at(other.x,link,along)-Patch::mix_at(other.old,link,along));
+  double outward=travel.dot(normal);
+  if(outward<=0)return;
+  double used=min(budget,outward*amount);
+  budget-=used;
+  V change=normal*used;
+  holder.x[Tip]=holder.x[Tip]-change*holder.inv[Tip];
+  Patch::shift(other,link,along,change);
+ }
+};
 inline bool self_pair(int a,int b,bool held){
  if(a>=steel)return false;
  if(b>=steel){
@@ -175,8 +207,11 @@ inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
  double h=dt/steps;
  for(int j=0;j<steps;j++){
   Bounds bounds[2][surfaces.size()];
+  for(auto& body:both)body.integrate(h);
+  constexpr int passes=10;
+  ExitDrag drag[2];
+  if(alive0&&alive1)for(int i:{0,1})drag[i].prepare(both[i],both[1-i],h,passes);
   for(int i:{0,1}){
-   both[i].integrate(h);
    for(int a=0;a<int(surfaces.size());a++)bounds[i][a]=Bounds::enclose(shape(both[i].x,a));
   }
   std::array<Patch,800> patches;
@@ -189,8 +224,9 @@ inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
     patches[count++]={both+i,both+k,a,b};
    }
   }
-  for(int pass=0;pass<10;pass++){
+  for(int pass=0;pass<passes;pass++){
    for(auto&body:both)body.joints();
+   for(int i:{0,1})drag[i].solve(both[i],both[1-i]);
    for(int k=0;k<count;k++)patches[k].resolve(both,h,j,out,pass?Patch::Constrain:Patch::Sweep);
    for(auto&body:both)body.ground();
   }

@@ -1,4 +1,4 @@
-# Misura 0.5.0 design
+# Misura 0.5.1 design
 
 Two plain, articulated figures share a courtyard. The player should be able to watch a contact at quarter speed, see where the force went, and understand why a fighter held their balance or fell.
 
@@ -12,13 +12,13 @@ Only death ends the duel. Vitality can reach zero through impact or ongoing bloo
 
 A light touch, a scratch, a damaging impact and a critical event should feel distinct. Use the contact actually solved in motion. An ordinary scratch can never finish a duel or cause new blood loss. An active tip touching a critical sensor can finish the duel even on a glancing contact. The sensors are gameplay abstractions on the figure.
 
-Track immediate vitality loss, local limb condition and continuing loss separately. For a lodged point, keep a reduced rate until verified separation. A release changes the rate only once. Preserve any previous loss. An impaired arm should change the grip or leave the player empty-handed. Leg impairment should reduce mobility or leave the figure unable to stand. Show each event in the HUD and preserve it when stepping backward or taking over a replay.
+Track immediate vitality loss, local limb condition and continuing loss separately. For a lodged point, keep a reduced rate until verified separation. Resist the withdrawal without ever pulling separated figures back together. A deliberate pull or a step back should clear it sooner than waiting. A release changes the rate only once. Preserve any previous loss. An impaired arm should change the grip or leave the player empty-handed. Leg impairment should reduce mobility or leave the figure unable to stand. Show each event in the HUD and preserve it when stepping backward or taking over a replay.
 
 ## Movement and contact
 
 Use a fixed simulation tick and one physical model for both players. Input and AI request motion. Gravity, mass, muscle forces, contact, joint limits and traction determine the positions displayed. Preserve the figures’ momentum when control weakens. Let the feet find support before the torso rises. When a fighter dies, remove muscle power and release the grip. The final pose should depend on the motion and contacts at the time.
 
-A direction change should take part of a step. Carry velocity through braking and a reversal. Drive the body through the load on each sole and let a free foot swing over obstacles. Give the knees room to flex under pressure. Stand up only after the soles have taken weight for several ticks.
+Attacks should read as weight being moved. Slow the arm and the lunge without slowing the clock, walking or gravity. A direction change should take part of a step. Carry velocity through braking and a reversal. Drive the body through the load on each sole and let a free foot swing over obstacles. Give the knees room to flex under pressure. Stand up only after the soles have taken weight for several ticks.
 
 Keep the hands, feet and held objects visible in the side view. Use the same solved joints in the other cameras. As a player falls, pull the close cameras back to show the body and hands. Give sustained contact friction and let later body contact register even when the two held objects are still touching. Prevent repeated damage from a single resting contact.
 

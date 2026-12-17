@@ -1,0 +1,4 @@
+Standard Quick 2.315 91 46 66
+Standard Prepared 2.526 89 56 61
+Weighted Quick 2.201 89 46 66
+Weighted Prepared 2.506 93 55 61

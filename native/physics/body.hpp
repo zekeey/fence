@@ -73,7 +73,7 @@ struct BodyState{
   if(d.control<.82||d.down){d.wish={};d.pace={};}
   else if(d.sole_load>0){
    bool braking=d.wish.dot(d.pace)<d.pace.sq();
-   double rate=f.act==Lunge?19.:braking?13.:10.;
+   double rate=f.act==Lunge?tune.lunge_accel:braking?13.:10.;
    V change=d.wish-d.pace;
    d.pace=d.pace+change.limited(rate*dt*d.control);
   }else if(!d.support)d.pace=planar(d.velocity_cm).limited(1.8);
@@ -105,6 +105,8 @@ struct BodyState{
     bool shoe=a==7||a==13||a==15||a==16;
     bool wrist=a==4||a==10||a>=Butt;
     double rate=shoe?52.:wrist?56.:a==3||a==9?39.:44.;
+    bool driving=d.attached&&(a>=Butt||a==4+6*d.holding||a==3+6*d.holding);
+    if(driving)rate*=1.-(1.-tune.attack_rate)*f.effort_blend;
     if(f.heavy&&a>=Butt)rate*=.80;
     V error=goal[a]-x[a]-offset;
     if(shoe){
@@ -129,6 +131,7 @@ struct BodyState{
     // Limit sustained effort at the extremities. With a rigid grip, driving
     // every object mass at full strength can suspend the entire body.
     double limit=shoe?340.:a>=Butt?150./(f.heavy?1.6:1.):wrist?155.:180.;
+    if(driving)limit*=1.-(1.-tune.attack_drive)*f.effort_blend;
     accel[a]=drive.limited(limit)*effort;
     sum=sum+accel[a]*mass[a];
    }
@@ -138,7 +141,7 @@ struct BodyState{
    // supplies the only net drive. A foot in the air supplies no traction.
    if(d.support>0&&d.sole_load>0&&!d.down){
     V desired=planar(mix(d.pace,d.wish,.55)-d.velocity_cm);
-    V push=(desired*(carried*15.*d.control)).limited(min(carried*10.,d.sole_load));
+    V push=(desired*(carried*15.*d.control)).limited(min(carried*(f.act==Lunge&&f.return_tick<0?tune.lunge_push:10.),d.sole_load));
     V reaction{};
     for(int k=0;k<4;k++){
      int a=feet[k];

@@ -2,42 +2,42 @@ Misura extended simulation checks at 240 Hz
 Seeds 34000-35999, all five modes. Includes the standard 500 duels.
 First 500 rows match matches.csv. Every run continues 840 ticks after death.
 Completed duels    10,000
-Total ticks    29,016,705
-Total hits    69,822
-Total falls    13,986
-Total recoveries    8,110
-Deaths by impact    8,154 duels
+Total ticks    32,532,491
+Total hits    70,769
+Total falls    13,590
+Total recoveries    7,874
+Deaths by impact    7,879 duels
 Deaths by mutual    0 duels
-Deaths by blood loss    1,846 duels
-Duels with no unsupported upright ticks    9,959
-Duels with any whole-body flight    499
-Duels with whole-body flight during a powered rise    2
-Total cuts    31,785
-Total scratches    21,089
-Total points    12,598
-Total critical    4,350
-Total arm losses    2,384
-Total leg losses    182
-Total withdrawals    10,556
-Total embedded ticks    277,768
+Deaths by blood loss    2,121 duels
+Duels with no unsupported upright ticks    9,967
+Duels with any whole-body flight    531
+Duels with whole-body flight during a powered rise    0
+Total cuts    30,198
+Total scratches    22,223
+Total points    14,390
+Total critical    3,958
+Total arm losses    2,425
+Total leg losses    328
+Total withdrawals    12,042
+Total embedded ticks    567,341
 Largest values (distances in metres, durations in ticks)
-ticks                       29018    seed 34282 mode 1
-air_ticks                      10    seed 35820 mode 2
-sole_gap                 0.013010    seed 35820 mode 2
-body_air_ticks                 31    seed 34051 mode 1
-body_gap                 0.097015    seed 34898 mode 2
-rising_ticks                    2    seed 35812 mode 3
-rising_gap               0.004221    seed 35812 mode 3
-highest                  0.955533    seed 35343 mode 0
-grip_gap                 0.001991    seed 35832 mode 2
-overlap               0.000001000    seed 34018 mode 3
-settling_overlap      0.000001000    seed 34023 mode 1
-self_overlap          0.000001000    seed 34000 mode 0
-settled_chest              0.5115    seed 34314 mode 2
-max_hold_age                  520    seed 34892 mode 3
-max_entry                0.073419    seed 34295 mode 0
+ticks                       15688    seed 34711 mode 2
+air_ticks                      11    seed 34771 mode 0
+sole_gap                 0.013868    seed 34771 mode 0
+body_air_ticks                 41    seed 34732 mode 4
+body_gap                 0.098125    seed 35043 mode 0
+rising_ticks                    0    seed 34000 mode 0
+rising_gap               0.001963    seed 34449 mode 0
+highest                  0.979708    seed 34771 mode 0
+grip_gap                 0.001787    seed 35870 mode 1
+overlap               0.000001000    seed 34009 mode 1
+settling_overlap      0.000001000    seed 34064 mode 1
+self_overlap          0.000001000    seed 34000 mode 3
+settled_chest              0.5134    seed 34464 mode 4
+max_hold_age                 1151    seed 35511 mode 2
+max_entry                0.073416    seed 35631 mode 4
 
 PASS 2400 dual-input runs of 4000 ticks, seeds 3000-5399
-Maxima: opposing overlap 0.001000 mm, self overlap 0.001000 mm, grip error 2.541 mm, unsupported 17 ticks, speed 27.64 m/s
-Longest unsupported interval ends at seed 4877 slot 0 tick 1092
-Longest unsupported interval while upright with control above 82 percent, 6 ticks
+Maxima: opposing overlap 0.001000 mm, self overlap 0.001000 mm, grip error 2.872 mm, unsupported 10 ticks, speed 20.62 m/s
+Longest unsupported interval ends at seed 4388 slot 0 tick 752
+Longest unsupported interval while upright with control above 82 percent, 3 ticks

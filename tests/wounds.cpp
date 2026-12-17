@@ -168,7 +168,7 @@ static void priority(){
 }
 
 static void recorded(){
- auto cfg=blank(5.85);cfg.seed=35304;cfg.levels[0]=cfg.levels[1]=2;
+ auto cfg=blank(5.85);cfg.seed=34697;cfg.levels[0]=cfg.levels[1]=2;
  Session original,loaded;original.tape=Tape(cfg);
  auto& tape=original.tape;auto& s=tape.state;
  int held[2]={},opened[2]={},scratch=0,critical=0,disabled=0;

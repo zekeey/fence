@@ -1,3 +1,4 @@
+Recorded on Misura 0.5.0. No 0.5.1 log was kept. See docs/VALIDATION.md.
 Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
 
 PASS trial 1 slot 0 idle attempt and retry

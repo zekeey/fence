@@ -288,6 +288,14 @@ func touch_cue(s,reviewing=false):
 		var radius=13. if app.stage.reduced else 8.+age*.33
 		draw_arc(center,radius,0.,TAU,32,Color(amber,1.-age/48.),2.3,true)
 
+func pull_hint(s):
+	var f=s.p[app.slot]
+	if s.finish>=0 or not s.p[1-app.slot].embedded or not f.ready_hand or f.down or f.stun or f.limp:
+		return ""
+	if f.pulling:
+		return "Pulling free…"
+	return "%s   Pull free" % app.adapter.label(7)
+
 func live(s):
 	if not app.hud:
 		return
@@ -295,6 +303,10 @@ func live(s):
 	var p=s.p[app.slot]
 	var a=app.adapter
 	var report=damage_label(s,false)
+	if app.playback.is_empty():
+		var hint=pull_hint(s)
+		if hint:
+			report=(report+"   ·   " if report else "")+hint
 	touch_cue(s)
 	if report:
 		contact_line(report)

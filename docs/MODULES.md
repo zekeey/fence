@@ -9,6 +9,7 @@ All paths are relative to the repository root. The standalone C++ kit uses the s
 | Combat · `native/combat/` | `Fighter::input`, `walk`, `desired`, `targets`, `shape`, `body` | Apply commands and calculate the desired pose. The live pose comes from the physical solver. | `tests/regression.cpp` |
 | Physics · `native/physics/` | `physics::BodyState`, `physics::advance`, `physics::ActionReport` | Use `step` in `native/simulation.hpp` to advance both fighters together. Keep joint positions, velocities, grip and controller state across ticks. | `tests/grounding.cpp`, `tests/dynamics.cpp`, `tests/live_contacts.cpp`, `tests/boundary.cpp`, `tests/matches.cpp`, `tests/input_stress.cpp` |
 | Injuries · `native/rules/wounds.hpp` | `assess`, `engage`, `separation` | Read one resolved contact, vitality, condition and protection. Store the active pair on the holder and the rate change on the recipient. | `tests/wounds.cpp`, `tests/injury_audit.hpp`, `CASE=injuries` |
+| Withdrawal · `native/physics/world.hpp` | `physics::ExitDrag` | Prepared once per substep for each lodged pair and solved in every structural pass against one force budget. Tune with `exit_drag`, `exit_force`, `held_return` and `pull_return` in `native/combat/profile.hpp`. | `tests/withdrawal.cpp`, `tools/attack_motion.sh`, `CASE=pull` |
 | Rules · `native/rules/results.hpp` | `Score::apply`, `CountOnly::apply` | Damage is indexed by recipient. The simulation applies blood loss each live tick, then resolves impacts in time order. A verdict becomes final only at zero vitality. | `tests/check.cpp`, `tests/regression.cpp` |
 | AI · `native/agents/opponent.hpp` | `observe`, `Agent::drive` | Combat and commands. Feed a public Sight sample and the agent's own fighter. Use level 0 for a command-driven slot. | `tests/matches.cpp`, `tests/patterns.cpp` |
 | Tutorial · `game/training/lessons.gd` | `init`, `demonstration`, `observe`, `hint` | Adapter and public state dictionaries. Update once per presented group of ticks. The demonstration restarts before the player takes over. | `tests/player.gd` |
@@ -64,6 +65,7 @@ For an active entry, `contact_length` shortens just the involved pair for collis
 | `marks[].tip_hit`, `marks[].disabled` | Endpoint involved and new limb impairment, respectively |
 | `marks[].bleed` | Initial rate contribution in VP per second |
 | `marks[].opened`, `marks[].increase` | Tick of release and extra rate. Values before release are −1 and 0. |
+| `p[].pulling` | On the holder, whether a deliberate pull is in progress |
 | `p[].impaired`, `p[].ready_hand` | Bit mask by region and whether the current holding hand is usable |
 | `p[].embedded`, `p[].entry`, `p[].depth` | On the recipient, the active lodged event ID or 0, the contact start tick and the measured overlap |
 | `p[].opened`, `p[].increase` | The recipient’s most recent release and extra rate |
@@ -87,7 +89,7 @@ int main() {
 }
 ```
 
-The host calls `N` for a new game, `A` for a batch, `S` to inspect, `B` to branch and `T` to export the trace. See `native/bridge/session.hpp` for field order. A trace starts with MISURA, format version, tuning version, seed, duration, initial gap, both controller levels, target, continuous flag, scenario, protection and handling. In profile 8, the target and continuous fields remain for the file layout. The state constructor always sets them to 1 and true. Rows store tick, slot, order, sequence, action, X, Y and device. Timed commands are portable text. Snapshots, resolved impacts and actor state are retained in memory for the current session. The exported trace reconstructs them by running the simulation. It does not serialize a native memory image.
+The host calls `N` for a new game, `A` for a batch, `S` to inspect, `B` to branch and `T` to export the trace. See `native/bridge/session.hpp` for field order. A trace starts with MISURA, format version, tuning version, seed, duration, initial gap, both controller levels, target, continuous flag, scenario, protection and handling. In profile 9, the target and continuous fields remain for the file layout. The state constructor always sets them to 1 and true. Rows store tick, slot, order, sequence, action, X, Y and device. Timed commands are portable text. Snapshots, resolved impacts and actor state are retained in memory for the current session. The exported trace reconstructs them by running the simulation. It does not serialize a native memory image.
 
 For playback, prefix the raw trace returned by `T` with `L` and pass the resulting string to `MisuraCore.run`. A successful load returns JSON with duration in ticks, target and continuous mode. Seek with `S <tick>`. An invalid load returns an error code and leaves the previous tape untouched. The loader uses the recorded commands for both slots, including the original AI's decisions. It checks the format and tuning versions, ranges, row order and input density.
 

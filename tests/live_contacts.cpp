@@ -217,4 +217,4 @@ static void crossing(int slot,unsigned seed){
  }
  assert(false&&"missing crossing");
 }
-int main(){fast();near_miss();glancing();moving_limbs();friction();crossing(0,34002);crossing(1,34000);}
+int main(){fast();near_miss();glancing();moving_limbs();friction();crossing(0,34003);crossing(1,34000);}

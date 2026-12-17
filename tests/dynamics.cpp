@@ -230,12 +230,11 @@ static void loaded_step(){
 }
 
 static void braced_recovery(){
- // This knee-first landing used to propel the body 189 mm above the
- // floor while the pelvis was still too low for the standing test.
- Settings cfg=blank(5.85);cfg.seed=34520;cfg.levels[0]=cfg.levels[1]=2;
+ // Find a genuine knee-first landing under the current attack timing.
+ // A previous controller could propel the body up during this recovery.
+ Settings cfg=blank(5.85);cfg.seed=34024;cfg.levels[0]=cfg.levels[1]=2;
  State s(cfg);auto& f=s.players[0];auto& d=f.dynamics;
- // Preserve the original starting pose for this regression. Grounding
- // the soles at spawn changes the trajectory before the knee lands.
+ // Start with the original, uncorrected foot targets for this regression.
  for(auto& player:s.players){
   player.rig.joints=targets(player);
   physics::BodyState(player).measure();
@@ -257,7 +256,7 @@ static void braced_recovery(){
   }
  }
  assert(braced&&stood&&clearance<.003&&peak_speed<1.);
- printf("PASS knee-supported get-up, seed 34520, clearance %.3f mm, peak rising speed %.3f m/s\n",clearance*1000,peak_speed);
+ printf("PASS knee-supported get-up, seed 34024, clearance %.3f mm, peak rising speed %.3f m/s\n",clearance*1000,peak_speed);
 }
 
 static void obstruction(){
@@ -378,5 +377,5 @@ static void interrupted(int slot,unsigned seed){
 
 int main(){
  spawn();inertia();footwork();steering();pressure();falling_pair();support();loaded_step();braced_recovery();obstruction();hands();
- for(int slot:{0,1})interrupted(slot,35904);
+ for(int slot:{0,1})interrupted(slot,35093);
 }
