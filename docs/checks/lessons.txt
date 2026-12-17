@@ -37,9 +37,9 @@ PASS damage persists through recovery
 PASS lesson 7 recovery on loaded feet
 PASS lesson 7 continues in place through the last hit
 PASS defeated character falls and releases the grip
-PASS final lesson tracks the duel result at input tick 210
+PASS final lesson tracks the duel result at input tick 194
 PASS lesson 8 loss and retry in slot 0
-PASS final lesson tracks the duel result at input tick 202
+PASS final lesson tracks the duel result at input tick 225
 PASS lesson 8 win in slot 0
 PASS reverse seek
 PASS practice takeover
@@ -80,9 +80,9 @@ PASS damage persists through recovery
 PASS lesson 7 recovery on loaded feet
 PASS lesson 7 continues in place through the last hit
 PASS defeated character falls and releases the grip
-PASS final lesson tracks the duel result at input tick 210
+PASS final lesson tracks the duel result at input tick 194
 PASS lesson 8 loss and retry in slot 1
-PASS final lesson tracks the duel result at input tick 202
+PASS final lesson tracks the duel result at input tick 225
 PASS lesson 8 win in slot 1
 PASS reverse seek
 PASS practice takeover

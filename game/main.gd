@@ -134,6 +134,7 @@ func start(which,trial=0,demo=false,keep_seed=false):
 	sounds.seen=0
 	sounds.last_impact=0
 	sounds.last_touch=0
+	sounds.last_opening=-1
 	state=send("N %d %d %.3f %d %d %d %d %d %d" % [0 if slot==0 else level,level if slot==0 else 0,gap,1,1,game_seed,scenario,int(armour and which!="tutorial"),int(style and which!="tutorial")])
 	hud=true
 	frozen=false

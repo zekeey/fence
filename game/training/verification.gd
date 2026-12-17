@@ -11,7 +11,7 @@ func begin(root):
 	call_deferred("run")
 
 func shot(id):
-	if kind=="duel-frames":
+	if kind in ["duel-frames","wound-frames","injuries"]:
 		# A background window may never send frame_post_draw. Capture the
 		# requested simulation tick even when the window is covered.
 		await get_tree().process_frame
@@ -28,7 +28,10 @@ func run():
 	if kind in ["replay-save","replay-open"]:
 		await check_replay()
 		return
-	if kind=="duel-frames":
+	if kind=="injuries":
+		await check_injuries()
+		return
+	if kind in ["duel-frames","wound-frames"]:
 		var trace=FileAccess.get_file_as_string("res://training/exchange.misura")
 		var meta=app.send("L"+trace)
 		if not meta.has("duration"):
@@ -39,10 +42,11 @@ func run():
 		app.cam=1
 		app.hud=true
 		app.stage.blood=1
-		for t in range(0,int(meta.duration),10):
-			app.state=app.send("S %d" % t)
+		var ticks=range(2860,3100) if kind=="wound-frames" else range(0,int(meta.duration),10)
+		for n in ticks.size():
+			app.state=app.send("S %d" % ticks[n])
 			app.show_world()
-			await shot("motion%04d" % int(t/10))
+			await shot("motion%04d" % n)
 		get_tree().quit()
 		return
 	if kind=="figures":
@@ -420,3 +424,55 @@ func in_frame(camera,point):
 	var half_height=-local.z*tan(deg_to_rad(camera.fov)*.5)
 	var size=get_viewport().get_visible_rect().size
 	return -local.z>camera.near and -local.z<camera.far and absf(local.y)<half_height and absf(local.x)<half_height*size.aspect()
+
+# Verify the example as the player sees it. Seeking backwards must also
+# restore an earlier state of the same wound and the healthy limb material.
+func check_injuries():
+	var trace=FileAccess.get_file_as_string("res://training/exchange.misura")
+	var meta=app.send("L"+trace)
+	if not meta.has("duration"):
+		return fail_replay("Injury example")
+	app.swap_page("live")
+	app.kind="official"
+	app.playback={"slot":0,"example":true}
+	app.cam=1
+	app.hud=true
+	app.stage.blood=0
+	var held_snapshot=""
+	for t in [0,1669,1947,2040,2641,2912,2960,3007,3008,3100,3700,3730,4432,4712,2960,1669]:
+		app.state=app.send("S %d" % t)
+		app.show_world()
+		var s=app.state
+		var label=app.ui.damage_label(s,false)
+		var player=s.p[1]
+		var actor=app.stage.fighters[1]
+		if t==1669 and (player.impaired or actor.arms[1][0].material_override!=actor.shell):
+			return fail_replay("Premature impairment")
+		if t==1947 and (not s.marks[-1].disabled or not label.contains("Disabled") or actor.arms[1][0].material_override!=actor.impaired_material):
+			return fail_replay("Disabled limb indication")
+		if t==2641 and (not label.contains("Scratch") or s.marks[-1].bleed!=0 or player.hp<=0):
+			return fail_replay("Scratch indication")
+		if t==2960:
+			if not label.contains("Lodged") or not player.embedded or s.marks[-1].opened!=-1 or player.depth<=0:
+				return fail_replay("Lodged state")
+			if held_snapshot and JSON.stringify(s)!=held_snapshot:
+				return fail_replay("Rewound wound")
+			held_snapshot=JSON.stringify(s)
+		if t==3008:
+			if not label.contains("Withdrawn") or player.embedded or player.increase<=0 or player.opened!=t or not s.events.has(float(t)):
+				return fail_replay("Opening feedback or timeline")
+		if t==4432 and (s.finish!=t or not label.contains("Critical") or s.p[0].hp>0):
+			return fail_replay("Critical result")
+		if out:
+			await shot("wound-%04d" % t)
+	app.open_review()
+	app.playing=false
+	app.seek(3008)
+	if out:
+		await shot("wound-review")
+	app.seek(3007)
+	app.click("next")
+	if app.state.t!=3008:
+		return fail_replay("Next wound change")
+	print("PASS scratch, disablement, lodged and released wound, critical result, reverse seek and timeline")
+	get_tree().quit()

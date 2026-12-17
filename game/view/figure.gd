@@ -15,6 +15,7 @@ var close_parts=[]
 var shell
 var joint
 var core
+var impaired_material
 
 # Rings form a tapered shell around a unit length link.
 func shell_mesh(rows,material):
@@ -53,6 +54,7 @@ func build(i):
 	shell=g.mat("488aa4" if i==0 else "e4af76",.48,.08)
 	core=g.mat("386c83" if i==0 else "c78b56",.53,.07)
 	joint=g.mat("25343b",.53,.17)
+	impaired_material=g.mat("6b4850" if i==0 else "915344",.64,.04)
 	root=g.node(self)
 	chest=shell_mesh([[-.15,.02,.028],[-.11,.134,.11],[.043,.157,.131],[.25,.13,.117],[.32,.135,.115],[.60,.18,.128],[.85,.217,.127],[.96,.211,.126],[1.08,.163,.099],[1.16,.082,.073],[1.17,0.,0.]],shell)
 	links.append([chest,0,1])
@@ -95,6 +97,15 @@ func animate(s,first,offset):
 		g.align(item[0],x[item[1]],x[item[2]])
 	for item in sockets:
 		item[0].position=x[item[1]]
+	# Keep a disabled limb distinguishable even after the contact cue
+	# fades. Re-derive the materials on seek to restore the healthy pose.
+	for side in 2:
+		var arm_out=(int(p.impaired)&(1<<(2+side)))!=0
+		var leg_out=(int(p.impaired)&(1<<(4+side)))!=0
+		for k in 3:
+			var healthy=core if k==2 else shell
+			arms[side][k].material_override=impaired_material if arm_out else healthy
+			legs[side][k].material_override=impaired_material if leg_out else healthy
 	chest.basis=basis3.scaled_local(Vector3(1.,x[0].distance_to(x[1]),1.))
 	var head_up=x[1].direction_to(x[14])
 	var right=forward.cross(head_up).normalized()

@@ -58,8 +58,19 @@ inline Overlap measure_overlap(const State& s){
  }
  Overlap worst;
  for(size_t a=0;a<surfaces.size();a++)for(size_t b=0;b<surfaces.size();b++)
-  if(boxes[0][a].shares(boxes[1][b]))
-   worst.opposing=max(worst.opposing,-distance(parts[0][a],parts[1][b]).d);
+  if(boxes[0][a].shares(boxes[1][b])){
+   auto first=parts[0][a],second=parts[1][b];
+   // Reconstruct the permitted end interval independently. Check the
+   // full length against every other surface, including adjacent links.
+   auto limit=[&](Shape& seg,int owner,int other){
+    auto& e=s.players[owner].engagement;
+    if(e.link==other&&other<steel&&e.allowance>0.&&e.allowance<=surfaces[other].r*.51)
+     seg.b=seg.b-(seg.b-seg.a)*(e.allowance/length);
+   };
+   if(a==steel)limit(first,0,b);
+   if(b==steel)limit(second,1,a);
+   worst.opposing=max(worst.opposing,-distance(first,second).d);
+  }
  for(int i:{0,1}){
   auto& d=s.players[i].dynamics;
   for(int a=0;a<steel;a++)for(int b=a+1;b<int(surfaces.size());b++){

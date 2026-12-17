@@ -33,6 +33,15 @@ def save_rows(name, rows):
         writer.writerows(rows)
 
 
+def injuries(rows):
+    for r in rows:
+        if sum(int(r[k]) for k in ("cuts", "scratches", "points", "critical")) != int(r["hits"]):
+            raise ValueError(f"Impact count at seed {r['seed']}")
+    return [f"Total {name.replace('_',' ')}    {sum(int(r[name]) for r in rows):,}"
+            for name in ("cuts", "scratches", "points", "critical", "arm_losses", "leg_losses",
+                         "withdrawals", "embedded_ticks")]
+
+
 def setup_report(rows):
     gaps = [f"{1.75 + .5 * i:.2f}" for i in range(10)] + ["5.85"]
     options = ("0", "1")
@@ -52,9 +61,10 @@ def setup_report(rows):
         group = [r for r in rows if int(r["level"]) == level]
         grounded = sum(int(r["air_ticks"]) == 0 for r in group)
         lines.append(f"{name}    {len(group)} finished    {grounded} with no unsupported upright ticks")
+    lines.extend(injuries(rows))
     lines.append("Largest values (distances in metres, durations in ticks)")
     for field in ("ticks", "air_ticks", "sole_gap", "body_air_ticks", "body_gap", "rising_ticks",
-                  "rising_gap", "grip_gap", "overlap", "settling_overlap", "self_overlap", "settled_chest"):
+                  "rising_gap", "grip_gap", "overlap", "settling_overlap", "self_overlap", "settled_chest", "max_hold_age", "max_entry"):
         row = max(rows, key=lambda r: float(r[field]))
         detail = " ".join(f"{k}={row[k]}" for k in keys)
         lines.append(f"{field:20} {row[field]:>12}    {detail}")
@@ -77,10 +87,11 @@ def report(rows):
     for key, label in (("body_air_ticks", "any whole-body flight"),
                        ("rising_ticks", "whole-body flight during a powered rise")):
         lines.append(f"Duels with {label}    {sum(int(r[key]) > 0 for r in rows):,}")
+    lines.extend(injuries(rows))
     lines.append("Largest values (distances in metres, durations in ticks)")
     for field in ("ticks", "air_ticks", "sole_gap", "body_air_ticks", "body_gap", "rising_ticks",
                   "rising_gap", "highest", "grip_gap", "overlap",
-                  "settling_overlap", "self_overlap", "settled_chest"):
+                  "settling_overlap", "self_overlap", "settled_chest", "max_hold_age", "max_entry"):
         row = max(rows, key=lambda r: float(r[field]))
         lines.append(f"{field:20} {row[field]:>12}    seed {row['seed']} mode {row['mode']}")
     return lines

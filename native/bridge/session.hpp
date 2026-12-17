@@ -39,7 +39,11 @@ struct Session{
    j.add(R"(],"limp":%d,"down":%d,"support":%d,"attached":%d,"load":%.6g,"balance":%.6g,"control":%.6g,"stun":%d,"com":)",
          int(d.limp),int(d.down),d.support,int(d.attached),d.load,d.balance,d.control,d.stunned);
    j.v(d.centre);
-   j.add(R"(,"holding":%d,"sole_load":%.6g})",d.holding,d.sole_load);
+   j.add(R"(,"holding":%d,"sole_load":%.6g)",d.holding,d.sole_load);
+   auto& e=s.players[1-i].engagement;
+   auto& o=s.opening[i];
+   j.add(R"(,"impaired":%d,"ready_hand":%d,"embedded":%d,"entry":%d,"depth":%.6g,"opened":%d,"increase":%.6g})",
+         f.impaired,int(f.ready_hand()),e.depth>.0001?e.id:0,e.start,e.depth,o.tick,o.increase);
   }
   j.add("],\"marks\":[");bool comma=false;
   for(auto&m:tape.marks){
@@ -47,6 +51,9 @@ struct Session{
    auto&h=m.hit;
    j.add("%s{\"t\":%d,\"round\":%d,\"id\":%d,\"who\":%d,\"part\":%d,\"move\":%d,\"amount\":%.5g,\"speed\":%.6g,\"sub\":%.8f,\"angle\":%.8g,\"pos\":",comma?",":"",m.tick,m.round,h.id,h.attacker,h.region,int(h.move),h.amount,h.speed,h.time,m.face);
    j.v(h.point);j.add(",\"radial\":");j.v(h.boneNormal);j.add(",\"bone\":%d,\"along\":%.6g",h.bone,h.along);j.add(",\"anchor\":");j.v(m.anchor);
+   bool opened=m.opened.tick>=0&&m.opened.tick<=s.tick;
+   j.add(R"(,"injury":%d,"tip_hit":%d,"disabled":%d,"bleed":%.6g,"opened":%d,"increase":%.6g)",
+         int(h.kind),int(h.endpoint),int(h.disabled),h.rate,opened?m.opened.tick:-1,opened?m.opened.increase:0.);
    if(h.bone==0){
     j.add(R"(,"chest_point":)");j.v(m.chest_point);
     j.add(R"(,"chest_normal":)");j.v(m.chest_normal);

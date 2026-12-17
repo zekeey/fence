@@ -53,6 +53,10 @@ inline Points targets(const Fighter&f){
    destination=mix(x[Butt],x[Tip],palm);
   }
   j[b+2]=mix(free,destination,hold);
+  // An impaired free arm hangs beside the figure. During a handover
+  // maintain the occupied palm until the other palm has arrived.
+  if(!d.attached||(f.disabled(2+i)&&d.holding!=i))
+   j[b+2]=j[b]+r*(.095*k)-up*.59+z*.095;
   j[b+1]=bend(j[b],j[b+2],.338,.319,r*((.44+1.25*(1.-std::abs(f.grip)))*k)-up-z*.12);
   j[b+3]=j[0]+r*(.102*k);
   double phase=d.phase+(i?pi:0.);
@@ -64,6 +68,7 @@ inline Points targets(const Fighter&f){
   // Let the loaded knee bend and bring the other foot down to take weight.
   if(!d.down&&d.control>.82)
    rise=max(rise*(1.-d.knee_flex[1-i]),.09*d.knee_flex[i]);
+  if(f.disabled(4+i))rise*=.48;
   j[b+5]=foot+catch_step+up*(ankle_height+rise);
   j[b+4]=bend(j[b+3],j[b+5],.459,.454,z+r*(.26*k));
   j[Toe+i]=j[b+5]+(z+r*(.18*k)).unit()*.169-up*.017;

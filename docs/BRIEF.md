@@ -1,4 +1,4 @@
-# Misura 0.4.1 design
+# Misura 0.5.0 design
 
 Two plain, articulated figures share a courtyard. The player should be able to watch a contact at quarter speed, see where the force went, and understand why a fighter held their balance or fell.
 
@@ -7,6 +7,12 @@ Two plain, articulated figures share a courtyard. The player should be able to w
 Each fighter starts a standard duel with 100 vitality. A contact can be a light touch, an interruption of balance or a damaging hit. A surviving fighter remains in play, including while down. Damage, limb condition, stamina, blood loss, position and momentum all carry through recovery. The player can still move while the opponent gets up.
 
 Only death ends the duel. Vitality can reach zero through impact or ongoing blood loss. If both fighters die together, the result is a draw. Once the result is decided, the simulation continues for another 3.5 seconds so the bodies and loose equipment can settle. Starting over requires an explicit choice.
+
+## Consequences
+
+A light touch, a scratch, a damaging impact and a critical event should feel distinct. Use the contact actually solved in motion. An ordinary scratch can never finish a duel or cause new blood loss. An active tip touching a critical sensor can finish the duel even on a glancing contact. The sensors are gameplay abstractions on the figure.
+
+Track immediate vitality loss, local limb condition and continuing loss separately. For a lodged point, keep a reduced rate until verified separation. A release changes the rate only once. Preserve any previous loss. An impaired arm should change the grip or leave the player empty-handed. Leg impairment should reduce mobility or leave the figure unable to stand. Show each event in the HUD and preserve it when stepping backward or taking over a replay.
 
 ## Movement and contact
 

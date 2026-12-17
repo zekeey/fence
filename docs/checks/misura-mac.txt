@@ -1,8 +1,8 @@
-Misura 0.4.1    macOS 27.3    arm64    Godot 4.8.stable
-4fe157d07ee94aaf134bb592c0eaaa21fa04960bc59c8b3558507908fce0849c  Misura-macOS.zip
+Misura 0.5.0    macOS 27.3    arm64    Godot 4.8.stable
+8d84b12e28e5ef5a6b3e6d4e94768836b86a57a8624d84b9f554f1289627f355  Misura-macOS.zip
 MacOS/Misura arm64 ad hoc CodeDirectory. Verified 34098 page hashes.
 MacOS/Misura x86_64 ad hoc CodeDirectory. Verified 37834 page hashes.
-Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 78 page hashes.
+Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 80 page hashes.
 Frameworks/libmisura.dylib arm64 ad hoc CodeDirectory. Verified 82 page hashes.
 ZIP integrity, PCK header, executable bit and sealed file hashes verified.
 Misura.app: valid on disk
@@ -11,10 +11,11 @@ PASS run, pause, review, practice branch 91.0
 PASS example, first contact, ongoing duel, final fall, save and replace 648.0
 PASS restart, timeline, rules, read-only replay, preferences and damaged save
 PASS both slots, 320 articulated poses, floor, collapse, standing and rewind
-PASS both hands in 3872 shoulder, side and first-person poses, feet and equipment in side view, maximum grip gap 0.635 mm
-PASS both figures and equipment above paving in 569 samples through settling, 0.1 mm tolerance
+PASS both hands in 3552 shoulder, side and first-person poses, feet and equipment in side view, maximum grip gap 0.618 mm
+PASS both figures and equipment above paving in 528 samples through settling, 0.1 mm tolerance
+PASS scratch, disablement, lodged and released wound, critical result, reverse seek and timeline
 PASS exported pose and floor checks at 1280x800
 PASS exported pose and floor checks at 1024x768
 PASS exported pose and floor checks at 1280x720
 PASS exported pose and floor checks at 800x800
-PASS installed output matches the verified ZIP
+PASS named app matches the verified ZIP

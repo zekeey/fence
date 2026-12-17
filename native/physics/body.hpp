@@ -64,7 +64,8 @@ struct BodyState{
   // desired stance as upward speed rises to avoid springing off the floor.
   double rise=clamp(x[0].y+.065-.117*max(0.,d.velocity_cm.y),.33,.926);
   d.crouch=(d.down||d.control<.99||d.crouch>.01)?.926-rise:move_to(d.crouch,0.,.002);
-  if(d.limp)d.control=0;
+  if(f.leg_loss()==2){d.down=true;d.control=0;}
+  else if(d.limp)d.control=0;
   else if(d.stunned)d.control=0;
   else d.control=move_to(d.control,1.,dt*(d.down?1.15:3.8));
   // The step target takes time to turn, accelerate and brake. It never

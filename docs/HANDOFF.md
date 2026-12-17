@@ -1,22 +1,40 @@
-# Misura 0.4.1 handoff
+# Misura 0.5.0 handoff
 
-The source bundle contains `main` at `v0.4.1-alpha.1` and the earlier releases. [Build instructions and controls](../README.md) cover the Mac app and the editable project. The [design brief](BRIEF.md) describes one uninterrupted duel through death.
+[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.5.0-alpha.1`. The [design brief](BRIEF.md) describes one continuous duel. The [validation report](VALIDATION.md) distinguishes game rules from measured results.
 
-## See the changes
+## Watch the example
 
-1. In **Practice**, select the side camera with **C**. From a wide gap hold **W** for one second and release it. Watch the next foot land as the body slows. Hold **S** and switch to **W**. Use **T** for quarter speed or **period** to inspect individual ticks. The foot readings show where the load goes.
-2. Press **G** to release the moving partner’s muscles, then press it again. **Shift + G** does the same to your fighter. A recovering body needs six consecutive ticks of load through its feet, sufficient control, a high enough torso and a low vertical speed to finish standing.
-3. Open **Watch example** on a fresh profile. The two Rival controllers use seed 34267. Luca takes a second hit as he rises at tick 1272 and stands at 1787. Matteo’s later recovery is interrupted at 3106. He stands again at 3903. The fight ends at 4840. Scrub to 5680 to see the final resting pose.
-4. Lesson seven continues after a damaging hit. Lesson eight requires a full win. Both lessons support the other side.
+On a fresh profile choose **Watch example**. Use **Space** to pause, the arrows to step a tick, or **Contact** to jump between events. The timeline uses bars for impacts and amber dots for withdrawals. The [example](../game/training/exchange.misura) has two Rival controllers, seed 35304. The [event log](checks/trace.txt) gives exact ticks at 240 Hz.
 
-## Reproduce the pressure bug
+| Tick | Elapsed | Look for |
+| ---: | ---: | --- |
+| 1669 | 6.95 s | Luca takes the first cut. The duel continues. |
+| 1947 | 8.11 s | Matteo's left arm changes colour and the HUD marks it disabled. |
+| 2641 | 11.00 s | A scratch costs 2 VP. The existing rate is unchanged. |
+| 2912 | 12.13 s | Matteo regains his footing. Event 6 adds 0.438 VP/s to his existing loss. |
+| 2960 | 12.33 s | The amber marker and **Lodged** banner are visible. The total loss is 1.23 VP/s. |
+| 3008 | 12.53 s | **Withdrawn** adds 1.313 VP/s. The total reaches 2.54 VP/s without a second impact. Step back one tick to compare. |
+| 3691–3730 | 15.38–15.54 s | The same sequence occurs on Luca. |
+| 4432 | 18.47 s | A critical contact ends the duel. |
+| 5272 | 21.97 s | The last 3.5 seconds of settling are complete. |
 
-The 0.4.0 case is seed 34034, mode 2. The original release went 109 consecutive ticks without support in slot 1. [The saved pose](../tests/pressure_pose.hpp) starts at tick 2250 and includes the next 200 ticks of commands. It isolates the contact from later AI and gait changes.
+![Matteo's impaired arm and the hit banner in the exported game](visual/wound-disabled.png)
 
-Run `./tools/pressure.sh` in the Git clone to [compare the floor and opponent impulses](checks/pressure.txt) against 0.4.0. At tick 2400 the updated figure has 550.7 N of floor support. [The regression](../tests/dynamics.cpp) in `./tools/test.sh` also exchanges the slots. Compare [the measurements](checks/dynamics.txt) with [the same view at tick 2400](visual/pressure-2400.png).
+## What changed
 
-## Code and recordings
+- The contact solver distinguishes a moving endpoint, glancing surface contact and a solid impact. Qualifying endpoint contact with a critical sensor can finish the duel immediately. The figures use simple game regions. Individual internal structures are outside the simulation.
+- Impact damage, loss of control, limb condition and continuing loss are separate. A scratch never creates a new bleed or takes the final point. A disabled arm can force a handover. A disabled leg affects movement even after the fighter recovers balance.
+- A point wound starts at a quarter of its open rate. The solver allows a limited overlap for that one pair of colliders. Clearing a confirmed entry adds the remainder once. Contact that bounces off without entry gets no withdrawal bonus. Earlier wounds retain their own rates.
+- Review and saved playback reconstruct events, impaired limbs and the active rate. Taking over a training session before a withdrawal removes the old future change.
 
-Start with the [tick loop](../native/simulation.hpp), [body constraints](../native/physics/body.hpp), [contact solver](../native/physics/world.hpp) and [motor targets](../native/combat/rig.hpp). The [module guide](MODULES.md) explains load, pose and replay fields. [Validation](VALIDATION.md) covers the standard and extended samples, tests of glancing contacts between substeps, camera coverage, Mac export and known limits.
+## Try the movement
 
-Recordings use input format 1, tuning profile 7 and `last-match-v7.misura`. Keep earlier recordings in place. Open profile 6 with 0.4.0 and profile 5 with 0.3.1. The original 0.4.0 project remains at `v0.4.0-alpha.1` in the bundle.
+In **Practice**, set a wide gap and select the side camera with **C**. Hold **W** for a second and release it, then try **S** directly into **W**. Watch a foot take the load as the body slows. Use **T** for quarter speed and **period** to step. Press **G** to release and restore the moving partner's muscles. **Shift + G** does the same to your fighter.
+
+In 0.4.0 the pressure case at seed 34034, mode 2, went 109 consecutive ticks without foot support in slot 1. Run `./tools/pressure.sh` from the bundle clone to repeat 200 input ticks from the [original pose](../tests/pressure_pose.hpp). At tick 2400 the updated figure has 550.7 N of floor support with zero measured gap. See the [impulse comparison](checks/pressure.txt) and [movement tests for both slots](checks/dynamics.txt).
+
+## Find the code
+
+Start with the [tick loop](../native/simulation.hpp), [contact solver](../native/physics/world.hpp), [wound rules](../native/rules/wounds.hpp), [limb control](../native/combat/fighter.hpp) and [recording](../native/record/tape.hpp). The [module guide](MODULES.md) documents the public fields. Run `./tools/test.sh` after building the extension and importing the project. The focused [injury tests](../tests/wounds.cpp) exercise both slots, including a disarm, loss of movement, mutual results and release after a confirmed entry.
+
+Recordings use input format 1, tuning profile 8 and `last-match-v8.misura`. Older recordings stay in place. Use 0.4.1 for profile 7 and 0.4.0 for profile 6. These versions remain available as Git tags.

@@ -14,6 +14,8 @@ const CAMS=["Shoulder","Side","Elevated","Wide","First person","First person •
 const LEVEL=["Still","Apprentice","Rival","Master","Repeat a lunge","Moving contact","Repeat a draw"]
 const FINISH=["","","","","Death","Simultaneous death","Blood loss"]
 const ATTACK=["Guard","Swipe","Quick thrust","Lunge","Prepared thrust"]
+const INJURY=["Cut","Scratch","Point contact","Critical hit"]
+const coral=Color("f59b7d")
 const PART=["Torso","Head","Right arm","Left arm","Right leg","Left leg"]
 var app
 var buttons={}
@@ -168,11 +170,47 @@ func curriculum():
 			right(x+490,y+194+i*66,"Done",16,amber,mono)
 	button("home",x,y+712,536,50,"Main menu",2)
 
+func impairment(f):
+	var tags=[]
+	var bits=int(f.impaired)
+	for k in 4:
+		if bits & (1<<(k+2)):
+			tags.append(["R arm","L arm","R leg","L leg"][k])
+	if tags.size()==4:
+		return "Arms and legs out"
+	if tags.size()==3:
+		return "3 limbs out"
+	if bits==12:
+		return "Both arms out"
+	if bits==48:
+		return "Both legs out"
+	return " + ".join(tags)+" out" if tags else ""
+
+func status(f):
+	if f.hp<=0:
+		return "Fallen"
+	if f.limp:
+		return "Released"
+	if (int(f.impaired)&48)==48:
+		return "Down"
+	if f.down:
+		return "Down" if f.stun or f.control<.25 or f.vel[1]<-.2 else "Rising"
+	if f.stun:
+		return "Staggered"
+	if not f.attached:
+		return "Disarmed"
+	if not f.ready_hand:
+		return "Switching hands"
+	if f.embedded:
+		return "Lodged"
+	return "Bleeding" if f.bleed else ""
+
 func scoreboard(s):
 	var cx=w*.5
 	var y=23
-	var alpha=1. if app.contrast else .86
-	rect(cx-389,y,778,84,Color(.048,.084,.098,alpha))
+	var alpha=1. if app.contrast else .9
+	var detail=status(s.p[0])!="" or status(s.p[1])!="" or s.p[0].impaired or s.p[1].impaired
+	rect(cx-389,y,778,107 if detail else 84,Color(.048,.084,.098,alpha))
 	mid(cx,y+34,"DUEL",15,amber,mono)
 	var tick=s.finish if s.finish>=0 else s.t
 	mid(cx,y+62,"%02d:%02d" % [int(tick/14400.),int(tick/240.)%60],16,paper,mono)
@@ -183,26 +221,58 @@ func scoreboard(s):
 		var color=Color("a2c7d8") if slot==0 else Color("dabc88")
 		var own_side=i==0 and not app.playback.get("example",false)
 		txt(x,y+31,NAMES[slot].to_upper()+("   /   YOU" if own_side else ""),17,paper,bold)
-		txt(x+157,y+31,"%03d  VP" % ceili(f.hp),16,color,mono)
-		right(x+287,y+31,"%.1f/s" % f.bleed,14,amber,mono)
-		var status=""
-		if f.hp<=0:
-			status="Fallen"
-		elif f.limp:
-			status="Released"
-		elif f.down:
-			status="Down" if f.stun or f.control<.25 or f.vel[1]<-.2 else "Rising"
-		elif f.stun:
-			status="Staggered"
-		if status:
-			rect(x-8,y+84,110,29,panels)
-			txt(x,y+105,status,16,amber,bold)
+		txt(x+144,y+31,"%03d VP" % ceili(f.hp),16,color,mono)
+		right(x+287,y+31,"−%.2f/s" % f.bleed if f.bleed and f.hp>0 else "0/s",14,coral if f.bleed else faded,mono)
+		var state=status(f)
+		if state:
+			txt(x,y+91,state,16,coral if f.embedded else amber,bold)
+		if f.hp>0:
+			right(x+287,y+91,impairment(f),15,coral,bold)
 		rect(x,y+47,287,7,Color("4d5352"))
 		rect(x,y+47,2.87*f.hp,7,color)
 		rect(x,y+61,287,4,Color("4d5352"))
 		rect(x,y+61,2.87*(f.st-f.reserve),4,paper)
 		if f.reserve:
 			rect(x+(f.st-f.reserve)*2.87,y+61,2.87*f.reserve,4,amber)
+
+func damage_label(s,reviewing):
+	if s.reason==6 and s.finish>=0:
+		return NAMES[1-int(s.winner)]+"   ·   Blood loss   ·   Fatal"
+	if s.reason==5 and s.finish>=0:
+		return "Draw   ·   Simultaneous death"
+	if not s.marks:
+		return ""
+	# A withdrawal can belong to an earlier mark than the latest strike.
+	var m=s.marks[-1]
+	var newest=maxf(m.t,m.opened)
+	for event in s.marks:
+		if event.opened>newest:
+			m=event
+			newest=event.opened
+	var slot=1-int(m.who)
+	var target=s.p[slot]
+	var location=NAMES[slot]+"   ·   "+PART[int(m.part)]
+	var held=target.embedded==m.id
+	if not reviewing and not held and s.t-newest>288 and s.finish<0:
+		return ""
+	if m.opened>=0:
+		return location+"   ·   Withdrawn   ·   Bleed +%.2f/s" % m.increase
+	var label="Lodged" if held else INJURY[int(m.injury)]
+	var change="−%d VP" % ceili(m.amount) if m.amount>0 else "No loss"
+	if m.injury==1:
+		change+="   ·   No new bleed"
+	elif m.injury==3 or (s.finish==m.t and target.hp<=0):
+		change="Fatal"
+	elif m.disabled:
+		change+="   ·   Disabled"
+	elif m.bleed>0:
+		change+="   ·   Bleed +%.2f/s" % m.bleed
+	return location+"   ·   "+label+"   ·   "+change
+
+func contact_line(label,color=paper):
+	var span=maxf(320.,bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+46.)
+	rect((w-span)*.5,138,span,40,panels)
+	mid(w*.5,164,label,17,color,bold)
 
 func soft_touch(s):
 	return s.touch>=0 and (not s.marks or s.touch>s.marks[-1].t)
@@ -217,9 +287,6 @@ func touch_cue(s,reviewing=false):
 		var center=camera.unproject_position(point)/factor
 		var radius=13. if app.stage.reduced else 8.+age*.33
 		draw_arc(center,radius,0.,TAU,32,Color(amber,1.-age/48.),2.3,true)
-	if not reviewing and app.kind!="official" and not app.frozen:
-		rect(w*.5-182,121,364,42,panels)
-		mid(w*.5,149,"Light contact   ·   %s   ·   No damage" % PART[int(s.touch_region)],17,amber,bold)
 
 func live(s):
 	if not app.hud:
@@ -227,10 +294,14 @@ func live(s):
 	scoreboard(s)
 	var p=s.p[app.slot]
 	var a=app.adapter
-	if soft_touch(s) and s.t-s.touch<92:
-		touch_cue(s)
+	var report=damage_label(s,false)
+	touch_cue(s)
+	if report:
+		contact_line(report)
+	elif soft_touch(s) and s.t-s.touch<92 and app.kind!="official":
+		contact_line("Light contact   ·   %s   ·   No damage" % PART[int(s.touch_region)],amber)
 	elif s.t-p.deny<54 and app.kind!="tutorial":
-		mid(w*.5,151,"Recover before trying again",18,paper,bold)
+		contact_line("Recover before trying again")
 	if app.kind=="tutorial":
 		var l=app.lesson
 		var x=w*.5-541
@@ -264,7 +335,7 @@ func live(s):
 		rect(w*.5-502,h-80,1004,51,panels)
 		mid(w*.5,h-47,"Mouse   Steer / flick      %s   Fine      %s   Thrust      %s   Draw      %s   Lunge      %s   Camera      %s   Pause" % [a.label(5),a.label(6),a.label(7),a.label(8),a.label(9),a.label(15)],18,paper)
 	if app.frozen and app.kind!="official":
-		mid(w*.5,141,"Single tick     /     %s to resume" % a.label(11),19,amber,bold)
+		mid(w*.5,205,"Single tick     /     %s to resume" % a.label(11),19,amber,bold)
 
 func pause_screen(result):
 	panel()
@@ -275,7 +346,10 @@ func pause_screen(result):
 		var label="Match drawn" if s.winner<0 else "Match won"
 		txt(x,y+42,label.to_upper(),20,amber,mono)
 		txt(x,y+147,NAMES[int(s.winner)] if s.winner>=0 else "Draw",87,paper,serif)
-		txt(x,y+206,"%s    /    %.1f s    /    %d hits" % [FINISH[int(s.reason)],s.finish/240.,s.marks.size()],24,paper)
+		var reason=FINISH[int(s.reason)]
+		if s.reason==4 and s.marks and s.marks[-1].injury==3:
+			reason="Critical hit"
+		txt(x,y+206,"%s    /    %.1f s    /    %d hits" % [reason,s.finish/240.,s.marks.size()],24,paper)
 		txt(x,y+254,"Vitality     %d   /   %d" % [ceili(s.p[0].hp),ceili(s.p[1].hp)],18,faded,mono)
 	else:
 		txt(x,y+140,"Paused",76,paper,serif)
@@ -299,6 +373,10 @@ func review(s):
 	rect(x+24,y+61,1224*f,5,amber)
 	for e in s.events:
 		rect(x+24+1224*e/maxf(1.,s.end),y+56,2,15,paper)
+	for m in s.marks:
+		rect(x+24+1224*m.t/maxf(1.,s.end),y+53,3,20,coral if m.injury!=1 else faded)
+		if m.opened>=0:
+			draw_circle(Vector2(x+24+1224*m.opened/maxf(1.,s.end),y+63),4,amber)
 	draw_circle(Vector2(x+24+1224*f,y+63),8,amber)
 	var mode="REVIEW"
 	if not app.playback.is_empty():
@@ -317,14 +395,10 @@ func review(s):
 		button(e[0],dx,y+92,e[2],46,e[1],2)
 		dx+=e[2]+12
 	touch_cue(s,true)
-	var detail="No damaging contact yet"
-	if soft_touch(s):
-		detail="%s   ·   Light contact   ·   %s   ·   No damage" % [NAMES[int(s.touch_slot)],PART[int(s.touch_region)]]
-	elif s.marks:
-		var m=s.marks[-1]
-		detail="%s   ·   %s   ·   %s   ·   −%d VP   ·   %.2f m/s" % [NAMES[int(m.who)],"Sliding contact" if m.move==0 else ATTACK[int(m.move)],PART[int(m.part)],m.amount,m.speed]
-	rect(w*.5-326,120,652,44,panels)
-	mid(w*.5,149,detail,18,paper)
+	var detail=damage_label(s,true)
+	if s.finish<0 and soft_touch(s) and s.touch>maxf(s.p[0].opened,s.p[1].opened) and not (s.p[0].embedded or s.p[1].embedded):
+		detail="%s   ·   Light contact   ·   %s   ·   No damage" % [NAMES[1-int(s.touch_slot)],PART[int(s.touch_region)]]
+	contact_line(detail if detail else "No damaging contact yet")
 
 func _draw():
 	if not app or not app.state:

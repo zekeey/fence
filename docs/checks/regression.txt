@@ -4,6 +4,6 @@ PASS both slots, sustained moving contact, no passive damage and retreat after b
 PASS 30/60/120/144 Hz schedules, rewind and branch in a knockdown, both slots
 PASS simultaneous loss, grip transition and attrition without a new impact
 PASS actual interception versus damaging contact and no automatic reply
-PASS palm contact volumes, forward free hand and controlled grip transfer
+PASS palm contact volumes, free hand forward when healthy and lowered after disabled handover
 PASS swept moving endpoints and reduced tangential slip under load
-PASS both slots approach at distance, seed 36001 second hit at 7836, maximum separation 2.97 m after contact
+PASS both slots approach at distance, seed 36001 second hit at 3541, maximum separation 1.81 m after contact

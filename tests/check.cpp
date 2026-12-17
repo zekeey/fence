@@ -20,5 +20,5 @@ int main(){
    assert(f.act==(full?Prepared:Quick)&&f.stamina==(full?65:75));
   }
  }
- puts("PASS no first-hit finish, simultaneous damage, lethal priority and draw thresholds");
+ puts("PASS nonlethal hits continue, simultaneous damage, lethal priority and draw thresholds");
 }

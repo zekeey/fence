@@ -1,4 +1,4 @@
-#include "scenes.hpp"
+#include "injury_audit.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -7,7 +7,7 @@ int main(int argc,char**argv){
  int begin=argc>1?std::atoi(argv[1]):0,end=argc>2?std::atoi(argv[2]):100;
  bool setups=argc>3&&!std::strcmp(argv[3],"--setups");
  if(setups)std::printf("gap,level,reinforced,weighted,slot,advance,");
- puts("seed,mode,ticks,hits,contacts,bound,falls,recoveries,reason,winner,lowest,highest,overlap,air_ticks,settled_chest,sole_gap,grip_gap,settling_overlap,self_overlap,body_air_ticks,body_gap,rising_ticks,rising_gap");
+ puts("seed,mode,ticks,hits,contacts,bound,falls,recoveries,reason,winner,lowest,highest,overlap,air_ticks,settled_chest,sole_gap,grip_gap,settling_overlap,self_overlap,body_air_ticks,body_gap,rising_ticks,rising_gap,cuts,scratches,points,critical,arm_losses,leg_losses,embedded_ticks,withdrawals,max_hold_age,max_entry");
  for(int k=begin;k<end;k++)for(int m=0;m<(setups?4:5);m++){
   Settings cfg=blank(5.85);
   cfg.seed=34000+k;cfg.levels[0]=cfg.levels[1]=2;
@@ -25,7 +25,7 @@ int main(int argc,char**argv){
    player=m%2;advance=m>=2;
    cfg.levels[player]=0;cfg.levels[1-player]=1+k/44%3;
   }
-  State s(cfg);
+  State s(cfg);InjuryAudit audit;
   int folded=0,recovered=0,bound=0,flight[2]={},air=0;
   int ungrounded[2]={},body_air=0,rising[2]={},rise_air=0;
   double body_gap=0,rise_gap=0;
@@ -35,7 +35,8 @@ int main(int argc,char**argv){
    Trace row{t};
    if(advance&&t==1)row.key(player,Forward);
    auto old=s.score;
-   step(s,row.cmds);
+   auto frame=step(s,row.cmds);
+   audit.check(s,old,frame);
    bound+=s.bind_age>0;
    auto residual=measure_overlap(s);
    if(s.finish<0)overlap=max(overlap,residual.opposing);
@@ -79,8 +80,10 @@ int main(int argc,char**argv){
      body_gap=max(body_gap,clearance);
      rise_air=max(rise_air,rising[i]);
      if(ascending)rise_gap=max(rise_gap,clearance);
-     double palm=palm_at(s.players[i].grip,d.holding);
-     grip_gap=max(grip_gap,(x[4+6*d.holding]-mix(x[Butt],x[Tip],palm)).len());
+     if(d.attached){
+      double palm=palm_at(s.players[i].grip,d.holding);
+      grip_gap=max(grip_gap,(x[4+6*d.holding]-mix(x[Butt],x[Tip],palm)).len());
+     }
      if(grip_gap>.006)fail("detached hand");
      if(x[0].y>1.10||flight[i]>60)fail("unsupported stance");
     }else if(s.score.hp[i]<=0){
@@ -94,8 +97,10 @@ int main(int argc,char**argv){
    return 1;
   }
   if(setups)std::printf("%.2f,%d,%d,%d,%d,%d,",cfg.gap,cfg.levels[1-player],cfg.armour,cfg.style,player,int(advance));
-  printf("%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.6f,%.6f,%.9f,%d,%.4f,%.6f,%.6f,%.9f,%.9f,%d,%.6f,%d,%.6f\n",
+  printf("%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.6f,%.6f,%.9f,%d,%.4f,%.6f,%.6f,%.9f,%.9f,%d,%.6f,%d,%.6f",
    cfg.seed,m,s.finish,s.seq,s.cues,bound,folded,recovered,int(s.score.verdict.reason),s.score.verdict.winner,low,peak,overlap,air,rest,sole_gap,grip_gap,settling,self,body_air,body_gap,rise_air,rise_gap);
+  printf(",%d,%d,%d,%d,%d,%d,%d,%d,%d,%.6f\n",audit.cuts,audit.scratches,audit.points,audit.critical,
+         audit.arms,audit.legs,audit.embedded,audit.withdrawals,audit.longest,audit.deepest);
   fflush(stdout);
  }
 }

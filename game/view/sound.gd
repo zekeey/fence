@@ -4,6 +4,7 @@ var volume=.63
 var seen=0
 var last_impact=0
 var last_touch=0
+var last_opening=-1
 var last_action=[-1,-1]
 var muted=false
 
@@ -62,10 +63,17 @@ func update(s):
 		tone(0,.68)
 	seen=s.cues
 	var count=s.marks.size()
+	var opened=maxi(int(s.p[0].opened),int(s.p[1].opened))
 	if count>last_impact:
-		tone(2,.84)
+		if s.marks[-1].injury==1:
+			tone(4,.46)
+		else:
+			tone(2,.84)
+	elif opened>last_opening and s.t-opened<24:
+		tone(4,.54)
 	elif s.touch_count>last_touch and s.t-s.touch<60:
 		tone(4,.32)
+	last_opening=opened
 	last_touch=s.touch_count
 	last_impact=count
 	if s.bind and s.slide>.028 and s.pause==0 and s.finish<0 and volume>0 and not muted:

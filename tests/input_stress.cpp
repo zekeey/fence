@@ -1,4 +1,4 @@
-#include "scenes.hpp"
+#include "injury_audit.hpp"
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -17,7 +17,7 @@ int main(int argc,char** argv){
   auto random=[&](){return double(gen())/gen.max();};
   Settings cfg=blank(seed%3==0?1.4:1.4+random()*2.6);
   cfg.armour=seed%2;cfg.style=(seed>>1)%2;
-  State s(cfg);
+  State s(cfg);InjuryAudit audit;
   int air[2]={},driven[2]={};
   assert(measure_overlap(s).opposing==0.);
   for(int t=1;t<=4000;t++){
@@ -38,7 +38,9 @@ int main(int argc,char** argv){
      row.key(i,Motion,x,y);
     }
    }
+   auto old=s.score;
    auto frame=step(s,row.cmds);
+   audit.check(s,old,frame);
    bool hit[2]={};
    for(auto& h:frame.hits){
     assert(!hit[h.attacker]&&h.time>=0&&h.time<=1.);

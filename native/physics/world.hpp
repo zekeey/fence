@@ -42,31 +42,49 @@ struct Patch{
   if(g.u<guard_at)return;
   auto&f=u.f;
   if(out.touched[slot]<0){out.touched[slot]=k;out.point[slot]=g.b;}
-  if(out.hit[slot].amount>0||f.in_body||!u.d.attached||u.d.limp||u.d.stunned)return;
-  bool manual=f.act==Idle&&(f.filter.held[Forward]||f.filter.held[Right]||f.filter.held[Left]||f.steering.sq()>1e-10);
-  if(!manual&&(f.act==Idle||f.return_tick>=0||f.spent))return;
+  bool endpoint=g.u>=1.-1.e-7;
+  bool critical=endpoint&&core_sensor(k,g.v);
+  bool promoted=f.scratched&&critical;
+  if(out.hit[slot].amount>0||(f.contact_spent&&!promoted)||f.engagement.active()||!f.ready_hand()||
+     u.d.limp||u.d.stunned||u.d.down||u.d.control<.8)return;
+  // Walking into a new surface can cause an impact. Continuing to hold
+  // that key against a resting contact cannot manufacture a new one.
+  bool walking=f.filter.held[Forward]||f.filter.held[Right]||f.filter.held[Left];
+  bool manual=f.act==Idle&&((!f.in_body&&walking)||f.steering.sq()>1e-10);
+  if(manual&&f.manual_wait>0&&!critical)return;
+  if(!manual&&(f.act==Idle||f.return_tick>=0||(f.spent&&!promoted)))return;
   V velocity=mix_at(u.v,surfaces[steel],g.u);
   V limb=mix_at(w.v,surfaces[k],g.v);
   double closing=-(velocity-limb).dot(g.n);
   double approach=-velocity.dot(g.n);
   double speed=(f.act==Swipe||manual)?velocity.len():velocity.dot(f.front());
   double threshold=manual?tune.slide_speed:tune.minimum[f.act];
-  if(closing<.11||approach<.08||speed<threshold)return;
+  double grade=clamp(speed/((manual||f.act==Swipe)?6.:3.15),0.,1.);
+  // Retain a deliberate skim below the normal hit threshold. Resting
+  // contact, passive motion and separating surfaces stay harmless.
+  if(closing<.01||approach<.01||speed<threshold*.55)return;
+  bool graze=closing<.11||approach<.08||speed<threshold;
   // A grazing touch earlier in the substep may be on a different link.
   // Make the feedback point and region agree with the damaging event.
   out.touched[slot]=k;out.point[slot]=g.b;
   auto&hit=out.hit[slot];
+  hit.contact_at=g.u;
+  hit.endpoint=endpoint;
+  hit.quality=grade;
+  hit.kind=graze?Injury::Scratch:hit.endpoint?Injury::Point:Injury::Cut;
   hit.attacker=slot;hit.region=region(k);hit.bone=k;hit.along=g.v;
   hit.move=f.act;hit.time=time;hit.point=g.b;hit.local=g.n*surfaces[k].r;
   hit.velocity=velocity;hit.pose=orientation(u.x,f.face);hit.speed=speed;
-  hit.amount=std::round(clamp(.55+.45*speed/((manual||f.act==Swipe)?6.:3.15),.55,1.)*tune.cap[manual?Swipe:f.act]);
+  hit.amount=std::round((.55+.45*grade)*tune.cap[manual?Swipe:f.act]);
   auto seg=shape(w.x,k);
   V axis=(seg.a-seg.b).unit(),side=axis.cross(std::abs(axis.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
   hit.boneNormal={side.dot(g.n),axis.dot(g.n),side.cross(axis).dot(g.n)};
  }
+ double length_a()const{return p!=q&&a==steel?contact_length(p->f,b):1.;}
+ double length_b()const{return p!=q&&b==steel?contact_length(q->f,a):1.;}
  Gap contact()const{
   auto sa=surfaces[a],sb=surfaces[b];
-  Gap g=distance(shape(p->x,a),shape(q->x,b));
+  Gap g=distance(clipped(shape(p->x,a),length_a()),clipped(shape(q->x,b),length_b()));
   // Restore the enclosing palm and forearm contacts gradually. A dropped
   // object can come to rest in the palm before it has cleared every link.
   if(p==q&&p->d.opening&&grip_pair(a,b))
@@ -82,11 +100,12 @@ struct Patch{
   if(g.d>0){
    // Check the actual motion once. Later passes refine the same instant.
    if(pass!=Sweep||(p==q&&p->d.opening&&grip_pair(a,b)))return false;
-   auto hit=between({shape(p->old,a),shape(p->x,a)},
-                    {shape(q->old,b),shape(q->x,b)},g);
+   auto hit=between({clipped(shape(p->old,a),length_a()),clipped(shape(p->x,a),length_a())},
+                    {clipped(shape(q->old,b),length_b()),clipped(shape(q->x,b),length_b())},g);
    if(hit.t>1.)return false;
    fraction=hit.t;g=hit.g;
   }
+  g.u*=length_a();g.v*=length_b();
   if(g.n.sq()<.5){
    g.n=(mix_at(p->old,sa,g.u)-mix_at(q->old,sb,g.v)).unit();
    if(g.n.sq()<.5)g.n={1,0,0};

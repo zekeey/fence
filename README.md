@@ -1,8 +1,10 @@
-# Misura 0.4.1
+# Misura 0.5.0
 
-Misura is an offline 3D physics game for macOS. Two plain articulated figures fight one continuous duel in a courtyard. **The duel ends only when a fighter dies.** A hit leaves both fighters where the collision put them. Momentum, wounds, stamina, damaged limbs and blood loss carry through the whole fight.
+Misura is an offline 3D physics game for macOS. Two plain articulated figures fight one continuous duel in a courtyard. **The duel ends only when a fighter dies.** A hit can end a fight, interrupt a step or leave a small mark. Momentum, wounds, stamina, damaged limbs and blood loss carry through the whole fight.
 
-Movement now takes time to start, stop and reverse. A planted foot can push against the floor, a free foot can swing, and contact can interrupt either action. The [pressure comparison](docs/visual/pressure-2400.png) shows the same starting pose and inputs in 0.4.0 and 0.4.1.
+**New in 0.5.0** — A confirmed collision can leave a scratch, cause ongoing loss, disable a limb or end the duel. A point that stays in contact can lodge. Watch the rate change when it clears. The [example timeline](docs/HANDOFF.md#watch-the-example) shows all four results.
+
+Movement takes time to start, stop and reverse. A planted foot can push against the floor, a free foot can swing, and contact can interrupt either action. The [pressure comparison](docs/visual/pressure-2400.png) shows the same starting pose and inputs in 0.4.0 and 0.4.1.
 
 ## Play
 
@@ -25,7 +27,22 @@ Unzip the Mac build and open **Misura.app**. It targets macOS 12 and later. This
 | Left / right arrow | Previous or next tutorial lesson. |
 | G / Shift + G | In Practice, toggle the partner’s muscle control or your own. Press again to restore it. |
 
-The thick bar shows vitality. The adjacent rate shows vitality lost per second. The thin bar shows stamina, with any reserved amount in gold. A light touch gives contact feedback. A damaging hit reduces vitality and may interrupt balance. A surviving fighter can stumble, collapse, regain footing and keep fighting. Loss of vitality through bleeding can also end the duel. If both die simultaneously, the outcome is a draw.
+## Read a hit
+
+The thick bar shows vitality in points (VP). The adjacent number shows the total lost each second. The thin bar shows stamina, with any reserved amount in gold. The banner names the player, the affected region and the change from this event. A banner showing **+0.44/s** adds that much loss to whatever the player was already losing.
+
+| Message | What changes |
+| --- | --- |
+| Scratch | A small, pale mark. At most 2 VP are lost. A scratch cannot deliver the last point, add bleeding, interrupt control or disable a limb. Earlier injuries keep draining. |
+| Cut | Vitality drops, control briefly weakens and a continuing loss begins. |
+| Point contact / Lodged | The impact counts once. A confirmed overlap has an amber mark and a reduced rate while held. |
+| Withdrawn | The rate increases once as the point clears. The original hit is still the only impact. |
+| Disabled | The affected limb changes colour and stays impaired for this duel. The status by the bars identifies the side. |
+| Critical hit | A qualifying moving tip contact with a critical game sensor can end the duel, including a graze. A resting touch cannot score. |
+
+When the holding arm fails, attacks pause while the other hand takes over. If both arms fail, the fighter drops the equipment. A disabled leg shortens the stride and prevents a lunge. A fighter with both legs disabled stays down. Surviving fighters can still lose the duel to accumulated blood loss. Simultaneous deaths give a draw.
+
+The figures use broad collision regions and vitality points. A critical result, limb failure and each rate change are rules for these articulated figures. The game does not model individual organs, blood vessels or tendons or predict a person's injuries.
 
 ## Try the physics
 
@@ -35,7 +52,7 @@ Choose a moving partner. Tap **G** while the partner is moving. Watch the body c
 
 The native simulation runs at 240 Hz. Each fighter uses 17 body masses and four additional masses for the held object. The solver integrates gravity, mass, velocity, joint limits, contact between the figures, selected self contacts, friction and floor support. Player input and AI set muscle targets. Internal forces balance in the air, so a movement command alone cannot accelerate the whole figure in flight. A walking figure needs traction.
 
-A damaging hit temporarily weakens the balance controller. Recovering fighters flex their legs to find support and rise under muscle power. At death the controller switches off permanently, the grip opens and the body and dropped object keep moving. The result screen waits 3.5 seconds while the simulation continues. Review includes this motion.
+A cut or point impact temporarily weakens the balance controller. Recovering fighters flex their legs to find support and rise under muscle power. At death the controller switches off permanently, the grip opens and the body and dropped object keep moving. The result screen waits 3.5 seconds while the simulation continues. Review includes this motion.
 
 This is a game model. The joints use distance constraints, the contact volumes are capsules and the court has a flat floor and a circular boundary. Damage and motor recovery follow gameplay rules. The courtyard scenery is static. See [validation](docs/VALIDATION.md) for measured tolerances and limitations.
 
@@ -45,13 +62,13 @@ Press **R** to skip a demonstration or retry a step. Use **Enter** to move on af
 
 ## Replays
 
-Choose **Watch example** on the title screen for a recorded duel. Drag the timeline to scrub, drag the scene to orbit and use the wheel to zoom. Space pauses and resumes. The left and right arrows pause and step by one tick. The contact buttons pause on the previous or next event.
+Choose **Watch example** on the title screen for a recorded duel. Drag the timeline to scrub, drag the scene to orbit and use the wheel to zoom. Space pauses and resumes. The left and right arrows pause and step by one tick. The contact buttons pause on the previous or next event, including a withdrawal.
 
 During a match, press **V** for Review. **Save replay** writes the entire session up to the latest live tick, even if you are looking at an earlier point. **Watch saved replay** replaces the example on the title screen. Playback starts at normal speed, shows the recorded side and rules, and leaves your preferences alone. Use **Main menu** to exit playback.
 
 One saved replay is kept. Saving again replaces it. The limit is 30 minutes or 32 MiB, whichever comes first. A damaged file produces a message and leaves the example available. Reopened recordings are read-only. You can still use **Take over** in the current practice session or tutorial.
 
-On macOS, settings and saves live under `~/Library/Application Support/Godot/app_userdata/Misura/`. This build uses `last-match-v7.misura`. Earlier recordings stay in place because the updated physics changes how the same inputs play out. Use 0.4.0 for `last-match-v6.misura`, 0.3.1 for `last-match-v5.misura`, 0.3.0 for `last-match-v4.misura` and 0.2.0 for `last-match.misura`.
+On macOS, settings and saves live under `~/Library/Application Support/Godot/app_userdata/Misura/`. This build uses `last-match-v8.misura`. Earlier recordings stay in place because the updated physics changes how the same inputs play out. Use 0.4.1 for `last-match-v7.misura`, 0.4.0 for `last-match-v6.misura`, 0.3.1 for `last-match-v5.misura`, 0.3.0 for `last-match-v4.misura` and 0.2.0 for `last-match.misura`.
 
 ## Git project
 
@@ -65,7 +82,7 @@ git status --short --branch
 git log --oneline --decorate
 ```
 
-The clone’s initial origin points at the bundle. The game is on `main`. Tag `v0.4.1-alpha.1` identifies this release. The earlier builds and original LINEA Duel design remain in Git history. No external repository was created or pushed.
+The clone’s initial origin points at the bundle. The game is on `main`. Tag `v0.5.0-alpha.1` identifies this release. The earlier builds and original LINEA Duel design remain in Git history. No external repository was created or pushed.
 
 From the Git clone, run `python3 tools/package_source.py` on `main` to recreate the two source ZIPs in `outputs` using committed files. The module ZIP includes an independent `Slide-only` folder with a runnable C++17 example.
 

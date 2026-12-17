@@ -143,10 +143,11 @@ static void hands(){
   for(int t=0;t<460;t++)step(s);
   auto&f=s.players[0];auto&j=f.rig.joints;
   assert((j[4+6*side]-f.actual.p).len()<.003);
-  assert((j[4+6*(1-side)]-j[1]).dot(f.front())>.18);
+  if(side==0)assert((j[10]-j[1]).dot(f.front())>.18);
+  else assert(f.disabled(2)&&j[4].y<j[1].y-.35&&f.dynamics.holding==1);
   assert((body(f)[11-side].a-j[4+6*(1-side)]).len()<1e-9);
  }
- puts("PASS palm contact volumes, forward free hand and controlled grip transfer");
+ puts("PASS palm contact volumes, free hand forward when healthy and lowered after disabled handover");
 }
 static void moving_surfaces(){
  // A moving segment sweeps through a stationary sample between two clear

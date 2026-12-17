@@ -378,5 +378,5 @@ static void interrupted(int slot,unsigned seed){
 
 int main(){
  spawn();inertia();footwork();steering();pressure();falling_pair();support();loaded_step();braced_recovery();obstruction();hands();
- for(int slot:{0,1})interrupted(slot,34267);
+ for(int slot:{0,1})interrupted(slot,35904);
 }

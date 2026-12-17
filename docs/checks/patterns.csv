@@ -1,9 +1,9 @@
 repetition,slot,trials,wins,losses,draws,timed_out
-swipe,0,12,10,2,0,0
-swipe,1,12,11,1,0,0
-retreat,0,12,0,3,0,9
-retreat,1,12,0,11,0,1
-still,0,12,0,6,0,6
-still,1,12,0,8,0,4
-prepared,0,12,6,6,0,0
-prepared,1,12,10,2,0,0
+swipe,0,12,7,5,0,0
+swipe,1,12,7,5,0,0
+retreat,0,12,0,9,0,3
+retreat,1,12,0,12,0,0
+still,0,12,0,10,0,2
+still,1,12,0,10,0,2
+prepared,0,12,8,4,0,0
+prepared,1,12,6,6,0,0

@@ -1,7 +1,7 @@
 #pragma once
 #include "agents/opponent.hpp"
 #include "physics/world.hpp"
-#include "rules/results.hpp"
+#include "rules/wounds.hpp"
 namespace misura {
 struct Settings{
  int levels[2]={0,2},target=1,scenario=0,armour=0,style=0;
@@ -10,6 +10,7 @@ struct Settings{
 struct State{
  Settings cfg;
  Fighter players[2];Agent bots[2];Score score;
+ Opening opening[2];
  int tick=0,age=0,round=1,pause=0,finish=-1,bind_age=0,cues=0,stalls=0,last=0,seq=0;
  int touch_tick=-1000,touch_slot=-1,touch_region=-1,touch_count=0;
  V touch_point;
@@ -52,20 +53,31 @@ struct Frame{
 template<class Policy> inline void decide(State&s,Frame&fr,Policy&policy){
  std::array<Damage,2>d{};
  std::stable_sort(fr.hits.begin(),fr.hits.end(),[](auto&a,auto&b){return a.time<b.time;});
- if(fr.hits.size()>1&&(fr.hits.back().time-fr.hits.front().time)*dt>tune.simultaneous){
-  auto&first=fr.hits.front();int v=1-first.attacker;
-  double loss=first.amount;
-  if(s.players[v].armour&&(first.region==0||first.region==2))loss=std::ceil(loss*.72);
-  if(loss>=s.score.hp[v])fr.hits.resize(1);
+ // Grade each actual contact once, before deciding which events share
+ // the tick. In particular, a nonlethal scratch cannot cancel a reply.
+ for(auto& h:fr.hits){
+  int v=1-h.attacker;
+  auto& victim=s.players[v];
+  d[v]=assess(h,s.score.hp[v],s.score.condition[v][h.region],victim.armour);
  }
- for(auto&h:fr.hits){
+ if(fr.hits.size()>1&&(fr.hits.back().time-fr.hits.front().time)*dt>tune.simultaneous){
+  auto& first=fr.hits.front();
+  if(first.amount>=s.score.hp[1-first.attacker]){
+   d[first.attacker]={};fr.hits.resize(1);
+  }
+ }
+ for(auto& h:fr.hits){
   int v=1-h.attacker;h.id=++s.seq;
-  auto&victim=s.players[v];
-  if(victim.armour&&(h.region==0||h.region==2))h.amount=std::ceil(h.amount*.72);
-  d[v]={h.amount,h.region};s.players[h.attacker].spent=true;
-  // Interrupt the balance controller. No forced position, fall direction
-  // or landing pose. Momentum and support determine how far they go down.
-  auto&dyn=victim.dynamics;
+  auto& attacker=s.players[h.attacker];auto& victim=s.players[v];
+  attacker.spent=true;attacker.contact_spent=true;
+  // Ignore momentary separation and recollision within one manual sweep.
+  attacker.manual_wait=24;
+  attacker.scratched=h.kind==Injury::Scratch;
+  if(h.kind==Injury::Scratch)continue;
+  if(h.amount<s.score.hp[v])engage(attacker,h,s.tick);
+  if(h.disabled)victim.impaired|=1<<h.region;
+  // Interrupt balance without prescribing a direction or a pose.
+  auto& dyn=victim.dynamics;
   dyn.stunned=max(dyn.stunned,h.amount>=30?148:h.amount>=21?94:25);
   dyn.control=0;
   if(victim.act!=Idle&&victim.return_tick<0)victim.retract_now(s.tick);
@@ -105,7 +117,11 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
    d.turn_speed=move_to(d.turn_speed,rate,dt*39.);
    x.face+=d.turn_speed*dt;
   }else d.turn_speed=0;
-  if(h[2]<=0&&x.transfer<0)x.transfer=t;
+  for(int part=2;part<6;part++)if(h[part]<=0)x.impaired|=1<<part;
+  if(x.disabled(2)&&x.disabled(3)){
+   if(d.attached){d.attached=false;d.opening=physics::release_ticks;}
+   x.begin=-1000;x.transfer=-1;
+  }else if(x.disabled(2)&&x.transfer<0)x.transfer=t;
   if(x.transfer>=0){
    if(d.limp||d.stunned||d.down||d.control<.8)++x.transfer;
    else{
@@ -157,6 +173,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
    if(x.intercepted==x.launch)x.intercepted=-1000;
   }
   x.in_body=touched||(x.in_body&&body_gap(x.actual,body(f[1-i]))<.003);
+  if(!x.in_body&&!x.engagement.active()){x.contact_spent=false;x.scratched=false;}
   x.pressure=clamp(report.press[i]*180.,0.,1.);
   if(x.pressure>.002){
    x.blocked=t;
@@ -168,6 +185,8 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   }
  }
  if(live&&!fr.hits.empty())decide(s,fr,policy);
+ for(int i:{0,1})
+  separation(f[1-i],f[i],s.opening[i],s.score.bleed[i],t,s.finish<0);
  ++s.age;
  return fr;
 }

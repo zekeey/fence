@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build docs/checks
-for t in check regression trace stress make_trace latency patterns matches grounding dynamics live_contacts input_stress; do
+for t in check regression trace stress make_trace latency patterns matches grounding dynamics live_contacts input_stress wounds boundary; do
  ${CXX:-c++} -std=c++17 -ffp-contract=off -O3 "tests/$t.cpp" -o "build/$t"
 done
 examples/slide/run.sh | tee docs/checks/import.txt
@@ -13,13 +13,15 @@ build/grounding | tee docs/checks/grounding.txt
 build/dynamics | tee docs/checks/dynamics.txt
 build/live_contacts | tee docs/checks/live-contacts.txt
 build/input_stress | tee docs/checks/input-stress.txt
+build/wounds | tee docs/checks/wounds.txt
+build/boundary | tee docs/checks/boundary.txt
 build/stress | tee docs/checks/stress.txt
 build/make_trace | tee docs/checks/trace.txt
 build/latency > docs/checks/latency.csv
 build/patterns > docs/checks/patterns.csv
 build/matches > docs/checks/matches.csv
 python3 tools/report.py
-for scenario in smoke replay-save replay-open ground hands; do
+for scenario in smoke replay-save replay-open ground hands injuries; do
  CASE="$scenario" "${GODOT:-godot}" --headless --path game --quit-after 3000 -- --qa | tee "build/$scenario.log"
  grep -q '^PASS ' "build/$scenario.log"
 done

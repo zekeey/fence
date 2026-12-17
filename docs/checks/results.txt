@@ -1,1 +1,1 @@
-PASS no first-hit finish, simultaneous damage, lethal priority and draw thresholds
+PASS nonlethal hits continue, simultaneous damage, lethal priority and draw thresholds

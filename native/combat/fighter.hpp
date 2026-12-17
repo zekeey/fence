@@ -40,9 +40,24 @@ struct Dynamics {
  int support=0;
  bool limp=false,attached=true;
 };
+// A point contact opens one small, temporary allowance on a single
+// opposing collider. The rest of the object keeps its ordinary contacts.
+struct Engagement{
+ int link=-1,id=0,start=0;
+ double allowance=0,depth=0,peak=0,extra=0;
+ bool active()const{return link>=0;}
+};
 struct Fighter{
  Rig rig;
  Dynamics dynamics;
+ Engagement engagement;
+ bool contact_spent=false,scratched=false;
+ int manual_wait=0;
+ int impaired=0;
+ bool disabled(int part)const{return impaired&(1<<part);}
+ bool unarmed()const{return !dynamics.attached||(disabled(2)&&disabled(3));}
+ bool ready_hand()const{return !unarmed()&&!disabled(2+dynamics.holding);}
+ int leg_loss()const{return int(disabled(4))+int(disabled(5));}
  double stroke_x=0,stroke_y=0,arc=0,fine_arc=0,peak=0,turn=0;
  Action last_move=Idle;
  int intercepted=-1000;
@@ -67,7 +82,7 @@ struct Fighter{
   return_from=extension;return_tick=tick;retract=tick;
  }
  bool start(int tick,Action a){
-  if(act!=Idle||preparing()||tick<unlock||available()+1e-8<tune.costs[a]){denied=tick;return false;}
+  if(!ready_hand()||(a==Lunge&&leg_loss())||act!=Idle||preparing()||tick<unlock||available()+1e-8<tune.costs[a]){denied=tick;return false;}
   act=last_move=a;launch=tick;peak=0;return_tick=-1;stopped=spent=false;++serial;
   exert(tick,tune.costs[a]);unlock=tick+((a==Lunge||a==Prepared)?tune.heavy_rearm:tune.rearm);
   if(a==Lunge){
@@ -94,6 +109,7 @@ struct Fighter{
    return;
   }
   if(!filter.edge(c))return;
+  if(!ready_hand()&&(c.key==Pull||c.key==Push||c.key==Leap)){denied=t;return;}
   if(c.key==Back&&act==Lunge&&t-launch<tune.plant&&return_tick<0){
    checked=t;retract_now(t);return;
   }
@@ -112,11 +128,13 @@ struct Fighter{
  }
  void before(int tick){
   steering={};
+  if(manual_wait>0)--manual_wait;
   if(preparing()&&tick-begin>=tune.expire)begin=-1000;
   if(act!=Idle&&return_tick>=0&&tick-return_tick>=tune.back[act]){act=Idle;extension=0;return_tick=-1;}
   filter.idle(tick);
  }
  void walk(int t,double mobility){
+  if(leg_loss())mobility*=leg_loss()==2?0.:.38;
   int age=t-launch;
   draw=move_to(draw,preparing()?1.:0.,preparing()?.038:.072);
   if(act!=Idle){

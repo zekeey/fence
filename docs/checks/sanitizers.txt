@@ -8,14 +8,14 @@ Seed 34034 from tick 2250, slot 0 at 2400, sole gap 0.000 mm, sole load 550.7 N,
 PASS original pressure pose and exchanged slots, continued loading without a lift
 PASS both fighters falling in contact, gravity and combined momentum over 85 ticks in all four loadouts
 PASS a high torso alone cannot clear a knockdown during free flight
-PASS unloading during a step, seed 34040, peak upright sole gap 2.670 mm
-PASS unloading during a step, seed 34533, peak upright sole gap 0.347 mm
-PASS knee-supported get-up, seed 34520, clearance 0.000 mm, peak rising speed 0.730 m/s
+PASS unloading during a step, seed 34040, peak upright sole gap 0.047 mm
+PASS unloading during a step, seed 34533, peak upright sole gap 0.388 mm
+PASS knee-supported get-up, seed 34520, clearance 0.000 mm, peak rising speed 0.686 m/s
 PASS both slots step over loose objects at three distances while keeping a foot near the floor
 PASS a sideways shin contact leaves gait alone, underfoot reactions fade and supply no traction
 PASS handovers at rest, in motion, at reach and interrupted, maximum latch error 1.113 mm
-PASS slot 0 interrupted at 1272, upright 1787 with 685.9 N and +0.331 m/s, vitality 60.75
-PASS slot 1 interrupted at 3106, upright 3903 with 590.8 N and +0.324 m/s, vitality 11.83
+PASS slot 0 interrupted at 1594, upright 2452 with 750.1 N and +0.323 m/s, vitality 21.07
+PASS slot 1 interrupted at 3085, upright 3722 with 791.2 N and +0.310 m/s, vitality 30.83
 Running live_contacts with AddressSanitizer and UndefinedBehaviorSanitizer
 PASS 2000 randomized opposing sweeps in the live solver, no side swaps, conserved momentum
 PASS 1000 close passes with 0.01 to 2 mm clearance, no crossing, pressure or damage
@@ -24,7 +24,14 @@ PASS 1000 rotating contacts against moving forearms and palms, 1000 near misses,
 PASS live friction under sustained pressure, slip 0.42 to 0.000036 m/s in 120 ticks
 PASS slot 0, one body event during crossing at tick 2218, held for 43 ticks before impact
 PASS slot 1, one body event during crossing at tick 2195, held for 190 ticks before impact
+Running wounds with AddressSanitizer and UndefinedBehaviorSanitizer
+PASS moving endpoint, edge, core and ordinary sensors, passive, clear and guard contacts in both slots
+PASS repeated scratches never finish, disable or bleed, ordinary wounds drain at the reported rate
+PASS slot 0, handover then disarmed, movement 1.43 to 0.25 m/s, loss of both legs leaves figure down
+PASS slot 1, handover then disarmed, movement 1.43 to 0.25 m/s, loss of both legs leaves figure down
+PASS earlier critical, simultaneous criticals and a scratch followed by a valid response
+PASS held ticks 38 / 95, 2 withdrawals, per-tick health and bleed accounting, seek, save and branch
 Running input_stress with AddressSanitizer and UndefinedBehaviorSanitizer
 PASS 12 dual-input runs of 4000 ticks, seeds 3000-3011
-Maxima: opposing overlap 0.000999 mm, self overlap 0.001000 mm, grip error 1.498 mm, unsupported 0 ticks, speed 21.96 m/s
+Maxima: opposing overlap 0.000999 mm, self overlap 0.001000 mm, grip error 1.499 mm, unsupported 0 ticks, speed 20.55 m/s
 Longest unsupported interval while upright with control above 82 percent, 0 ticks

@@ -7,7 +7,8 @@ All paths are relative to the repository root. The standalone C++ kit uses the s
 | Contact · `native/motion/contact.hpp` | `first(Sweep,Sweep)`, `first_moving(Sweep,MovingSegment)`, `solve(Pair,Pair,Mesh,Mesh,friction=0)`, `Path::sample` | Standard library only. Copy this one header and use the example below. | `examples/slide/run.sh`, `tests/stress.cpp` |
 | Commands · `native/input/commands.hpp`, `game/input.gd` | `Command`, `Filter::edge`, `Filter::flick`, `ingest`, `pack` | Import the profile with the header. The optional device adapter uses Godot InputEvent objects. Give it a slot and call ingest in arrival order. | `tests/player.gd`, `inputs()` in regression |
 | Combat · `native/combat/` | `Fighter::input`, `walk`, `desired`, `targets`, `shape`, `body` | Apply commands and calculate the desired pose. The live pose comes from the physical solver. | `tests/regression.cpp` |
-| Physics · `native/physics/` | `physics::BodyState`, `physics::advance`, `physics::ActionReport` | Use `step` in `native/simulation.hpp` to advance both fighters together. Keep joint positions, velocities, grip and controller state across ticks. | `tests/grounding.cpp`, `tests/dynamics.cpp`, `tests/live_contacts.cpp`, `tests/matches.cpp`, `tests/input_stress.cpp` |
+| Physics · `native/physics/` | `physics::BodyState`, `physics::advance`, `physics::ActionReport` | Use `step` in `native/simulation.hpp` to advance both fighters together. Keep joint positions, velocities, grip and controller state across ticks. | `tests/grounding.cpp`, `tests/dynamics.cpp`, `tests/live_contacts.cpp`, `tests/boundary.cpp`, `tests/matches.cpp`, `tests/input_stress.cpp` |
+| Injuries · `native/rules/wounds.hpp` | `assess`, `engage`, `separation` | Read one resolved contact, vitality, condition and protection. Store the active pair on the holder and the rate change on the recipient. | `tests/wounds.cpp`, `tests/injury_audit.hpp`, `CASE=injuries` |
 | Rules · `native/rules/results.hpp` | `Score::apply`, `CountOnly::apply` | Damage is indexed by recipient. The simulation applies blood loss each live tick, then resolves impacts in time order. A verdict becomes final only at zero vitality. | `tests/check.cpp`, `tests/regression.cpp` |
 | AI · `native/agents/opponent.hpp` | `observe`, `Agent::drive` | Combat and commands. Feed a public Sight sample and the agent's own fighter. Use level 0 for a command-driven slot. | `tests/matches.cpp`, `tests/patterns.cpp` |
 | Tutorial · `game/training/lessons.gd` | `init`, `demonstration`, `observe`, `hint` | Adapter and public state dictionaries. Update once per presented group of ticks. The demonstration restarts before the player takes over. | `tests/player.gd` |
@@ -49,7 +50,25 @@ The controller stores requested motion in `wish` and the acceleration-limited st
 
 Each player dictionary exposes `vel` for the velocity of the body centre, `support` for the number of sole points within 3 mm of the floor, `sole_load` for the upward force under those feet and `load` for the total body load on the floor. Loads are averaged over the tick and expressed in newtons. While `attached` is true, `holding` selects palm joint `4 + 6 * holding`.
 
-The solver reports crossing, pressure, contact and damage separately. The simulation weakens muscle control on a damaging contact. Foot support, joint velocities and recovering control determine when a fighter stands again. Death disables the affected motors permanently. Keep stepping for 840 ticks after `state.finish` to record the final fall. The presentation reads `p.rig` during every phase.
+The solver reports crossing, pressure, contact and damage separately. Cuts and point impacts briefly weaken muscle control. Scratches do not. Foot support, joint velocities and recovering control determine when a fighter stands again. Death disables the affected motors permanently. Keep stepping for 840 ticks after `state.finish` to record the final fall. The presentation reads `p.rig` during every phase.
+
+## Follow a contact through replay
+
+The solver reports the actual hit location and whether the segment endpoint made contact. `decide` sorts impacts, grades them, handles a simultaneous result and records each surviving event under a distinct ID. `Damage` carries immediate VP loss, local wear and additional loss per second. Pre-existing loss is charged once at the start of a live tick. It cannot create another injury.
+
+For an active entry, `contact_length` shortens just the involved pair for collision response. The rest of the segment and unrelated surfaces keep normal clearance. `separation` checks the full endpoint and original link. A brief bounce with no measured entry receives no additional rate. The opening stores the original event ID, tick and rate increase. `Tape` hides future openings on a backward seek and removes them on a branch.
+
+| Field | Meaning at the requested tick |
+| --- | --- |
+| `marks[].injury` | 0 cut, 1 scratch, 2 point contact, 3 critical |
+| `marks[].tip_hit`, `marks[].disabled` | Endpoint involved and new limb impairment, respectively |
+| `marks[].bleed` | Initial rate contribution in VP per second |
+| `marks[].opened`, `marks[].increase` | Tick of release and extra rate. Values before release are −1 and 0. |
+| `p[].impaired`, `p[].ready_hand` | Bit mask by region and whether the current holding hand is usable |
+| `p[].embedded`, `p[].entry`, `p[].depth` | On the recipient, the active lodged event ID or 0, the contact start tick and the measured overlap |
+| `p[].opened`, `p[].increase` | The recipient’s most recent release and extra rate |
+
+For a focused playback check, run `CASE=injuries "$GODOT" --headless --path game -- --qa` after building and importing. See `tests/injury_audit.hpp` for an independent reconstruction of vitality and accumulated rates on every tick. `python3 tools/endurance.py` repeats those checks across both large samples and randomized input runs.
 
 ## Supply two independent command streams
 
@@ -68,7 +87,7 @@ int main() {
 }
 ```
 
-The host calls `N` for a new game, `A` for a batch, `S` to inspect, `B` to branch and `T` to export the trace. See `native/bridge/session.hpp` for field order. A trace starts with MISURA, format version, tuning version, seed, duration, initial gap, both controller levels, target, continuous flag, scenario, protection and handling. In profile 7, the target and continuous fields remain for the file layout. The state constructor always sets them to 1 and true. Rows store tick, slot, order, sequence, action, X, Y and device. Timed commands are portable text. Snapshots, resolved impacts and actor state are retained in memory for the current session. The exported trace reconstructs them by running the simulation. It does not serialize a native memory image.
+The host calls `N` for a new game, `A` for a batch, `S` to inspect, `B` to branch and `T` to export the trace. See `native/bridge/session.hpp` for field order. A trace starts with MISURA, format version, tuning version, seed, duration, initial gap, both controller levels, target, continuous flag, scenario, protection and handling. In profile 8, the target and continuous fields remain for the file layout. The state constructor always sets them to 1 and true. Rows store tick, slot, order, sequence, action, X, Y and device. Timed commands are portable text. Snapshots, resolved impacts and actor state are retained in memory for the current session. The exported trace reconstructs them by running the simulation. It does not serialize a native memory image.
 
 For playback, prefix the raw trace returned by `T` with `L` and pass the resulting string to `MisuraCore.run`. A successful load returns JSON with duration in ticks, target and continuous mode. Seek with `S <tick>`. An invalid load returns an error code and leaves the previous tape untouched. The loader uses the recorded commands for both slots, including the original AI's decisions. It checks the format and tuning versions, ranges, row order and input density.
 
