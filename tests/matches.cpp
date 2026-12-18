@@ -55,7 +55,7 @@ int main(int argc,char**argv){
     if(s.pause||s.round!=1||s.score.hp[i]>old.hp[i])fail("reset on contact");
     if((s.finish>=0)!=(s.score.hp[0]<=0||s.score.hp[1]<=0))fail("result without death");
     for(int n=0;n<N;n++){
-     if(!std::isfinite(x[n].sq())||x[n].y<physics::radius[n]-1e-7)fail("invalid position or ground contact");
+     if(!std::isfinite(x[n].sq())||x[n].y<physics::radius[n]-1e-7){fprintf(stderr,"point %d height %.9f floor %.4f down %d kneel %.2f paired %d attached %d limp %d\n",n,x[n].y,physics::radius[n],d.down,d.kneel,d.paired,d.attached,d.limp);fail("invalid position or ground contact");}
     }
     if(s.finish<0){
      low=min(low,x[0].y);peak=max(peak,x[0].y);

@@ -63,6 +63,7 @@ func begin():
 		discipline(slot)
 		honest(slot)
 	sabre()
+	clinch()
 	replays()
 	pages()
 	print("Checks ",count," failed ",failed)
@@ -257,6 +258,59 @@ func honest(slot):
 	for i in 20:
 		app.send("P %d -.5 0 .5 .1 .045" % slot)
 	check(JSON.stringify(app.send("S %d" % app.state.t))==before,"slot %d, asking for a preview changes nothing" % slot)
+
+# Bring a still partner down with lunges, then use the same key to drive.
+func clinch():
+	for slot in 2:
+		app.slot=slot
+		var done=false
+		for aim in [Vector2(.1,-.12),Vector2(.06,-.2),Vector2(.14,-.2),Vector2(.1,-.3),Vector2(.0,-.12)]:
+			fresh(1.75)
+			clear_guard(slot)
+			app.adapter.strike.look(aim)
+			run_ticks(120)
+			tap_button(MOUSE_BUTTON_RIGHT)
+			for t in 130:
+				app.advance(4)
+				if me().offer:
+					break
+			if not me().offer:
+				continue
+			run_ticks(60)
+			if not me().offer:
+				continue
+			var hint=app.ui.clinch_hint(app.state)
+			var before=int(me().serial)
+			key(KEY_SPACE)
+			for t in 80:
+				app.advance(4)
+				if me().paired:
+					break
+			var joined=me().paired and app.state.p[1-slot].driven
+			var deep=app.state.p[1-slot].depth
+			var offered=app.ui.clinch_hint(app.state)
+			key(KEY_W)
+			run_ticks(200)
+			var gained=app.state.p[1-slot].depth-deep
+			key(KEY_W,false)
+			key(KEY_SPACE,false)
+			run_ticks(120)
+			check(hint.contains("Both hands") and joined and offered.contains("Drive it in") and gained>.08 and me().serial==before and me().brace==0.,"slot %d, holding Space takes both hands, W drives %.0f cm deeper, letting go ends it" % [slot,gained*100.])
+			key(KEY_Q)
+			key(KEY_Q,false)
+			run_ticks(400)
+			check(not app.state.p[1-slot].embedded,"slot %d, and Q pulls the sword free" % slot)
+			done=true
+			break
+		check(done,"slot %d, a lunge brought the partner to his knees" % slot)
+	app.slot=0
+
+func tap_button(index):
+	for down in [true,false]:
+		var e=InputEventMouseButton.new()
+		e.button_index=index
+		e.pressed=down
+		app.adapter.ingest(e)
 
 # The same controls drive the scimitar, and the choice reaches the figures.
 func sabre():

@@ -87,7 +87,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
  s.reached[0]=s.reached[1]={};
  Fighter*f=s.players;
  if(s.finish<0)for(int i:{0,1}){wither(s.score,i);ail(s.players[i],s.score,i);weaken(s.players[i],s.score,i);}
- if(s.finish<0&&policy.apply({Damage{s.score.bleed[0]*dt},Damage{s.score.bleed[1]*dt}},true).final())s.finish=t;
+ if(s.finish<0&&policy.apply({Damage{s.score.bleed[0]*dt*s.players[0].vitals.clot},Damage{s.score.bleed[1]*dt*s.players[1].vitals.clot}},true).final())s.finish=t;
  bool live=s.finish<0;
  for(int i:{0,1}){
   auto&x=f[i];x.before(t);

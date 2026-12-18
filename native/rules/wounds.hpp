@@ -212,6 +212,12 @@ inline void ail(Fighter& f,const Score& score,int i){
  double fit=std::sin(v.breath*.105);
  v.cough=max(v.lung,v.throat)>.3&&fit>.90?smooth((fit-.90)/.06)*(.5+.5*std::sin(v.breath*3.1)):0.;
  if(v.cough>.6&&!d.down)d.shaken=max(d.shaken,.20*max(v.lung,v.throat));
+ // Breaking free of a blade buys a few seconds on nerve alone.
+ v.clot=v.surge>0.?.40:1.;
+ if(v.surge>0.){
+  v.surge=max(0.,v.surge-dt);
+  if(!v.out)v.vigor=max(v.vigor,.80*smooth(v.surge/1.5));
+ }
  if(v.vigor<.42)v.sunk=true;
  else if(v.vigor>.56)v.sunk=false;
  if(v.vigor<.10)v.out=true;

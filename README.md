@@ -1,8 +1,8 @@
-# Misura 0.8.0
+# Misura 0.9.0
 
 Misura is an offline 3D physics game for macOS. Two plain articulated figures fight one continuous duel in a courtyard. **The duel ends only when a fighter dies.** A hit can end a fight, interrupt a step or leave a small mark. Momentum, wounds, stamina, damaged limbs and blood loss carry through the whole fight.
 
-**New in 0.8.0** — A second weapon, the [scimitar](#weapons). **From 0.7.2** — Steadier aim in the deliberate controls. **From 0.7.1** — An optional control scheme for trackpads, described under [Deliberate controls](#deliberate-controls-preview). **From 0.7.0** — The body has organs. They are never drawn, but the blade’s real path decides what it cuts, from the heart and lungs to the spine. Each one fails in its own way, so a fighter may fall, struggle up, or pass out before dying. **From 0.6.2** — The sword stays in the hand. The wrist has a limit and the palm holds the edge, so a wild spin no longer leaves the blade turned around. **From 0.6.1** — The sword is a flat, tapered blade with a sharp point. Wounds are narrow slits and thin cuts that close up once the blade is out. The skin resists first, then the drag builds with depth. Only an attack can wound. Walking into someone cannot, unless they run onto the point. **From 0.6.0** — Swords are heavier and settle instead of whipping when pressure comes off. A blade enters tip first, can pass right through. No single blow ends a duel. Wounds weaken a limb over several seconds and bleed until the end. Fighters stumble, catch themselves and can still use the sword from the ground.
+**New in 0.9.0** — [The drive](#the-drive). Fighters drop to their knees, and carry each injury in their own way. **From 0.8.0** — A second weapon, the [scimitar](#weapons). **From 0.7.2** — Steadier aim in the deliberate controls. **From 0.7.1** — An optional control scheme for trackpads, described under [Deliberate controls](#deliberate-controls-preview). **From 0.7.0** — The body has organs. They are never drawn, but the blade’s real path decides what it cuts, from the heart and lungs to the spine. Each one fails in its own way, so a fighter may fall, struggle up, or pass out before dying. **From 0.6.2** — The sword stays in the hand. The wrist has a limit and the palm holds the edge, so a wild spin no longer leaves the blade turned around. **From 0.6.1** — The sword is a flat, tapered blade with a sharp point. Wounds are narrow slits and thin cuts that close up once the blade is out. The skin resists first, then the drag builds with depth. Only an attack can wound. Walking into someone cannot, unless they run onto the point. **From 0.6.0** — Swords are heavier and settle instead of whipping when pressure comes off. A blade enters tip first, can pass right through. No single blow ends a duel. Wounds weaken a limb over several seconds and bleed until the end. Fighters stumble, catch themselves and can still use the sword from the ground.
 
 Movement takes time to start, stop and reverse. A planted foot can push against the floor, a free foot can swing, and contact can interrupt either action. The [pressure comparison](docs/visual/pressure-2400.png) shows the same starting pose and inputs in 0.4.0 and 0.4.1.
 
@@ -53,6 +53,24 @@ The drawn path is red where it would meet the body, and names the part. It is bl
 
 The tutorial uses the classic controls.
 
+## The drive
+
+When your blade is in the body of someone who has gone down, put both hands to it. Hold **Space** with the deliberate controls, or the thrust key with the classic ones. A tap still thrusts.
+
+| Standing | What it does | Loses to |
+| --- | --- | --- |
+| Advance | Walks the blade in, with your weight forward | A twist |
+| Let go of Advance | Sets your feet. Nothing moves, and you save breath | A shove |
+| Pull | Draws the sword out | |
+
+| On your knees | What it does |
+| --- | --- |
+| Hold the same key | Seize the blade. Slows it, and costs the hand |
+| Retreat | Shove. Works when he has set his feet |
+| Left or right | Twist. Works when he is pushing |
+
+Watch his shoulders. The wrong answer costs breath and does nothing. The right one breaks his hold, and an early one throws him and leaves his sword behind. Breaking free gives you up to twelve seconds of second wind. The weaker you are, the less any of it works.
+
 ## Read a hit
 
 The thick bar shows vitality in points (VP). The adjacent number shows the total lost each second. The thin bar shows stamina, with any reserved amount in gold. The banner names the player, the affected region and the change from this event. A banner showing **+0.44/s** adds that much loss to whatever the player was already losing.
@@ -95,7 +113,7 @@ During a match, press **V** for Review. **Save replay** writes the entire sessio
 
 One saved replay is kept. Saving again replaces it. The limit is 30 minutes or 32 MiB, whichever comes first. A damaged file produces a message and leaves the example available. Reopened recordings are read-only. You can still use **Take over** in the current practice session or tutorial.
 
-On macOS, settings and saves live under `~/Library/Application Support/Godot/app_userdata/Misura/`. This build uses `last-match-v13.misura`. Earlier recordings stay in place because the updated physics changes how the same inputs play out. Use 0.6.2 for `last-match-v12.misura`, 0.6.1 for `last-match-v11.misura`, 0.6.0 for `last-match-v10.misura`, 0.5.1 for `last-match-v9.misura`, 0.5.0 for `last-match-v8.misura`, 0.4.1 for `last-match-v7.misura`, 0.4.0 for `last-match-v6.misura`, 0.3.1 for `last-match-v5.misura`, 0.3.0 for `last-match-v4.misura` and 0.2.0 for `last-match.misura`.
+On macOS, settings and saves live under `~/Library/Application Support/Godot/app_userdata/Misura/`. This build uses `last-match-v14.misura`. Earlier recordings stay in place because the updated physics changes how the same inputs play out. Use 0.8.0 for `last-match-v13.misura`, 0.6.2 for `last-match-v12.misura`, 0.6.1 for `last-match-v11.misura`, 0.6.0 for `last-match-v10.misura`, 0.5.1 for `last-match-v9.misura`, 0.5.0 for `last-match-v8.misura`, 0.4.1 for `last-match-v7.misura`, 0.4.0 for `last-match-v6.misura`, 0.3.1 for `last-match-v5.misura`, 0.3.0 for `last-match-v4.misura` and 0.2.0 for `last-match.misura`.
 
 ## Git project
 
@@ -109,7 +127,7 @@ git status --short --branch
 git log --oneline --decorate
 ```
 
-The clone’s initial origin points at the bundle. The game is on `main`. Tag `v0.8.0-alpha.1` identifies this release. The earlier builds and original LINEA Duel design remain in Git history. No external repository was created or pushed.
+The clone’s initial origin points at the bundle. The game is on `main`. Tag `v0.9.0-alpha.1` identifies this release. The earlier builds and original LINEA Duel design remain in Git history. No external repository was created or pushed.
 
 From the Git clone, run `python3 tools/package_source.py` on `main` to recreate the two source ZIPs in `outputs` using committed files. The module ZIP includes an independent `Slide-only` folder with a runnable C++17 example.
 

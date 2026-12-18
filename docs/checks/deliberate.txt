@@ -69,8 +69,14 @@ PASS slot 1, asking for a preview changes nothing
 PASS the chosen weapons are in the right hands
 PASS a planned cut with the scimitar, 10.1 m/s
 PASS and they follow a change of side
+PASS slot 0, holding Space takes both hands, W drives 22 cm deeper, letting go ends it
+PASS slot 0, and Q pulls the sword free
+PASS slot 0, a lunge brought the partner to his knees
+PASS slot 1, holding Space takes both hands, W drives 22 cm deeper, letting go ends it
+PASS slot 1, and Q pulls the sword free
+PASS slot 1, a lunge brought the partner to his knees
 PASS a duel with the new scheme replays exactly
 PASS the tutorial keeps the classic controls
 PASS practice uses the new ones
 PASS classic is unchanged when the option is off
-Checks 71 failed 0
+Checks 77 failed 0

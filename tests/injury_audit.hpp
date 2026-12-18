@@ -20,7 +20,7 @@ struct InjuryAudit{
     std::exit(1);
    };
    double hp=old.hp[i],rate=old.bleed[i];
-   if(!old.verdict.final())hp-=rate*dt;
+   if(!old.verdict.final())hp-=rate*dt*s.players[i].vitals.clot;
    int count=0;
    for(auto& h:frame.hits)if(h.attacker==1-i){
     if(++count>4||old.verdict.final()||h.region!=region(h.bone)||h.time<0||h.time>1)fail("invalid hit");

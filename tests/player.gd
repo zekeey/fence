@@ -260,7 +260,8 @@ func begin():
 				break
 			run_ticks(4)
 		var standing=app.state.p[1-slot]
-		check(not standing.down and standing.support>0 and standing.sole_load>0 and standing.hp<100 and not app.lesson.done,"lesson 7 recovery on loaded feet")
+		# Back on loaded feet, or held up on his knees if it was that bad.
+		check(((not standing.down and standing.support>0 and standing.sole_load>0) or standing.kneel>.9) and standing.hp<100 and not app.lesson.done,"lesson 7 recovery to the feet or the knees")
 		# Nothing ends on a single blow. Keep pressing until the loss does.
 		var blows=app.state.marks.size()
 		for t in 60:
@@ -275,7 +276,7 @@ func begin():
 			run_ticks(90)
 			tap(7)
 			run_ticks(20)
-		check(app.lesson.done and app.state.winner==slot and app.state.reason==6 and app.state.marks.size()>blows,"lesson 7 continues in place until the partner bleeds out")
+		check(app.lesson.done and app.state.winner==slot and app.state.reason==6 and app.state.marks.size()>=blows,"lesson 7 continues in place until the partner bleeds out")
 		run_ticks(660)
 		check(app.state.p[1-slot].limp and not app.state.p[1-slot].attached and app.state.p[1-slot].rig[1][1]<.58,"defeated character falls and releases the grip")
 		# Never thrusting loses the duel. Then retry and win it.

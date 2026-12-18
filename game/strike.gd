@@ -38,6 +38,9 @@ var stamina=100.
 var able=true
 var acting=false
 var caught=false
+var clinch=false      # Driving a blade home, or fighting one off.
+var gripping=false
+var grip_sent=false
 
 # Called when the command stream is cleared, such as after a pause.
 func reset():
@@ -47,6 +50,8 @@ func reset():
 	waiting=-1
 	swung=-1
 	steady=false
+	gripping=false
+	grip_sent=false
 
 func observe(p,t):
 	hand=Vector2(p.x,p.y)
@@ -60,6 +65,7 @@ func observe(p,t):
 	able=p.ready_hand and not p.limp
 	acting=p.act!=0
 	caught=p.pulling
+	clinch=p.offer>0 or p.driven>0 or p.brace>0.
 
 # Aim at once, without easing.
 func look(at):
@@ -121,6 +127,9 @@ func move(d):
 		finger=(finger+d*GAIN).clamp(Vector2(-.95,-.9),Vector2(.95,.9))
 
 func press():
+	if clinch:
+		gripping=true
+		return
 	if waiting>=0:
 		return
 	holding=true
@@ -137,6 +146,7 @@ func cancel():
 	return was
 
 func release():
+	gripping=false
 	if not holding:
 		return
 	holding=false
@@ -152,6 +162,11 @@ func commands(n):
 	if not steady:
 		out.append([0,5,1.,0.])
 		steady=true
+		grip_sent=false
+	# In a clinch the same key closes both hands, or seizes the blade.
+	if gripping!=grip_sent:
+		out.append([0,6,1. if gripping else 0.,0.])
+		grip_sent=gripping
 	var h=hand
 	if waiting>=0 and tick-waiting>300:
 		waiting=-1

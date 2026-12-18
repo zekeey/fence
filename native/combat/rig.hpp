@@ -45,6 +45,8 @@ inline Points targets(const Fighter&f){
  lean=min(lean,.31);
  // Put the shoulders over the sword.
  if(!d.down)lean+=f.brace*(.05+.13*f.commit);
+ // However much adds up, the spine only bends so far.
+ lean=clamp(lean,-.20,.34);roll=clamp(roll,-.19,.19);
  j[0]=f.pos+up*.926;
  j[1]=j[0]+up*std::sqrt(.434*.434-lean*lean-roll*roll)+z*lean+r*roll;
  double turn=.23*f.grip+f.turn;
@@ -71,7 +73,7 @@ inline Points targets(const Fighter&f){
    destination=mix(x[Butt],x[Tip],palm);
    if(joins&&!d.paired){
     // Reach around the hand that is already there, towards the pommel.
-    double far=smooth(((x[b+2]-destination).len()-.05)/.10);
+    double far=smooth(((x[b+2]-destination).len()-.155)/.08);
     destination=destination+(r*(.13*k)-z*.03)*far;
    }
   }
@@ -116,7 +118,10 @@ inline Points targets(const Fighter&f){
    V heel=knee-z*.452+up*.012;
    V toe=heel-z*.10-up*.137;
    toe=heel+(toe-heel).unit()*.170;
-   j[b+4]=mix(j[b+4],knee,n);j[b+5]=mix(j[b+5],heel,n);j[Toe+i]=mix(j[Toe+i],toe,n);
+   // The knees buckle over planted feet. Only when they are nearly down do
+   // the heels come off and the shins fold back.
+   double landed=n*max(smooth((.27-f.rig.joints[b+4].y)/.13),smooth((.66-f.rig.joints[0].y)/.10));
+   j[b+4]=mix(j[b+4],knee,max(landed,.55*n));j[b+5]=mix(j[b+5],heel,landed);j[Toe+i]=mix(j[Toe+i],toe,landed);
   }
  }
  const Weapon& w=f.weapon();

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build docs/checks
-for t in check regression trace stress make_trace latency patterns matches grounding dynamics live_contacts input_stress wounds organs scimitar withdrawal boundary; do
+for t in check regression trace stress make_trace latency patterns matches grounding dynamics live_contacts input_stress wounds organs scimitar clinch poses withdrawal boundary; do
  ${CXX:-c++} -std=c++17 -ffp-contract=off -O3 "tests/$t.cpp" -o "build/$t"
 done
 examples/slide/run.sh | tee docs/checks/import.txt
@@ -14,6 +14,8 @@ build/dynamics | tee docs/checks/dynamics.txt
 build/live_contacts | tee docs/checks/live-contacts.txt
 build/input_stress | tee docs/checks/input-stress.txt
 build/wounds | tee docs/checks/wounds.txt
+build/poses | tee docs/checks/poses.txt
+build/clinch | tee docs/checks/clinch.txt
 build/scimitar | tee docs/checks/scimitar.txt
 build/withdrawal | tee docs/checks/withdrawal.txt
 build/boundary | tee docs/checks/boundary.txt

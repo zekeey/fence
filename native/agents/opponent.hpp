@@ -2,16 +2,16 @@
 #include "../combat/fighter.hpp"
 namespace misura {
 struct Sight{
- double gap=10,reach=.4,tip=0,height=1.4;bool contact=false,pressed=false;
+ double gap=10,reach=.4,tip=0,height=1.4;bool contact=false,pressed=false;double commit=0,chest=1.35;
 };
 inline Sight observe(const Fighter&self,const Fighter&other,bool bind){
  V tip=other.actual.at({0,0,1.13});
- return {(other.pos-self.pos).len(),(other.actual.p-other.pos).dot(other.front()),(tip-self.pos).dot(self.side()),tip.y,bind,self.in_body};
+ return {(other.pos-self.pos).len(),(other.actual.p-other.pos).dot(other.front()),(tip-self.pos).dot(self.side()),tip.y,bind,self.in_body,other.commit,other.rig.joints[1].y};
 }
 // One snapshot every 12 ticks. No access to the other slot's command stream.
 struct Agent {
  Sight history[9]; int at=0,decision=0,release=-1,cycle=0,until=0,mode=0,habits=0;
- double aimx=0,aimy=0;int f=0,s=0,crowded=0,escapes=0;int stuck=0,hew=-1,again=0;bool fine=true;unsigned seed=13;
+ double aimx=0,aimy=0;int f=0,s=0,crowded=0,escapes=0;int stuck=0,hew=-1,again=0,grim=-1,turn_at=0,give_up=0,reply=0;bool shove_in=false;bool fine=true;unsigned seed=13;
  double random(){seed=1664525u*seed+1013904223u;return (seed>>8)/16777216.;}
  Commands drive(int tick,int age,int i,int level,const Fighter&self,Sight now,bool contest=true){
   Commands out;
@@ -21,6 +21,44 @@ struct Agent {
   if(age%12==0){history[at]=now;at=(at+1)%9;}
   int lag=level==1?7:level==2?5:3;
   Sight view=history[(at+8-lag)%9];
+  // On his feet with the blade in a man who has gone down. Some press on,
+  // the better ones nearly always, with pushes and pauses that are hard to
+  // read. Otherwise pull free as usual.
+  if(!self.lodged())grim=-1;
+  if(self.offer&&grim<0&&level<4){
+   grim=random()<(level==1?.35:level==2?.65:.88);
+   give_up=age+430+int(random()*330);turn_at=age+50;shove_in=false;
+  }
+  if(grim>0&&(self.offer||self.brace>0.)&&age<give_up&&self.stamina>9.){
+   for(int k:{int(Back),int(Left),int(Right)})if(self.filter.held[k])key(k,0);
+   if(!self.filter.held[Push])key(Push);
+   if(self.dynamics.paired&&age>=turn_at){
+    shove_in=!shove_in;
+    turn_at=age+(shove_in?55+int(random()*110):22+int(random()*(level==3?55:34)));
+   }
+   if(shove_in!=self.filter.held[Forward])key(Forward,shove_in);
+   stuck=0;release=-1;return out;
+  }
+  if(grim>0&&self.filter.held[Push]){key(Push,0);grim=0;release=-1;}
+  // Underneath. Hold the blade, read the weight behind it and answer. The
+  // reading is as old as the eyes are slow, and sometimes simply wrong.
+  if(self.driven&&level<4){
+   for(int k=1;k<=4;k++)if(self.filter.held[k])key(k,0);
+   if(!self.filter.held[Push])key(Push);
+   if(reply<age-900)reply=age+125+int(random()*110);
+   if(age>=reply&&(view.commit>.65||view.commit<.15)){
+    bool pushing=view.commit>.5;
+    if(random()<(level==1?.42:level==2?.24:.08))pushing=!pushing;
+    pulse(pushing?(random()<.5?Left:Right):Back);
+    reply=age+tune.counter_rest+10+int(random()*60);
+   }
+   release=-1;return out;
+  }
+  if(self.filter.held[Push]){key(Push,0);return out;}
+  // Free, and the other is off balance. Strike back at once.
+  if(self.freed==tick-1||(self.freed>tick-4&&release<0&&mode!=3)){mode=3;cycle+=1;until=age+230;release=age+34;}
+  const bool revenge=tick-self.freed<840&&view.chest<1.05;
+  if(revenge&&mode!=3&&release<0&&self.available()>18){mode=3;until=age+150;release=age+40;}
   // With a short blade, play the same distances from closer in.
   const bool sabre=self.weapon().sabre;
   if(sabre)view.gap+=.50;
@@ -113,6 +151,8 @@ struct Agent {
     }
    }
   }
+  // Strike down at someone on the floor.
+  if(revenge&&release>=0)aimy=-.12-.62*clamp((1.15-view.chest)/.65,0.,1.);
   if(age>=release&&release>=0){
    release=-1;
    if(self.lodged()){}

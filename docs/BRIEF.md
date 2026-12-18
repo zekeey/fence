@@ -1,4 +1,4 @@
-# Misura 0.8.0 design
+# Misura 0.9.0 design
 
 Two plain, articulated figures share a courtyard. The player should be able to watch a contact at quarter speed, see where the force went, and understand why a fighter held their balance or fell.
 
@@ -7,6 +7,10 @@ Two plain, articulated figures share a courtyard. The player should be able to w
 Each fighter starts a standard duel with 100 vitality. A contact can be a light touch, an interruption of balance or a damaging hit. A surviving fighter remains in play, including while down. Damage, limb condition, stamina, blood loss, position and momentum all carry through recovery. The player can still move while the opponent gets up.
 
 Only death ends the duel. Vitality can reach zero through impact or ongoing blood loss. If both fighters die together, the result is a draw. Once the result is decided, the simulation continues for another 3.5 seconds so the bodies and loose equipment can settle. Starting over requires an explicit choice.
+
+## Moments
+
+Nothing is a canned animation. A moment opens when the bodies are really in that position. The player chooses to enter it, target poses ask the ordinary muscles for a shape, and the other fighter can answer. No dice. Skill makes the opening, and the weaker player always has an answer that can work, for a while.
 
 ## Consequences
 

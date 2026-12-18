@@ -72,6 +72,9 @@ struct Vitals{
  // positive to the figure's right.
  double lung=0,lung_side=0,belly=0,flank=0,flank_side=0,heart=0,throat=0;
  double breath=0,cough=0;
+ int winds=0;
+ double clot=1; // Share of the loss that really flows.
+ double surge=0; // Seconds left of a second wind.
  double ailing()const{return std::max({lung*.8,belly,flank*.9,heart,throat*.8});}
 };
 struct Fighter{
@@ -90,7 +93,7 @@ struct Fighter{
  // Driving a blade home, and fighting it. `offer` and `driven` are set each
  // tick from what both figures are really doing.
  bool offer=false,driven=false;
- int pressed=-1000,brace_lock=-1000,countered=-1000,braced=-1000,freed=-1000;
+ int pressed=-1000,brace_lock=-1000,countered=-1000,braced=-1000,freed=-1000,joined=-1000;
  double brace=0,commit=0,resist=0,own_grip=1;
  V wound,clutch; // The middle of the wound, and the place to seize the blade.
  double strain=0;
@@ -274,8 +277,8 @@ struct Fighter{
    // Short, heavy steps behind the blade. Nothing sideways.
    rest=t+tune.rest;
    // Stand where both hands have room between the body and the pommel.
-   double room=(actual.p-rig.joints[0]).dot(front())-.40;
-   double adjust=clamp(room*4.,-.6,commit>0.?.0:.35);
+   double room=(actual.p-rig.joints[0]).dot(front());
+   double adjust=dynamics.paired?0.:clamp((room-.33)*4.,-.35,0.)+clamp((room-.52)*4.,0.,.35);
    desire=front()*((tune.drive_speed*commit*mobility+adjust)*smooth(brace));
    exert(t,(commit>.3?tune.drive_cost:tune.set_cost)*brace*dt);
   }
@@ -311,10 +314,17 @@ struct Fighter{
   if(brace>0.){
    // Both hands low in front of the body, the blade in line with the wound.
    // Committing puts the weight behind it.
-   V hand=anchor()+front()*.37;
+   // Until the push, the arms give and the blade stays where it is.
+   V base_=anchor();
+   double ahead=clamp((actual.p-base_).dot(front()),.37,.56);
+   V hand=base_+front()*ahead;
    hand.y=clamp(wound.y+.10,.66,1.16);
-   V line=(wound-hand).unit();
-   hand=hand+line*(.20*commit);
+   // Keep the sword in line with its own channel. Turning it would lever the
+   // point out through the side.
+   V now=(rig.joints[Tip]-rig.joints[Butt]).unit();
+   V line=(now*(1.-.35*commit)+(wound-hand).unit()*(.35*commit)).unit();
+   hand.y+=((actual.p.y-hand.y)*(1.-.7*commit));
+   hand=hand+line*(.16*commit);
    Pose push{hand,face+std::remainder(std::atan2(line.x,-line.z)-face,2*pi),std::asin(clamp(line.y,-1.,1.))};
    Pose rest_=std::abs(grip)>.8?standard:mix(standard,Pose{pos+up*1.20+front()*.40,face,.24},smooth(1.-std::abs(grip)/.8));
    return mix(rest_,push,smooth(brace));

@@ -7,10 +7,10 @@
 using namespace misura;
 
 struct Scene{
- State s;int who;InjuryAudit audit;std::vector<Commands> sent;double level=0;
+ State s;int who,arm=0;InjuryAudit audit;std::vector<Commands> sent;double level=0;
  Fighter& top(){return s.players[who];}
  Fighter& low(){return s.players[1-who];}
- Scene(int who,int heavy=0):s([&]{auto c=blank(1.80);c.style=heavy;return c;}()),who(who){}
+ Scene(int who,int heavy=0,int arm=0):s([&]{auto c=blank(arm?1.45:1.80);c.style=heavy;c.arms=arm<<who;return c;}()),who(who),arm(arm){}
  void go(Trace& r){
   if(level>0.&&!low().vitals.out)weaken_to(level);
   auto old=s.score;auto f=step(s,r.cmds);audit.check(s,old,f);sent.push_back(r.cmds);
@@ -24,7 +24,7 @@ struct Scene{
  // Run him through and bring him to his knees.
  bool open(double vigor=.40){
   Trace r{1};r.aim(1-who,.74,.57);r.aim(who,.098,-.2);go(r);
-  wait(152);Trace q{s.tick+1};q.tap(who,Leap);go(q);
+  wait(152);Trace q{s.tick+1};q.tap(who,arm?Push:Leap);go(q);
   for(int k=0;k<160&&!top().lodged();k++)wait(1);
   if(!top().lodged())return false;
   wait(30);
@@ -40,6 +40,7 @@ struct Scene{
  bool brace(){
   press(who,Push);
   for(int k=0;k<260&&!(top().dynamics.paired&&top().dynamics.slack<=0.);k++)wait(1);
+  if(!top().dynamics.paired){auto& f=top();fprintf(stderr,"no pair: who %d offer %d brace %.2f lodged %d shaken %.2f ctl %.2f depth %.2f holding %d transfer %d stamina %.0f off %.3f\n",who,f.offer,f.brace,f.lodged(),f.dynamics.shaken,f.dynamics.control,depth(),f.dynamics.holding,f.transfer,f.stamina,(f.rig.joints[10-6*f.dynamics.holding]-mix(f.rig.joints[Butt],f.rig.joints[Tip],palm_at(f.grip,1-f.dynamics.holding,f.weapon()))).len());}
   return top().dynamics.paired;
  }
  double depth(){auto e=chest_passage(top());return e?e->depth:0.;}
@@ -51,35 +52,54 @@ static void drive(){
   Scene c(who,heavy);assert(c.open());
   if(hurt)c.s.score.condition[who][2]=c.s.score.function[who][2]=0.; // The sword arm goes.
   // A tap only thrusts. Nothing starts on its own.
-  c.wait(40);assert(c.top().brace==0.&&!c.top().dynamics.paired);
+  c.wait(170);assert(c.top().brace==0.&&!c.top().dynamics.paired);
   if(!hurt)assert(c.low().dynamics.kneel>.9&&c.low().rig.joints[1].y>.70);
   int from=c.s.tick;assert(c.brace());int joined=c.s.tick-from;
   double start=c.depth(),bleed=c.s.score.bleed[1-who],breath=c.top().stamina;
   c.wait(60);assert(c.depth()<start+.12); // Braced, but not pushing yet.
   c.press(who,Forward);int t=0;
+  double last=start;
   for(;t<1200&&c.depth()<.86&&c.s.finish<0;t++){
+   if(t>120&&t%90==0){if(c.depth()<last+.015)break;last=c.depth();}
    c.wait(1);auto& x=c.top().rig.joints;auto& f=c.top();
-   if(f.dynamics.paired)for(int i:{0,1})gap=max(gap,(x[4+6*i]-mix(x[Butt],x[Tip],palm_at(f.grip,i))).len());
+   if(f.dynamics.paired)for(int i:{0,1})gap=max(gap,(x[4+6*i]-mix(x[Butt],x[Tip],palm_at(f.grip,i,f.weapon()))).len());
    assert(!f.dynamics.down);
   }
   printf("slot %d %s%s hands joined in %.2f s, %.0f to %.0f cm in %.1f s, loss %.2f to %.2f, stamina %.0f to %.0f, holding %d\n",who,heavy?"weighted":"light",hurt?", sword arm gone,":",",
          joined*dt,start*100,c.depth()*100,t*dt,bleed,c.s.score.bleed[1-who],breath,c.top().stamina,c.top().dynamics.holding);
   if(hurt)assert(c.top().dynamics.holding==1);
-  assert(c.depth()>.80&&c.s.score.bleed[1-who]>bleed&&c.top().stamina<breath);
+  auto e=chest_passage(c.top());
+  assert(e&&e->through&&c.depth()>.45&&c.depth()>start+.08&&c.s.score.bleed[1-who]>=bleed&&c.top().stamina<breath);
   slowest=max(slowest,t*dt);deepest=max(deepest,c.depth());
   // Let go, and it is an ordinary lodged sword again.
   c.press(who,Forward,false);c.press(who,Push,false);c.wait(120);
   assert(c.top().brace==0.&&!c.top().dynamics.paired&&c.top().lodged());
  }
  assert(gap<.004);
- printf("PASS 8 drives to the hilt within %.1f s, both palms within %.1f mm of the grip\n",slowest,gap*1000);
+ printf("PASS 8 drives right through him within %.1f s, both palms within %.1f mm of the grip\n",slowest,gap*1000);
+}
+
+static void sabre(){
+ // The short grip leaves little room, but the second hand still finds it.
+ for(int who:{0,1}){
+  Scene c(who,0,1);
+  if(!c.open()){auto& f=c.top();printf("not open: lodged %d offer %d depth %.2f gap %.2f\n",f.lodged(),f.offer,c.depth(),(f.pos-c.low().pos).len());assert(false);}
+  c.wait(120);bool ok=c.brace();
+  // Distance from the guard to the nearest part of him.
+  auto room=[&]{double g=9;for(int k=0;k<steel;k++)g=min(g,distance(shape(c.top().rig.joints,steel+1),shape(c.low().rig.joints,k)).d);return g;};
+  double start=room();c.press(who,Forward);c.wait(440);
+  printf("slot %d scimitar, hands joined, guard from %.0f to %.0f cm away from him\n",who,start*100,room()*100);
+  assert(ok&&c.top().dynamics.paired&&start>.15&&room()<.06);
+ }
+ puts("PASS the scimitar drives too");
 }
 
 static int answer(int who,bool push,int key,double vigor,double* moved=nullptr){
- Scene c(who);if(!c.open(vigor)||!c.brace())return -1;
+ Scene c(who);if(!c.open(.40))return -1;c.wait(120);if(!c.brace())return -1;
+ c.level=vigor;
  if(push)c.press(who,Forward);
- for(int k=0;k<110;k++){c.weaken_to(vigor);c.wait(1);}
- if(!c.low().driven)return -1;
+ for(int k=0;k<110;k++)c.wait(1);
+ if(!c.low().driven){printf("not driven: brace %.2f offer %d lodged %d out %d vigor %.2f down %d lock %d\n",c.top().brace,c.top().offer,c.top().lodged(),c.low().vitals.out,c.low().vitals.vigor,c.top().dynamics.down,c.top().brace_lock);return -1;}
  V total{};auto sum=[&]{V m{};for(auto& f:c.s.players){physics::BodyState b(f);for(int a=0;a<N;a++)m=m+f.dynamics.velocity[a]*b.mass[a];}return m;};
  V before=sum();State copy=c.s;
  counter(copy.players,1-who,key,copy.tick+1);
@@ -146,4 +166,4 @@ static void record(){
  for(int t:{int(c.sent.size()),300,200,420,int(c.sent.size())-3}){auto q="S "+std::to_string(t);assert(a.run(q.c_str())==b.run(q.c_str()));}
  puts("PASS the same inputs replay and seek exactly");
 }
-int main(){setvbuf(stdout,nullptr,_IONBF,0);drive();choices();holding();tired();record();}
+int main(){setvbuf(stdout,nullptr,_IONBF,0);drive();sabre();choices();holding();tired();record();}

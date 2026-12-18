@@ -1,37 +1,37 @@
-Rival vs Rival    100 / 100 finished    median 25.83 s    longest 52.58 s
+Rival vs Rival    100 / 100 finished    median 25.38 s    longest 59.09 s
     Direct 0    blood loss 100    mutual 0
-Advance as Luca    100 / 100 finished    median 52.10 s    longest 119.71 s
+Advance as Luca    100 / 100 finished    median 50.24 s    longest 100.64 s
     Direct 0    blood loss 100    mutual 0
-Advance as Matteo    100 / 100 finished    median 52.00 s    longest 174.65 s
+Advance as Matteo    100 / 100 finished    median 48.60 s    longest 151.87 s
     Direct 0    blood loss 100    mutual 0
-Weighted and reinforced    100 / 100 finished    median 29.74 s    longest 60.60 s
+Weighted and reinforced    100 / 100 finished    median 28.18 s    longest 60.61 s
     Direct 0    blood loss 100    mutual 0
-Rival without contact preference    100 / 100 finished    median 17.84 s    longest 45.60 s
+Rival without contact preference    100 / 100 finished    median 16.34 s    longest 45.60 s
     Direct 0    blood loss 100    mutual 0
-Ticks    4,550,615
-Hits    4,725
-Falls    681
-Recoveries    135
-Cuts    658
-Scratches    2,191
-Points    1,876
-Critical    1,309
-Arm losses    44
-Leg losses    10
-Withdrawals    1,827
-Embedded ticks    348,125
-Duels with no unsupported upright ticks    497 / 500
-Max highest    0.966166
+Ticks    4,366,304
+Hits    4,890
+Falls    664
+Recoveries    126
+Cuts    733
+Scratches    2,199
+Points    1,958
+Critical    1,579
+Arm losses    37
+Leg losses    13
+Withdrawals    1,864
+Embedded ticks    444,187
+Duels with no unsupported upright ticks    496 / 500
+Max highest    0.966776
 Max air ticks    3
-Max sole gap    0.008303
-Max body air ticks    7
-Max body gap    0.013025
+Max sole gap    0.005797
+Max body air ticks    5
+Max body gap    0.005797
 Max rising ticks    0
-Max rising gap    0.000625
-Max grip gap    0.001494
+Max rising gap    1.5e-05
+Max grip gap    0.0015
 Max overlap    1e-06
-Max settling overlap    1e-06
+Max settling overlap    9.99e-07
 Max self overlap    1e-06
-Max settled chest    0.5455
-Max hold age    4806
-Max entry    0.893533
+Max settled chest    0.4524
+Max hold age    5686
+Max entry    0.968386

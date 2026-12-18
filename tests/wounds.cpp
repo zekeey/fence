@@ -250,7 +250,7 @@ static void recorded(){
    auto old=s.score;bool live=s.finish<0;
    auto frame=tape.advance();
    for(int i:{0,1}){
-    double after=old.hp[i]-(live?old.bleed[i]*dt:0.),rate=old.bleed[i];
+    double after=old.hp[i]-(live?old.bleed[i]*dt*s.players[i].vitals.clot:0.),rate=old.bleed[i];
     for(auto& h:frame.hits)if(h.attacker!=i){after-=h.amount;rate+=h.rate;}
     rate+=s.reached[i].loss;
     auto& o=s.opening[i];

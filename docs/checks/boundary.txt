@@ -1,2 +1,2 @@
 PASS 312 cases, 374400 ticks, 312 reached the wall, 208 included a fall
-Peak depths in mm, opposing 0.001000, self 0.001000, wall 0.000000, floor 0.000000, grip error 1.424
+Peak depths in mm, opposing 0.000995, self 0.001000, wall 0.000000, floor 0.000000, grip error 1.302

@@ -30,8 +30,8 @@ struct Profile{
  // joins, walking speed behind the blade, stamina per second, and the most a
  // hand on the blade can hold back, in newtons.
  int hold_press=34,brace_rest=230,counter_rest=260;
- double brace_rate=.014,drive_speed=.85,drive_cost=8.5,set_cost=1.5,resist_cost=6.,resist_force=330.;
- double counter_cost=16.,counter_break=.50;
+ double brace_rate=.014,drive_speed=.46,drive_cost=8.5,set_cost=1.5,resist_cost=6.,resist_force=170.;
+ double counter_cost=16.,counter_break=.45,counter_throw=.58,surge=12.;
  double draw_force=210.,draw_speed=.45;int draw_wait=300;
  double across_rate=700.,across_force=950.;
  // Furthest a loaded hand and blade may run ahead of where they are.

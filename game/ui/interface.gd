@@ -202,6 +202,8 @@ func status(f):
 		return "Released"
 	if (int(f.impaired)&48)==48:
 		return "Down"
+	if f.kneel>.6:
+		return "On his knees"
 	if f.down:
 		return "Down" if f.control<.25 or f.vel[1]<-.2 else "Rising"
 	if f.shaken>.12:
@@ -383,6 +385,25 @@ func strike_help():
 	var a=app.adapter
 	return "Move   Aim      Hold %s   Plan: drag to cut, or release to thrust      %s   Cancel      %s   Lunge" % [a.strike_label(),a.label(7),a.label(8)]
 
+# What the moment allows, for the one standing and the one below.
+func clinch_hint(s):
+	var p=s.p[app.slot]
+	var a=app.adapter
+	if s.finish>=0 or p.out or p.limp:
+		return ""
+	var hold="Space" if a.planning else a.label(6)
+	if p.attached and not p.down and (p.brace>0. or p.offer):
+		if not p.paired:
+			return "Hold %s   Both hands on the sword" % hold
+		return "%s   Drive it in      Let go of %s   Set your feet      %s   Pull free" % [a.label(1),a.label(1),a.label(7)]
+	if p.driven:
+		var rest=1.-clampf((s.t-p.countered)/260.,0.,1.)
+		var answer="%s   Shove when he sets his feet      %s / %s   Twist when he pushes" % [a.label(2),a.label(3),a.label(4)]
+		return answer if rest<=0. else "Hold %s   Grip the blade" % hold
+	if s.t-p.freed<200:
+		return "You broke free"
+	return ""
+
 func live(s):
 	if not app.hud:
 		return
@@ -390,13 +411,20 @@ func live(s):
 	var p=s.p[app.slot]
 	var a=app.adapter
 	var report=damage_label(s,false)
-	if app.playback.is_empty():
+	var moment=clinch_hint(s) if app.playback.is_empty() else ""
+	if moment:
+		contact_line(moment,amber)
+		report=""
+	if app.playback.is_empty() and not moment:
 		var hint=pull_hint(s)
 		if hint:
 			report=(report+"   ·   " if report else "")+hint
 	touch_cue(s)
-	plan(s)
-	if report:
+	if not (s.p[app.slot].brace>0. or s.p[app.slot].driven):
+		plan(s)
+	if moment:
+		pass
+	elif report:
 		contact_line(report)
 	elif soft_touch(s) and s.t-s.touch<92 and app.kind!="official":
 		contact_line("Light contact   ·   %s   ·   No damage" % PART[int(s.touch_region)],amber)

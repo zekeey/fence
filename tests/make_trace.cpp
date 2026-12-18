@@ -6,11 +6,11 @@ using namespace misura;
 int main(){
  Settings cfg;
  cfg.levels[0]=cfg.levels[1]=2;
- cfg.seed=34272;
+ cfg.seed=34086;
  Session session;
  session.tape=Tape(cfg); auto&s=session.tape.state;
  int down=-1,rise=-1,first=-1;
- bool fallen[2]={};
+ bool fallen[2]={},joined[2]={};int freed[2]={-1000,-1000};
  while(s.tick<18000&&(s.finish<0||s.tick-s.finish<840)){
   auto f=session.tape.advance();
   if(s.onset&&first<0)first=s.tick;
@@ -26,6 +26,11 @@ int main(){
   }
   for(int i:{0,1})if(s.reached[i].organ>=0)
    printf("tick %d recipient %d %s, vigour %.2f\n",s.tick,i,organ_names[s.reached[i].organ],s.players[i].vitals.vigor);
+  for(int i:{0,1}){
+   auto& p=s.players[i];
+   if(p.dynamics.paired!=joined[i]){joined[i]=p.dynamics.paired;printf("tick %d player %d %s\n",s.tick,i,joined[i]?"puts both hands to the sword":"lets go with one hand");}
+   if(p.freed>freed[i]){freed[i]=p.freed;printf("tick %d player %d breaks free%s\n",s.tick,i,s.players[1-i].dynamics.attached?"":", the other loses the sword");}
+  }
   if(s.finish<0)for(int i:{0,1}){
    auto&d=s.players[i].dynamics;
    if(fallen[i]!=d.down){

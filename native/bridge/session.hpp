@@ -45,7 +45,7 @@ struct Session{
    auto& o=s.opening[i];
    j.add(R"(,"impaired":%d,"ready_hand":%d,"pulling":%d,"embedded":%d,"entry":%d,"depth":%.6g,"opened":%d,"increase":%.6g)",
          f.impaired,int(f.ready_hand()),int(f.pulling),e.lodged()?e.id:0,e.start,e.depth,o.tick,o.increase);
-   j.add(R"(,"shaken":%.5g,"vigor":%.4g,"air":%.4g,"sunk":%d,"out":%d,"function":[)",d.shaken,f.vitals.vigor,f.vitals.air,int(f.vitals.sunk),int(f.vitals.out));
+   j.add(R"(,"shaken":%.5g,"vigor":%.4g,"air":%.4g,"sunk":%d,"out":%d,"offer":%d,"driven":%d,"brace":%.4g,"commit":%.4g,"resist":%.4g,"paired":%d,"countered":%d,"freed":%d,"kneel":%.4g,"function":[)",d.shaken,f.vitals.vigor,f.vitals.air,int(f.vitals.sunk),int(f.vitals.out),int(f.offer),int(f.driven),f.brace,f.commit,f.resist,int(f.dynamics.paired&&f.dynamics.slack<=0.),f.countered,f.freed,f.dynamics.kneel);
    for(int k=0;k<6;k++)j.add("%s%.4g",k?",":"",sc.function[i][k]);
    j.add("],\"wounds\":[");bool comma2=false;
    for(auto& w:s.players[1-i].passages)if(w.lodged()&&w.id){j.add("%s%d",comma2?",":"",w.id);comma2=true;}

@@ -1,24 +1,37 @@
-# Misura 0.8.0 handoff
+# Misura 0.9.0 handoff
 
-[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.8.0-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
+[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.9.0-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
 
 ## Watch the example
 
-Choose **Watch example** on a fresh profile. The [recording](../game/training/exchange.misura) uses two Rival controllers and seed 34272. The [event log](checks/trace.txt) has every tick at 240 Hz.
+Choose **Watch example** on a fresh profile. The [recording](../game/training/exchange.misura) uses two Rival controllers and seed 34086. The [event log](checks/trace.txt) has every tick at 240 Hz.
 
 | Tick | Elapsed | Look for |
 | ---: | ---: | --- |
-| 2263 | 9.43 s | Matteo runs Luca through the right lung. The blade comes out at 2391. |
-| 2555 | 10.65 s | Luca answers through Matteo's left leg, which weakens to 40%. |
-| 2993 | 12.47 s | Luca goes down. He is back on his feet at 3371, short of breath. |
-| 5711 | 23.80 s | A thrust reaches the heart. His legs give way, and he tries to rise. |
-| 6268 | 26.12 s | He passes out and drops the sword. |
-| 6738 | 28.08 s | Blood loss ends the duel. |
+| 2277 | 9.49 s | Matteo runs Luca through the right lung. Luca hunches over that side. |
+| 2759 | 11.50 s | Luca reaches the liver, and Matteo sinks to his knees. |
+| 2866 | 11.94 s | Luca puts both hands to the sword and drives. |
+| 2989 | 12.45 s | Matteo twists free. Luca is thrown and loses his sword. |
+| 3761 | 15.67 s | Matteo is back on his feet before him. |
+| 4845 | 20.19 s | Matteo runs Luca through, and it is Luca on his knees. |
+| 6425 | 26.77 s | Blood loss ends the duel. |
 
 The pictures below are from 0.6.1. Wounds look the same.
 
 ![A blade through the upper arm](visual/wound-through.png)
 ![Weakened limbs, with the loss of colour](visual/wound-weakened.png)
+
+## What changed in 0.9.0
+
+The user had a duel where an opponent dropped to his knees, his sword arm failed and he walked the blade in with both hands. He wants that as something players choose, and injuries that change how a body behaves.
+
+- **The drive.** `native/rules/clinch.hpp`. `clinch` decides each tick whether the moment is there, closes the second hand, and sets `commit` from Advance. `counter` answers a shove or a twist with equal and opposite pushes. The constants are together in `profile.hpp`.
+- **Both hands.** `Dynamics::paired` adds a second grip constraint. If the sword arm has failed, the other hand takes over there and then.
+- **Kneeling.** `Dynamics::kneel`. A sunk figure buckles over planted feet, folds its shins and stays up until `vigor` drops under about .15.
+- **Injury poses.** `ail` eases in how each group of organs hurts. `targets` turns that into a lean, a side, a hanging head, breathing, coughing and a free hand on the wound. `walk` shortens the steps.
+- **Second wind.** `Vitals::surge` and `clot`. Bleeding flows at 40% while it lasts.
+- **Opponents** use both sides of it. Better ones take the chance more often and read it more truly.
+- A spine limit in `targets` keeps stacked leans from asking for an impossible pose.
 
 ## What changed in 0.8.0
 
@@ -29,8 +42,6 @@ The user asked for a one-handed scimitar that cuts sharp, hard and fast.
 - **Deep cuts.** `slash` in `wounds.hpp` follows a hard cut inwards and hurts the organs it meets.
 - **Opponent.** With a sabre it plays closer, winds up, steps in with the cut and follows with a backhand.
 - **Drawn blade.** The solver uses a straight line from grip to point. The drawn edge bellies up to 5 cm past it, so it can sink slightly into what it touches.
-
-The branch `drive` holds unfinished work for the next version: the two-handed drive on a kneeling opponent and the ways out of it, kneeling, and body poses for injuries. It predates the scimitar.
 
 ## What changed in 0.7.2
 
@@ -83,11 +94,12 @@ A dropped or limp sword is still free. `grip()` in `tests/dynamics.cpp` covers s
 - **Getting clear.** A steady pull loosens the blade over time. A blade left for 2.5 s is pulled automatically, and a fighter who is pulling shoves the other off.
 - **Holes.** `game/art/body.gdshader` removes the channel from every part it crosses.
 
-## Next, rest of 0.7
+## Next
 
-Agreed with the user. Add these on top of the present system.
+Agreed with the user, in this order unless he says otherwise.
 
+- **A wider skill gap.** Master beats Apprentice in 115 of 200 duels and Rival in 98. The aim is about nine in ten against the Apprentice.
 - **Bones** that stop or turn a blade.
-- **Getting up like a person.** Roll to the front or side, push up on a hand or elbow, bring a knee under, plant the other foot, then rise and step. Use target poses for the existing muscles, and move on only once the hand, knee or foot carries load. `vigor` and limb strength should decide how hard each stage is. At present a fallen figure rises evenly through its legs at about 0.3 m/s.
+- **Getting up like a person.** Kneeling exists now, so start from there. Roll to the front or side, push up on a hand or elbow, bring a knee under, plant the other foot, then rise and step. Use target poses for the existing muscles, and move on only once the hand, knee or foot carries load. `vigor` and limb strength should decide how hard each stage is. At present a fallen figure rises evenly through its legs at about 0.3 m/s.
 
-Recordings use input format 1, tuning profile 13 and `last-match-v13.misura`. Older versions remain as Git tags.
+Recordings use input format 1, tuning profile 14 and `last-match-v14.misura`. Older versions remain as Git tags.

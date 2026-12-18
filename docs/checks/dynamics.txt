@@ -7,14 +7,14 @@ Seed 34034 from tick 2250, slot 0 at 2400, sole gap 0.000 mm, sole load 685.9 N,
 PASS original pressure pose and exchanged slots, continued loading without a lift
 PASS both fighters falling in contact, gravity and combined momentum over 85 ticks in all four loadouts
 PASS a high torso alone cannot clear a knockdown during free flight
-PASS unloading during a step, seed 34040, peak upright sole gap 0.033 mm
+PASS unloading during a step, seed 34040, peak upright sole gap 0.091 mm
 PASS unloading during a step, seed 34533, peak upright sole gap 0.088 mm
-PASS 3 knee-supported get-ups, clearance 0.000 mm, peak rising speed 0.591 m/s
+PASS 3 knee-supported get-ups, clearance 0.000 mm, peak rising speed 0.404 m/s
 PASS both slots step over loose objects at three distances with a sole on the floor or the object
 PASS a sideways shin contact leaves gait alone, underfoot reactions fade and supply no traction
 PASS handovers at rest, in motion, at reach and interrupted, maximum latch error 0.384 mm
 violent swirls and flicks: wrist 70.3, edge off by 75.5 in flight and 10.5 once held (degrees)
 PASS the sword stays in the hand
-PASS wounded slot 1 down at 2612, upright 4931 with 715.6 N and +0.279 m/s, vitality 64.25
-PASS wounded slot 0 down at 2754, upright 5859 with 726.7 N and +0.274 m/s, vitality 30.20
-PASS wounded slot 1 down at 2423, upright 5528 with 795.0 N and +0.274 m/s, vitality 41.73
+PASS wounded slot 1 down at 2615, upright 3454 with 798.0 N and +0.197 m/s, vitality 84.64
+PASS wounded slot 0 down at 5320, upright 5994 with 721.7 N and +0.272 m/s, vitality 28.13
+PASS wounded slot 1 down at 4090, upright 4408 with 754.0 N and +0.295 m/s, vitality 76.80

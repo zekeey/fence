@@ -5,6 +5,6 @@ PASS torso wound that misses the organs, 116.7 s to live, no instant loss of str
 PASS head wound that misses the organs, 102.4 s to live, no instant loss of strength
 PASS slot 0, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 78 cm
 PASS slot 1, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 78 cm
-PASS 12 body thrusts, 4 felled by an organ, the others regained balance, 2 right through, staggered up to 59 cm, chest never below 1.25 m
+PASS 12 body thrusts, 4 felled by an organ, the others regained balance, 2 right through, staggered up to 55 cm, chest never below 1.24 m
 PASS pressed blades, support removed, freed point stays under 1.08 m/s
-PASS three recorded duels, 9 withdrawals, 4 right through, 99 ticks with two regions on one blade, seek, save and branch
+PASS three recorded duels, 13 withdrawals, 7 right through, 256 ticks with two regions on one blade, seek, save and branch
