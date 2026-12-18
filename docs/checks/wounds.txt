@@ -7,4 +7,4 @@ PASS slot 0, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm
 PASS slot 1, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 78 cm
 PASS 12 body thrusts, 4 right through, staggered up to 57 cm, chest never below 1.25 m, all regained balance
 PASS pressed blades, support removed, freed point stays under 1.08 m/s
-PASS three recorded duels, 25 withdrawals, 15 right through, 454 ticks with two regions on one blade, seek, save and branch
+PASS three recorded duels, 19 withdrawals, 11 right through, 260 ticks with two regions on one blade, seek, save and branch

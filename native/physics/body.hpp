@@ -13,6 +13,8 @@ struct BodyState{
  Points&x;
  Points&v;
  Points old{},goal{};
+ V aim,edge;
+ double span=0; // Length of the current substep.
  double mass[N],inv[N],total=0;
  double floor_impulse=0;
  std::array<double,4> soles{};
@@ -117,11 +119,24 @@ struct BodyState{
    f.request.pitch=now.pitch+clamp(f.request.pitch-now.pitch,-arc,arc);
   }
   goal=targets(f);
+  aim=(goal[Tip]-goal[Butt]).unit();edge=(goal[GuardR]-goal[GuardL]).unit();
+  if(d.attached){
+   // Swing through an arc. Aim the muscles at a pose part of the way round,
+   // never straight across at the far side, which folds the sword up.
+   int hand=4+6*d.holding;
+   double t=palm_at(f.grip,d.holding);
+   V grip=mix(goal[Butt],goal[Tip],t),now=(x[Tip]-x[Butt]).unit();
+   V to=toward(now,aim,tune.swing),g=carry(edge,aim,to);
+   goal[Butt]=grip-to*(length*t);goal[Tip]=grip+to*(length*(1.-t));
+   V cross=mix(goal[Butt],goal[Tip],guard_at);
+   goal[GuardR]=cross+g*.143;goal[GuardL]=cross-g*.143;
+   goal[hand]=grip;
+  }
  }
  // Servo forces are internal. The mass-weighted reaction on the rest of
  // the chain cancels their sum, including when airborne or falling.
  void integrate(double h){
-  old=x;
+  old=x;span=h;
   Points accel{};
   if(!d.limp){
    // Ease off as the body rises. A braced knee can otherwise launch the
@@ -208,6 +223,27 @@ struct BodyState{
    v[a]=v[a]+(accel[a]-up*gravity)*h;
    x[a]=x[a]+v[a]*h;
   }
+  hold_edge(h);
+ }
+ // The palm turns the sword about its own length. Bring the edge back to
+ // where the hand holds it, whichever way the blade points by now.
+ void hold_edge(double h){
+  if(!d.attached||d.limp)return;
+  // Start from the last substep, so the hand sets the turning speed instead
+  // of adding to a spin the sword already has.
+  V axis=(x[Tip]-x[Butt]).unit();
+  V now=carry(old[GuardR]-old[GuardL],(old[Tip]-old[Butt]).unit(),axis);
+  now=(now-axis*now.dot(axis)).unit();
+  V want=carry(edge,aim,axis);want=(want-axis*want.dot(axis)).unit();
+  if(now.sq()<.5||want.sq()<.5)return;
+  double angle=std::atan2(now.cross(want).dot(axis),now.dot(want));
+  // Never faster than a hand can turn, or a guard caught on the floor would
+  // throw the whole figure.
+  double most=26.*h*(.25+.75*f.grip_strength());
+  double turn=clamp(angle*(1.-std::exp(-h*tune.twist*(.25+.75*f.grip_strength()))),-most,most);
+  V middle=(x[GuardR]+x[GuardL])*.5;
+  V side=now*std::cos(turn)+axis.cross(now)*std::sin(turn);
+  x[GuardR]=middle+side*.143;x[GuardL]=middle-side*.143;
  }
  void strut(int a,int b,double target,double stiffness=1.){
   V line=x[b]-x[a];double len=line.len();
@@ -235,7 +271,7 @@ struct BodyState{
   for(int a:{GuardR,GuardL})x[a]=x[a]-q*(.5*inv[a]);
   x[Butt]=x[Butt]+q*(l*inv[Butt]);x[Tip]=x[Tip]+q*(t*inv[Tip]);
  }
- void joints(){
+ void joints(bool wrist=true){
   strut(0,1,.434);strut(2,8,.386);strut(5,11,.204);
   strut(1,Head,.268);
   for(int i:{0,1}){
@@ -262,6 +298,12 @@ struct BodyState{
    // cannot ratchet the handle out of the hand on consecutive ticks.
    V q=err/(inv[a]+l*l*inv[Butt]+t*t*inv[Tip]);
    x[a]=x[a]-q*inv[a];x[Butt]=x[Butt]+q*(l*inv[Butt]);x[Tip]=x[Tip]+q*(t*inv[Tip]);
+   // A wrist only bends so far. Past that the whole arm has to follow.
+   double reach=length*l;
+   double least=std::sqrt(.319*.319+reach*reach+2.*.319*reach*std::cos(tune.wrist));
+   // Hold the limit, but ease back into range after a blow or a fall.
+   least=min(least,(old[Tip]-old[a-1]).len()+1.5*span);
+   if(wrist)stop(a-1,Tip,least,10.,.35);
   }
   rod();
  }

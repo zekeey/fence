@@ -3,5 +3,5 @@ PASS 1000 close passes with 0.01 to 2 mm clearance, no crossing, pressure or dam
 PASS 1000 substep grazes with verified impact times and 1000 matching clear passes
 PASS 1000 rotating contacts against moving forearms and palms, 1000 near misses, both slots
 PASS live friction under sustained pressure, slip 0.42 to 0.000046 m/s in 120 ticks
-PASS slot 0, one body event during crossing at tick 2482, held for 107 ticks before impact
-PASS slot 1, one body event during crossing at tick 4099, held for 90 ticks before impact
+PASS slot 0, one body event during crossing at tick 1568, held for 78 ticks before impact
+PASS slot 1, one body event during crossing at tick 1963, held for 103 ticks before impact

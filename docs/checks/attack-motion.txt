@@ -1,13 +1,13 @@
 Unopposed attacks at 240 Hz, both player slots
 0.5.1 and working source, peak outward tip speed, time to 90% travel, maximum travel
 Handling  Input     Speed (m/s)      Slower      Time (ms)        Travel (m)
-Standard  Swipe      7.49 ->  5.97    20.4%    125.0 -> 154.2    0.633 -> 0.594
-Standard  Fine       7.85 ->  6.27    20.2%    116.7 -> 150.0    0.608 -> 0.594
+Standard  Swipe      7.49 ->  5.95    20.5%    125.0 -> 154.2    0.633 -> 0.594
+Standard  Fine       7.85 ->  6.26    20.3%    116.7 -> 150.0    0.608 -> 0.594
 Standard  Quick      2.48 ->  2.34     5.8%    175.0 -> 183.3    0.295 -> 0.285
 Standard  Prepared   4.59 ->  4.13    10.2%    204.2 -> 216.7    0.602 -> 0.597
 Standard  Lunge      1.98 ->  2.04    -3.1%    358.3 -> 366.7    0.544 -> 0.551
-Weighted  Swipe      5.96 ->  5.00    16.2%    158.3 -> 179.2    0.639 -> 0.594
-Weighted  Fine       6.36 ->  5.32    16.4%    141.7 -> 175.0    0.610 -> 0.594
+Weighted  Swipe      5.96 ->  4.99    16.4%    158.3 -> 179.2    0.639 -> 0.594
+Weighted  Fine       6.36 ->  5.31    16.5%    141.7 -> 175.0    0.610 -> 0.594
 Weighted  Quick      2.44 ->  2.27     7.2%    179.2 -> 187.5    0.293 -> 0.280
 Weighted  Prepared   4.40 ->  3.91    11.3%    208.3 -> 220.8    0.601 -> 0.594
 Weighted  Lunge      2.01 ->  2.08    -3.3%    362.5 -> 370.8    0.548 -> 0.554

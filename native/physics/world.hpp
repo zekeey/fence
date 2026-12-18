@@ -331,7 +331,7 @@ inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
    // Tighten a stretched limb or grip only while the load calls for it.
    // Leave the final passes free to separate the surfaces at rest.
    bool strained=pass<40&&(both[0].strained()||both[1].strained());
-   if(strained)for(auto&body:both)body.joints();
+   if(strained)for(auto&body:both)body.joints(false);
    bool corrected=false;
    for(int k=0;k<count;k++)
     if(patches[k].resolve(both,h,j,out,Patch::Polish))corrected=true;

@@ -1,31 +1,4 @@
-Misura opening and equipment checks at 240 Hz
-Seeds 36000-36003. Both slots, standing still and holding Advance.
-All four handling/protection combinations, all ten Practice distances and 5.85 m.
-Completed duels    2,112    with 840 further ticks each
-Ticks through death    27,126,778
-Apprentice    704 finished    702 with no unsupported upright ticks
-Rival    704 finished    704 with no unsupported upright ticks
-Master    704 finished    704 with no unsupported upright ticks
-Total cuts    2,296
-Total scratches    9,940
-Total points    9,766
-Total critical    546
-Total arm losses    270
-Total leg losses    0
-Total withdrawals    9,222
-Total embedded ticks    1,423,965
-Largest values (distances in metres, durations in ticks)
-ticks                       39382    gap=4.25 level=2 reinforced=0 weighted=0 slot=0 advance=0 seed=36000
-air_ticks                       2    gap=3.25 level=1 reinforced=0 weighted=0 slot=1 advance=1 seed=36000
-sole_gap                 0.004082    gap=3.25 level=1 reinforced=0 weighted=0 slot=0 advance=1 seed=36002
-body_air_ticks                  2    gap=3.25 level=1 reinforced=0 weighted=0 slot=1 advance=1 seed=36000
-body_gap                 0.004082    gap=3.25 level=1 reinforced=0 weighted=0 slot=0 advance=1 seed=36002
-rising_ticks                    0    gap=1.75 level=1 reinforced=0 weighted=0 slot=0 advance=0 seed=36000
-rising_gap               0.000000    gap=1.75 level=1 reinforced=0 weighted=0 slot=0 advance=0 seed=36000
-grip_gap                 0.001372    gap=6.25 level=1 reinforced=1 weighted=0 slot=1 advance=0 seed=36003
-overlap               0.000001000    gap=2.25 level=1 reinforced=0 weighted=0 slot=0 advance=1 seed=36000
-settling_overlap      0.000001000    gap=5.85 level=1 reinforced=0 weighted=0 slot=1 advance=1 seed=36003
-self_overlap          0.000001000    gap=4.25 level=1 reinforced=0 weighted=0 slot=1 advance=1 seed=36000
-settled_chest              0.5546    gap=1.75 level=2 reinforced=1 weighted=1 slot=0 advance=1 seed=36002
-max_hold_age                  766    gap=3.75 level=1 reinforced=1 weighted=1 slot=0 advance=1 seed=36000
-max_entry                0.813409    gap=5.25 level=1 reinforced=1 weighted=1 slot=1 advance=0 seed=36002
+Misura 0.6.2, seeds 36000-36003, all 528 setups
+setups 2112 median 51.3 p95 106.3 max 244.5 reasons Counter({'6': 2112}) winner Counter({'1': 1056, '0': 1056})
+{'hits': 10.71, 'falls': 0.47, 'recoveries': 0.2, 'cuts': 1.19, 'points': 4.55, 'critical': 0.27, 'arm_losses': 0.14, 'leg_losses': 0.0}
+max {'overlap': 1e-06, 'self_overlap': 1e-06, 'sole_gap': 0.004569, 'grip_gap': 0.00149, 'air_ticks': 2.0, 'body_air_ticks': 2.0, 'body_gap': 0.004569, 'rising_gap': 1e-06, 'highest': 0.949263, 'max_hold_age': 397.0, 'max_entry': 0.772693}

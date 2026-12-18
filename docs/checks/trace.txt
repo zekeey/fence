@@ -1,18 +1,3 @@
-tick 1957 event 1 recipient 0 scratch part 0 loss 2.00 VP rate +0.000/s
-tick 2009 event 2 recipient 1 cut part 2 loss 8.00 VP rate +0.129/s
-tick 2254 event 3 recipient 0 cut part 2 loss 9.00 VP rate +0.122/s
-tick 2411 event 4 recipient 0 pierced part 2 loss 9.00 VP rate +0.070/s
-tick 2531 event 4 withdrawn, right through, after 120 ticks, rate +0.241/s, total 0.433/s
-tick 2654 event 5 recipient 0 vital part 0 loss 17.00 VP rate +0.650/s
-tick 2816 event 5 withdrawn after 162 ticks, rate +1.650/s, total 2.733/s
-tick 3144 event 6 recipient 0 pierced part 0 loss 13.00 VP rate +0.160/s
-tick 3290 player 0 down, sole load 447.6 N, vertical speed -0.304 m/s
-tick 3303 event 7 recipient 1 scratch part 4 loss 2.00 VP rate +0.000/s
-tick 3441 event 6 withdrawn, right through, after 297 ticks, rate +0.491/s, total 3.384/s
-tick 3521 event 8 recipient 1 scratch part 4 loss 2.00 VP rate +0.000/s
-tick 3663 player 0 upright, sole load 710.4 N, vertical speed +0.285 m/s
-tick 4162 event 9 recipient 0 scratch part 2 loss 2.00 VP rate +0.000/s
-tick 4198 event 10 recipient 1 pierced part 4 loss 4.00 VP rate +0.070/s
-tick 4347 event 10 withdrawn, right through, after 149 ticks, rate +0.290/s, total 0.489/s
-tick 6002 event 11 recipient 0 vital part 0 loss 2.44 VP rate +0.650/s
-First crossing 395. Player 0 recovered at 3663. Death 6062. End 6902.
+PASS mixed player and bot recordings from both sides
+PASS trace reconstruction, AI, continuous rules, contacts, results and reverse seeks
+PASS invalid and incompatible recordings leave the session intact

@@ -1,7 +1,7 @@
 #pragma once
 namespace misura {
 struct Profile{
- int version=11,hz=240;
+ int version=12,hz=240;
  int ready=84, expire=216, rearm=72, heavy_rearm=132, rest=144;
  int wheel_quiet=38, swipe_history=8, plant=74;
  double speeds[3]={1.80,1.45,1.25},regen=18,pressure=6;
@@ -28,6 +28,9 @@ struct Profile{
  double across_rate=700.,across_force=950.;
  // Furthest a loaded hand and blade may run ahead of where they are.
  double lead=.055,lead_turn=.15;
+ // A gripped sword. Largest bend at the wrist and furthest turn the hand
+ // asks for at once, in radians, and how fast it corrects a twist.
+ double wrist=1.22,swing=.62,twist=70.;
  // Share of muscle strength lost per second towards a wounded limb's limit.
  double fade=15.;
  double simultaneous=.00012;

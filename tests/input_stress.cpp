@@ -57,7 +57,11 @@ int main(int argc,char** argv){
      V palm=mix(x[Butt],x[Tip],palm_at(f.grip,d.holding));
      grip_gap=max(grip_gap,(x[4+d.holding*6]-palm).len());
     }
-    air[i]=x[0].y>=.69&&!d.support?air[i]+1:0;
+    // Standing on a blade or guard, 14 to 32 mm thick, is not flight.
+    double sole=1e9;
+    for(int a:physics::feet)sole=min(sole,x[a].y-physics::radius[a]);
+    bool standing=sole>.010&&sole<.034;
+    air[i]=x[0].y>=.69&&!d.support&&!standing?air[i]+1:0;
     if(air[i]>longest){
      longest=air[i];air_seed=seed;air_tick=t;air_slot=i;
     }

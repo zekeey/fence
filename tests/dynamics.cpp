@@ -361,8 +361,37 @@ static bool falls(unsigned seed){
  return false;
 }
 
+static void grip(){
+ // Swirl and flick the mouse far beyond normal play. The sword stays in the
+ // hand: the wrist keeps its limit and the edge never spins loose.
+ double bend=0,twist=0,settled=0;
+ for(int slot:{0,1})for(int heavy:{0,1})for(int mode:{0,1,2}){
+  auto cfg=blank(mode==2?2.3:6.);cfg.style=heavy;State s(cfg);
+  auto& f=s.players[slot];auto& x=f.rig.joints;
+  for(int t=1;t<=2400;t++){
+   Trace row{t};
+   if(mode==0)row.key(slot,Motion,std::cos(t*.05)*.05,std::sin(t*.05)*.05);
+   else if(t%70==0)row.key(slot,Motion,(t/70)%2?1.4:-1.4,(t/140)%2?.9:-.9);
+   step(s,row.cmds);
+   int hand=4+6*f.dynamics.holding;
+   V axis=(x[Tip]-x[Butt]).unit(),edge=(x[GuardR]-x[GuardL]).unit();
+   auto want=targets(f);
+   V held=carry((want[GuardR]-want[GuardL]).unit(),(want[Tip]-want[Butt]).unit(),axis);
+   bend=max(bend,std::acos(clamp((x[hand]-x[hand-1]).unit().dot(axis),-1.,1.)));
+   // A flick moves the aim at once, the sword a moment later: judge the
+   // peak on the way and, a fifth of a second after it, the hold itself.
+   double off=std::acos(clamp(edge.dot(held),-1.,1.));
+   twist=max(twist,off);
+   if(mode==0||t%70>=48)settled=max(settled,off);
+  }
+ }
+ printf("violent swirls and flicks: wrist %.1f, edge off by %.1f in flight and %.1f once held (degrees)\n",bend*180./pi,twist*180./pi,settled*180./pi);fflush(stdout);
+ assert(bend<tune.wrist+.06&&twist<1.4&&settled<.30);
+ puts("PASS the sword stays in the hand");
+}
+
 int main(){
- spawn();inertia();footwork();steering();pressure();falling_pair();support();loaded_step();braced_recovery();obstruction();hands();
+ spawn();inertia();footwork();steering();pressure();falling_pair();support();loaded_step();braced_recovery();obstruction();hands();grip();
  int found=0;
  for(unsigned seed=34000;found<3;seed++){assert(seed<34100);found+=falls(seed);}
 }

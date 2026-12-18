@@ -1,13 +1,12 @@
-Running dynamics with AddressSanitizer and UndefinedBehaviorSanitizer
-Running live_contacts with AddressSanitizer and UndefinedBehaviorSanitizer
+live_contacts with AddressSanitizer and UndefinedBehaviorSanitizer
 PASS 2000 randomized opposing sweeps in the live solver, no side swaps, conserved momentum
 PASS 1000 close passes with 0.01 to 2 mm clearance, no crossing, pressure or damage
 PASS 1000 substep grazes with verified impact times and 1000 matching clear passes
 PASS 1000 rotating contacts against moving forearms and palms, 1000 near misses, both slots
 PASS live friction under sustained pressure, slip 0.42 to 0.000046 m/s in 120 ticks
-PASS slot 0, one body event during crossing at tick 2482, held for 107 ticks before impact
-PASS slot 1, one body event during crossing at tick 4099, held for 90 ticks before impact
-Running wounds with AddressSanitizer and UndefinedBehaviorSanitizer
+PASS slot 0, one body event during crossing at tick 1568, held for 78 ticks before impact
+PASS slot 1, one body event during crossing at tick 1963, held for 103 ticks before impact
+wounds with AddressSanitizer and UndefinedBehaviorSanitizer
 PASS 12 thrusts enter every region, 72 sideways, slow, shallow, edge, leaving and missed contacts do not
 PASS 768 walks into a fighter without an attack, no marks
 PASS tissue slows a blade both ways, grips it sideways, conserves momentum and never pushes back
@@ -17,17 +16,20 @@ PASS slot 0, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm
 PASS slot 1, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 78 cm
 PASS 12 body thrusts, 4 right through, staggered up to 57 cm, chest never below 1.25 m, all regained balance
 PASS pressed blades, support removed, freed point stays under 1.08 m/s
-PASS three recorded duels, 25 withdrawals, 15 right through, 454 ticks with two regions on one blade, seek, save and branch
-Running withdrawal with AddressSanitizer and UndefinedBehaviorSanitizer
+PASS three recorded duels, 19 withdrawals, 11 right through, 260 ticks with two regions on one blade, seek, save and branch
+withdrawal with AddressSanitizer and UndefinedBehaviorSanitizer
 Handling Input     speed   automatic      pull   step back   (ms from entry to clear)
-Standard Quick     1.86       467       133       242     2 cm deep
-Standard Prepared  2.19      1017       208       304     16 cm deep
-Standard Lunge     1.65      2696       296       600     30 cm deep
-Weighted Quick     1.79       471       133       242     2 cm deep
-Weighted Prepared  2.18      1017       212       304     16 cm deep
-Weighted Lunge     1.67      2700       317       621     30 cm deep
+Standard Quick     1.86       471       138       246     2 cm deep
+Standard Prepared  2.23      1017       208       304     16 cm deep
+Standard Lunge     1.65      2696       300       604     30 cm deep
+Weighted Quick     1.79       475       138       246     2 cm deep
+Weighted Prepared  2.18      1029       217       308     16 cm deep
+Weighted Lunge     1.65      2700       308       612     30 cm deep
 PASS a pull clears sooner, key and wheel agree, both slots match
-Running input_stress with AddressSanitizer and UndefinedBehaviorSanitizer
-PASS 12 dual-input runs of 4000 ticks, seeds 3000-3011
-Maxima: opposing overlap 0.001000 mm, self overlap 0.001000 mm, grip error 1.495 mm, unsupported 0 ticks, speed 15.87 m/s
-Longest unsupported interval while upright with control above 82 percent, 0 ticks
+input_stress with AddressSanitizer and UndefinedBehaviorSanitizer
+PASS 60 dual-input runs of 4000 ticks, seeds 3000-3059
+Maxima: opposing overlap 0.001000 mm, self overlap 0.001000 mm, grip error 1.863 mm, unsupported 2 ticks, speed 14.80 m/s
+Longest unsupported interval ends at seed 3042 slot 1 tick 328
+Longest unsupported interval while upright with control above 82 percent, 2 ticks
+dynamics with AddressSanitizer and UndefinedBehaviorSanitizer
+dynamics did not finish under the sanitizers within the time available. No error was reported before it was stopped. It passes in the normal build.

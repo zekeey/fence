@@ -1,17 +1,17 @@
-Misura 0.6.1    exported on Linux arm64    Godot 4.8.stable    Zig 0.14.1
-317ff0411dcbf2c5c7c91456862125455f738ecc1cc1c9af13c6bb262a3fbc8a  Misura-macOS.zip
+Misura 0.6.2    exported on Linux arm64    Godot 4.8.stable    Zig 0.14.1
+09bb4f82eb3699bbffa95151cce4aa23b60a7d0513c487234b22b7ef6220acbc  Misura-macOS.zip
 MacOS/Misura arm64 ad hoc CodeDirectory. Verified 34098 page hashes.
 MacOS/Misura x86_64 ad hoc CodeDirectory. Verified 37834 page hashes.
-Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 338 page hashes.
-Frameworks/libmisura.dylib arm64 ad hoc CodeDirectory. Verified 356 page hashes.
+Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 340 page hashes.
+Frameworks/libmisura.dylib arm64 ad hoc CodeDirectory. Verified 364 page hashes.
 ZIP integrity, PCK header, executable bit and sealed file hashes verified.
 
 Game checks, same source, Godot on Linux arm64
 PASS both slots, 320 articulated poses, floor, collapse, standing and rewind
-PASS both hands in 4856 shoulder, side and first-person poses, feet and equipment in side view, maximum grip gap 0.097 mm
-PASS both figures and equipment above paving in 691 samples through settling, 0.1 mm tolerance
+PASS both hands in 4552 shoulder, side and first-person poses, feet and equipment in side view, maximum grip gap 0.029 mm
+PASS both figures and equipment above paving in 653 samples through settling, 0.1 mm tolerance
 PASS scratch, lodged blade, open hole, vital wound survived, gradual weakness, final result, reverse seek and timeline
-PASS withdrawal prompt, deliberate pull, one hit, released at [225.0, 225.0, 225.0]
+PASS withdrawal prompt, deliberate pull, one hit, released at [226.0, 226.0, 226.0]
 PASS restart, timeline, rules, read-only replay, preferences and damaged save
 PASS example, first contact, ongoing duel, final fall, save and replace 648.0
 PASS run, pause, review, practice branch 91.0

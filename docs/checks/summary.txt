@@ -1,37 +1,37 @@
-Rival vs Rival    100 / 100 finished    median 29.47 s    longest 59.13 s
+Rival vs Rival    100 / 100 finished    median 29.16 s    longest 59.87 s
     Direct 0    blood loss 100    mutual 0
-Advance as Luca    100 / 100 finished    median 51.94 s    longest 111.53 s
+Advance as Luca    100 / 100 finished    median 56.64 s    longest 112.72 s
     Direct 0    blood loss 100    mutual 0
-Advance as Matteo    100 / 100 finished    median 52.58 s    longest 100.19 s
+Advance as Matteo    100 / 100 finished    median 56.17 s    longest 172.38 s
     Direct 0    blood loss 100    mutual 0
-Weighted and reinforced    100 / 100 finished    median 33.07 s    longest 55.80 s
+Weighted and reinforced    100 / 100 finished    median 35.13 s    longest 53.80 s
     Direct 0    blood loss 100    mutual 0
-Rival without contact preference    100 / 100 finished    median 19.31 s    longest 34.62 s
+Rival without contact preference    100 / 100 finished    median 20.27 s    longest 37.52 s
     Direct 0    blood loss 100    mutual 0
-Ticks    4,558,079
-Hits    7,352
-Falls    369
-Recoveries    168
-Cuts    740
-Scratches    3,250
-Points    3,045
-Critical    317
-Arm losses    70
-Leg losses    5
-Withdrawals    3,087
-Embedded ticks    444,197
+Ticks    4,951,058
+Hits    7,271
+Falls    351
+Recoveries    175
+Cuts    765
+Scratches    3,175
+Points    2,980
+Critical    351
+Arm losses    81
+Leg losses    4
+Withdrawals    3,062
+Embedded ticks    434,426
 Duels with no unsupported upright ticks    499 / 500
-Max highest    0.940719
-Max air ticks    2
-Max sole gap    0.004578
-Max body air ticks    2
-Max body gap    0.004578
+Max highest    0.950839
+Max air ticks    1
+Max sole gap    0.003074
+Max body air ticks    1
+Max body gap    0.003074
 Max rising ticks    0
 Max rising gap    0
-Max grip gap    0.001477
+Max grip gap    0.001491
 Max overlap    1e-06
 Max settling overlap    9.99e-07
 Max self overlap    1e-06
-Max settled chest    0.5249
-Max hold age    746
-Max entry    0.747457
+Max settled chest    0.4884
+Max hold age    777
+Max entry    0.893533

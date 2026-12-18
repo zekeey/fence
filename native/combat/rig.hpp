@@ -84,6 +84,20 @@ inline Points targets(const Fighter&f){
  j[GuardL]=f.request.at({-across_,-up_,.104});
  return j;
 }
+// Turn a direction by the shortest rotation that takes one axis to another.
+inline V carry(V value,V from,V to){
+ V half=from+to;double n=half.sq();
+ if(n<1e-6)return value;
+ return value-half*(2.*value.dot(half)/n)+to*(2.*value.dot(from));
+}
+// The point on the way from one direction to another, at most so far along.
+inline V toward(V from,V to,double most){
+ double c=clamp(from.dot(to),-1.,1.),angle=std::acos(c);
+ if(angle<=most)return to;
+ V side=(to-from*c).unit();
+ if(side.sq()<.5)side=from.cross(std::abs(from.y)<.9?up:V{1,0,0}).unit();
+ return from*std::cos(most)+side*std::sin(most);
+}
 struct Surface {int a,b; double r;};
 inline constexpr std::array<Surface,20> surfaces{{
  {0,1,.144},{Head,Head,.112},{2,3,.079},{3,4,.062},{8,9,.079},{9,10,.062},
