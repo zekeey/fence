@@ -12,7 +12,7 @@ struct Impact{
  Injury kind=Injury::Cut;
  bool endpoint=false,disabled=false;
  double contact_at=0,quality=0,rate=0,extra=0;
- V boneAxis,heading;
+ V boneAxis,heading,boneFlat,flat;
 };
 // The stretch of the blade inside one link, as fractions of its length.
 // Walk outwards from the closest point, where the overlap is deepest.

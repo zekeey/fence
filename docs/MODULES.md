@@ -62,7 +62,7 @@ For an active entry, the blade stops colliding with that region and `passage` me
 | Field | Meaning at the requested tick |
 | --- | --- |
 | `marks[].injury` | 0 cut, 1 scratch, 2 pierced, 3 vital |
-| `marks[].deep`, `chord`, `through`, `heading` | Depth so far, length inside the body, whether it came out, and the direction of the channel |
+| `marks[].deep`, `chord`, `through`, `heading`, `flat` | Depth so far, length inside the body, whether it came out, and the directions of the channel and the edge |
 | `p[].function`, `p[].wounds`, `p[].shaken` | Strength left by region, event IDs of blades now in this fighter, and loss of balance from 0 to 1 |
 | `marks[].tip_hit`, `marks[].disabled` | Endpoint involved and new limb impairment, respectively |
 | `marks[].bleed` | Initial rate contribution in VP per second |
@@ -91,7 +91,7 @@ int main() {
 }
 ```
 
-The host calls `N` for a new game, `A` for a batch, `S` to inspect, `B` to branch and `T` to export the trace. See `native/bridge/session.hpp` for field order. A trace starts with MISURA, format version, tuning version, seed, duration, initial gap, both controller levels, target, continuous flag, scenario, protection and handling. In profile 10, the target and continuous fields remain for the file layout. The state constructor always sets them to 1 and true. Rows store tick, slot, order, sequence, action, X, Y and device. Timed commands are portable text. Snapshots, resolved impacts and actor state are retained in memory for the current session. The exported trace reconstructs them by running the simulation. It does not serialize a native memory image.
+The host calls `N` for a new game, `A` for a batch, `S` to inspect, `B` to branch and `T` to export the trace. See `native/bridge/session.hpp` for field order. A trace starts with MISURA, format version, tuning version, seed, duration, initial gap, both controller levels, target, continuous flag, scenario, protection and handling. In profile 11, the target and continuous fields remain for the file layout. The state constructor always sets them to 1 and true. Rows store tick, slot, order, sequence, action, X, Y and device. Timed commands are portable text. Snapshots, resolved impacts and actor state are retained in memory for the current session. The exported trace reconstructs them by running the simulation. It does not serialize a native memory image.
 
 For playback, prefix the raw trace returned by `T` with `L` and pass the resulting string to `MisuraCore.run`. A successful load returns JSON with duration in ticks, target and continuous mode. Seek with `S <tick>`. An invalid load returns an error code and leaves the previous tape untouched. The loader uses the recorded commands for both slots, including the original AI's decisions. It checks the format and tuning versions, ranges, row order and input density.
 

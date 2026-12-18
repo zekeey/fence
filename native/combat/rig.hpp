@@ -78,8 +78,10 @@ inline Points targets(const Fighter&f){
  }
  j[Butt]=f.request.at({0,0,-.135});
  j[Tip]=f.request.at({0,0,1.13});
- j[GuardR]=f.request.at({.143,0,.104});
- j[GuardL]=f.request.at({-.143,0,.104});
+ // The edge is held about 25 degrees off vertical, as in a relaxed grip.
+ constexpr double across_=.143*.4226,up_=.143*.9063;
+ j[GuardR]=f.request.at({across_,up_,.104});
+ j[GuardL]=f.request.at({-across_,-up_,.104});
  return j;
 }
 struct Surface {int a,b; double r;};
@@ -87,7 +89,7 @@ inline constexpr std::array<Surface,20> surfaces{{
  {0,1,.144},{Head,Head,.112},{2,3,.079},{3,4,.062},{8,9,.079},{9,10,.062},
  {5,6,.095},{11,12,.095},{6,7,.066},{12,13,.066},{4,4,.069},{10,10,.069},
  {5,11,.112},{2,8,.096},{1,Head,.073},{7,15,.054},{13,16,.054},
- {Butt,Tip,.014},{GuardL,GuardR,.016},{Butt,Butt,.033}
+ {Butt,Tip,.007},{GuardL,GuardR,.016},{Butt,Butt,.033}
 }};
 constexpr int steel=17;
 using Body=std::array<Shape,steel>;

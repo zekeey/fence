@@ -4,7 +4,7 @@ namespace misura::physics {
 // Kilograms and metres. Shared endpoints are ball joints. Rigid struts,
 // cross braces and joint stops remain active even without muscle power.
 constexpr double kg[N]={13,16,3,2.1,1.2,5,5,1.45,3,2.1,1.2,5,5,1.45,5,.75,.75,.92,.66,.26,.26};
-constexpr double radius[N]={.144,.144,.096,.079,.069,.112,.095,.066,.096,.079,.069,.112,.095,.066,.112,.054,.054,.033,.014,.016,.016};
+constexpr double radius[N]={.144,.144,.096,.079,.069,.112,.095,.066,.096,.079,.069,.112,.095,.066,.112,.054,.054,.033,.007,.016,.016};
 constexpr int feet[]={7,13,15,16};
 constexpr int release_ticks=48;
 struct BodyState{

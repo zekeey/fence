@@ -1,37 +1,37 @@
-Rival vs Rival    100 / 100 finished    median 20.77 s    longest 40.10 s
+Rival vs Rival    100 / 100 finished    median 29.47 s    longest 59.13 s
     Direct 0    blood loss 100    mutual 0
-Advance as Luca    100 / 100 finished    median 46.28 s    longest 103.62 s
+Advance as Luca    100 / 100 finished    median 51.94 s    longest 111.53 s
     Direct 0    blood loss 100    mutual 0
-Advance as Matteo    100 / 100 finished    median 45.65 s    longest 95.57 s
+Advance as Matteo    100 / 100 finished    median 52.58 s    longest 100.19 s
     Direct 0    blood loss 100    mutual 0
-Weighted and reinforced    100 / 100 finished    median 22.28 s    longest 38.05 s
+Weighted and reinforced    100 / 100 finished    median 33.07 s    longest 55.80 s
     Direct 0    blood loss 100    mutual 0
-Rival without contact preference    100 / 100 finished    median 13.54 s    longest 24.48 s
+Rival without contact preference    100 / 100 finished    median 19.31 s    longest 34.62 s
     Direct 0    blood loss 100    mutual 0
-Ticks    3,685,255
-Hits    9,441
-Falls    620
-Recoveries    245
-Cuts    2,943
-Scratches    2,703
-Points    3,439
-Critical    356
-Arm losses    221
-Leg losses    42
-Withdrawals    3,341
-Embedded ticks    655,267
+Ticks    4,558,079
+Hits    7,352
+Falls    369
+Recoveries    168
+Cuts    740
+Scratches    3,250
+Points    3,045
+Critical    317
+Arm losses    70
+Leg losses    5
+Withdrawals    3,087
+Embedded ticks    444,197
 Duels with no unsupported upright ticks    499 / 500
-Max highest    0.942077
-Max air ticks    4
-Max sole gap    0.02821
-Max body air ticks    10
-Max body gap    0.02821
+Max highest    0.940719
+Max air ticks    2
+Max sole gap    0.004578
+Max body air ticks    2
+Max body gap    0.004578
 Max rising ticks    0
 Max rising gap    0
-Max grip gap    0.001362
+Max grip gap    0.001477
 Max overlap    1e-06
-Max settling overlap    1e-06
+Max settling overlap    9.99e-07
 Max self overlap    1e-06
-Max settled chest    0.4439
-Max hold age    2441
-Max entry    0.999525
+Max settled chest    0.5249
+Max hold age    746
+Max entry    0.747457

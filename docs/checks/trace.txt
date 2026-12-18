@@ -1,29 +1,18 @@
-tick 729 event 1 recipient 1 scratch part 2 loss 2.00 VP rate +0.000/s
-tick 793 event 2 recipient 0 scratch part 0 loss 2.00 VP rate +0.000/s
-tick 889 event 3 recipient 1 scratch part 0 loss 2.00 VP rate +0.000/s
-tick 1145 event 4 recipient 0 cut part 0 loss 9.00 VP rate +0.219/s
-tick 1457 event 5 recipient 1 cut part 2 loss 9.00 VP rate +0.130/s
-tick 1468 event 6 recipient 0 pierced part 2 loss 11.00 VP rate +0.070/s
-tick 1626 event 6 withdrawn, right through, after 158 ticks, rate +0.290/s, total 0.579/s
-tick 1636 event 7 recipient 1 cut part 2 loss 9.00 VP rate +0.129/s
-tick 1826 event 8 recipient 1 vital part 0 loss 12.00 VP rate +0.650/s
-tick 1835 event 9 recipient 0 pierced part 3 loss 11.00 VP rate +0.070/s
-tick 2022 event 8 withdrawn, right through, after 196 ticks, rate +1.650/s, total 2.560/s
-tick 2042 event 9 withdrawn, right through, after 207 ticks, rate +0.290/s, total 0.939/s
-tick 2641 event 10 recipient 0 pierced part 4 loss 6.00 VP rate +0.070/s
-tick 2736 event 10 withdrawn, right through, after 95 ticks, rate +0.286/s, total 1.295/s
-tick 3281 event 11 recipient 0 pierced part 0 loss 13.00 VP rate +0.160/s
-tick 3284 event 12 recipient 1 pierced part 4 loss 5.00 VP rate +0.070/s
-tick 3290 event 13 recipient 1 pierced part 0 loss 7.00 VP rate +0.160/s
-tick 3440 event 13 withdrawn, right through, after 150 ticks, rate +0.486/s, total 3.275/s
-tick 3448 event 12 withdrawn after 164 ticks, rate +0.290/s, total 3.565/s
-tick 3449 event 11 withdrawn, right through, after 168 ticks, rate +0.383/s, total 1.838/s
-tick 3911 event 14 recipient 1 scratch part 4 loss 2.00 VP rate +0.000/s
-tick 3978 event 15 recipient 1 pierced part 4 loss 4.00 VP rate +0.070/s
-tick 3978 event 16 recipient 0 scratch part 4 loss 2.00 VP rate +0.000/s
-tick 4084 event 15 withdrawn, right through, after 106 ticks, rate +0.174/s, total 3.810/s
-tick 4122 event 17 recipient 0 scratch part 4 loss 2.00 VP rate +0.000/s
-tick 4222 player 1 down, sole load 1237.8 N, vertical speed -0.989 m/s
-tick 5370 player 1 upright, sole load 734.0 N, vertical speed +0.233 m/s
-tick 5433 event 18 recipient 1 pierced part 4 loss 0.00 VP rate +0.070/s
-First crossing 380. Player 1 recovered at 5370. Death 5476. End 6316.
+tick 1957 event 1 recipient 0 scratch part 0 loss 2.00 VP rate +0.000/s
+tick 2009 event 2 recipient 1 cut part 2 loss 8.00 VP rate +0.129/s
+tick 2254 event 3 recipient 0 cut part 2 loss 9.00 VP rate +0.122/s
+tick 2411 event 4 recipient 0 pierced part 2 loss 9.00 VP rate +0.070/s
+tick 2531 event 4 withdrawn, right through, after 120 ticks, rate +0.241/s, total 0.433/s
+tick 2654 event 5 recipient 0 vital part 0 loss 17.00 VP rate +0.650/s
+tick 2816 event 5 withdrawn after 162 ticks, rate +1.650/s, total 2.733/s
+tick 3144 event 6 recipient 0 pierced part 0 loss 13.00 VP rate +0.160/s
+tick 3290 player 0 down, sole load 447.6 N, vertical speed -0.304 m/s
+tick 3303 event 7 recipient 1 scratch part 4 loss 2.00 VP rate +0.000/s
+tick 3441 event 6 withdrawn, right through, after 297 ticks, rate +0.491/s, total 3.384/s
+tick 3521 event 8 recipient 1 scratch part 4 loss 2.00 VP rate +0.000/s
+tick 3663 player 0 upright, sole load 710.4 N, vertical speed +0.285 m/s
+tick 4162 event 9 recipient 0 scratch part 2 loss 2.00 VP rate +0.000/s
+tick 4198 event 10 recipient 1 pierced part 4 loss 4.00 VP rate +0.070/s
+tick 4347 event 10 withdrawn, right through, after 149 ticks, rate +0.290/s, total 0.489/s
+tick 6002 event 11 recipient 0 vital part 0 loss 2.44 VP rate +0.650/s
+First crossing 395. Player 0 recovered at 3663. Death 6062. End 6902.

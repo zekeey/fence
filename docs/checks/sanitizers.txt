@@ -1,50 +1,33 @@
 Running dynamics with AddressSanitizer and UndefinedBehaviorSanitizer
-PASS 6601 starting distances, both slots, all soles grounded, clear contact volumes
-PASS both slots, four directions, acceleration, braking distance, reversal and settling
-PASS footwork, release at 1.269 m/s, coast 20.0 cm, reverse after 279 ms and 10.5 cm
-PASS steering reversal preserves momentum, weighted handling accelerates more slowly
-Seed 34034 from tick 2250, slot 1 at 2400, sole gap 0.000 mm, sole load 723.3 N, vertical speed -0.065 m/s
-Seed 34034 from tick 2250, slot 0 at 2400, sole gap 0.000 mm, sole load 723.3 N, vertical speed -0.065 m/s
-PASS original pressure pose and exchanged slots, continued loading without a lift
-PASS both fighters falling in contact, gravity and combined momentum over 85 ticks in all four loadouts
-PASS a high torso alone cannot clear a knockdown during free flight
-PASS unloading during a step, seed 34040, peak upright sole gap 0.065 mm
-PASS unloading during a step, seed 34533, peak upright sole gap 0.028 mm
-PASS 2 knee-supported get-ups, clearance 0.000 mm, peak rising speed 0.256 m/s
-PASS both slots step over loose objects at three distances with a sole on the floor or the object
-PASS a sideways shin contact leaves gait alone, underfoot reactions fade and supply no traction
-PASS handovers at rest, in motion, at reach and interrupted, maximum latch error 0.640 mm
-PASS wounded slot 1 down at 4517, upright 5063 with 738.4 N and +0.270 m/s, vitality 10.51
-PASS wounded slot 1 down at 3836, upright 4203 with 799.6 N and +0.277 m/s, vitality 62.72
-PASS wounded slot 1 down at 3203, upright 3538 with 800.2 N and +0.290 m/s, vitality 55.00
 Running live_contacts with AddressSanitizer and UndefinedBehaviorSanitizer
 PASS 2000 randomized opposing sweeps in the live solver, no side swaps, conserved momentum
 PASS 1000 close passes with 0.01 to 2 mm clearance, no crossing, pressure or damage
 PASS 1000 substep grazes with verified impact times and 1000 matching clear passes
 PASS 1000 rotating contacts against moving forearms and palms, 1000 near misses, both slots
-PASS live friction under sustained pressure, slip 0.42 to 0.000043 m/s in 120 ticks
-PASS slot 0, one body event during crossing at tick 1744, held for 110 ticks before impact
-PASS slot 1, one body event during crossing at tick 3444, held for 214 ticks before impact
+PASS live friction under sustained pressure, slip 0.42 to 0.000046 m/s in 120 ticks
+PASS slot 0, one body event during crossing at tick 2482, held for 107 ticks before impact
+PASS slot 1, one body event during crossing at tick 4099, held for 90 ticks before impact
 Running wounds with AddressSanitizer and UndefinedBehaviorSanitizer
 PASS 12 thrusts enter every region, 72 sideways, slow, shallow, edge, leaving and missed contacts do not
+PASS 768 walks into a fighter without an attack, no marks
 PASS tissue slows a blade both ways, grips it sideways, conserves momentum and never pushes back
 PASS vital torso wound, 33.5 s to live, no instant loss of strength
 PASS vital head wound, 24.8 s to live, no instant loss of strength
 PASS slot 0, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 78 cm
 PASS slot 1, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 78 cm
-PASS 12 body thrusts, 4 right through, staggered up to 58 cm, chest never below 1.21 m, all regained balance
+PASS 12 body thrusts, 4 right through, staggered up to 57 cm, chest never below 1.25 m, all regained balance
 PASS pressed blades, support removed, freed point stays under 1.08 m/s
-PASS three recorded duels, 32 withdrawals, 19 right through, 1227 ticks with two regions on one blade, seek, save and branch
+PASS three recorded duels, 25 withdrawals, 15 right through, 454 ticks with two regions on one blade, seek, save and branch
 Running withdrawal with AddressSanitizer and UndefinedBehaviorSanitizer
 Handling Input     speed   automatic      pull   step back   (ms from entry to clear)
-Standard Quick     1.84       546       167       288     11 cm deep
-Standard Prepared  2.24      1054       221       321     22 cm deep
-Standard Lunge     1.62      2767       321       629     32 cm deep
-Weighted Quick     1.77       546       171       292     11 cm deep
-Weighted Prepared  2.20      1042       225       325     22 cm deep
-Weighted Lunge     1.61      2771       338       646     31 cm deep
+Standard Quick     1.86       467       133       242     2 cm deep
+Standard Prepared  2.19      1017       208       304     16 cm deep
+Standard Lunge     1.65      2696       296       600     30 cm deep
+Weighted Quick     1.79       471       133       242     2 cm deep
+Weighted Prepared  2.18      1017       212       304     16 cm deep
+Weighted Lunge     1.67      2700       317       621     30 cm deep
 PASS a pull clears sooner, key and wheel agree, both slots match
 Running input_stress with AddressSanitizer and UndefinedBehaviorSanitizer
 PASS 12 dual-input runs of 4000 ticks, seeds 3000-3011
-Maxima: opposing overlap 0.000999 mm, self overlap 0.001000 mm, grip error 1.496 mm, unsupported 0 ticks, speed 14.84 m/s
+Maxima: opposing overlap 0.001000 mm, self overlap 0.001000 mm, grip error 1.495 mm, unsupported 0 ticks, speed 15.87 m/s
 Longest unsupported interval while upright with control above 82 percent, 0 ticks

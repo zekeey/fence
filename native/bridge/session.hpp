@@ -68,6 +68,7 @@ struct Session{
     j.add(R"(,"chest_point":)");j.v(m.chest_point);
     j.add(R"(,"chest_normal":)");j.v(m.chest_normal);
     j.add(R"(,"chest_heading":)");j.v(m.chest_heading);
+    j.add(R"(,"chest_flat":)");j.v(m.chest_flat);
    }
    auto seg=shape(s.players[1-h.attacker].rig.joints,h.bone);
    V axis=(seg.a-seg.b).unit(),side=axis.cross(std::abs(axis.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
@@ -75,6 +76,8 @@ struct Session{
    // The heading follows the link, like the surface point.
    V entry=axis.sq()<.1?h.heading:side*h.boneAxis.x+axis*h.boneAxis.y+side.cross(axis)*h.boneAxis.z;
    j.add(R"(,"heading":)");j.v(entry);
+   V edge=axis.sq()<.1?h.flat:side*h.boneFlat.x+axis*h.boneFlat.y+side.cross(axis)*h.boneFlat.z;
+   j.add(R"(,"flat":)");j.v(edge);
    j.add(R"(,"surface":)");j.v(s.tick==m.tick?h.point:mix(seg.a,seg.b,h.along)+normal*seg.r);
    j.add(",\"local\":");j.v(h.local);j.add(",\"velocity\":");j.v(h.velocity);j.add("}");comma=true;
   }

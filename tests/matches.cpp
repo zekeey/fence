@@ -67,8 +67,8 @@ int main(int argc,char**argv){
      was[i]=d.down;
      double gap=1e9;
      for(int a:physics::feet)gap=min(gap,x[a].y-physics::radius[a]);
-     // A low blade is 28 mm thick. Standing on one is not flight.
-     bool standing=d.support||(gap<.030&&gap>.020);
+     // A low blade or guard is 14 to 32 mm thick. Standing on one is not flight.
+     bool standing=d.support||(gap<.034&&gap>.010);
      flight[i]=standing||x[0].y<.69?0:flight[i]+1;
      air=max(air,flight[i]);
      if(x[0].y>=.69)sole_gap=max(sole_gap,gap);

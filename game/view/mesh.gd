@@ -76,14 +76,36 @@ func capsule(parent,a,b,r,color):
 	n.basis = Basis(side,up,side.cross(up))
 	return n
 
+# A flat blade with a ridge down each side. It narrows from the guard and
+# runs out to a sharp point. The edges line up with the guard.
+func blade_mesh():
+	var rows=[[-.100,.0165,.0036],[-.45,.0145,.0032],[-.80,.0120,.0027],[-1.00,.0092,.0023],[-1.08,.0058,.0018],[-1.137,0.,0.]]
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for k in rows.size()-1:
+		var rings=[]
+		for row in [rows[k],rows[k+1]]:
+			var z=row[0]
+			rings.append([Vector3(row[1],0,z),Vector3(0,row[2],z),Vector3(-row[1],0,z),Vector3(0,-row[2],z)])
+		for n in 4:
+			var m=(n+1)%4
+			for v in [rings[0][n],rings[1][n],rings[1][m],rings[0][n],rings[1][m],rings[0][m]]:
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
 func sword(parent):
 	var n = node(parent)
-	var steel = mat("d4dce0",.23,.38)
+	var steel = mat("d4dce0",.20,.55).duplicate()
+	steel.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Too thin to shadow itself without stripes.
+	steel.disable_receive_shadows = true
 	var hilt = mat("ae8851",.38,.6)
-	capsule(n,Vector3(0,0,-.104),Vector3(0,0,-1.13),.014,steel)
-	capsule(n,Vector3(-.143,0,-.104),Vector3(.143,0,-.104),.015,hilt)
-	capsule(n,Vector3(0,0,.112),Vector3(0,0,-.095),.021,"3a241c")
-	capsule(n,Vector3(0,0,.115),Vector3(0,0,.135),.032,hilt)
+	mesh(n,blade_mesh(),Vector3.ZERO,Vector3.ONE,steel)
+	capsule(n,Vector3(-.135,0,-.104),Vector3(.135,0,-.104),.0085,hilt)
+	capsule(n,Vector3(0,0,.112),Vector3(0,0,-.095),.0145,"3a241c")
+	oval(n,Vector3(0,0,.133),Vector3(.052,.034,.046),hilt,20)
 	return n
 
 func place_sword(n,p):

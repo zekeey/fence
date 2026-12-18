@@ -1,4 +1,4 @@
-# Misura 0.6.0 design
+# Misura 0.6.1 design
 
 Two plain, articulated figures share a courtyard. The player should be able to watch a contact at quarter speed, see where the force went, and understand why a fighter held their balance or fell.
 
@@ -10,7 +10,7 @@ Only death ends the duel. Vitality can reach zero through impact or ongoing bloo
 
 ## Consequences
 
-A scratch, a cut, a thrust through a limb and a vital wound should all feel different. Use the contact actually solved in motion. A blade goes in only point first, along its own length, and then passes through like jelly. It should be possible to put a hole through an arm without killing anyone.
+A scratch, a cut, a thrust through a limb and a vital wound should all feel different. Use the contact actually solved in motion. A blade goes in only point first, along its own length, and then meets resistance at the skin, gives way and drags more the deeper it goes. Only an attack can wound. It should be possible to put a hole through an arm without killing anyone.
 
 Nobody dies on the spot. A fatal wound starts a heavy loss, and the fighter weakens until it wins. Strength leaves a wounded limb gradually and some of it leaves the parts around it. Resist the withdrawal, and open the wound once when the blade is out. Show each wound on the figure and preserve it when stepping backward or taking over a replay.
 

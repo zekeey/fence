@@ -9,7 +9,7 @@ PASS trial 6 slot 0 idle attempt and retry
 PASS trial 7 slot 0 idle attempt and retry
 PASS trial 8 slot 0 idle attempt and retry
 PASS remapped fine steering and three flicks
-hold diagnostic 601.0 phase 1
+hold diagnostic 591.0 phase 1
 PASS moving partner hold and separation
 PASS move the crossing with feet and fine steering
 PASS wheel-free quick, retract, step and check
@@ -41,9 +41,9 @@ PASS damage persists through recovery
 PASS lesson 7 recovery on loaded feet
 PASS lesson 7 continues in place until the partner bleeds out
 PASS defeated character falls and releases the grip
-PASS final lesson tracks the duel result at input tick 256
+PASS final lesson tracks the duel result at input tick 192
 PASS lesson 8 loss and retry in slot 0
-PASS final lesson tracks the duel result at input tick 112
+PASS final lesson tracks the duel result at input tick 256
 PASS lesson 8 win in slot 0
 PASS reverse seek
 PASS practice takeover
@@ -56,7 +56,7 @@ PASS trial 6 slot 1 idle attempt and retry
 PASS trial 7 slot 1 idle attempt and retry
 PASS trial 8 slot 1 idle attempt and retry
 PASS remapped fine steering and three flicks
-hold diagnostic 601.0 phase 1
+hold diagnostic 591.0 phase 1
 PASS moving partner hold and separation
 PASS move the crossing with feet and fine steering
 PASS wheel-free quick, retract, step and check
@@ -88,9 +88,9 @@ PASS damage persists through recovery
 PASS lesson 7 recovery on loaded feet
 PASS lesson 7 continues in place until the partner bleeds out
 PASS defeated character falls and releases the grip
-PASS final lesson tracks the duel result at input tick 256
+PASS final lesson tracks the duel result at input tick 192
 PASS lesson 8 loss and retry in slot 1
-PASS final lesson tracks the duel result at input tick 112
+PASS final lesson tracks the duel result at input tick 256
 PASS lesson 8 win in slot 1
 PASS reverse seek
 PASS practice takeover

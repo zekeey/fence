@@ -134,18 +134,22 @@ func animate(s,first,offset):
 	blade.basis=Basis(axis.cross(y_axis),y_axis,-axis).scaled_local(Vector3(1.,1.,x[17].distance_to(x[18])/1.265))
 	blade.position=x[17].lerp(x[18],.135/1.265)
 
-# Open the given channels through every part of the figure. Each is
-# [entry, end, radius] in world space.
+# Open the given wounds through every part of the figure. Each is
+# [start, end, edge direction, half width, half thickness, rawness].
 func open_wounds(list):
 	var from=PackedVector4Array()
 	var to=PackedVector4Array()
-	for item in list.slice(maxi(0,list.size()-16)):
-		from.append(Vector4(item[0].x,item[0].y,item[0].z,item[2]))
-		to.append(Vector4(item[1].x,item[1].y,item[1].z,item[2]))
+	var edge=PackedVector4Array()
+	for w in list.slice(maxi(0,list.size()-16)):
+		from.append(Vector4(w[0].x,w[0].y,w[0].z,w[4]))
+		to.append(Vector4(w[1].x,w[1].y,w[1].z,w[5]))
+		edge.append(Vector4(w[2].x,w[2].y,w[2].z,w[3]))
 	var n=from.size()
 	from.resize(16)
 	to.resize(16)
+	edge.resize(16)
 	for m in skins:
 		m.set_shader_parameter("holes",n)
 		m.set_shader_parameter("hole_from",from)
 		m.set_shader_parameter("hole_to",to)
+		m.set_shader_parameter("hole_edge",edge)

@@ -1,9 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Plain shell with open wound channels. Each channel is a segment in world
-// space with a radius in w. Everything inside it is removed, so a blade that
-// went right through leaves a hole that can be seen through.
-const int MOST = 16;
+// Plain shell with open wounds. Each wound is a flat channel in world space,
+// as wide and thin as the blade that made it. Everything inside it is
+// removed, so one that goes right through can be seen through.
 uniform vec3 tint : source_color = vec3(.5);
 uniform vec3 drained : source_color = vec3(.4, .28, .3);
 uniform float drain = 0.0;
@@ -11,9 +10,10 @@ uniform float rough = .5;
 uniform float metal = .08;
 uniform float fade = 1.0;
 uniform int holes = 0;
-uniform float hole_bottom = 1.0;
+// Start and half thickness, end and how raw it is, edge direction and half width.
 uniform vec4 hole_from[16];
 uniform vec4 hole_to[16];
+uniform vec4 hole_edge[16];
 varying vec3 world;
 
 void vertex() {
@@ -27,34 +27,39 @@ void fragment() {
 			discard;
 		}
 	}
-	float rim = 1e3;
+	float raw = 0.0;
 	float inner = 0.0;
-	for (int i = 0; i < min(holes, MOST); i++) {
+	for (int i = 0; i < min(holes, 16); i++) {
 		vec3 a = hole_from[i].xyz;
 		vec3 line = hole_to[i].xyz - a;
-		float reach = length(line);
-		float raw_t = dot(world - a, line) / max(reach * reach, 1e-8);
-		float t = clamp(raw_t, 0.0, 1.0);
-		// The bottom of a channel that stops inside the body stays dark.
-		float past = (raw_t - 1.0) * reach;
-		if (past > 0.0 && past < .30 && distance(world, a + line * raw_t) < hole_from[i].w * 1.3) {
-			inner = max(inner, 1.0 - smoothstep(.24, .30, past));
-		}
-		float d = distance(world, a + line * t) / hole_from[i].w;
-		if (d < 1.0) {
+		float reach = max(length(line), 1e-5);
+		vec3 along = line / reach;
+		float s = dot(world - a, along);
+		vec3 off = world - a - along * s;
+		float e = dot(off, hole_edge[i].xyz);
+		float f = length(off - hole_edge[i].xyz * e);
+		float past = max(s - reach, -s);
+		vec2 size = vec2(hole_edge[i].w, hole_from[i].w);
+		float d = length(vec2(e, f) / size);
+		if (d < 1.0 && past <= 0.0) {
 			discard;
 		}
-		rim = min(rim, d);
+		if (past < .004) {
+			// A few millimetres of raw skin around the opening.
+			float skin = length(vec2(e, f) / (size + vec2(.0042, .0034)));
+			raw = max(raw, (1.0 - smoothstep(.62, 1.0, skin)) * hole_to[i].w);
+		} else if (s > reach && past < .30 && d < 1.5) {
+			inner = max(inner, 1.0 - smoothstep(.24, .30, past));
+		}
 	}
 	ALBEDO = mix(tint, drained, drain * .8);
 	ROUGHNESS = rough;
 	METALLIC = metal;
-	float raw = 1.0 - smoothstep(1.0, 1.75, rim);
-	ALBEDO = mix(ALBEDO, vec3(.30, .022, .018), raw * .92);
-	ROUGHNESS = mix(ROUGHNESS, .3, raw);
-	ALBEDO = mix(ALBEDO, vec3(.13, .014, .012), hole_bottom * inner);
+	ALBEDO = mix(ALBEDO, vec3(.27, .020, .017), raw);
+	ROUGHNESS = mix(ROUGHNESS, .32, raw);
+	ALBEDO = mix(ALBEDO, vec3(.10, .012, .010), inner);
 	if (!FRONT_FACING) {
-		ALBEDO = vec3(.11, .016, .014);
+		ALBEDO = vec3(.10, .014, .012);
 		ROUGHNESS = .7;
 		METALLIC = 0.0;
 	}

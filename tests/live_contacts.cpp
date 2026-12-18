@@ -35,7 +35,7 @@ static void fast(){
  for(int trial=0;trial<2000;trial++){
   State s=base;
   double speed=1.+random()*120.;
-  double gap=.028+2.*speed*dt*(.05+.9*random());
+  double gap=2.*surfaces[steel].r+2.*speed*dt*(.05+.9*random());
   double slide=random()*1.6-.8;
   double yaw=2*pi*random();
   place(s.players[0],0,gap,speed,yaw,slide);
@@ -62,7 +62,7 @@ static void near_miss(){
   State s=base;
   double speed=1.+random()*120.;
   double clearance=.00001+.00199*random();
-  double gap=.028+2.*speed*dt+clearance;
+  double gap=2.*surfaces[steel].r+2.*speed*dt+clearance;
   double yaw=2*pi*random();
   place(s.players[0],0,gap,speed,yaw,0.);
   place(s.players[1],1,gap,speed,yaw+pi*.5+random()-.5,0.);
@@ -86,7 +86,7 @@ static void glancing(){
  int missed=0,false_contacts=0;
  for(int trial=0;trial<1000;trial++){
   double speed=.6+random()*35.;
-  int steps=int(std::ceil(speed*dt/.010)),index=gen()%steps;
+  int steps=int(std::ceil(speed*dt/.007)),index=gen()%steps;
   double offset=speed*dt/steps;
   double radius=surfaces[steel].r*2.;
   double depth=(radius-std::sqrt(radius*radius-offset*offset))*(.05+.9*random());
@@ -167,7 +167,7 @@ static void moving_limbs(){
 
 static void friction(){
  State s(blank(6.));auto& f=s.players;
- for(int i:{0,1})place(f[i],i,.02801,.02,i*pi*.5,.42);
+ for(int i:{0,1})place(f[i],i,2.*surfaces[steel].r+.00001,.02,i*pi*.5,.42);
  double slip=0;
  for(int t=1;t<=120;t++){
   // Reapply normal pressure only. No tangential force or drag.

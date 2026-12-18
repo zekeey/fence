@@ -109,7 +109,7 @@ func begin():
 		run_ticks(70)
 		key(5)
 		for j in 31:
-			steer(.003,.009)
+			steer(.006,.018)
 			run_ticks(4)
 		key(5,false)
 		check(app.lesson.done,"move the crossing with feet and fine steering")
@@ -279,10 +279,10 @@ func begin():
 		run_ticks(660)
 		check(app.state.p[1-slot].limp and not app.state.p[1-slot].attached and app.state.p[1-slot].rig[1][1]<.58,"defeated character falls and releases the grip")
 		# The two schedules exercise losing, retrying and winning a full duel.
-		var lost=not finish_lesson(7,0,1300,256) and app.state.winner==1-slot
+		var lost=not finish_lesson(7,0,1300,192) and app.state.winner==1-slot
 		app.live_action(10)
 		check(lost and not app.lesson.done and app.state.t==0 and app.state.finish<0 and app.game_seed==1300,"lesson 8 loss and retry in slot %d" % slot)
-		var win=finish_lesson(7,0,1300,112)
+		var win=finish_lesson(7,0,1300,256)
 		check(win,"lesson 8 win in slot %d" % slot)
 		app.start("practice")
 		run_ticks(297)

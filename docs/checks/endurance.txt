@@ -1,38 +1,38 @@
 Misura extended simulation checks at 240 Hz
-Seeds 34000-35999, all five modes. Includes the standard 500 duels.
+Seeds 34000-34599, all five modes. Includes the standard 500 duels.
 First 500 rows match matches.csv. Every run continues 840 ticks after death.
-Completed duels    10,000
-Total ticks    74,546,972
-Total hits    186,596
-Total falls    12,389
-Total recoveries    5,466
+Completed duels    3,000
+Total ticks    26,960,231
+Total hits    43,725
+Total falls    2,149
+Total recoveries    1,015
 Deaths by impact    0 duels
-Deaths by mutual    3 duels
-Deaths by blood loss    9,997 duels
-Duels with no unsupported upright ticks    9,974
-Duels with any whole-body flight    26
+Deaths by mutual    0 duels
+Deaths by blood loss    3,000 duels
+Duels with no unsupported upright ticks    2,990
+Duels with any whole-body flight    10
 Duels with whole-body flight during a powered rise    0
-Total cuts    57,809
-Total scratches    51,782
-Total points    69,539
-Total critical    7,466
-Total arm losses    4,702
-Total leg losses    785
-Total withdrawals    68,395
-Total embedded ticks    13,153,234
+Total cuts    4,637
+Total scratches    18,660
+Total points    18,423
+Total critical    2,005
+Total arm losses    435
+Total leg losses    27
+Total withdrawals    18,680
+Total embedded ticks    2,658,140
 Largest values (distances in metres, durations in ticks)
-ticks                       52443    seed 34963 mode 2
-air_ticks                      48    seed 35143 mode 3
-sole_gap                 0.028210    seed 34007 mode 3
-body_air_ticks                 48    seed 35143 mode 3
-body_gap                 0.028210    seed 34007 mode 3
+ticks                       30390    seed 34594 mode 2
+air_ticks                       4    seed 34544 mode 0
+sole_gap                 0.009467    seed 34544 mode 0
+body_air_ticks                  4    seed 34544 mode 0
+body_gap                 0.009467    seed 34544 mode 0
 rising_ticks                    0    seed 34000 mode 0
-rising_gap               0.000009    seed 35881 mode 4
-highest                  0.981139    seed 35108 mode 4
-grip_gap                 0.001993    seed 34688 mode 1
-overlap               0.000001000    seed 34001 mode 1
-settling_overlap      0.000001000    seed 34014 mode 0
-self_overlap          0.000001000    seed 34000 mode 1
-settled_chest              0.6341    seed 34137 mode 3
-max_hold_age                 7948    seed 35015 mode 2
-max_entry                1.024875    seed 34735 mode 3
+rising_gap               0.000000    seed 34000 mode 0
+highest                  0.948282    seed 34213 mode 3
+grip_gap                 0.001477    seed 34031 mode 3
+overlap               0.000001000    seed 34010 mode 1
+settling_overlap      0.000001000    seed 34368 mode 4
+self_overlap          0.000001000    seed 34001 mode 1
+settled_chest              0.5480    seed 34138 mode 1
+max_hold_age                  746    seed 34077 mode 3
+max_entry                0.945449    seed 34571 mode 3

@@ -146,7 +146,11 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   // Step back from the edge and from an occupied stance, using traction.
   double gap=planar(f[1-i].pos-x.pos).len();
   double into=d.wish.dot(dir);
-  if(into>0)d.wish=d.wish-dir*(into*clamp((1.62-gap)/.42,0.,1.));
+  // Walking slows before the points are past the body. A lunge, or
+  // following a blade that is already in, can still close the distance.
+  bool closing=x.act==Lunge||x.lodged();
+  double limit=closing?clamp((1.62-gap)/.42,0.,1.):clamp((2.02-gap)/.40,0.,1.);
+  if(into>0)d.wish=d.wish-dir*(into*limit);
   if(gap<1.21)d.wish=d.wish-dir*min(1.25,(1.21-gap)*6.);
   // After a short struggle the fighter pulling the blade shoves the other
   // off it. Without this, one with a wall behind has no room to pull.

@@ -58,27 +58,32 @@ struct Patch{
   Engagement* slot_free=nullptr;
   for(auto& e:f.passages)if(!e.active()){slot_free=&e;break;}
   bool inside=f.engaged();
+  // Walking is not an attack. A point needs a thrust behind it, or the
+  // other fighter running onto it. Once in, it may go on into the next part.
+  bool thrust=(f.act==Quick||f.act==Lunge||f.act==Prepared)&&f.return_tick<0;
+  bool rushed=forward>=tune.rush_speed&&-limb.dot(axis)>=tune.rush_share;
+  bool driven=inside?forward>=tune.pierce_speed*.35:(thrust&&forward>=tune.pierce_speed)||rushed;
   bool enters=endpoint&&slot_free&&f.ready_hand()&&!u.d.limp&&!f.pulling&&!f.closed[part]&&
-   forward>=tune.pierce_speed*(inside?.35:1.)&&across<=forward*tune.pierce_slope&&
-   axis.dot(g.n)<=-tune.pierce_angle;
+   driven&&across<=forward*tune.pierce_slope&&axis.dot(g.n)<=-tune.pierce_angle;
   if(!enters&&(out.hit[slot].amount>0||f.contact_spent||inside||!f.ready_hand()||u.d.limp))return false;
-  // Walking into a new surface can cause an impact. Continuing to hold
-  // that key against a resting contact cannot manufacture a new one.
-  bool walking=f.filter.held[Forward]||f.filter.held[Right]||f.filter.held[Left];
-  bool manual=f.act==Idle&&((!f.in_body&&walking)||f.steering.sq()>1e-10);
+  // Judge everything else by the motion of the arm. Footwork alone can
+  // press a blade against someone but never marks them.
+  bool manual=f.act==Idle&&f.steering.sq()>1e-10;
+  V swing=velocity-u.d.velocity_cm;
   double closing=-relative.dot(g.n);
-  double approach=-velocity.dot(g.n);
-  double speed=(f.act==Swipe||manual)?velocity.len():velocity.dot(f.front());
+  double approach=-swing.dot(g.n);
+  bool edge=f.act==Swipe||manual;
+  double speed=edge?swing.len():velocity.dot(f.front());
   double threshold=manual?tune.slide_speed:tune.minimum[f.act];
   if(!enters){
    if(manual&&f.manual_wait>0)return false;
    if(!manual&&(f.act==Idle||f.return_tick>=0||f.spent))return false;
    // Retain a deliberate skim below the normal hit threshold. Resting
    // contact, passive motion and separating surfaces stay harmless.
-   if(closing<.01||approach<.01||speed<threshold*.55)return false;
+   if(closing<.05||approach<.05||speed<threshold*(manual?1.:.75))return false;
   }else speed=forward;
   double grade=clamp(speed/(!enters&&(manual||f.act==Swipe)?6.:3.15),0.,1.);
-  bool graze=!enters&&(endpoint||closing<.11||approach<.08||speed<threshold);
+  bool graze=!enters&&(endpoint||closing<.25||approach<.20||speed<threshold*(manual?1.5:1.));
   // A grazing touch earlier in the substep may be on a different link.
   // Make the feedback point and region agree with the damaging event.
   out.touched[slot]=k;out.point[slot]=g.b;
@@ -99,6 +104,12 @@ struct Patch{
   V line=(seg.a-seg.b).unit(),side=line.cross(std::abs(line.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
   auto local=[&](V d){return V{side.dot(d),line.dot(d),side.cross(line).dot(d)};};
   hit.boneNormal=local(g.n);hit.boneAxis=local(axis);hit.heading=axis;
+  hit.flat=(u.old[GuardR]-u.old[GuardL]).unit();hit.boneFlat=local(hit.flat);
+  if(!enters){
+   // A cut runs along the surface in the direction the edge moved.
+   hit.heading=g.n*(-1.);hit.flat=(relative-g.n*relative.dot(g.n)).unit();
+   hit.boneAxis=local(hit.heading);hit.boneFlat=local(hit.flat);
+  }
   if(enters){
    *slot_free={};
    slot_free->part=part;slot_free->link=k;slot_free->depth=.0002;
@@ -217,7 +228,12 @@ struct Channel{
   // Resistance grows with the length inside. A forearm holds a blade
   // less than a chest does.
   fill=clamp(s.size()/.26,.22,1.25);
-  in_left=tune.enter_force*fill*h*h;out_left=tune.leave_force*fill*h*h;
+  // Full force at the skin until the point is through it. Going back over
+  // an open part of the channel is easier than making it longer.
+  bool fresh=e.depth>=e.peak-.004;
+  double push=fresh&&e.peak<tune.skin_depth?tune.skin_force:
+   (tune.enter_force*fill+tune.enter_grip*min(s.size(),.40))*(fresh?1.:.45);
+  in_left=push*h*h;out_left=tune.leave_force*fill*h*h;
   // Working the blade back and forth loosens it. The first pull still
   // meets the full grip.
   out_left/=1.+max(0,holder.f.working-45)/90.;
@@ -277,9 +293,9 @@ inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
   both[i].prepare(i?alive1:alive0);
   for(V v:both[i].v)fastest=max(fastest,v.sq());
  }
- // Target 10 mm per endpoint at the incoming speeds (20 mm in relative
- // motion, below the narrowest 28 mm pair). Bound the work for outliers.
- int steps=int(clamp(std::ceil(std::sqrt(fastest)*dt/.010),1.,64.));
+ // Target 7 mm per endpoint at the incoming speeds, so two blades 14 mm
+ // thick together cannot skip each other. Bound the work for outliers.
+ int steps=int(clamp(std::ceil(std::sqrt(fastest)*dt/.007),1.,96.));
  double h=dt/steps;
  for(int j=0;j<steps;j++){
   Bounds bounds[2][surfaces.size()];

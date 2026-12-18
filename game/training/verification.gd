@@ -45,7 +45,7 @@ func run():
 		app.cam=1
 		app.hud=true
 		app.stage.blood=1
-		var ticks=range(1440,1680) if kind=="wound-frames" else range(0,int(meta.duration),10)
+		var ticks=range(2380,2620) if kind=="wound-frames" else range(0,int(meta.duration),10)
 		for n in ticks.size():
 			app.state=app.send("S %d" % ticks[n])
 			app.show_world()
@@ -442,44 +442,43 @@ func check_injuries():
 	app.hud=true
 	app.stage.blood=0
 	var held_snapshot=""
-	for t in [0,793,1468,1500,1625,1626,1900,2022,2100,3440,4640,5476,5756,1500,793]:
+	for t in [0,1957,2411,2470,2530,2531,2750,3350,4347,6062,6342,2470,1957]:
 		app.state=app.send("S %d" % t)
 		app.show_world()
 		var s=app.state
 		var label=app.ui.damage_label(s,false)
 		var luca=s.p[0]
-		var matteo=s.p[1]
 		var sword_arm=app.stage.fighters[0].limb_skins[0][0]
-		if t==793:
+		if t==1957:
 			if not label.contains("Scratch") or s.marks[-1].bleed!=0 or sword_arm.get_shader_parameter("drain")>0. or sword_arm.get_shader_parameter("holes")!=0:
 				return fail_replay("Scratch indication")
-		if t==1500:
-			if not (label.contains("Lodged") or label.contains("Run through")) or not luca.embedded or s.marks[5].opened!=-1 or luca.depth<=0:
+		if t==2470:
+			if not (label.contains("Lodged") or label.contains("Run through")) or not luca.embedded or s.marks[3].opened!=-1 or luca.depth<=0:
 				return fail_replay("Lodged state")
 			if held_snapshot and JSON.stringify(s)!=held_snapshot:
 				return fail_replay("Rewound wound")
 			held_snapshot=JSON.stringify(s)
-		if t==1626:
+		if t==2531:
 			if not label.contains("Hole right through") or luca.embedded or luca.increase<=0 or luca.opened!=t or not s.events.has(float(t)):
 				return fail_replay("Opening feedback or timeline")
-			if sword_arm.get_shader_parameter("holes")<1:
-				return fail_replay("Missing hole")
-		if t==1900 and (s.finish>=0 or not label.contains("Vital wound") and not label.contains("Left arm") or matteo.hp<50):
+			if sword_arm.get_shader_parameter("holes")<2:
+				return fail_replay("Missing hole or cut")
+		if t==2750 and (s.finish>=0 or not label.contains("Vital wound") or luca.hp<40):
 			return fail_replay("Vital wound is survivable at first")
-		if t==4640 and (not matteo.down or s.finish>=0 or matteo["function"][4]>=80. or sword_arm.get_shader_parameter("drain")<.1):
+		if t==3350 and (not luca.down or s.finish>=0 or luca["function"][4]>=95. or sword_arm.get_shader_parameter("drain")<.1):
 			return fail_replay("Gradual weakness")
-		if t==5476 and (s.finish!=t or not label.contains("Blood loss") or s.p[1-int(s.winner)].hp>0):
+		if t==6062 and (s.finish!=t or not label.contains("Blood loss") or s.p[1-int(s.winner)].hp>0):
 			return fail_replay("Final result")
 		if out:
 			await shot("wound-%04d" % t)
 	app.open_review()
 	app.playing=false
-	app.seek(1626)
+	app.seek(2531)
 	if out:
 		await shot("wound-review")
-	app.seek(1625)
+	app.seek(2530)
 	app.click("next")
-	if app.state.t!=1626:
+	if app.state.t!=2531:
 		return fail_replay("Next wound change")
 	print("PASS scratch, lodged blade, open hole, vital wound survived, gradual weakness, final result, reverse seek and timeline")
 	get_tree().quit()

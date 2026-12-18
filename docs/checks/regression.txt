@@ -6,4 +6,4 @@ PASS simultaneous loss, grip transition and attrition without a new impact
 PASS actual interception versus damaging contact and no automatic reply
 PASS palm contact volumes, free hand forward when healthy and lowered after disabled handover
 PASS swept moving endpoints and reduced tangential slip under load
-PASS both slots approach at distance, seed 36001 second hit at 3399, maximum separation 2.06 m after contact
+PASS both slots approach at distance, seed 36001 second hit at 7949, maximum separation 2.96 m after contact

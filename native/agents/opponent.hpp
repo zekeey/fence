@@ -97,6 +97,10 @@ struct Agent {
      f=-1;aimx=s>0?.72:-.76;aimy=(escapes%2)?.43:-.46;
      if(planar(self.pos).len()>4.25&&s)f=0;
      if(age+135>until)s=0;
+     // Answer a crowding opponent with a thrust while giving ground.
+     int left=until-age;
+     if(release<0&&left<250&&left>50&&self.available()>18&&random()<.15+.05*level)release=age+30;
+     if(release>=0){aimx=.104+error*(random()-.5);aimy=-.12+error*(random()-.5);s=0;}
     }
    }
   }

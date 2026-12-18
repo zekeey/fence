@@ -6,7 +6,7 @@ using namespace misura;
 int main(){
  Settings cfg;
  cfg.levels[0]=cfg.levels[1]=2;
- cfg.seed=34252;
+ cfg.seed=34113;
  Session session;
  session.tape=Tape(cfg); auto&s=session.tape.state;
  int down=-1,rise=-1,first=-1;
