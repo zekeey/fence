@@ -28,3 +28,4 @@ for scenario in smoke replay-save replay-open ground hands injuries pull; do
 done
 "${GODOT:-godot}" --headless --path game --script "$PWD/tests/player.gd" | tee docs/checks/lessons.txt
 "${GODOT:-godot}" --headless --path game --script "$PWD/tests/effects.gd" | tee docs/checks/effects.txt
+"${GODOT:-godot}" --headless --path game --script "$PWD/tests/deliberate.gd" | tee docs/checks/deliberate.txt

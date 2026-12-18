@@ -1,8 +1,23 @@
-# Misura 0.7.0 validation
+# Misura 0.7.1 validation
 
 These tests measure the rules of the game. They provide no evidence about human injury. All simulation and engine checks ran on Linux arm64 with GCC 11.4 and Godot 4.8 stable. The Mac app was cross-compiled with Zig 0.14.1 from the same source. Other platforms can differ in the last digits, which changes long duels.
 
-## Organs, new in 0.7.0
+## Deliberate controls, new in 0.7.1
+
+[62 checks](checks/deliberate.txt) send mouse and key events through the real input code, from both sides. They passed in four runs. Nobody has tried the scheme on a trackpad yet.
+
+| Check | Classic | Deliberate |
+| --- | ---: | ---: |
+| Unwanted swings in 12 quick slides of the finger | 12 | 0 |
+| Swings from 40 hurried presses in 2 s | not tested | 4 |
+
+- Wound up for a quarter of a second, cuts of three lengths reached 6.1, 7.9 and 8.7 m/s. Released at once they reached 3.7, 5.2 and 6.5. The scheme waits for the wind-up.
+- Against a still partner, strokes drawn clear passed within 5.3 cm of the drawn end and wounded nobody. All five strokes drawn into a body part met it. 22 of 23 drawn into steel met steel. These figures are per side.
+- Asking for a preview changes nothing, and a duel with the scheme replays exactly.
+
+The duel simulation is the same as in 0.7.0, so the results below still stand.
+
+## Organs, from 0.7.0
 
 [The organ test](checks/organs.txt) ruins one part at a time, opens the wound and leaves the fighter alone.
 

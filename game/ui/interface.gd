@@ -17,6 +17,7 @@ const ATTACK=["Guard","Swipe","Quick thrust","Lunge","Prepared thrust"]
 const INJURY=["Cut","Scratch","Pierced"]
 const ORGAN=["Brain","Upper spine","Heart","Neck cord","Aorta","Right carotid","Left carotid","Vena cava","Spinal cord","Windpipe","Right lung","Left lung","Liver","Spleen","Right kidney","Left kidney","Stomach","Lower back nerves","Bowel"]
 const coral=Color("f59b7d")
+const SCHEME=["Classic","Deliberate (preview)"]
 const LIMB=["R arm","L arm","R leg","L leg"]
 const PART=["Torso","Head","Right arm","Left arm","Right leg","Left leg"]
 var app
@@ -126,6 +127,7 @@ func setup(practice):
 		option("skill",x,y+178,514,"Opponent",LEVEL[app.skill])
 		option("armour",x,y+232,514,"Protection","Reinforced" if app.armour else "Standard")
 		option("style",x,y+286,514,"Handling","Weighted" if app.style else "Light")
+	option("scheme",x,y+340,514,"Controls",SCHEME[int(app.adapter.deliberate)])
 	option("camera",x,y+394,514,"Camera",CAMS[app.cam])
 	option("side",x,y+448,514,"Your side",NAMES[app.slot])
 	var a="Hits can knock you down. Only death ends the duel."
@@ -146,13 +148,13 @@ func options():
 		var yy=y+158+((i-1)%10)*51
 		option("key"+str(i),xx,yy,369,app.adapter.LABELS[i],"Press a key" if app.rebind==i else app.adapter.label(i))
 	x+=842
-	var prefs=[["sens","Sensitivity","%.2f" % app.adapter.sensitivity],["flip","Wheel","Reversed" if app.adapter.flip else "Normal"],["contrast","High contrast",on(app.contrast)],["audio","Audio","%d%%" % roundi(app.sounds.volume*100)],["reduced","Reduced motion",on(app.stage.reduced)],["blood","Hit markers",["Persistent","Brief","Off"][app.stage.blood]],["camera","Camera",CAMS[app.cam]]]
+	var prefs=[["sens","Sensitivity","%.2f" % app.adapter.sensitivity],["flip","Wheel","Reversed" if app.adapter.flip else "Normal"],["contrast","High contrast",on(app.contrast)],["audio","Audio","%d%%" % roundi(app.sounds.volume*100)],["reduced","Reduced motion",on(app.stage.reduced)],["blood","Hit markers",["Persistent","Brief","Off"][app.stage.blood]],["camera","Camera",CAMS[app.cam]],["scheme","Controls",SCHEME[int(app.adapter.deliberate)]]]
 	for i in prefs.size():
 		var row=prefs[i]
 		option(row[0],x,y+158+i*51,389,row[1],row[2])
-	txt(x,y+570,"Mouse movement steers continuously.",18,faded)
-	txt(x,y+602,"Wheel up / down duplicates %s / %s." % [app.adapter.label(7 if app.adapter.flip else 6),app.adapter.label(6 if app.adapter.flip else 7)],18,faded)
-	txt(x,y+635,"Use the keys for wheel-free play.",18,faded)
+	txt(x,y+604,"Aim, then hold %s: drag and release" % app.adapter.strike_label() if app.adapter.deliberate else "Mouse movement steers continuously.",18,faded)
+	txt(x,y+632,"to cut, or just release to thrust." if app.adapter.deliberate else "Wheel up / down duplicates %s / %s." % [app.adapter.label(7 if app.adapter.flip else 6),app.adapter.label(6 if app.adapter.flip else 7)],18,faded)
+	txt(x,y+660,"The tutorial uses classic controls." if app.adapter.deliberate else "Use the keys for wheel-free play.",18,faded)
 	button("defaults",x,y+706,170,50,"Restore defaults",2)
 	button("back",x+184,y+706,205,50,"Done",1)
 
@@ -305,6 +307,84 @@ func pull_hint(s):
 		return "Pulling free…"
 	return "%s   Pull free" % app.adapter.label(7)
 
+func outlined(a,b,c,width):
+	draw_line(a,b,Color(.03,.06,.08,.75*c.a),width+4.,true)
+	draw_line(a,b,c,width,true)
+
+func ring_at(at,size_,from,to,c,width):
+	draw_arc(at,size_,from,to,32,Color(.03,.06,.08,.75*c.a),width+4.,true)
+	draw_arc(at,size_,from,to,32,c,width,true)
+
+# The planned stroke, drawn over the scene. A cut shows the path of the point
+# and of the blade behind it, and where it would first meet the opponent.
+func plan(s):
+	var f=app.forecast
+	if f==null:
+		return
+	var a=app.adapter.strike
+	var camera=app.stage.camera
+	var tip=PackedVector2Array()
+	var root=PackedVector2Array()
+	for k in f.tip.size():
+		var p=app.stage.geom.vec(f.tip[k])
+		var q=p.lerp(app.stage.geom.vec(f.root[k]),.42)
+		if camera.is_position_behind(p) or camera.is_position_behind(q):
+			return
+		tip.append(camera.unproject_position(p)/factor)
+		root.append(camera.unproject_position(q)/factor)
+	var planning=a.holding or a.waiting>=0
+	var wait=a.remaining()
+	var usable=wait<=a.EARLY and not a.tired() and a.able
+	var color=(Color("9fd8ff") if f.blocked else Color("ff8a66") if f.hit>=0 else paper) if usable else faded
+	var last=int(f.hit) if f.hit>=0 else tip.size()-1
+	var note=""
+	if f.blocked:
+		note="Blade in the way"
+	elif f.hit>=0:
+		note=PART[int(f.part)]
+	if a.stroke()!=Vector2.ZERO:
+		for k in tip.size()-1:
+			var seen=k<last
+			draw_colored_polygon(PackedVector2Array([tip[k],tip[k+1],root[k+1],root[k]]),Color(color,.20 if seen else .06))
+			if seen:
+				outlined(tip[k],tip[k+1],color,3.6)
+			else:
+				draw_line(tip[k],tip[k+1],Color(color,.4),1.8,true)
+		var along=(tip[-1]-tip[-3]).normalized()
+		if along!=Vector2.ZERO:
+			for side in [-1.,1.]:
+				outlined(tip[-1],tip[-1]-along.rotated(side*.55)*17.,color,3.)
+		# The wind-up fills while the sword draws back. A full one hits hardest.
+		var full=a.wound()
+		ring_at(tip[0],13.,0.,TAU,Color(color,.35),4.)
+		draw_arc(tip[0],13.,-PI*.5,-PI*.5+TAU*full,32,Color("ffd36e") if full>.93 else color,4.,true)
+	else:
+		# The point of a thrust, or where one would land.
+		var ring=Color(color,.95 if planning else .6)
+		if planning:
+			outlined(tip[0],tip[last],ring,2.8)
+		ring_at(tip[last],11. if planning else 7.,0.,TAU,ring,2.6)
+		draw_circle(tip[last],2.2,ring)
+	if f.hit>=0 and a.stroke()!=Vector2.ZERO:
+		draw_circle(tip[last].lerp(root[last],.12),8.,Color(.03,.06,.08,.8))
+		draw_circle(tip[last].lerp(root[last],.12),5.,color)
+	if planning:
+		if not a.able:
+			note="No hand free"
+		elif a.tired():
+			note="Short of stamina"
+		elif wait>a.EARLY:
+			note="Recovering   %.1f s" % (wait/240.)
+		if note:
+			var at=tip[last]+Vector2(26,-30)
+			var span=bold.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+			rect(at.x-11,at.y-22,span+22,32,panels)
+			txt(at.x,at.y,note,18,color,bold)
+
+func strike_help():
+	var a=app.adapter
+	return "Move   Aim      Hold %s   Plan: drag to cut, or release to thrust      %s   Cancel      %s   Lunge" % [a.strike_label(),a.label(7),a.label(8)]
+
 func live(s):
 	if not app.hud:
 		return
@@ -317,6 +397,7 @@ func live(s):
 		if hint:
 			report=(report+"   ·   " if report else "")+hint
 	touch_cue(s)
+	plan(s)
 	if report:
 		contact_line(report)
 	elif soft_touch(s) and s.t-s.touch<92 and app.kind!="official":
@@ -350,11 +431,14 @@ func live(s):
 	elif app.kind=="practice":
 		rect(w*.5-595,h-119,1190,93,panels)
 		var o=s.p[1-app.slot]
+		if app.adapter.planning:
+			rect(w*.5-595,h-166,1190,40,panels)
+			mid(w*.5,h-139,strike_help(),17,paper)
 		mid(w*.5,h-85,"%s   /   Contact %.2f s   /   Your feet %d N   /   Partner feet %d N   /   Floor %d N   /   Balance %d%%" % [LEVEL[app.partner],s.bind/240.,roundi(p.sole_load),roundi(o.sole_load),roundi(o.load),roundi(100*o.balance)],16,paper,mono)
 		mid(w*.5,h-51,"G   %s partner     Shift + G   Self     %s   Reset     %s   %s     %s   Tick     %s   Markers     %s   Review     %s   Camera" % ["Restore" if o.limp else "Drop",a.label(10),a.label(11),app.rate_label(),a.label(12),a.label(16),a.label(13),a.label(9)],17,amber)
 	elif s.age<780 and s.finish<0:
 		rect(w*.5-502,h-80,1004,51,panels)
-		mid(w*.5,h-47,"Mouse   Steer / flick      %s   Fine      %s   Thrust      %s   Draw      %s   Lunge      %s   Camera      %s   Pause" % [a.label(5),a.label(6),a.label(7),a.label(8),a.label(9),a.label(15)],18,paper)
+		mid(w*.5,h-47,strike_help() if a.planning else "Mouse   Steer / flick      %s   Fine      %s   Thrust      %s   Draw      %s   Lunge      %s   Camera      %s   Pause" % [a.label(5),a.label(6),a.label(7),a.label(8),a.label(9),a.label(15)],18,paper)
 	if app.frozen and app.kind!="official":
 		mid(w*.5,205,"Single tick     /     %s to resume" % a.label(11),19,amber,bold)
 

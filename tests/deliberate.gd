@@ -1,0 +1,255 @@
+extends SceneTree
+# The deliberate control scheme, through the same events a trackpad sends.
+var app
+var count=0
+var failed=0
+
+func _initialize():
+	call_deferred("begin")
+
+func check(value,message):
+	count+=1
+	if not value:
+		failed+=1
+	print("PASS " if value else "FAIL ",message)
+
+func run_ticks(n):
+	for i in ceili(n/4.):
+		app.advance(mini(4,n-4*i))
+
+func key(code,press=true):
+	var e=InputEventKey.new()
+	e.keycode=code
+	e.pressed=press
+	app.adapter.ingest(e)
+
+func click(press=true):
+	var e=InputEventMouseButton.new()
+	e.button_index=MOUSE_BUTTON_LEFT
+	e.pressed=press
+	app.adapter.ingest(e)
+
+# Slide a finger by so much aim over so many ticks, in 120 Hz events.
+func slide(x,y,ticks):
+	var parts=maxi(1,ticks/2)
+	for i in parts:
+		var e=InputEventMouseMotion.new()
+		e.screen_relative=Vector2(x,-y)/parts/.004
+		app.adapter.ingest(e)
+		app.advance(2)
+
+func me():
+	return app.state.p[app.slot]
+
+func fresh(gap=6.25,on=true,partner=0):
+	app.adapter.deliberate=on
+	app.distance=gap
+	app.partner=partner
+	app.game_seed=4711
+	app.start("practice",0,false,true)
+	run_ticks(120)
+
+func begin():
+	app=load("res://main.tscn").instantiate()
+	root.add_child(app)
+	app.set_process(false)
+	app.test=self
+	app.sounds.muted=true
+	for slot in 2:
+		app.slot=slot
+		reposition(slot)
+		strokes(slot)
+		discipline(slot)
+		honest(slot)
+	replays()
+	pages()
+	print("Checks ",count," failed ",failed)
+	quit(int(failed>0))
+
+func reposition(slot):
+	# The same quick slides, with each scheme.
+	var swings=[]
+	for on in [false,true]:
+		fresh(6.25,on)
+		for i in 12:
+			slide(.42 if i%2 else -.42,.06,28)
+			run_ticks(130)
+		swings.append(int(me().serial))
+	check(swings[0]>=10 and swings[1]==0,"slot %d, 12 quick slides of the finger, %d unwanted swings before and %d now" % [slot,swings[0],swings[1]])
+	fresh()
+	slide(-.30,.20,40)
+	run_ticks(160)
+	check(absf(me().x-(.10-.24))<.02 and absf(me().y-(-.12+.16))<.02,"slot %d, the sword settles on the aim" % slot)
+
+func strokes(slot):
+	for shape in [[Vector2(.5,0),"right"],[Vector2(-.5,0),"left"],[Vector2(.4,-.4),"down to the right"],[Vector2(-.03,.5),"up"]]:
+		for space in [true,false]:
+			fresh()
+			var target=app.adapter.strike.aim
+			key(KEY_SPACE) if space else click()
+			slide(shape[0].x,shape[0].y,30)
+			var plan=app.adapter.strike.stroke()
+			run_ticks(90)
+			var before=int(me().serial)
+			var wound=app.adapter.strike.wound()
+			key(KEY_SPACE,false) if space else click(false)
+			run_ticks(60)
+			var p=me()
+			var way=Vector2(p.stroke_x,p.stroke_y).normalized()
+			run_ticks(400)
+			check(before==0 and me().serial==1 and p.last_move==1 and wound>.93 and way.dot(plan.normalized())>.97,"slot %d, one cut %s, wound up first" % [slot,shape[1]])
+			check(Vector2(me().x,me().y).distance_to(target)<.03,"slot %d, back on the target afterwards" % slot)
+	fresh()
+	key(KEY_SPACE)
+	run_ticks(12)
+	key(KEY_SPACE,false)
+	run_ticks(40)
+	check(me().serial==1 and me().last_move==2,"slot %d, a tap thrusts" % slot)
+
+func discipline(slot):
+	fresh()
+	key(KEY_SPACE)
+	slide(.5,0,24)
+	key(KEY_Q)
+	key(KEY_Q,false)
+	key(KEY_SPACE,false)
+	run_ticks(200)
+	check(me().serial==0 and me().start<0 and me().st>=100.,"slot %d, a cancelled plan costs nothing" % slot)
+	# Hammer the key with no plan, then make the same number of real cuts.
+	fresh()
+	for i in 40:
+		key(KEY_SPACE)
+		slide(.3 if i%2 else -.3,0,4)
+		key(KEY_SPACE,false)
+		run_ticks(8)
+	var spam=int(me().serial)
+	check(spam<=7,"slot %d, 40 hurried presses in 2 s give %d swings" % [slot,spam])
+	fresh()
+	key(KEY_SPACE)
+	key(KEY_SPACE,false)
+	run_ticks(16)
+	key(KEY_SPACE)
+	key(KEY_SPACE,false)
+	run_ticks(200)
+	check(me().serial==1,"slot %d, a press in the middle of recovery is not stored" % slot)
+	fresh()
+	key(KEY_SPACE)
+	key(KEY_SPACE,false)
+	run_ticks(4)
+	var lock=int(me().lock)
+	run_ticks(lock-int(app.state.t)-30)
+	key(KEY_SPACE)
+	key(KEY_SPACE,false)
+	run_ticks(50)
+	check(me().serial==2 and me().launch>=lock and me().launch<=lock+4,"slot %d, a press just before ready waits for it" % slot)
+	# A pause in the middle of a plan drops it.
+	fresh()
+	key(KEY_SPACE)
+	slide(.5,0,24)
+	app.swap_page("pause")
+	app.swap_page("live")
+	run_ticks(8)
+	key(KEY_SPACE,false)
+	run_ticks(120)
+	check(me().serial==0 and not app.adapter.strike.holding,"slot %d, a pause drops the plan" % slot)
+	key(KEY_SPACE)
+	key(KEY_SPACE,false)
+	run_ticks(40)
+	check(me().serial==1,"slot %d, and the next press works" % slot)
+
+# Move the still partner's sword well out of the way.
+func clear_guard(slot):
+	var a=app.adapter
+	for c in [[5,1.,0.],[0,1.9,1.45],[5,0.,0.]]:
+		a.seq+=1
+		a.queue.append([Time.get_ticks_usec(),1-slot,a.seq,c[0],c[1],c[2],0])
+	app.advance(1)
+
+func honest(slot):
+	# The preview must match what the sword then does to a still partner.
+	var kept=0
+	var promised=0
+	var free=0
+	var off=0.
+	var quiet=true
+	var parried=0
+	var steel=0
+	for open in [true,false]:
+		for gap in [1.75,2.25]:
+			for aim in [Vector2(.1,-.12),Vector2(.1,-.35),Vector2(-.1,.12)]:
+				for drag in [Vector2.ZERO,Vector2(.5,0),Vector2(-.5,0),Vector2(.4,-.35),Vector2(-.4,.35)]:
+					fresh(gap)
+					if open:
+						clear_guard(slot)
+					app.adapter.strike.aim=aim
+					run_ticks(200)
+					key(KEY_SPACE)
+					if drag!=Vector2.ZERO:
+						slide(drag.x,drag.y,24)
+					run_ticks(100)
+					var f=app.forecast
+					key(KEY_SPACE,false)
+					var start=app.state.t
+					var nearest=9.
+					var end=app.stage.geom.vec(f.tip[-1])
+					for i in 40:
+						app.advance(2)
+						nearest=minf(nearest,app.stage.geom.vec(me().tip).distance_to(end))
+					var met=[]
+					var wounds=0
+					for m in app.state.marks:
+						if m.who==slot and m.t>start:
+							met.append(int(m.part))
+							wounds+=int(m.injury!=1)
+					if app.state.touch_slot==slot and app.state.touch>start:
+						met.append(int(app.state.touch_region))
+					if f.blocked:
+						steel+=1
+						parried+=int(app.state.last>start-100 or app.state.bind>0)
+					elif f.hit>=0:
+						promised+=1
+						kept+=int(met.has(int(f.part)))
+						if not met.has(int(f.part)):
+							print("missed promise ",[open,gap,aim,drag,f.part,met])
+					else:
+						free+=1
+						quiet=quiet and wounds==0
+						if met:
+							print("brushed ",[open,gap,aim,drag,met,wounds])
+						if nearest>off:
+							off=nearest
+	check(promised>=5 and kept>=promised*.85,"slot %d, %d of %d strokes met the region the preview named" % [slot,kept,promised])
+	check(free>=12 and quiet and off<.09,"slot %d, %d strokes drawn clear wounded nobody and passed within %.1f cm of the drawn end" % [slot,free,off*100.])
+	check(steel>=8 and parried>=steel*.8,"slot %d, %d of %d strokes drawn into steel met steel" % [slot,parried,steel])
+	var before=JSON.stringify(app.send("S %d" % app.state.t))
+	for i in 20:
+		app.send("P %d -.5 0 .5 .1 .045" % slot)
+	check(JSON.stringify(app.send("S %d" % app.state.t))==before,"slot %d, asking for a preview changes nothing" % slot)
+
+func replays():
+	app.slot=0
+	fresh(2.25,true,2)
+	for i in 8:
+		key(KEY_SPACE)
+		slide(.4 if i%2 else -.4,.1,24)
+		run_ticks(60)
+		key(KEY_SPACE,false)
+		run_ticks(180)
+	var trace=app.core.call("run","T")
+	var copy=ClassDB.instantiate("MisuraCore")
+	copy.call("run","L"+trace)
+	var same=true
+	for t in [app.state.t,900,333,1400]:
+		same=same and copy.call("run","S %d" % t)==app.core.call("run","S %d" % t)
+	check(same,"a duel with the new scheme replays exactly")
+
+func pages():
+	app.adapter.deliberate=true
+	app.lesson.lesson=0
+	app.start("tutorial",0,false)
+	check(not app.adapter.planning,"the tutorial keeps the classic controls")
+	app.start("practice")
+	check(app.adapter.planning,"practice uses the new ones")
+	app.adapter.deliberate=false
+	app.start("official")
+	check(not app.adapter.planning and app.forecast==null,"classic is unchanged when the option is off")

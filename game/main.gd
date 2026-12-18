@@ -44,6 +44,7 @@ var rng=RandomNumberGenerator.new()
 var active=false
 var test=null
 var reset_token=0
+var forecast=null
 
 func _exit_tree():
 	if replay.worker:
@@ -56,7 +57,7 @@ func prefs(write):
 	if not write:
 		if config.load("user://misura.cfg")!=OK:
 			return
-	var links=[[self,["skill","slot","cam","progress","contrast"]],[adapter,["codes","sensitivity","flip"]],[sounds,["volume"]],[stage,["blood","reduced"]]]
+	var links=[[self,["skill","slot","cam","progress","contrast"]],[adapter,["codes","sensitivity","flip","deliberate"]],[sounds,["volume"]],[stage,["blood","reduced"]]]
 	for pair in links:
 		for name_ in pair[1]:
 			if write:
@@ -91,6 +92,7 @@ func send(msg):
 func swap_page(dest):
 	page=dest
 	elapsed=0
+	adapter.planning=adapter.deliberate and kind!="tutorial"
 	adapter.flush()
 	if not test:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if page=="live" else Input.MOUSE_MODE_VISIBLE
@@ -146,6 +148,12 @@ func start(which,trial=0,demo=false,keep_seed=false):
 
 func show_world():
 	stage.view(state,6 if page=="review" else cam,view_slot(),(kind=="tutorial" or (kind=="practice" and inspect)) and hud and page=="live")
+	# Ask where the planned stroke would go, from the same pose code the arm uses.
+	forecast=null
+	if page=="live" and adapter.planning and hud and state.finish<0 and not state.p[slot].limp and state.p[slot].ready_hand:
+		var a=adapter.strike
+		var ends=a.ends() if a.stroke()!=Vector2.ZERO else [a.aim,a.aim]
+		forecast=send("P %d %.6f %.6f %.6f %.6f %.3f" % [slot,ends[0].x,ends[0].y,ends[1].x,ends[1].y,.045 if a.stroke()!=Vector2.ZERO else .30])
 	ui.queue_redraw()
 
 func open_review():
@@ -291,6 +299,7 @@ func click(k):
 		"save": trace()
 		"sens": adapter.sensitivity=adapter.sensitivity+.25 if adapter.sensitivity<2.5 else .25
 		"flip": adapter.flip=not adapter.flip
+		"scheme": adapter.deliberate=not adapter.deliberate
 		"audio": sounds.volume=roundf(sounds.volume*4+1)/4 if sounds.volume<1 else 0.
 		"blood": stage.blood=(stage.blood+1)%3
 		"contrast": contrast=not contrast
@@ -358,7 +367,7 @@ func _input(e):
 		return
 	if e is InputEventKey or e is InputEventMouseButton:
 		if not e.pressed:
-			adapter.needs_release.erase(adapter.action(e))
+			adapter.released(e)
 		if page=="options" and rebind and e.pressed:
 			var k=adapter.code(e)
 			if k!=0 and k not in [-4,-5]:
@@ -439,6 +448,8 @@ func advance(n):
 	var old=state
 	if kind=="tutorial" and lesson.demo:
 		lesson.demonstration(state.t+n,adapter)
+	if adapter.planning:
+		adapter.strike.observe(state.p[slot],state.t)
 	state=send(adapter.pack(n))
 	if kind=="tutorial":
 		if lesson.demo and state.t>=lesson.DEMO_TICKS:

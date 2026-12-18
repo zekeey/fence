@@ -1,5 +1,6 @@
 #pragma once
 #include "../record/trace.hpp"
+#include "../combat/forecast.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -96,6 +97,17 @@ struct Session{
     cfg.armour=number();cfg.style=number();tape=Tape(cfg);break;
    }
    case 'S':return view(tape.restore(int(number())));
+   case 'P':{
+    // Preview a stroke for one player. Nothing is recorded or advanced.
+    int who=clamp(int(number()),0,1);double v[5];for(double& n:v)n=number();
+    auto& s=tape.state;
+    auto plan=forecast(s.players[who],s.players[1-who],v[0],v[1],v[2],v[3],clamp(v[4],0.,.4),s.bind_age>0);
+    Json out;
+    out.add(R"({"hit":%d,"part":%d,"blocked":%d,"point":)",plan.hit,plan.part,int(plan.blocked));out.v(plan.point);
+    out.add(",\"tip\":[");for(auto& p:plan.tip){if(&p!=&plan.tip[0])out.add(",");out.v(p);}
+    out.add("],\"root\":[");for(auto& p:plan.root){if(&p!=&plan.root[0])out.add(",");out.v(p);}
+    out.add("]}");return out.buf;
+   }
    case 'B':tape.branch(int(number()));break;
    case 'A':{
     int n=clamp(int(number()),1,240);int count=clamp(int(number()),0,4096);

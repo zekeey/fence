@@ -1,6 +1,6 @@
-# Misura 0.7.0 handoff
+# Misura 0.7.1 handoff
 
-[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.7.0-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
+[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.7.1-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
 
 ## Watch the example
 
@@ -19,6 +19,15 @@ The pictures below are from 0.6.1. Wounds look the same.
 
 ![A blade through the upper arm](visual/wound-through.png)
 ![Weakened limbs, with the loss of colour](visual/wound-weakened.png)
+
+## What changed in 0.7.1
+
+The user plays on a trackpad and found accurate swings very hard. In the classic scheme a slide of .30 aim in 120 ms always fires a swipe.
+
+- **Deliberate controls.** `game/strike.gd` keeps an aim and a drag, and sends ordinary commands. Fine steering stays held, and a cut is one flick between releasing and pressing it. The simulation, tuning profile and replay format are unchanged.
+- **Preview.** `native/combat/forecast.hpp` sweeps the arm's own target pose over a copy of the fighter. Session command `P` returns it. `plan` in `interface.gd` draws it.
+- **Input.** A reset now always takes effect before anything sent after it.
+- **Waiting for feedback.** Aim gain, drag length and wind-up speed are constants at the top of `strike.gd`. The scheme has not been tried on a real trackpad.
 
 ## What changed in 0.7.0
 

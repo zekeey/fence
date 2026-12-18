@@ -1,9 +1,14 @@
 extends RefCounted
+const Strike=preload("res://strike.gd")
 const LABELS=["Aim","Advance","Retreat / check","Move left","Move right","Fine steering","Thrust","Draw / pull free","Lunge","Camera","Reset","Slow motion","Single tick","Review","Show HUD","Pause","Inspect","Swap sides","Retry","Next lesson","Previous lesson"]
 var codes=[0,KEY_W,KEY_S,KEY_A,KEY_D,-1,KEY_E,KEY_Q,-2,KEY_C,KEY_R,KEY_T,KEY_PERIOD,KEY_V,KEY_H,KEY_ESCAPE,KEY_F,KEY_X,KEY_Z,KEY_RIGHT,KEY_LEFT]
 var queue=[]
 var sensitivity=1.0
 var flip=false
+# Off, the controls are the original ones. Tutorials always use those.
+var deliberate=false
+var planning=false
+var strike=Strike.new()
 var seq=0
 var down={}
 var slot=0
@@ -42,7 +47,33 @@ func release_body(who):
 	seq+=1
 	queue.append([Time.get_ticks_usec(),who,seq,10,1.,0.,0])
 
+func released(e):
+	needs_release.erase(5 if is_strike(e) else action(e))
+
+func is_strike(e):
+	return action(e)==5 or (e is InputEventKey and e.keycode==KEY_SPACE and codes.find(KEY_SPACE)<0)
+
+func strike_label():
+	return "%s or Space" % ("left click" if codes[5]==-1 else label(5)) if codes.find(KEY_SPACE)<0 else label(5)
+
 func ingest(e):
+	if planning:
+		if e is InputEventKey and e.echo:
+			return -1
+		if e is InputEventMouseMotion:
+			strike.move(Vector2(e.screen_relative.x,-e.screen_relative.y)*.004*sensitivity)
+			return -1
+		if is_strike(e):
+			if e.pressed:
+				if not needs_release.has(5):
+					strike.press()
+			else:
+				needs_release.erase(5)
+				strike.release()
+			return -1
+		# Drawing back while a cut is planned calls it off.
+		if action(e)==7 and e.pressed and strike.cancel():
+			return -1
 	var a=action(e)
 	if a==0:
 		send(0,e.screen_relative.x*.004*sensitivity,-e.screen_relative.y*.004*sensitivity)
@@ -63,6 +94,9 @@ func ingest(e):
 	return -1
 
 func flush():
+	if planning and strike.holding:
+		needs_release[5]=true
+	strike.reset()
 	for a in down:
 		needs_release[a]=true
 	down.clear()
@@ -72,10 +106,16 @@ func flush():
 
 func pack(steps):
 	var now=Time.get_ticks_usec()
-	var msg="A %d %d" % [steps,queue.size()]
+	var extra=strike.commands(steps) if planning else []
+	var msg="A %d %d" % [steps,queue.size()+extra.size()]
 	for c in queue:
-		var ofs=clampi(int(steps*float(c[0]-start)/maxi(1,now-start)),0,steps-1)
+		# A reset always comes first, whatever the clock says. Anything sent
+		# after it must not be wiped by it.
+		var ofs=0 if c[3]==9 else clampi(int(steps*float(c[0]-start)/maxi(1,now-start)),0,steps-1)
 		msg+=" %d %d %d %d %.9f %.9f %d" % [ofs,c[1],c[2],c[3],c[4],c[5],c[6]]
+	for c in extra:
+		seq+=1
+		msg+=" %d %d %d %d %.9f %.9f 0" % [c[0],slot,seq,c[1],c[2],c[3]]
 	queue.clear()
 	start=now
 	return msg
