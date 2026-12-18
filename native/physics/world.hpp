@@ -229,6 +229,8 @@ struct Channel{
   bool fresh=e.depth>=e.peak-.004;
   double push=fresh&&e.peak<tune.skin_depth?tune.skin_force:
    (tune.enter_force*fill+tune.enter_grip*min(s.size(),.40))*(fresh?1.:.45);
+  // A hand on the blade holds it back, as far as the arm still can.
+  if(other.f.resist>0.)push+=tune.resist_force*other.f.resist*other.f.seize_strength();
   in_left=push*h*h;out_left=tune.leave_force*fill*h*h;
   // Working the blade back and forth loosens it. The first pull still
   // meets the full grip.

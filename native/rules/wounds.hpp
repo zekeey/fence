@@ -116,6 +116,11 @@ inline void separation(Fighter& holder,Fighter& other,Opening& last,Reached& org
     double harm=e.part==1?40.:e.part>=2?44.:20.;
     condition[e.part]=max(0.,condition[e.part]-harm*gain/full);
     if(e.part<2)reach(e,holder,other,score,i,organ);
+    // Leaning on the blade works the wound open around it.
+    if(e.part==0&&holder.commit>.3&&e.held>0.){
+     double more=min(e.held,.45*holder.commit*dt);
+     e.held-=more;organ.loss+=more;score.bleed[i]+=more;
+    }
    }
    continue;
   }
@@ -165,6 +170,21 @@ inline void ail(Fighter& f,const Score& score,int i){
  v.pain=max(min(.5,.45*ache),v.pain-.055*dt);
  double blood=.12+.88*smooth(score.hp[i]/50.);
  v.vigor=v.out?0.:v.flow*(.30+.70*smooth(v.air/.62))*(1.-.62*v.pain)*blood;
+ // Guard what hurts. The worst of each group decides the side.
+ auto ease=[&](double& now,double want){now=move_to(now,min(1.,want),1.5*dt);};
+ auto side=[&](double& now,double want){now=move_to(now,want,2.5*dt);};
+ double r=h[LungR],l=h[LungL],fr=max(h[Liver]*.9,h[KidneyR]),fl=max(h[Spleen],h[KidneyL]);
+ ease(v.lung,1.3*max(r,l));side(v.lung_side,r+l>.05?(r-l)/max(r,l):0.);
+ ease(v.belly,1.3*max(h[Stomach],h[Bowel]));
+ ease(v.flank,1.3*max(fr,fl));side(v.flank_side,fr+fl>.05?(fr-fl)/max(fr,fl):0.);
+ ease(v.heart,1.4*max(h[Heart],max(h[Aorta],h[Cava])));
+ ease(v.throat,1.4*max(h[Airway],max(h[CarotidR],h[CarotidL])));
+ // Breath comes faster and harder as the lungs fail, with fits of coughing.
+ double short_=1.-v.air;
+ v.breath+=dt*(5.2+9.*short_);
+ double fit=std::sin(v.breath*.105);
+ v.cough=max(v.lung,v.throat)>.3&&fit>.90?smooth((fit-.90)/.06)*(.5+.5*std::sin(v.breath*3.1)):0.;
+ if(v.cough>.6&&!d.down)d.shaken=max(d.shaken,.20*max(v.lung,v.throat));
  if(v.vigor<.42)v.sunk=true;
  else if(v.vigor>.56)v.sunk=false;
  if(v.vigor<.10)v.out=true;

@@ -56,6 +56,7 @@ struct BodyState{
    d.attached=false;
   }
   if(d.stunned>0)--d.stunned;
+  if(!f.vitals.sunk||d.limp)d.kneel=move_to(d.kneel,0.,dt*2.);
   bool collapsed=x[0].y<.6||x[1].y<.91;
   if(collapsed)d.down=true;
   double lean=planar(x[1]-x[0]).len();
@@ -72,8 +73,15 @@ struct BodyState{
    // Too weak to stand. The legs gather and give way again, more feebly
    // each time.
    d.down=true;
+   // While some strength is left and the body is still up, hold it on the
+   // knees. Below that it topples.
+   bool knees=f.vitals.vigor>(d.kneel>.5?.15:.19)&&x[0].y>(d.kneel>.5?.30:.40)&&up.dot((x[1]-x[0]).unit())>.45&&!f.leg_loss();
+   d.kneel=move_to(d.kneel,knees?1.:0.,dt*(knees?3.2:2.2));
+   if(knees)d.control=move_to(d.control,.80,dt*2.5);
+   else{
    double heave=max(0.,.30+.70*std::sin(d.sway*.42));
    d.control=move_to(d.control,(.15+1.1*f.vitals.vigor)*heave,dt*1.5);
+   }
   }
   else{
    // A blow loosens the legs for a moment. It never switches them off.
@@ -119,7 +127,7 @@ struct BodyState{
   f.request=f.desired();
   if(f.strain>0.&&d.attached){
    double slack=1.-f.strain;slack*=slack;
-   double reach=tune.lead+(f.lodged()?.10:0.)+.55*slack,arc=tune.lead_turn+1.5*slack;
+   double reach=tune.lead+(f.lodged()?.10:0.)+.12*f.brace+.55*slack,arc=tune.lead_turn+1.5*slack;
    Pose now=f.actual;
    f.request.p=now.p+(f.request.p-now.p).limited(reach);
    f.request.yaw=now.yaw+clamp(std::remainder(f.request.yaw-now.yaw,2*pi),-arc,arc);
@@ -169,6 +177,8 @@ struct BodyState{
     bool wrist=a==4||a==10,held=a>=Butt;
     double rate=shoe?52.:held?47.:wrist?(a==4+6*d.holding?50.:58.):a==3||a==9?39.:44.;
     bool driving=d.attached&&(a>=Butt||a==4+6*d.holding||a==3+6*d.holding);
+    // Braced arms work slowly with all their strength.
+    double backed=d.paired?1.+.85*f.brace:1.;
     if(driving)rate*=1.-(1.-tune.attack_rate)*f.effort_blend;
     if(f.heavy&&held)rate*=.84;
     V error=goal[a]-x[a]-offset;
@@ -204,7 +214,7 @@ struct BodyState{
     // every object mass at full strength can suspend the entire body.
     double limit=shoe?340.:held?118./(f.heavy?1.45:1.):wrist?150.:180.;
     if(arm)limit*=.08+.92*power;
-    if(driving)limit*=1.-(1.-tune.attack_drive)*f.effort_blend;
+    if(driving)limit*=d.paired?backed:1.-(1.-tune.attack_drive)*f.effort_blend;
     accel[a]=drive.limited(limit)*effort;
     sum=sum+accel[a]*mass[a];
    }
@@ -305,6 +315,13 @@ struct BodyState{
    // cannot ratchet the handle out of the hand on consecutive ticks.
    V q=err/(inv[a]+l*l*inv[Butt]+t*t*inv[Tip]);
    x[a]=x[a]-q*inv[a];x[Butt]=x[Butt]+q*(l*inv[Butt]);x[Tip]=x[Tip]+q*(t*inv[Tip]);
+   if(d.paired){
+    int o=10-d.holding*6;double u=palm_at(f.grip,1-d.holding),m=1.-u;
+    V gap=x[o]-mix(x[Butt],x[Tip],u);
+    gap=gap-gap.limited(d.slack);
+    V p=gap/(inv[o]+m*m*inv[Butt]+u*u*inv[Tip]);
+    x[o]=x[o]-p*inv[o];x[Butt]=x[Butt]+p*(m*inv[Butt]);x[Tip]=x[Tip]+p*(u*inv[Tip]);
+   }
    // A wrist only bends so far. Past that the whole arm has to follow.
    double reach=length*l;
    double least=std::sqrt(.319*.319+reach*reach+2.*.319*reach*std::cos(tune.wrist));

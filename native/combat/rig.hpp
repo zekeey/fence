@@ -37,11 +37,24 @@ inline Points targets(const Fighter&f){
  // A shaken figure rolls through the hips while the feet catch up.
  double roll=.075*d.shaken*std::sin(d.sway);
  lean+=.055*d.shaken*std::cos(d.sway*.73);
+ // Curl around an injury, towards its side, and labour for breath.
+ const auto& ill=f.vitals;
+ double heave=(1.-ill.air)*std::sin(ill.breath);
+ lean+=.085*ill.lung+.175*ill.belly+.07*ill.flank+.13*ill.heart+.05*ill.throat+.022*heave+.07*ill.cough;
+ roll+=.075*ill.lung*ill.lung_side+.095*ill.flank*ill.flank_side-.02*ill.heart;
+ lean=min(lean,.31);
+ // Put the shoulders over the sword.
+ if(!d.down)lean+=f.brace*(.05+.13*f.commit);
  j[0]=f.pos+up*.926;
  j[1]=j[0]+up*std::sqrt(.434*.434-lean*lean-roll*roll)+z*lean+r*roll;
  double turn=.23*f.grip+f.turn;
  V across=r*std::cos(turn)+z*std::sin(turn);
- j[Head]=j[1]+up*.266+z*.032;
+ j[1]=j[1]+up*(.012*heave);
+ {
+  // The head hangs, or tips over the wounded side.
+  V tip=up*.266+z*(.032+.06*ill.belly+.05*ill.heart+.045*ill.throat+.05*ill.cough)+r*(.03*ill.lung*ill.lung_side);
+  j[Head]=j[1]+tip.unit()*.268;
+ }
  V travel=planar(d.pace*.55+d.velocity_cm*.45);
  V step=travel/max(.67,travel.len());
  for(int i:{0,1}){
@@ -49,16 +62,37 @@ inline Points targets(const Fighter&f){
   j[b]=j[1]+across*(.193*k);
   V free=j[1]+r*(.26*k)+z*.28-up*.103;
   double hold=clamp(1.35+2.65*k*f.grip,0.,1.);
+  bool joins=f.brace>0.&&i!=d.holding&&d.attached;
+  if(joins)hold=max(hold,smooth(f.brace));
   double palm=palm_at(f.grip,i);
   V destination=f.request.at({0,0,(palm-grip_at)*length});
-  if(i==1&&d.holding==0&&hold>0){
+  if((i==1&&d.holding==0&&hold>0)||joins){
    auto&x=f.rig.joints;
    destination=mix(x[Butt],x[Tip],palm);
+   if(joins&&!d.paired){
+    // Reach around the hand that is already there, towards the pommel.
+    double far=smooth(((x[b+2]-destination).len()-.05)/.10);
+    destination=destination+(r*(.13*k)-z*.03)*far;
+   }
   }
   j[b+2]=mix(free,destination,hold);
   // An impaired free arm hangs beside the figure. During a handover
   // maintain the occupied palm until the other palm has arrived.
-  if(!d.attached||(f.disabled(2+i)&&d.holding!=i))
+  // The free hand goes to the wound, unless it has something better to do.
+  if(i!=d.holding&&f.grip*(d.holding?-1.:1.)>.8&&!f.disabled(2+i)&&f.brace<=0.){
+   double spot[]={ill.lung,ill.belly,ill.flank,ill.heart,ill.throat};
+   int worst=0;for(int n=1;n<5;n++)if(spot[n]>spot[worst])worst=n;
+   V spine=(j[1]-j[0]).unit(),fore=(z-spine*z.dot(spine)).unit();
+   V at=worst==0?j[0]+spine*.335+r*(.085*ill.lung_side)+fore*.205:
+        worst==1?j[0]+spine*.125+fore*.222:
+        worst==2?j[0]+spine*.20+r*(.125*ill.flank_side)+fore*.185:
+        worst==3?j[0]+spine*.35-r*.02+fore*.222:
+                 j[1]+spine*.10+fore*.165;
+   j[b+2]=mix(j[b+2],at,smooth(spot[worst]/.6)*(f.act==Idle?1.:.75));
+  }
+  // Seize the blade that is being pushed in.
+  if(f.resist>0.&&(i!=d.holding||!d.attached)&&!f.disabled(2+i))j[b+2]=mix(j[b+2],f.clutch,smooth(f.resist));
+  if(!joins&&(!d.attached||(f.disabled(2+i)&&d.holding!=i)))
    j[b+2]=j[b]+r*(.095*k)-up*.59+z*.095;
   j[b+1]=bend(j[b],j[b+2],.338,.319,r*((.44+1.25*(1.-std::abs(f.grip)))*k)-up-z*.12);
   j[b+3]=j[0]+r*(.102*k);
@@ -75,6 +109,15 @@ inline Points targets(const Fighter&f){
   j[b+5]=foot+catch_step+up*(ankle_height+rise);
   j[b+4]=bend(j[b+3],j[b+5],.459,.454,z+r*(.26*k));
   j[Toe+i]=j[b+5]+(z+r*(.18*k)).unit()*.169-up*.017;
+  if(d.kneel>0.){
+   // Thighs upright, shins back along the floor.
+   double n=smooth(d.kneel);
+   V knee=j[b+3]+r*(.045*k)+z*.085-up*.448;
+   V heel=knee-z*.452+up*.012;
+   V toe=heel-z*.10-up*.137;
+   toe=heel+(toe-heel).unit()*.170;
+   j[b+4]=mix(j[b+4],knee,n);j[b+5]=mix(j[b+5],heel,n);j[Toe+i]=mix(j[Toe+i],toe,n);
+  }
  }
  j[Butt]=f.request.at({0,0,-.135});
  j[Tip]=f.request.at({0,0,1.13});

@@ -1,7 +1,7 @@
 #pragma once
 #include "agents/opponent.hpp"
 #include "physics/world.hpp"
-#include "rules/wounds.hpp"
+#include "rules/clinch.hpp"
 namespace misura {
 struct Settings{
  int levels[2]={0,2},target=1,scenario=0,armour=0,style=0;
@@ -97,8 +97,10 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
  std::stable_sort(fr.commands.begin(),fr.commands.end(),[](auto&a,auto&b){
   return a.order!=b.order?a.order<b.order:a.seq<b.seq;
  });
+ clinch(f,s.score,t,live);
  for(auto&c:fr.commands){
   auto&x=f[c.slot];auto&d=x.dynamics;
+  if(live&&c.x>0&&(c.key==Back||c.key==Left||c.key==Right)&&!x.filter.held[c.key])counter(f,c.slot,c.key,t);
   if(c.key==Release){if(x.vitals.out)continue;d.limp=!d.limp;d.control=0;d.wish={};continue;}
   // The arms keep working through a stumble and from the floor.
   if(c.x>0&&c.key>=Push&&c.key<=Leap&&(d.limp||(c.key==Leap&&(d.down||d.control<.6))))continue;
@@ -115,6 +117,8 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
    x.face+=d.turn_speed*dt;
   }else d.turn_speed=0;
   for(int part=2;part<6;part++)if(h[part]<=14.)x.impaired|=1<<part;
+  // Braced, both hands share the grip, as in the middle of a handover.
+  x.grip=x.own_grip;
   if(x.disabled(2)&&x.disabled(3)){
    if(d.attached){d.attached=false;d.opening=physics::release_ticks;}
    x.begin=-1000;x.transfer=-1;
@@ -130,9 +134,10 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
      if((j[10]-mix(j[Butt],j[Tip],palm_at(0.,1))).len()<.006)d.holding=1;
      else{++x.transfer;next=0.;}
     }
-    x.grip=next;
+    x.own_grip=x.grip=next;
    }
   }
+  if(x.brace>0.)x.grip=x.own_grip+((d.holding?-.12:.12)-x.own_grip)*smooth(x.brace);
   double mobility=.58+.0021*(h[4]+h[5]);
   // A blade through the body or a leg hinders every step. Nobody can
   // walk quickly up a blade, wherever it went in.
@@ -149,9 +154,9 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   // Walking slows before the points are past the body. A lunge, or
   // following a blade that is already in, can still close the distance.
   bool closing=x.act==Lunge||x.lodged();
-  double limit=closing?clamp((1.62-gap)/.42,0.,1.):clamp((2.02-gap)/.40,0.,1.);
+  double limit=x.brace>.5?clamp((.86-gap)/.16,0.,1.):closing?clamp((1.62-gap)/.42,0.,1.):clamp((2.02-gap)/.40,0.,1.);
   if(into>0)d.wish=d.wish-dir*(into*limit);
-  if(gap<1.21)d.wish=d.wish-dir*min(1.25,(1.21-gap)*6.);
+  if(gap<1.21&&x.brace<=0.&&f[1-i].brace<=0.)d.wish=d.wish-dir*min(1.25,(1.21-gap)*6.);
   // After a short struggle the fighter pulling the blade shoves the other
   // off it. Without this, one with a wall behind has no room to pull.
   if(f[1-i].working>150&&f[1-i].ready_hand())d.wish=d.wish-dir*(max(0.,d.wish.dot(dir))+.95);

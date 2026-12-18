@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include "../input/commands.hpp"
 #include "../motion/contact.hpp"
 namespace misura {
@@ -40,8 +41,11 @@ struct Dynamics {
  V lurch;
  bool down=false;
  double crouch=0;
+ double kneel=0; // Down on both knees with the body still upright.
  int support=0;
  bool limp=false,attached=true;
+ bool paired=false; // The second hand has caught the grip.
+ double slack=0;    // How far it still has to close, in metres.
 };
 // The blade can run through several regions at once, such as a forearm
 // and then the body behind it. Each passage keeps its own wound.
@@ -63,6 +67,11 @@ struct Vitals{
  std::array<double,organ_count> harm{};
  double flow=1,air=1,pain=0,vigor=1;
  bool sunk=false,out=false;
+ // How the body carries it, from 0 to 1 and eased in. Sides are -1 to 1,
+ // positive to the figure's right.
+ double lung=0,lung_side=0,belly=0,flank=0,flank_side=0,heart=0,throat=0;
+ double breath=0,cough=0;
+ double ailing()const{return std::max({lung*.8,belly,flank*.9,heart,throat*.8});}
 };
 struct Fighter{
  Rig rig;
@@ -73,6 +82,12 @@ struct Fighter{
  bool pulling=false,resting=false;
  int caught=0,working=0;
  double hindered=1;
+ // Driving a blade home, and fighting it. `offer` and `driven` are set each
+ // tick from what both figures are really doing.
+ bool offer=false,driven=false;
+ int pressed=-1000,brace_lock=-1000,countered=-1000,braced=-1000,freed=-1000;
+ double brace=0,commit=0,resist=0,own_grip=1;
+ V wound,clutch; // The middle of the wound, and the place to seize the blade.
  double strain=0;
  std::array<double,6> strength{{1,1,1,1,1,1}};
  double recovery=0,effort_blend=0,pullback=0;
@@ -89,7 +104,15 @@ struct Fighter{
   for(auto& e:passages)if(e.lodged())return e;
   return passages[0];
  }
- double grip_strength()const{return strength[2+dynamics.holding];}
+ double grip_strength()const{
+  double one=strength[2+dynamics.holding];
+  return dynamics.paired&&dynamics.slack<=0.?min(1.,one+.6*strength[3-dynamics.holding]):one;
+ }
+ // The free hand, or either one once the sword is gone.
+ double seize_strength()const{
+  double s=dynamics.attached?strength[3-dynamics.holding]:max(strength[2],strength[3]);
+  return s*(stamina>1.?1.:.35);
+ }
  bool disabled(int part)const{return impaired&(1<<part);}
  bool unarmed()const{return !dynamics.attached||(disabled(2)&&disabled(3));}
  bool ready_hand()const{return !unarmed()&&!disabled(2+dynamics.holding);}
@@ -130,8 +153,17 @@ struct Fighter{
   }
   return true;
  }
+ // A tap in a clinch is still a thrust. Holding is a drive or a hold.
+ bool clinch()const{return offer||driven||brace>0.;}
+ bool wants_brace(int t)const{return filter.held[Push]&&pressed>=0&&t-pressed>=tune.hold_press;}
  void input(Command c){
   int t=c.tick;
+  if(c.key==Push&&c.x<=0&&c.device==0&&filter.held[Push]&&pressed>=0){
+   bool tap=t-pressed<tune.hold_press;
+   pressed=-1000;filter.held[Push]=false;
+   if(tap&&ready_hand())start(t,Quick);
+   return;
+  }
   if(c.key==Motion){
    double gain=filter.held[Fine]?tune.fine:1.;
    double px=x,py=y;
@@ -148,7 +180,7 @@ struct Fighter{
    return;
   }
   if(!filter.edge(c))return;
-  if(!ready_hand()&&(c.key==Pull||c.key==Push||c.key==Leap)){denied=t;return;}
+  if(!ready_hand()&&!(c.key==Push&&offer)&&(c.key==Pull||c.key==Push||c.key==Leap)){denied=t;return;}
   // A single key or wheel pulse asks for a steady pull, never a new
   // preparation. Continue passing directional input and release edges.
   if(c.key==Pull&&lodged()){
@@ -161,6 +193,7 @@ struct Fighter{
    checked=t;retract_now(t);return;
   }
   if(c.key==Leap)start(t,Lunge);
+  if(c.key==Push&&clinch()&&c.device==0){pressed=t;return;}
   if(c.key==Push){
    bool loaded=preparing(),ready=loaded&&t-begin>=tune.ready;
    begin=-1000;
@@ -181,7 +214,7 @@ struct Fighter{
   working=lodged()&&(pulling||(!dynamics.attached&&caught>=tune.draw_wait))?working+1:0;
   if(!engaged())pulling=false;
   // Work a forgotten blade loose rather than dragging each other about.
-  if(caught>=tune.hold_limit&&ready_hand())pulling=true;
+  if(caught>=tune.hold_limit&&ready_hand()&&brace<=0.&&!filter.held[Push])pulling=true;
   if(preparing()&&tick-begin>=tune.expire)begin=-1000;
   if(act!=Idle&&return_tick>=0&&recovery>=tune.back[act]){act=Idle;extension=0;return_tick=-1;}
   filter.idle(tick);
@@ -211,13 +244,25 @@ struct Fighter{
   // Failing lungs leave less breath to spend.
   stamina=min(stamina,100.*vitals.air);
   turn=move_to(turn,clamp(x*.18,-.12,.12),.008);
+  // Someone holding himself together takes short steps.
+  mobility*=1.-.42*vitals.ailing();
   int f=filter.held[Forward]-filter.held[Back],s=filter.held[Right]-filter.held[Left];
   V desire=(front()*(f*tune.speeds[f<0?2:0])+side()*(s*tune.speeds[1]))*(mobility*(armour?.87:1.)/max(1.,std::sqrt(double(f*f+s*s))));
   // Put the legs into a pull. The same traction limits still apply.
   if(lodged()&&!drawing&&f>0)desire=desire*.55;
-  if(f>0)desire=desire*hindered;
+ if(f>0)desire=desire*hindered;
+  if(brace>0.){
+   // Short, heavy steps behind the blade. Nothing sideways.
+   rest=t+tune.rest;
+   // Stand where both hands have room between the body and the pommel.
+   double room=(actual.p-rig.joints[0]).dot(front())-.40;
+   double adjust=clamp(room*4.,-.6,commit>0.?.0:.35);
+   desire=front()*((tune.drive_speed*commit*mobility+adjust)*smooth(brace));
+   exert(t,(commit>.3?tune.drive_cost:tune.set_cost)*brace*dt);
+  }
+  if(resist>0.)exert(t,tune.resist_cost*resist*dt);
   if(drawing&&(f<=0||caught>=tune.hold_limit))desire=front()*(-1.05*max(.8,mobility))+side()*desire.dot(side());
-  if(lodged()&&act!=Idle&&act!=Swipe&&return_tick<0&&!filter.held[Back])desire=desire+front()*(1.25*mobility);
+  if(lodged()&&brace<=0.&&act!=Idle&&act!=Swipe&&return_tick<0&&!filter.held[Back])desire=desire+front()*(1.25*mobility);
   if(act==Lunge&&age<tune.plant&&!lodged()){
    if(checked>=launch)brake=max(0.,brake-.087);
    desire=step_dir*(tune.lunge_speed*brake*mobility);
@@ -243,6 +288,17 @@ struct Fighter{
    // Fight from the floor without driving the point into the paving.
    standard.p.y=max(standard.p.y,.15);
    standard.pitch=max(standard.pitch,std::asin(clamp((.07-standard.p.y)/1.13,-1.,1.)));
+  }
+  if(brace>0.){
+   // Both hands low in front of the body, the blade in line with the wound.
+   // Committing puts the weight behind it.
+   V hand=anchor()+front()*.37;
+   hand.y=clamp(wound.y+.10,.66,1.16);
+   V line=(wound-hand).unit();
+   hand=hand+line*(.20*commit);
+   Pose push{hand,face+std::remainder(std::atan2(line.x,-line.z)-face,2*pi),std::asin(clamp(line.y,-1.,1.))};
+   Pose rest_=std::abs(grip)>.8?standard:mix(standard,Pose{pos+up*1.20+front()*.40,face,.24},smooth(1.-std::abs(grip)/.8));
+   return mix(rest_,push,smooth(brace));
   }
   if(std::abs(grip)>.8)return standard;
   // Pass through a reachable pose between the shoulders.
