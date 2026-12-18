@@ -64,7 +64,7 @@ struct Anatomy{
  }
  // Longest cut the blade makes in one organ. Its middle and both edges are
  // straight lines, so each is the root of one quadratic.
- double cut(const Organ& o,V tip,V axis,V edge)const{
+ double cut(const Organ& o,V tip,V axis,V edge,double size=length)const{
   V origin=o.part==Part::Torso?hips:o.part==Part::Neck?chest:head;
   V y=o.part==Part::Torso?top:neck;
   V x=wide;
@@ -81,7 +81,7 @@ struct Anatomy{
   double w=half_width(behind),best=0.;
   for(double k:{0.,w,-w}){
    V q=p+side*k;
-   double from=0.,to=length*(1.-guard_at);
+   double from=0.,to=size*(1.-guard_at);
    if(o.tube){
     // Keep to the part of the line between the two ends of the tube.
     if(std::abs(d.y)<1e-9){if(std::abs(q.y)>1.)continue;}

@@ -1,6 +1,7 @@
 #pragma once
 #include "../input/commands.hpp"
 #include "../motion/contact.hpp"
+#include "arms.hpp"
 namespace misura {
 using namespace motion;
 inline const Mesh& solids(){
@@ -66,6 +67,10 @@ struct Vitals{
 };
 struct Fighter{
  Rig rig;
+ int arm=0; // Index into `armoury`.
+ const Weapon& weapon()const{return armoury[arm];}
+ // The curved edge leads the stroke. Angle in the plane across the blade.
+ double edge=-1.9,trail_x=0,trail_y=0;int charge=-1000;
  Dynamics dynamics;
  Vitals vitals;
  std::array<Engagement,4> passages{};
@@ -116,14 +121,20 @@ struct Fighter{
  void exert(int tick,double cost){stamina=max(0.,stamina-cost);rest=tick+tune.rest;}
  void retract_now(int tick){
   return_from=extension;return_tick=tick;retract=tick;recovery=0;
-  unlock=max(launch+rearm(),tick+tune.back[act]);
+  unlock=max(launch+rearm(),tick+timed(tune.back[act]));
  }
- int rearm()const{return act==Lunge||act==Prepared?tune.heavy_rearm:tune.rearm;}
+ // A lighter blade strikes and recovers sooner.
+ int timed(int ticks)const{return arm?int(ticks*weapon().recover+.5):ticks;}
+ int rearm()const{return timed(act==Lunge||act==Prepared?tune.heavy_rearm:tune.rearm);}
  bool start(int tick,Action a){
-  if(!ready_hand()||(lodged()&&a!=Quick)||(a==Lunge&&leg_loss())||act!=Idle||preparing()||tick<unlock||available()+1e-8<tune.costs[a]){denied=tick;return false;}
+  // A sabre can be swung out of the step of a lunge.
+  bool running=weapon().sabre&&a==Swipe&&act==Lunge&&return_tick<0&&tick-launch>=18&&!lodged();
+  if(running)unlock=tick;
+  if(!ready_hand()||(lodged()&&a!=Quick)||(a==Lunge&&leg_loss())||(act!=Idle&&!running)||preparing()||tick<unlock||available()+1e-8<tune.costs[a]){denied=tick;return false;}
   pulling=false;
+  if(running)charge=launch+tune.plant;
   act=last_move=a;launch=tick;peak=0;return_tick=-1;stopped=spent=false;++serial;
-  exert(tick,tune.costs[a]);unlock=tick+max(rearm(),tune.out[a]+tune.back[a]);
+  exert(tick,tune.costs[a]);unlock=tick+max(rearm(),timed(tune.out[a])+timed(tune.back[a]));
   if(a==Lunge){
    step_dir=(front()+side()*((filter.held[Right]-filter.held[Left])*.34)).unit()*(filter.held[Back]?.65:1.);
    brake=1;
@@ -183,7 +194,7 @@ struct Fighter{
   // Work a forgotten blade loose rather than dragging each other about.
   if(caught>=tune.hold_limit&&ready_hand())pulling=true;
   if(preparing()&&tick-begin>=tune.expire)begin=-1000;
-  if(act!=Idle&&return_tick>=0&&recovery>=tune.back[act]){act=Idle;extension=0;return_tick=-1;}
+  if(act!=Idle&&return_tick>=0&&recovery>=timed(tune.back[act])){act=Idle;extension=0;return_tick=-1;}
   filter.idle(tick);
  }
  void walk(int t,double mobility){
@@ -197,30 +208,38 @@ struct Fighter{
   effort_blend=steering_now?1.:max(0.,effort_blend-dt*4.);
   if(act!=Idle){
    // Once the point is in, follow through before drawing back.
-   if(age>=tune.out[act]+(lodged()?tune.follow:0)&&return_tick<0)retract_now(t);
-   if(return_tick<0)extension=tune.extension[act]*smooth((age+1.)/tune.out[act]);
+   if(age>=timed(tune.out[act])+(lodged()?tune.follow:0)&&return_tick<0)retract_now(t);
+   if(return_tick<0)extension=weapon().stretch[act]*tune.extension[act]*smooth((age+1.)/timed(tune.out[act]));
    else{
     // Slow the arm, never the clock. On release, resume from the actual
     // return phase, so the arm cannot jump straight back to guard.
     recovery+=lodged()?(drawing?tune.pull_return:tune.held_return):1.;
-    extension=return_from*(1-smooth(recovery/tune.back[act]));
-    unlock=max(unlock,t+1+int(std::ceil(tune.back[act]-recovery)));
+    extension=return_from*(1-smooth(recovery/timed(tune.back[act])));
+    unlock=max(unlock,t+1+int(std::ceil(timed(tune.back[act])-recovery)));
    }
    peak=max(peak,extension);rest=t+tune.rest;
   }else if(preparing())rest=t+tune.rest;else if(t>=rest)stamina=stamina+tune.regen*vitals.air*dt;
   // Failing lungs leave less breath to spend.
   stamina=min(stamina,100.*vitals.air);
+  if(weapon().sabre){
+   // Wound up one way, the edge turns to face the way back. In the stroke it
+   // leads. At rest it hangs forward and down.
+   trail_x+=(x-trail_x)*.016;trail_y+=(y-trail_y)*.016;
+   double ox=x-trail_x,oy=y-trail_y;
+   double want=act==Swipe&&return_tick<0?std::atan2(stroke_y,stroke_x):std::hypot(ox,oy)>.07&&act!=Swipe?std::atan2(-oy,-ox):act==Swipe?edge:-1.9;
+   edge+=clamp(std::remainder(want-edge,2*pi),-.17,.17);
+  }
   turn=move_to(turn,clamp(x*.18,-.12,.12),.008);
   int f=filter.held[Forward]-filter.held[Back],s=filter.held[Right]-filter.held[Left];
-  V desire=(front()*(f*tune.speeds[f<0?2:0])+side()*(s*tune.speeds[1]))*(mobility*(armour?.87:1.)/max(1.,std::sqrt(double(f*f+s*s))));
+  V desire=(front()*(f*tune.speeds[f<0?2:0])+side()*(s*tune.speeds[1]))*(mobility*weapon().step*(armour?.87:1.)/max(1.,std::sqrt(double(f*f+s*s))));
   // Put the legs into a pull. The same traction limits still apply.
   if(lodged()&&!drawing&&f>0)desire=desire*.55;
   if(f>0)desire=desire*hindered;
   if(drawing&&(f<=0||caught>=tune.hold_limit))desire=front()*(-1.05*max(.8,mobility))+side()*desire.dot(side());
   if(lodged()&&act!=Idle&&act!=Swipe&&return_tick<0&&!filter.held[Back])desire=desire+front()*(1.25*mobility);
-  if(act==Lunge&&age<tune.plant&&!lodged()){
+  if(((act==Lunge&&age<tune.plant)||t<charge)&&!lodged()){
    if(checked>=launch)brake=max(0.,brake-.087);
-   desire=step_dir*(tune.lunge_speed*brake*mobility);
+   desire=step_dir*(tune.lunge_speed*brake*mobility*weapon().step);
   }
   lean=act==Lunge?std::sin(pi*clamp(double(age)/(tune.out[Lunge]+tune.back[Lunge]),0.,1.)):0;
   dynamics.wish=desire;
@@ -242,7 +261,7 @@ struct Fighter{
   if(dynamics.down){
    // Fight from the floor without driving the point into the paving.
    standard.p.y=max(standard.p.y,.15);
-   standard.pitch=max(standard.pitch,std::asin(clamp((.07-standard.p.y)/1.13,-1.,1.)));
+   standard.pitch=max(standard.pitch,std::asin(clamp((.07-standard.p.y)/weapon().point,-1.,1.)));
   }
   if(std::abs(grip)>.8)return standard;
   // Pass through a reachable pose between the shoulders.

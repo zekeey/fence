@@ -62,7 +62,7 @@ struct Patch{
   // other fighter running onto it. Once in, it may go on into the next part.
   bool thrust=(f.act==Quick||f.act==Lunge||f.act==Prepared)&&f.return_tick<0;
   bool rushed=forward>=tune.rush_speed&&-limb.dot(axis)>=tune.rush_share;
-  bool driven=inside?forward>=tune.pierce_speed*.35:(thrust&&forward>=tune.pierce_speed)||rushed;
+  bool driven=inside?forward>=tune.pierce_speed*.35:(thrust&&forward>=tune.pierce_speed*f.weapon().skin)||rushed;
   bool enters=endpoint&&slot_free&&f.ready_hand()&&!u.d.limp&&!f.pulling&&!f.closed[part]&&
    driven&&across<=forward*tune.pierce_slope&&axis.dot(g.n)<=-tune.pierce_angle;
   if(!enters&&(out.hit[slot].amount>0||f.contact_spent||inside||!f.ready_hand()||u.d.limp))return false;
@@ -83,7 +83,17 @@ struct Patch{
    if(closing<.05||approach<.05||speed<threshold*(manual?1.:.75))return false;
   }else speed=forward;
   double grade=clamp(speed/(!enters&&(manual||f.act==Swipe)?6.:3.15),0.,1.);
-  bool graze=!enters&&(endpoint||closing<.25||approach<.20||speed<threshold*(manual?1.5:1.));
+  // The edge of a sabre has to lead. Its flat and its back only bruise.
+  double keen=1.;
+  if(f.weapon().sabre&&!enters){
+   V lead=relative-axis*forward;
+   keen=clamp((u.old[GuardR]-u.old[GuardL]).unit().dot(lead.unit())*1.15,0.,1.);
+   grade=min(1.,grade*1.25)*keen;
+  }
+  // It also cuts with the last of the blade, if less deeply.
+  bool tipped=endpoint&&f.weapon().sabre&&speed>3.2&&keen>.5;
+  if(tipped&&!enters)grade*=.70;
+  bool graze=!enters&&((endpoint&&!tipped)||keen<.25||closing<.25||approach<.20||speed<threshold*(manual?1.5:1.));
   // A grazing touch earlier in the substep may be on a different link.
   // Make the feedback point and region agree with the damaging event.
   out.touched[slot]=k;out.point[slot]=g.b;
@@ -96,7 +106,8 @@ struct Patch{
   hit.attacker=slot;hit.region=part;hit.bone=k;hit.along=g.v;
   hit.move=f.act;hit.time=time;hit.point=g.b;hit.local=g.n*surfaces[k].r;
   hit.velocity=velocity;hit.pose=orientation(u.x,f.face);hit.speed=speed;
-  hit.amount=std::round((.55+.45*grade)*tune.cap[enters&&f.act==Idle?Quick:manual?Swipe:f.act]);
+  hit.amount=std::round((.55+.45*grade)*tune.cap[enters&&f.act==Idle?Quick:manual?Swipe:f.act]*(enters?f.weapon().thrust:f.weapon().cut));
+  hit.sharp=enters?1.:f.weapon().cut;
   V line=(seg.a-seg.b).unit(),side=line.cross(std::abs(line.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
   auto local=[&](V d){return V{side.dot(d),line.dot(d),side.cross(line).dot(d)};};
   hit.boneNormal=local(g.n);hit.boneAxis=local(axis);hit.heading=axis;
@@ -227,7 +238,7 @@ struct Channel{
   // Full force at the skin until the point is through it. Going back over
   // an open part of the channel is easier than making it longer.
   bool fresh=e.depth>=e.peak-.004;
-  double push=fresh&&e.peak<tune.skin_depth?tune.skin_force:
+  double push=fresh&&e.peak<tune.skin_depth?tune.skin_force*holder.f.weapon().skin:
    (tune.enter_force*fill+tune.enter_grip*min(s.size(),.40))*(fresh?1.:.45);
   in_left=push*h*h;out_left=tune.leave_force*fill*h*h;
   // Working the blade back and forth loosens it. The first pull still

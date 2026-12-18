@@ -7,7 +7,7 @@ struct Impact{
  double time=2,speed=0,amount=0; V point,local,velocity; Pose pose;int id=0,bone=0;double along=0;V boneNormal;
  Injury kind=Injury::Cut;
  bool endpoint=false,disabled=false;
- double contact_at=0,quality=0,rate=0,extra=0;
+ double contact_at=0,quality=0,rate=0,extra=0,sharp=1;int organ=-1;
  V boneAxis,heading,boneFlat,flat;
 };
 // The stretch of the blade inside one link, as fractions of its length.
@@ -15,8 +15,9 @@ struct Impact{
 struct Span{
  double from=0,to=0,deepest=0,along=0;
  int link=-1;
+ double whole=length;
  bool through()const{return link>=0&&to<1.-1e-6;}
- double size()const{return (to-from)*length;}
+ double size()const{return (to-from)*whole;}
 };
 inline Span inside(const Shape& blade,const Shape& link,int id){
  Span out;
@@ -32,6 +33,7 @@ inline Span inside(const Shape& blade,const Shape& link,int id){
   for(int k=0;k<22;k++){double mid=(in+end)*.5;(clear(mid)?end:in)=mid;}
   return (in+end)*.5;
  };
+ out.whole=std::abs((blade.b-blade.a).len()-length)<.02?length:(blade.b-blade.a).len();
  out.link=id;out.along=g.v;out.deepest=clamp(-g.d/limit,0.,1.);
  out.from=edge(g.u,0.);out.to=edge(g.u,1.);
  return out;

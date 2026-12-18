@@ -1,8 +1,8 @@
-# Misura 0.7.2
+# Misura 0.8.0
 
 Misura is an offline 3D physics game for macOS. Two plain articulated figures fight one continuous duel in a courtyard. **The duel ends only when a fighter dies.** A hit can end a fight, interrupt a step or leave a small mark. Momentum, wounds, stamina, damaged limbs and blood loss carry through the whole fight.
 
-**New in 0.7.2** — Steadier aim in the deliberate controls. **From 0.7.1** — An optional control scheme for trackpads, described under [Deliberate controls](#deliberate-controls-preview). **From 0.7.0** — The body has organs. They are never drawn, but the blade’s real path decides what it cuts, from the heart and lungs to the spine. Each one fails in its own way, so a fighter may fall, struggle up, or pass out before dying. **From 0.6.2** — The sword stays in the hand. The wrist has a limit and the palm holds the edge, so a wild spin no longer leaves the blade turned around. **From 0.6.1** — The sword is a flat, tapered blade with a sharp point. Wounds are narrow slits and thin cuts that close up once the blade is out. The skin resists first, then the drag builds with depth. Only an attack can wound. Walking into someone cannot, unless they run onto the point. **From 0.6.0** — Swords are heavier and settle instead of whipping when pressure comes off. A blade enters tip first, can pass right through. No single blow ends a duel. Wounds weaken a limb over several seconds and bleed until the end. Fighters stumble, catch themselves and can still use the sword from the ground.
+**New in 0.8.0** — A second weapon, the [scimitar](#weapons). **From 0.7.2** — Steadier aim in the deliberate controls. **From 0.7.1** — An optional control scheme for trackpads, described under [Deliberate controls](#deliberate-controls-preview). **From 0.7.0** — The body has organs. They are never drawn, but the blade’s real path decides what it cuts, from the heart and lungs to the spine. Each one fails in its own way, so a fighter may fall, struggle up, or pass out before dying. **From 0.6.2** — The sword stays in the hand. The wrist has a limit and the palm holds the edge, so a wild spin no longer leaves the blade turned around. **From 0.6.1** — The sword is a flat, tapered blade with a sharp point. Wounds are narrow slits and thin cuts that close up once the blade is out. The skin resists first, then the drag builds with depth. Only an attack can wound. Walking into someone cannot, unless they run onto the point. **From 0.6.0** — Swords are heavier and settle instead of whipping when pressure comes off. A blade enters tip first, can pass right through. No single blow ends a duel. Wounds weaken a limb over several seconds and bleed until the end. Fighters stumble, catch themselves and can still use the sword from the ground.
 
 Movement takes time to start, stop and reverse. A planted foot can push against the floor, a free foot can swing, and contact can interrupt either action. The [pressure comparison](docs/visual/pressure-2400.png) shows the same starting pose and inputs in 0.4.0 and 0.4.1.
 
@@ -26,6 +26,19 @@ Unzip the Mac build and open **Misura.app**. It targets macOS 12 and later. This
 | T / period / F | Quarter speed, advance one tick, or inspect Practice targets. Press T to leave single-step mode. |
 | Left / right arrow | Previous or next tutorial lesson. |
 | G / Shift + G | In Practice, toggle the partner’s muscle control or your own. Press again to restore it. |
+
+## Weapons
+
+Choose **Your weapon** and the opponent’s in Match setup or Practice.
+
+| | Longsword | Scimitar |
+| --- | --- | --- |
+| Length | 1.27 m | 0.90 m |
+| Cut | Steady | Sooner, harder, bleeds far more. A hard one opens organs. |
+| Thrust | Long and deep | Short, needs more force |
+| Wants to be | At distance | Close in |
+
+The curved edge of the scimitar has to lead. The hand turns it for you as you wind up, but the flat and the back only graze. A flick during the step of a lunge swings straight out of it. That needs the classic controls for now.
 
 ## Deliberate controls (preview)
 
@@ -96,7 +109,7 @@ git status --short --branch
 git log --oneline --decorate
 ```
 
-The clone’s initial origin points at the bundle. The game is on `main`. Tag `v0.7.2-alpha.1` identifies this release. The earlier builds and original LINEA Duel design remain in Git history. No external repository was created or pushed.
+The clone’s initial origin points at the bundle. The game is on `main`. Tag `v0.8.0-alpha.1` identifies this release. The earlier builds and original LINEA Duel design remain in Git history. No external repository was created or pushed.
 
 From the Git clone, run `python3 tools/package_source.py` on `main` to recreate the two source ZIPs in `outputs` using committed files. The module ZIP includes an independent `Slide-only` folder with a runnable C++17 example.
 

@@ -11,7 +11,7 @@ inline Sight observe(const Fighter&self,const Fighter&other,bool bind){
 // One snapshot every 12 ticks. No access to the other slot's command stream.
 struct Agent {
  Sight history[9]; int at=0,decision=0,release=-1,cycle=0,until=0,mode=0,habits=0;
- double aimx=0,aimy=0;int f=0,s=0,crowded=0,escapes=0;int stuck=0;bool fine=true;unsigned seed=13;
+ double aimx=0,aimy=0;int f=0,s=0,crowded=0,escapes=0;int stuck=0,hew=-1,again=0;bool fine=true;unsigned seed=13;
  double random(){seed=1664525u*seed+1013904223u;return (seed>>8)/16777216.;}
  Commands drive(int tick,int age,int i,int level,const Fighter&self,Sight now,bool contest=true){
   Commands out;
@@ -21,6 +21,9 @@ struct Agent {
   if(age%12==0){history[at]=now;at=(at+1)%9;}
   int lag=level==1?7:level==2?5:3;
   Sight view=history[(at+8-lag)%9];
+  // With a short blade, play the same distances from closer in.
+  const bool sabre=self.weapon().sabre;
+  if(sabre)view.gap+=.50;
   if(age>=decision){
    decision=age+12;
    double g=view.gap;
@@ -52,11 +55,13 @@ struct Agent {
      double dist=contest?3.09:1.8;
      if(self.available()<14&&!self.preparing()){mode=4;until=age+305;release=-1;}
      else if(g>dist+.20){mode=0;until=age+36;}
-     else if(contest&&mode==0&&choice>.057){mode=1;until=age+830+int(random()*850)+(3-level)*75;}
+     else if(contest&&mode==0&&choice>.057){mode=1;until=age+(sabre?240:830)+int(random()*(sabre?320:850))+(3-level)*75;}
      else if(contest&&choice<.135&&g>1.95){mode=1;until=age+156+int(random()*167);}
      else if(choice<.16){mode=2;until=age+45+int(random()*70);}
      else if(choice<.32&&contest){mode=1;until=age+114+int(random()*96);}
      else{mode=3;until=age+104+int(random()*85)+(3-level)*34;}
+     // A short blade does its work close in, and leaves the middle distance.
+     if(sabre&&(mode==1||mode==2)&&g<2.9&&random()<.62){mode=3;until=age+150+int(random()*70);}
      s=mode==1?(random()<.5?-1:1):mode==3&&random()<.37?(random()<.5?1:-1):0;
      aimx=(random()-.5)*error;aimy=(random()-.5)*error;
      if(mode==3){
@@ -85,6 +90,10 @@ struct Agent {
     if(mode==3){
      f=g>1.70?1:g<1.55?-1:0;
      if(view.contact&&release-age>26){aimx=cycle%2?.45:-.4;aimy=-.33;}
+     else if(sabre&&release>0&&release-age<=48){
+      // Draw the edge back to one side, then cut across.
+      aimx=.05+(cycle%2?.46:-.46);aimy=(cycle%3?.10:-.22)+error*(random()-.5);
+     }
      else if(release>0&&release-age<=26){aimx=.10+error*(random()-.5);aimy=-.112+error*(random()-.5);}
     }
     // A short reach can persist after a fall or a change of hands.
@@ -107,12 +116,27 @@ struct Agent {
   if(age>=release&&release>=0){
    release=-1;
    if(self.lodged()){}
+   else if(sabre&&!self.preparing()&&(view.gap>1.80||random()<.9)){
+    // Step in with the cut when he is too far, otherwise cut from here.
+    if(view.gap>1.80&&self.available()>=32){pulse(Leap);hew=age+20;}
+    else hew=age;
+    again=random()<.30+.15*level?1+int(random()<.35):0;
+   }
    else if(self.preparing())pulse(level==6||random()>.12?Push:Pull);
    else if(view.gap>1.96&&self.available()>=24)pulse(Leap);
    else if(random()<.43){
     if(self.filter.held[Fine])key(Fine,0);
     key(Motion,self.x>.05?-.45:.45,(random()-.5)*.16);fine=false;
    }else pulse(Push);
+  }
+  if(hew>=0&&age>=hew){
+   hew=-1;
+   if(self.filter.held[Fine])key(Fine,0);
+   key(Motion,self.x>.05?-1.:1.,(random()-.5)*.5);fine=true;
+   aimx=self.x>.05?-.4:.5;
+   // Forehand, then backhand, for as long as there is breath.
+   if(again>0&&self.available()>26){--again;hew=age+58+(3-min(level,3))*8;decision=max(decision,hew+30);until=max(until,hew+40);release=-1;}
+   return out;
   }
   if(fine!=self.filter.held[Fine])key(Fine,fine);
   // Feel the blade catch, then pull it clear and step away from it.

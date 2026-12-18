@@ -1,4 +1,4 @@
-# Misura 0.7.2 design
+# Misura 0.8.0 design
 
 Two plain, articulated figures share a courtyard. The player should be able to watch a contact at quarter speed, see where the force went, and understand why a fighter held their balance or fell.
 

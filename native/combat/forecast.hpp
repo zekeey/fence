@@ -22,7 +22,7 @@ inline Forecast forecast(Fighter f,const Fighter& other,double x0,double y0,doub
   f.x=clamp(x0+(x1-x0)*u,-1.,1.);f.y=clamp(y0+(y1-y0)*u,-1.,1.);
   f.extension=reach*u;f.draw=0;
   Pose p=f.desired();
-  out.tip[k]=p.at({0,0,1.13});out.root[k]=p.at({0,0,.104});
+  out.tip[k]=p.at({0,0,f.weapon().point});out.root[k]=p.at({0,0,f.weapon().guard});
   if(out.hit>=0)continue;
   Shape blade{out.root[k],out.tip[k],surfaces[steel].r};
   // Blades are thin enough to change sides between two samples. Then the
