@@ -76,7 +76,3 @@ PASS slot 1, holding Space takes both hands, W drives 22 cm deeper, letting go e
 PASS slot 1, and Q pulls the sword free
 PASS slot 1, a lunge brought the partner to his knees
 PASS a duel with the new scheme replays exactly
-PASS the tutorial keeps the classic controls
-PASS practice uses the new ones
-PASS classic is unchanged when the option is off
-Checks 77 failed 0

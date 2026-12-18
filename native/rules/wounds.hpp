@@ -14,6 +14,14 @@ inline Damage assess(Impact& hit,double vitality,double condition,bool armour){
  hit.extra=hit.rate=0.;
  hit.disabled=false;
  double spare=max(0.,vitality-1.);
+ if(hit.kind==Injury::Sever){
+  // Nobody outlives the loss of the head or of half the body. A limb is
+  // gone for good, but so clean a cut bleeds less than it might.
+  hit.disabled=limb;
+  hit.amount=limb?min(16.,spare):vitality;
+  hit.rate=limb?(part>=4?.85:.60):0.;
+  return {hit.amount,part,limb?100.:0.,hit.rate};
+ }
  if(hit.kind==Injury::Scratch){
   // A surface mark cannot start blood loss or weaken a limb.
   hit.amount=min(covered?1.:2.,std::floor(spare));

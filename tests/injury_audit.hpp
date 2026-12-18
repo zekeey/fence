@@ -13,6 +13,7 @@ struct InjuryAudit{
  std::set<int> closed;
  double deepest=0.;
  int organ[Organs]={};
+ int severed=0;
  void check(const State& s,const Score& old,const Frame& frame){
   for(int i:{0,1}){
    auto fail=[&](const char* why){
@@ -23,13 +24,16 @@ struct InjuryAudit{
    if(!old.verdict.final())hp-=rate*dt*s.players[i].vitals.clot;
    int count=0;
    for(auto& h:frame.hits)if(h.attacker==1-i){
-    if(++count>4||old.verdict.final()||h.region!=region(h.bone)||h.time<0||h.time>1)fail("invalid hit");
+    if(++count>4||old.verdict.final()||(h.region!=region(h.bone)&&h.kind!=Injury::Sever)||h.time<0||h.time>1)fail("invalid hit");
     switch(h.kind){
      case Injury::Scratch:
       if((h.amount>0&&h.amount>=hp)||h.rate||h.extra||h.disabled||(frame.hits.size()==1&&!s.players[1-i].lodged()&&s.score.condition[i][h.region]!=old.condition[i][h.region]))
        fail("scratch caused persistent injury");
       scratches++;break;
      case Injury::Cut:cuts++;break;
+     case Injury::Sever:
+      if(!s.players[1-i].weapon().slice||!s.players[i].lost[h.region].level||(h.region<2&&s.finish!=s.tick))fail("impossible cut");
+      severed++;break;
      case Injury::Point:
       if(!h.endpoint||h.rate<=0||h.extra<=0)fail("ungraded point");
       points++;break;
@@ -54,6 +58,7 @@ struct InjuryAudit{
    for(int k=0;k<6;k++){
     double drop=old.function[i][k]-s.score.function[i][k];
     auto& harm=s.players[i].vitals.harm;
+    if(k>=2&&s.players[i].lost[k].level)continue;
     if(k>=2&&(harm[LowCord]>=.35||(k>=4&&harm[BackCord]>=.35)))continue;
     if(drop<0||drop>tune.fade*1.35*dt+1e-9)fail("limb lost strength at once");
    }

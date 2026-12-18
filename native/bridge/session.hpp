@@ -49,6 +49,18 @@ struct Session{
    for(int k=0;k<6;k++)j.add("%s%.4g",k?",":"",sc.function[i][k]);
    j.add("],\"wounds\":[");bool comma2=false;
    for(auto& w:s.players[1-i].passages)if(w.lodged()&&w.id){j.add("%s%d",comma2?",":"",w.id);comma2=true;}
+   j.add(R"(],"closing":%.4g,"near_sword":%d,"can_fetch":%d,"fetching":%d,"cuts":[)",f.dynamics.closing,int(f.near_sword),int(can_fetch(f)),f.fetching);comma2=false;
+   for(int k=0;k<6;k++)if(auto& c=f.lost[k];c.level){
+    j.add(R"(%s{"part":%d,"level":%d,"link":%d,"keep":%.5g,"t":%d,"n":)",comma2?",":"",k,c.level,c.link,c.keep,c.tick);
+    j.v(stump(f.rig,c,c.link).out(c.face));j.add("}");comma2=true;
+   }
+   j.add("],\"pieces\":[");comma2=false;
+   for(auto& q:s.pieces[i]){
+    j.add(R"(%s{"part":%d,"level":%d,"link":%d,"keep":%.5g,"again":%d,"t":%d,"n":)",comma2?",":"",q.kind,q.level,q.link,q.at,int(q.again),q.tick);j.v(q.normal());
+    j.add(",\"from\":[");for(int k=0;k<q.n;k++)j.add("%s%d",k?",":"",q.from[k]);
+    j.add("],\"x\":[");for(int k=0;k<q.n;k++){if(k)j.add(",");j.v(q.x[k]);}
+    j.add("]}");comma2=true;
+   }
    j.add("]}");
   }
   j.add("],\"marks\":[");bool comma=false;
@@ -71,7 +83,15 @@ struct Session{
     j.add(R"(,"chest_heading":)");j.v(m.chest_heading);
     j.add(R"(,"chest_flat":)");j.v(m.chest_flat);
    }
-   auto seg=shape(s.players[1-h.attacker].rig.joints,h.bone);
+   // A wound on a limb that is gone went with it. On a stump it keeps its
+   // place, although the link is shorter now.
+   auto& holder=s.players[1-h.attacker];double along=h.along;bool off=holder.gone(h.bone);
+   for(auto& c:holder.lost)if(c.level&&c.link==h.bone&&c.link!=1&&m.tick<c.tick){
+    along=c.link==0?1.-(1.-along)/c.keep:along/c.keep;
+    off=off||along<0.||along>1.;
+   }
+   j.add(R"(,"off":%d)",int(off));
+   auto seg=shape(holder.rig.joints,h.bone);
    V axis=(seg.a-seg.b).unit(),side=axis.cross(std::abs(axis.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
    V normal=axis.sq()<.1?h.local.unit():side*h.boneNormal.x+axis*h.boneNormal.y+side.cross(axis)*h.boneNormal.z;
    // The heading follows the link, like the surface point.
@@ -79,7 +99,7 @@ struct Session{
    j.add(R"(,"heading":)");j.v(entry);
    V edge=axis.sq()<.1?h.flat:side*h.boneFlat.x+axis*h.boneFlat.y+side.cross(axis)*h.boneFlat.z;
    j.add(R"(,"flat":)");j.v(edge);
-   j.add(R"(,"surface":)");j.v(s.tick==m.tick?h.point:mix(seg.a,seg.b,h.along)+normal*seg.r);
+   j.add(R"(,"surface":)");j.v(s.tick==m.tick?h.point:mix(seg.a,seg.b,clamp(along,0.,1.))+normal*seg.r);
    j.add(",\"local\":");j.v(h.local);j.add(",\"velocity\":");j.v(h.velocity);j.add("}");comma=true;
   }
   j.add("],\"events\":[");

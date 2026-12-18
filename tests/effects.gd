@@ -51,5 +51,40 @@ func start():
 			stage.view(s,6,1)
 			check(stage.injuries.active.size()==count,"duplicate mark")
 		print("mode ",level," first impact ",first," snapshot batches ",snapshots.size())
+	parts()
 	print("Effects, seek and reuse errors ",errors)
 	quit(int(errors>0))
+
+# Parts that came off are drawn once each, from the displayed tick alone.
+func parts():
+	var tested=0
+	var kinds={}
+	for seed_ in range(90000,90030):
+		stage.injuries.clear_all()
+		var s=send("N 2 2 5.85 1 1 %d 0 0 0 3" % seed_)
+		while s.finish<0 and s.t<28800:
+			s=send("A 240 0")
+		for who in 2:
+			for q in s.p[who].pieces:
+				tested+=1
+				kinds[int(q.part)]=true
+				for t in [int(q.t)-1,int(q.t),int(q.t)+200,int(q.t)-1,int(s.end)]:
+					s=send("S %d" % t)
+					stage.view(s,1,0)
+					var body=stage.fighters[who]
+					var cut=0
+					for m in body.skins:
+						cut+=int(m.get_shader_parameter("severed")==true)
+					check(body.parted.pieces.size()==s.p[who].pieces.size(),"piece count")
+					check((cut>0)==(s.p[who].cuts.size()>0),"cut plane")
+					check(body.parted.faces.size()==s.p[who].cuts.size(),"cut face")
+					if s.p[who].cuts.is_empty():
+						for item in body.links+body.sockets:
+							check(item[0].visible,"whole body")
+					for made in body.parted.pieces.values():
+						for item in made.links:
+							check(item[0].transform.origin.is_finite() and item[0].position.y>-.05,"piece in place")
+		if tested>40 and kinds.size()>3:
+			break
+	check(tested>20 and kinds.size()>3,"too few cuts to judge")
+	print("parts drawn and put back ",tested," kinds ",kinds.size())

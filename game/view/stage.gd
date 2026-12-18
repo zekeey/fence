@@ -124,6 +124,8 @@ func view(s,cam,slot,markers=false):
 		var offset=camera.position.distance_to(geom.vec(p.rig[14])) if first else 0.
 		fighters[i].animate(s,first,offset)
 	injuries.show_events(s,fighters,blood)
+	for fighter in fighters:
+		fighter.parted.paint(blood!=2)
 	for i in 3:
 		overlay[i].visible=markers and (i<2 or s.bind>0)
 	overlay[0].position=geom.vec(p.want)

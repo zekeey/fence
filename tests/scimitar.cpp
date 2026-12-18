@@ -35,6 +35,29 @@ static void speed(){
  puts("PASS the scimitar is faster, sooner and ready earlier, with the edge in front both ways");
 }
 
+// The blade does not roll in the hand while it is only being aimed.
+static void steady(){
+ double most=0,back=0;
+ for(int slot:{0,1}){
+  auto g=blank(7.);g.arms=1<<slot;State s(g);auto& f=s.players[slot];auto& x=f.rig.joints;
+  auto roll=[&]{V a=(x[Tip]-x[Butt]).unit(),r=a.cross(up).unit(),e=(x[GuardR]-x[GuardL]).unit();return std::atan2(e.dot(a.cross(r)),e.dot(r));};
+  double rest=0;
+  for(int t=1;t<=2600;t++){
+   Trace r{t};if(t==1)r.key(slot,Fine);
+   // Round, across, up and down, and quick changes of direction.
+   if(t>300&&t<1500&&t%2==0)r.key(slot,Motion,.045*std::sin(t*.021),.045*std::cos(t*.017));
+   if(t==1700){r.key(slot,Fine,0);r.key(slot,Motion,.9,.1);r.key(slot,Fine);}
+   step(s,r.cmds);
+   if(t==300)rest=roll();
+   if(t>300&&t<1690)most=max(most,std::abs(std::remainder(roll()-rest,2*pi)));
+   if(t>2200)back=max(back,std::abs(std::remainder(roll()-rest,2*pi)));
+  }
+ }
+ printf("Aiming rolls the edge %.0f degrees at most. After a stroke it is back within %.0f\n",most*180/pi,back*180/pi);
+ assert(most<.35&&back<.2);
+ puts("PASS the edge stays where it is while the hand aims, and returns after a stroke");
+}
+
 struct Sum{int cuts=0,grazes=0;double amount=0,rate=0;int organs=0;};
 static Sum hew(int arm,double turn){
  Sum out;
@@ -89,13 +112,15 @@ static void opened(){
 
 // Meet a bare arm with the edge, the flat and the back at the same speed.
 static void facing(){
- double got[3];
+ // First fast enough to go clean through, then only fast enough to cut.
+ double got[3];bool through[3];
+ for(double pace:{6.,3.2}){
  for(int face:{0,1,2}){
   auto g=blank(5.85);g.arms=1;State s(g);
   physics::BodyState pair[]={physics::BodyState(s.players[0]),physics::BodyState(s.players[1])};
   auto& a=pair[0];auto& b=pair[1];Surface link=surfaces[3];
   a.f.act=Swipe;a.f.launch=1;
-  V move{0,0,-6.};double r=surfaces[steel].r+link.r;
+  V move{0,0,-pace};double r=surfaces[steel].r+link.r;
   V edge=face==0?V{0,0,-1}:face==1?V{0,1,0}:V{0,0,1};
   for(int k:{0,1}){
    auto& p=k?a.x:a.old;auto& q=k?b.x:b.old;
@@ -106,10 +131,12 @@ static void facing(){
   for(int n:{Butt,Tip})a.v[n]=move;
   physics::Patch patch{pair,pair+1,steel,3};physics::ActionReport out;
   patch.resolve(pair,dt,0,out,physics::Patch::Sweep);
-  got[face]=out.hit[0].kind==Injury::Cut?out.hit[0].amount:0.;
+  got[face]=out.hit[0].kind==Injury::Cut?out.hit[0].amount:0.;through[face]=a.f.slicing(3);
  }
- assert(got[0]>15.&&got[1]==0.&&got[2]==0.);
- printf("PASS at 6 m/s the edge takes %.0f VP, the flat and the back only graze\n",got[0]);
+ assert(got[1]==0.&&got[2]==0.&&!through[1]&&!through[2]);
+ if(pace>5.)assert(through[0]);else assert(!through[0]&&got[0]>8.);
+ }
+ printf("PASS at 6 m/s the edge goes into the arm without stopping, at 3.2 it takes %.0f VP. The flat and the back only graze\n",got[0]);
 }
 
 static void point(){
@@ -154,4 +181,4 @@ static void recorded(){
  assert(b.run(("L"+text).c_str()).find("error")==std::string::npos&&a.run("S 3000")==b.run("S 3000"));
  puts("PASS duels with each mix of weapons replay exactly, and older recordings still open");
 }
-int main(){setvbuf(stdout,nullptr,_IONBF,0);speed();keen();opened();facing();point();hands();recorded();}
+int main(){setvbuf(stdout,nullptr,_IONBF,0);speed();steady();keen();opened();facing();point();hands();recorded();}

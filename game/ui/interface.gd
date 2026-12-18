@@ -14,7 +14,7 @@ const CAMS=["Shoulder","Side","Elevated","Wide","First person","First person •
 const LEVEL=["Still","Apprentice","Rival","Master","Repeat a lunge","Moving contact","Repeat a draw"]
 const FINISH=["","","","","Death","Simultaneous death","Blood loss"]
 const ATTACK=["Guard","Swipe","Quick thrust","Lunge","Prepared thrust"]
-const INJURY=["Cut","Scratch","Pierced"]
+const INJURY=["Cut","Scratch","Pierced","Severed"]
 const ORGAN=["Brain","Upper spine","Heart","Neck cord","Aorta","Right carotid","Left carotid","Vena cava","Spinal cord","Windpipe","Right lung","Left lung","Liver","Spleen","Right kidney","Left kidney","Stomach","Lower back nerves","Bowel"]
 const coral=Color("f59b7d")
 const WEAPON=["Longsword","Scimitar"]
@@ -173,6 +173,12 @@ func curriculum():
 	button("home",x,y+712,536,50,"Main menu",2)
 
 func impairment(f):
+	var lost=[]
+	for c in f.cuts:
+		if c.part>=2:
+			lost.append(LIMB[int(c.part)-2])
+	if lost:
+		return " + ".join(lost)+" lost" if lost.size()<3 else "%d limbs lost" % lost.size()
 	var tags=[]
 	var bits=int(f.impaired)
 	for k in 4:
@@ -274,6 +280,8 @@ func damage_label(s,reviewing):
 	var change="−%d VP" % ceili(m.amount) if m.amount>0 else "No loss"
 	if m.injury==1:
 		change+="   ·   No new bleed"
+	elif m.injury==3:
+		change+="   ·   Bleed +%.2f/s" % m.bleed if m.part>=2 else "   ·   Fatal"
 	elif m.disabled:
 		change+="   ·   Limb failing"
 	elif m.bleed>0:
@@ -301,6 +309,8 @@ func touch_cue(s,reviewing=false):
 
 func pull_hint(s):
 	var f=s.p[app.slot]
+	if s.finish<0 and f.can_fetch:
+		return "Step up to your sword to pick it up"
 	if s.finish>=0 or not s.p[1-app.slot].embedded or not f.ready_hand or f.limp:
 		return ""
 	if f.pulling:
@@ -396,6 +406,8 @@ func clinch_hint(s):
 		if not p.paired:
 			return "Hold %s   Both hands on the sword" % hold
 		return "%s   Drive it in      Let go of %s   Set your feet      %s   Pull free" % [a.label(1),a.label(1),a.label(7)]
+	if p.near_sword:
+		return "Hold %s   Pick up your sword" % hold
 	if p.driven:
 		var rest=1.-clampf((s.t-p.countered)/260.,0.,1.)
 		var answer="%s   Shove when he sets his feet      %s / %s   Twist when he pushes" % [a.label(2),a.label(3),a.label(4)]

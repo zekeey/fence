@@ -404,7 +404,8 @@ func check_hands():
 						return fail_replay("Missing or displaced hand at %d" % tick)
 					if not in_frame(app.stage.camera,joint):
 						return fail_replay("Palm outside camera %d, slot %d at %d" % [camera,slot,tick])
-					if side==int(p.holding) and p.attached:
+					# Fingers still closing on a sword from the ground.
+					if side==int(p.holding) and p.attached and p.closing<=0.:
 						var a=actor.blade.to_global(Vector3(0,0,.135))
 						var b=actor.blade.to_global(Vector3(0,0,-.104))
 						worst=maxf(worst,Geometry3D.get_closest_point_to_segment(joint,a,b).distance_to(joint))
@@ -442,7 +443,7 @@ func check_injuries():
 	app.hud=true
 	app.stage.blood=0
 	var held_snapshot=""
-	for t in [0,2200,2310,2513,2514,2950,2990,3037,3800,4400,5000,6000,6425,6705,2310,2200]:
+	for t in [0,2200,2310,2513,2514,2950,2990,3037,3400,3480,3800,6000,6700,7000,7135,7700,2310,2200]:
 		app.state=app.send("S %d" % t)
 		app.show_world()
 		var s=app.state
@@ -478,13 +479,17 @@ func check_injuries():
 			return fail_replay("Scratch indication")
 		if t==3800 and (matteo.down or not luca.down):
 			return fail_replay("Back on his feet first")
-		if t==4400 and (luca.down or luca["function"][5]>=60. or hurt.get_shader_parameter("drain")<.4):
+		if t==3400 and (luca.attached or not luca.near_sword or not luca.fetching):
+			return fail_replay("Reaching for the sword")
+		if t==3480 and (not luca.attached or not luca.ready_hand or not luca.down):
+			return fail_replay("Sword picked up")
+		if t==6000 and (luca.down or matteo.down or luca["function"][5]>=75. or hurt.get_shader_parameter("drain")<.25):
 			return fail_replay("Recovery and gradual weakness")
-		if t==5000 and (luca.kneel<.9 or luca.out):
+		if t==6700 and (luca.kneel<.9 or luca.out):
 			return fail_replay("On his knees in turn")
-		if t==6000 and (not luca.out or not luca.limp or s.finish>=0):
+		if t==7000 and (not luca.out or not luca.limp or s.finish>=0):
 			return fail_replay("Unconscious before death")
-		if t==6425 and (s.finish!=t or not label.contains("Blood loss") or int(s.winner)!=1):
+		if t==7135 and (s.finish!=t or not label.contains("Blood loss") or int(s.winner)!=1):
 			return fail_replay("Final result")
 		if out:
 			await shot("wound-%04d" % t)
@@ -497,7 +502,7 @@ func check_injuries():
 	app.click("next")
 	if app.state.t!=2514:
 		return fail_replay("Next wound change")
-	print("PASS scratch, lodged blade, open hole, two-handed drive on a kneeling man, breaking free, recovery, gradual weakness, unconsciousness, final result, reverse seek and timeline")
+	print("PASS scratch, lodged blade, open hole, two-handed drive on a kneeling man, breaking free, a sword picked up again, recovery, gradual weakness, unconsciousness, final result, reverse seek and timeline")
 	get_tree().quit()
 
 # Run the actual input adapter for two different bindings. A single pulse

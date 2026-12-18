@@ -45,7 +45,7 @@ func show_events(s,fighters,level):
 		var age=(s.t-m.t)/240.
 		var deep=m.deep>.004
 		var cut=m.injury==0
-		if age<0 or level==2 or (level==1 and age>.38 and not deep and not cut):
+		if age<0 or level==2 or m.injury==3 or m.off or (level==1 and age>.38 and not deep and not cut):
 			continue
 		keep[m.id]=true
 		if not active.has(m.id):

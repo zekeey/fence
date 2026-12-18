@@ -84,7 +84,9 @@ int main(int argc,char**argv){
      if(ascending)rise_gap=max(rise_gap,clearance);
      if(d.attached){
       double palm=palm_at(s.players[i].grip,d.holding);
-      grip_gap=max(grip_gap,(x[4+6*d.holding]-mix(x[Butt],x[Tip],palm)).len());
+      // A sword taken off the floor is drawn into the palm over a quarter second.
+      if(d.closing>.06)fail("loose hold");
+      grip_gap=max(grip_gap,(x[4+6*d.holding]-mix(x[Butt],x[Tip],palm)).len()-d.closing);
      }
      if(grip_gap>.006)fail("detached hand");
      if(x[0].y>1.10||flight[i]>60)fail("unsupported stance");

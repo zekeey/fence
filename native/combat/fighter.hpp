@@ -37,6 +37,7 @@ struct Dynamics {
  int planted=0;
  double phase=0,gait=0,load=0,balance=1,control=1;
  int stunned=0,opening=0;
+ double closing=0; // Distance still to close after taking hold of the grip.
  // A blow upsets the stance without switching the muscles off.
  double shaken=0,sway=0;
  V lurch;
@@ -77,12 +78,54 @@ struct Vitals{
  double surge=0; // Seconds left of a second wind.
  double ailing()const{return std::max({lung*.8,belly,flank*.9,heart,throat*.8});}
 };
+// What a clean cut has taken. Level 1 is the outer half of a limb, 2 the
+// inner. For the head 1 is a slice through it and 2 the neck. `keep` is how
+// much of the cut link is left, from the end nearest the heart.
+struct Stump{int level=0;double keep=1;V face;int tick=-1000,link=0,ref=0;};
+// A blade on its way through a link.
+struct Slice{int link=-1,start=0;V side;double speed=0;V motion;bool through=false;double least=9,along=0;};
 struct Fighter{
  Rig rig;
+ std::array<Stump,6> lost{};
+ std::array<Slice,6> slices{};
+ bool slicing(int link)const{for(auto& s:slices)if(s.link==link)return true;return false;}
+ bool whole()const{for(auto& l:lost)if(l.level)return false;return true;}
+ bool halved()const{return lost[0].level>0;}
+ bool legless()const{return lost[4].level||lost[5].level||halved();}
+ // Points beyond a cut, including the end of the stump, have no muscles.
+ bool missing(int a)const{
+  if(a==14)return lost[1].level==2;
+  for(int i:{0,1}){
+   int b=2+6*i;
+   if(a==b+2&&lost[2+i].level)return true;
+   if(a==b+1&&lost[2+i].level==2)return true;
+   if((a==b+5||a==15+i)&&(lost[4+i].level||halved()))return true;
+   if(a==b+4&&(lost[4+i].level==2||halved()))return true;
+   if(a==b+3&&halved())return true;
+  }
+  return false;
+ }
+ // Contact volumes that are no longer part of the body.
+ bool gone(int link)const{
+  if(link>=17)return false;
+  if(link==1)return lost[1].level==2;
+  if(link==12)return halved();
+  for(int i:{0,1}){
+   int arm=lost[2+i].level,leg=halved()?3:lost[4+i].level;
+   if(link==10+i&&arm)return true;
+   if(link==3+2*i&&arm==2)return true;
+   if(link==15+i&&leg)return true;
+   if(link==8+i&&leg>=2)return true;
+   if(link==6+i&&leg==3)return true;
+  }
+  return false;
+ }
+ // Reaching for a sword on the ground.
+ int fetching=0,reach_hand=0;double stoop=0;bool near_sword=false,fetched=false;
  int arm=0; // Index into `armoury`.
  const Weapon& weapon()const{return armoury[arm];}
  // The curved edge leads the stroke. Angle in the plane across the blade.
- double edge=-1.9,trail_x=0,trail_y=0;int charge=-1000;
+ double edge=-1.65;int charge=-1000;
  Dynamics dynamics;
  Vitals vitals;
  std::array<Engagement,4> passages{};
@@ -194,7 +237,7 @@ struct Fighter{
    return;
   }
   if(!filter.edge(c))return;
-  if(!ready_hand()&&!(c.key==Push&&offer)&&(c.key==Pull||c.key==Push||c.key==Leap)){denied=t;return;}
+  if(!ready_hand()&&!(c.key==Push&&(offer||near_sword))&&(c.key==Pull||c.key==Push||c.key==Leap)){denied=t;return;}
   // A single key or wheel pulse asks for a steady pull, never a new
   // preparation. Continue passing directional input and release edges.
   if(c.key==Pull&&lodged()){
@@ -207,6 +250,7 @@ struct Fighter{
    checked=t;retract_now(t);return;
   }
   if(c.key==Leap)start(t,Lunge);
+  if(c.key==Push&&!dynamics.attached)return;
   if(c.key==Push&&clinch()&&c.device==0){pressed=t;return;}
   if(c.key==Push){
    bool loaded=preparing(),ready=loaded&&t-begin>=tune.ready;
@@ -258,12 +302,12 @@ struct Fighter{
   // Failing lungs leave less breath to spend.
   stamina=min(stamina,100.*vitals.air);
   if(weapon().sabre){
-   // Wound up one way, the edge turns to face the way back. In the stroke it
-   // leads. At rest it hangs forward and down.
-   trail_x+=(x-trail_x)*.016;trail_y+=(y-trail_y)*.016;
-   double ox=x-trail_x,oy=y-trail_y;
-   double want=act==Swipe&&return_tick<0?std::atan2(stroke_y,stroke_x):std::hypot(ox,oy)>.07&&act!=Swipe?std::atan2(-oy,-ox):act==Swipe?edge:-1.9;
-   edge+=clamp(std::remainder(want-edge,2*pi),-.17,.17);
+   // The edge hangs down and forward and stays there while the hand aims.
+   // Only a stroke turns it, to lead, and then it comes back.
+   bool stroke=act==Swipe&&return_tick<0;
+   double want=stroke?std::atan2(stroke_y,stroke_x):act==Swipe?edge:-1.65;
+   double most=stroke?.24:.045;
+   edge+=clamp(std::remainder(want-edge,2*pi),-most,most);
   }
   turn=move_to(turn,clamp(x*.18,-.12,.12),.008);
   // Someone holding himself together takes short steps.

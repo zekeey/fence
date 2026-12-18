@@ -14,6 +14,10 @@ uniform int holes = 0;
 uniform vec4 hole_from[16];
 uniform vec4 hole_to[16];
 uniform vec4 hole_edge[16];
+// A clean cut. Everything in front of the plane has gone.
+uniform bool severed = false;
+uniform vec4 plane = vec4(0.0, 1.0, 0.0, 1000.0);
+uniform vec3 inside : source_color = vec3(.30, .030, .026);
 varying vec3 world;
 
 void vertex() {
@@ -26,6 +30,9 @@ void fragment() {
 		if (grain >= fade) {
 			discard;
 		}
+	}
+	if (severed && dot(world, plane.xyz) > plane.w) {
+		discard;
 	}
 	float raw = 0.0;
 	float inner = 0.0;
@@ -59,7 +66,8 @@ void fragment() {
 	ROUGHNESS = mix(ROUGHNESS, .32, raw);
 	ALBEDO = mix(ALBEDO, vec3(.10, .012, .010), inner);
 	if (!FRONT_FACING) {
-		ALBEDO = vec3(.10, .014, .012);
+		// Through a clean cut the far wall stands in for the cut face.
+		ALBEDO = severed ? inside : vec3(.10, .014, .012);
 		ROUGHNESS = .7;
 		METALLIC = 0.0;
 	}

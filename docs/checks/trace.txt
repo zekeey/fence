@@ -12,14 +12,25 @@ tick 2989 player 1 breaks free, the other loses the sword
 tick 2989 player 0 down, sole load 307.0 N, vertical speed -0.075 m/s
 tick 3037 event 4 recipient 0 scratch part 0 loss 2.00 VP rate +0.000/s
 tick 3255 event 3 withdrawn, right through, after 496 ticks, rate +1.833/s, total 2.838/s
-tick 3396 event 5 recipient 0 cut part 5 loss 12.00 VP rate +0.216/s
-tick 3761 player 1 upright, sole load 687.5 N, vertical speed +0.250 m/s
-tick 3936 player 0 upright, sole load 708.5 N, vertical speed +0.264 m/s
-tick 4601 event 6 recipient 0 scratch part 0 loss 2.00 VP rate +0.000/s
-tick 4845 event 7 recipient 0 pierced part 0 loss 6.00 VP rate +0.160/s
-tick 4869 recipient 0 liver, vigour 0.70
-tick 4876 player 0 down, sole load 421.3 N, vertical speed -0.178 m/s
-tick 4879 recipient 0 vena cava, vigour 0.35
-tick 4892 recipient 0 right kidney, vigour 0.35
-tick 5200 event 7 withdrawn after 355 ticks, rate +4.288/s, total 8.162/s
-First crossing 365. Player 1 recovered at 3761. Death 6425. End 7265.
+tick 3388 event 5 recipient 0 scratch part 3 loss 2.00 VP rate +0.000/s
+tick 3463 player 0 picks the sword up again
+tick 3514 event 6 recipient 1 scratch part 4 loss 2.00 VP rate +0.000/s
+tick 3761 player 1 upright, sole load 725.3 N, vertical speed +0.246 m/s
+tick 3854 event 7 recipient 0 scratch part 2 loss 2.00 VP rate +0.000/s
+tick 3894 event 8 recipient 1 scratch part 3 loss 2.00 VP rate +0.000/s
+tick 3937 player 0 upright, sole load 751.2 N, vertical speed +0.269 m/s
+tick 4540 event 9 recipient 0 scratch part 0 loss 2.00 VP rate +0.000/s
+tick 5497 event 10 recipient 0 pierced part 0 loss 13.00 VP rate +0.160/s
+tick 5502 recipient 0 bowel, vigour 0.69
+tick 5512 event 11 recipient 0 pierced part 5 loss 6.00 VP rate +0.070/s
+tick 5590 event 11 withdrawn after 78 ticks, rate +0.096/s, total 1.878/s
+tick 5615 event 10 withdrawn after 118 ticks, rate +0.472/s, total 2.350/s
+tick 6629 player 0 down, sole load 773.6 N, vertical speed -0.110 m/s
+tick 6732 event 12 recipient 0 pierced part 0 loss 9.00 VP rate +0.160/s
+tick 6774 recipient 0 left lung, vigour 0.23
+tick 6778 recipient 0 heart, vigour 0.15
+tick 6783 recipient 0 aorta, vigour 0.13
+tick 6789 recipient 0 liver, vigour 0.13
+tick 6803 recipient 0 right kidney, vigour 0.13
+tick 6944 event 12 withdrawn after 212 ticks, rate +9.340/s, total 16.577/s
+First crossing 365. Player 1 recovered at 3761. Death 7135. End 7975.

@@ -38,6 +38,7 @@ inline Forecast forecast(Fighter f,const Fighter& other,double x0,double y0,doub
   }
   double nearest=-.008; // Leave out touches too slight to count on.
   for(int i=0;i<steel;i++){
+   if(other.gone(i))continue;
    auto g=distance(blade,shape(other.rig.joints,i));
    if(g.d<nearest){nearest=g.d;out.hit=k;out.point=g.b;out.part=region(i);}
   }

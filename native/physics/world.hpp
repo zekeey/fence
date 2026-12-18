@@ -1,7 +1,10 @@
 #pragma once
 #include "body.hpp"
 namespace misura::physics {
+// A blade that has gone through a link, or out of it again half way.
+struct Through{int slot=0,link=0;double along=0,speed=0;V point,motion,axis;bool clean=false;};
 struct ActionReport{
+ std::vector<Through> sliced;
  // The first scored contact of the tick, then any further region the
  // point reached in the same tick.
  Impact hit[2]{};
@@ -58,6 +61,21 @@ struct Patch{
   Engagement* slot_free=nullptr;
   for(auto& e:f.passages)if(!e.active()){slot_free=&e;break;}
   bool inside=f.engaged();
+  // A hard swing with the edge in front does not stop at the skin.
+  if(f.weapon().slice>0.&&!inside&&f.ready_hand()&&!u.d.limp&&u.d.attached&&w.f.vitals.clot>0.){
+   V lead=relative-axis*forward;double pace=lead.len();
+   bool swung=f.act==Swipe||(f.act==Idle&&f.steering.sq()>1e-10);
+   // Aiming alone only does it when the blade is really whipped round.
+   double need=f.weapon().slice*(f.act==Swipe?1.:3.2)*(k==0||k>=12&&k<=13?1.55:k==14||k==1?1.12:1.);
+   double edge_=(u.old[GuardR]-u.old[GuardL]).unit().dot(lead.unit());
+   if(swung&&pace>=need&&edge_>.45){
+    for(auto& s:f.slices)if(s.link<0){
+     auto c=distance(shape(u.old,steel),shape(w.old,k));
+     s={k,0,(c.a-c.b).unit(),pace,lead.unit()};
+     return true;
+    }
+   }
+  }
   // Walking is not an attack. A point needs a thrust behind it, or the
   // other fighter running onto it. Once in, it may go on into the next part.
   bool thrust=(f.act==Quick||f.act==Lunge||f.act==Prepared)&&f.return_tick<0;
@@ -127,7 +145,7 @@ struct Patch{
   return enters;
  }
  bool passing()const{
-  return p!=q&&((a==steel&&b<steel&&p->f.pierces(region(b)))||(b==steel&&a<steel&&q->f.pierces(region(a))));
+  return p!=q&&((a==steel&&b<steel&&(p->f.pierces(region(b))||p->f.slicing(b)))||(b==steel&&a<steel&&(q->f.pierces(region(a))||q->f.slicing(a))));
  }
  Gap contact()const{
   auto sa=surfaces[a],sb=surfaces[b];
@@ -311,6 +329,32 @@ inline bool self_pair(int a,int b,bool held){
  }
  return true;
 }
+// Watch each blade on its way through. Once its line has crossed the middle
+// of the link with steel to spare, the link is in two.
+inline void follow(BodyState& u,BodyState& w,int slot,ActionReport& out){
+ for(auto& s:u.f.slices){
+  if(s.link<0)continue;
+  Surface link=surfaces[s.link];
+  Shape blade=shape(u.x,steel);blade.r=0.;
+  Shape bone=shape(w.x,s.link);bone.r=0.;
+  Gap g=distance(blade,bone);V apart=g.a-g.b;
+  bool crossed=!s.through&&apart.dot(s.side)<0.&&g.u>guard_at&&g.u<.985;
+  bool lost=w.f.gone(s.link)||!u.d.attached;
+  if(crossed&&!lost)
+   out.sliced.push_back({slot,s.link,g.v,s.speed,g.b,s.motion,(u.x[Tip]-u.x[Butt]).unit(),true});
+  bool clear=apart.len()>link.r+surfaces[steel].r+.004;
+  if(g.u>guard_at&&apart.len()<s.least){s.least=apart.len();s.along=g.v;}
+  // Most of the way through a limb is as good as through. The rest tears.
+  bool most=s.link!=0&&s.link<12&&s.link!=1&&s.least<link.r*.5;
+  if(crossed)s.through=true;
+  if(lost){s.link=-1;continue;}
+  if(clear||++s.start>3000){
+   if(!s.through&&most&&!lost)out.sliced.push_back({slot,s.link,s.along,s.speed,mix(bone.a,bone.b,s.along),s.motion,(u.x[Tip]-u.x[Butt]).unit(),true});
+   else if(!s.through)out.sliced.push_back({slot,s.link,g.v,s.speed,g.b-s.motion*link.r,s.motion,(u.x[Tip]-u.x[Butt]).unit(),false});
+   s.link=-1;
+  }
+ }
+}
 inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
  BodyState both[]={BodyState(f[0]),BodyState(f[1])};
  ActionReport out;
@@ -337,6 +381,7 @@ inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
   for(int i:{0,1})for(int k=i;k<2;k++){
    for(int a=0;a<int(surfaces.size());a++)for(int b=(i==k?a+1:0);b<int(surfaces.size());b++){
     if(!bounds[i][a].shares(bounds[k][b]))continue;
+    if(f[i].gone(a)||f[k].gone(b))continue;
     if(i==k&&!self_pair(a,b,both[i].d.attached))continue;
     if(distance(shape(both[i].x,a),shape(both[k].x,b)).d>.026)continue;
     patches[count]={both+i,both+k,a,b};
@@ -365,6 +410,7 @@ inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
    for(auto&body:both)body.ground(false);
   }
   for(auto&body:both)body.finish(h);
+  for(int i:{0,1})follow(both[i],both[1-i],i,out);
   for(int k=0;k<count;k++)patches[k].settle();
  }
  for(auto&body:both)body.complete(h);

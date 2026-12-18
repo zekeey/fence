@@ -11,6 +11,8 @@ All paths are relative to the repository root. The standalone C++ kit uses the s
 | Physics · `native/physics/` | `physics::BodyState`, `physics::advance`, `physics::ActionReport` | Use `step` in `native/simulation.hpp` to advance both fighters together. Keep joint positions, velocities, grip and controller state across ticks. | `tests/grounding.cpp`, `tests/dynamics.cpp`, `tests/live_contacts.cpp`, `tests/boundary.cpp`, `tests/matches.cpp`, `tests/input_stress.cpp` |
 | Injuries · `native/rules/wounds.hpp` | `assess`, `engage`, `separation`, `wither`, `weaken` | Read one resolved contact, vitality, condition and protection. Store the active pair on the holder and the rate change on the recipient. | `tests/wounds.cpp`, `tests/injury_audit.hpp`, `CASE=injuries` |
 | Weapons · `native/combat/arms.hpp` | `Weapon`, `armoury` | Add a row, then a mesh in `game/view/mesh.gd`. | `tests/scimitar.cpp` |
+| Clean cuts · `native/rules/sever.hpp`, `native/physics/pieces.hpp` | `locate`, `sever`, `stump`, `Piece::step` | Call `sever` with a link, a distance along it and the plane of the blade. It changes the fighter and fills a `Piece`. | `tests/slice.cpp` |
+| Dropped sword · `native/combat/dropped.hpp`, `native/rules/fetch.hpp` | `can_fetch`, `to_sword`, `sword_near`, `fetch` | Call `fetch` once a tick before the physics. | `tests/slice.cpp`, `tests/deliberate.gd` |
 | The drive · `native/rules/clinch.hpp` | `clinch`, `counter`, `chest_passage` | Call `clinch` once a tick before input, and `counter` when a direction is pressed. | `tests/clinch.cpp` |
 | Organs · `native/combat/organs.hpp` | `organs`, `Anatomy::cut`, `reach`, `ail` | Build `Anatomy` from any set of joints. `cut` needs the tip, the axis and the edge of the blade. Harm stays on the recipient in `Fighter::vitals`. | `tests/organs.cpp` |
 | Passage · `native/physics/world.hpp` | `physics::Channel` | One per passage, prepared each substep and solved in every structural pass within a fixed force budget. Tune with `enter_*`, `leave_*` and `across_*` in `native/combat/profile.hpp`. | `tests/wounds.cpp`, `tests/withdrawal.cpp`, `CASE=pull` |
@@ -65,7 +67,10 @@ For an active entry, the blade stops colliding with that region and `passage` me
 
 | Field | Meaning at the requested tick |
 | --- | --- |
-| `marks[].injury` | 0 cut, 1 scratch, 2 pierced |
+| `marks[].injury` | 0 cut, 1 scratch, 2 pierced, 3 severed |
+| `marks[].off` | The wound was on something that has since come off |
+| `p[].cuts[]`, `p[].pieces[]` | Each stump and each piece: part, level, link, how much is left, tick, and the direction of the cut |
+| `p[].can_fetch`, `near_sword`, `fetching`, `closing` | Whether the sword can be picked up, is in reach, for how long he has reached, and what the fingers still have to close |
 | `marks[].organ` | The most serious organ reached so far, as an index into `organs`, or −1 |
 | `p[].offer`, `brace`, `commit`, `paired`, `driven`, `resist`, `countered`, `freed`, `kneel` | The state of a drive on each side, and how far down on the knees |
 | `p[].vigor`, `p[].air`, `p[].sunk`, `p[].out` | What the body can still do and its breath, from 0 to 1, too weak to stand, and unconscious |
@@ -98,7 +103,7 @@ int main() {
 }
 ```
 
-The host calls `N` for a new game, `A` for a batch, `S` to inspect, `B` to branch and `T` to export the trace. See `native/bridge/session.hpp` for field order. A trace starts with MISURA, format version, tuning version, seed, duration, initial gap, both controller levels, target, continuous flag, scenario, protection and handling. In profile 14, the target and continuous fields remain for the file layout. The state constructor always sets them to 1 and true. Rows store tick, slot, order, sequence, action, X, Y and device. Timed commands are portable text. Snapshots, resolved impacts and actor state are retained in memory for the current session. The exported trace reconstructs them by running the simulation. It does not serialize a native memory image.
+The host calls `N` for a new game, `A` for a batch, `S` to inspect, `B` to branch and `T` to export the trace. See `native/bridge/session.hpp` for field order. A trace starts with MISURA, format version, tuning version, seed, duration, initial gap, both controller levels, target, continuous flag, scenario, protection and handling. In profile 15, the target and continuous fields remain for the file layout. The state constructor always sets them to 1 and true. Rows store tick, slot, order, sequence, action, X, Y and device. Timed commands are portable text. Snapshots, resolved impacts and actor state are retained in memory for the current session. The exported trace reconstructs them by running the simulation. It does not serialize a native memory image.
 
 For playback, prefix the raw trace returned by `T` with `L` and pass the resulting string to `MisuraCore.run`. A successful load returns JSON with duration in ticks, target and continuous mode. Seek with `S <tick>`. An invalid load returns an error code and leaves the previous tape untouched. The loader uses the recorded commands for both slots, including the original AI's decisions. It checks the format and tuning versions, ranges, row order and input density.
 

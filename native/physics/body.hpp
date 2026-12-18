@@ -31,6 +31,7 @@ struct BodyState{
  explicit BodyState(Fighter&player):f(player),d(f.dynamics),x(f.rig.joints),v(d.velocity){
   for(int a=0;a<N;a++){
    mass[a]=(a>=Butt?f.weapon().mass[a-Butt]:kg[a])*(a>=Butt?(f.heavy?1.45:1.):(a<=Chest&&f.armour?1.15:1.));
+   if(a<Butt&&f.missing(a))mass[a]*=.22;
    inv[a]=1./mass[a];total+=mass[a];
   }
  }
@@ -43,20 +44,21 @@ struct BodyState{
   axes(f.rig);
   d.centre=mean(x);d.velocity_cm=mean(v);
   d.support=0;
-  for(int a:feet)if(x[a].y<=radius[a]+.003)++d.support;
+  for(int a:feet)if(!f.missing(a)&&x[a].y<=radius[a]+.003)++d.support;
   f.pos=x[0]-up*.926;
   f.vel=d.velocity_cm;
   f.actual=orientation(x,f.face);
  }
  void prepare(bool alive){
   if(d.opening>0)--d.opening;
+  if(d.closing>0.)d.closing=max(0.,d.closing-.0012);
   if(!alive){
    d.limp=true;
    if(d.attached)d.opening=release_ticks;
    d.attached=false;
   }
   if(d.stunned>0)--d.stunned;
-  if(!f.vitals.sunk||d.limp)d.kneel=move_to(d.kneel,0.,dt*2.);
+  if(!f.vitals.sunk||d.limp)d.kneel=f.stoop>0.&&!d.limp?move_to(d.kneel,smooth(f.stoop),dt*3.2):move_to(d.kneel,0.,dt*2.);
   bool collapsed=x[0].y<.6||x[1].y<.91;
   if(collapsed)d.down=true;
   double lean=planar(x[1]-x[0]).len();
@@ -69,7 +71,7 @@ struct BodyState{
   d.crouch=(d.down||d.control<.99||d.crouch>.01)?.926-rise:move_to(d.crouch,0.,.002);
   // Going down on the knees, the legs fold instead of holding the height.
   if(d.kneel>0.)d.crouch=min(.62,d.crouch+.21*d.kneel);
-  if(f.leg_loss()==2){d.down=true;d.control=0;}
+  if(f.leg_loss()==2||f.legless()){d.down=true;d.control=0;d.kneel=0;}
   else if(d.limp)d.control=0;
   else if(f.vitals.sunk){
    // Too weak to stand. The legs gather and give way again, more feebly
@@ -168,6 +170,7 @@ struct BodyState{
    V sum{};
    for(int a=0;a<N;a++){
     if(a>=Butt&&!d.attached)continue;
+    if(a<Butt&&f.missing(a))continue;
     int part=owner[a]<0?2+d.holding:owner[a];
     bool arm=part==2||part==3;
     double power=f.strength[part];
@@ -291,29 +294,58 @@ struct BodyState{
   for(int a:{GuardR,GuardL})x[a]=x[a]-q*(.5*inv[a]);
   x[Butt]=x[Butt]+q*(l*inv[Butt]);x[Tip]=x[Tip]+q*(t*inv[Tip]);
  }
- void joints(bool wrist=true){
-  strut(0,1,.434);strut(2,8,.386);strut(5,11,.204);
-  strut(1,Head,.268);
+// The same joints for a body that has lost something. A stump keeps its
+ // share of the link. Points past it fold up into its end.
+ void remains(){
+  bool half=f.halved();
+  strut(0,1,.434*(half?f.lost[0].keep:1.));strut(2,8,.386);
+  if(!half)strut(5,11,.204);
+  bool neck=f.lost[1].level==2;
+  strut(1,Head,.268*(neck?f.lost[1].keep:1.));
   for(int i:{0,1}){
-   int b=2+i*6;
-   strut(1,b,.193);strut(0,b+3,.102);
-   strut(0,b,.475);strut(1,b+3,.446);
-   stop(b,b+3,.421,.469);
-   stop(Head,b,.288,.364);
-   strut(b,b+1,.338);strut(b+1,b+2,.319);
-   stop(b,b+2,.195,.654);
-   strut(b+3,b+4,.459);strut(b+4,b+5,.454);
-   stop(b+3,b+5,.27,.906);
-   strut(b+5,Toe+i,.170);
-   stop(b+4,Toe+i,.384,.568);
-   stop(0,b+4,.403,.556);stop(1,b+1,.255,.515);
-   stop(1,b+4,.315,.921);
+   int b=2+i*6;auto& arm=f.lost[2+i];auto& leg=f.lost[4+i];
+   strut(1,b,.193);
+   if(!half){strut(0,b+3,.102);strut(0,b,.475);strut(1,b+3,.446);stop(b,b+3,.421,.469);}
+   if(!neck)stop(Head,b,.288,.364);
+   strut(b,b+1,.338*(arm.level==2?arm.keep:1.));
+   strut(b+1,b+2,arm.level==2?.012:.319*(arm.level?arm.keep:1.));
+   if(!arm.level)stop(b,b+2,.195,.654);
+   if(arm.level<2)stop(1,b+1,.255,.515);
+   if(half){for(int a:{b+3,b+4,b+5,Toe+i})strut(0,a,.012);continue;}
+   strut(b+3,b+4,.459*(leg.level==2?leg.keep:1.));
+   strut(b+4,b+5,leg.level==2?.012:.454*(leg.level?leg.keep:1.));
+   strut(b+5,Toe+i,leg.level?.012:.170);
+   if(!leg.level){stop(b+3,b+5,.27,.906);stop(b+4,Toe+i,.384,.568);}
+   if(leg.level<2){stop(0,b+4,.403,.556);stop(1,b+4,.315,.921);}
   }
-  stop(6,12,.186,1.025);stop(Head,0,.604,.701);
+  if(!half&&!neck)stop(Head,0,.604,.701);
+ }
+  void joints(bool wrist=true){
+  if(f.whole()){
+    strut(0,1,.434);strut(2,8,.386);strut(5,11,.204);
+    strut(1,Head,.268);
+    for(int i:{0,1}){
+     int b=2+i*6;
+     strut(1,b,.193);strut(0,b+3,.102);
+     strut(0,b,.475);strut(1,b+3,.446);
+     stop(b,b+3,.421,.469);
+     stop(Head,b,.288,.364);
+     strut(b,b+1,.338);strut(b+1,b+2,.319);
+     stop(b,b+2,.195,.654);
+     strut(b+3,b+4,.459);strut(b+4,b+5,.454);
+     stop(b+3,b+5,.27,.906);
+     strut(b+5,Toe+i,.170);
+     stop(b+4,Toe+i,.384,.568);
+     stop(0,b+4,.403,.556);stop(1,b+1,.255,.515);
+     stop(1,b+4,.315,.921);
+    }
+   stop(6,12,.186,1.025);stop(Head,0,.604,.701);
+  }else remains();
   if(d.attached){
    int a=4+d.holding*6;
    double t=palm_at(f.grip,d.holding,f.weapon()),l=1.-t;
    V err=x[a]-mix(x[Butt],x[Tip],t);
+   if(d.closing>0.)err=err-err.limited(d.closing);
    // The latch is already closed. Use the full constraint so pressure
    // cannot ratchet the handle out of the hand on consecutive ticks.
    V q=err/(inv[a]+l*l*inv[Butt]+t*t*inv[Tip]);
@@ -342,7 +374,9 @@ struct BodyState{
    return std::abs((x[b]-x[a]).sq()-target*target)>2.*target*tolerance;
   };
   if(d.attached&&(x[4+6*d.holding]-mix(x[Butt],x[Tip],palm_at(f.grip,d.holding,f.weapon()))).sq()>tolerance*tolerance)return true;
-  if(off(Butt,Tip,f.weapon().length)||off(GuardR,GuardL,2.*f.weapon().cross)||off(0,1,.434))return true;
+  if(off(Butt,Tip,f.weapon().length)||off(GuardR,GuardL,2.*f.weapon().cross))return true;
+  if(!f.whole())return false;
+  if(off(0,1,.434))return true;
   for(int k:{2,8})if(off(k,k+1,.338)||off(k+1,k+2,.319)||off(k+3,k+4,.459)||off(k+4,k+5,.454))return true;
   return false;
  }
@@ -351,7 +385,7 @@ struct BodyState{
    double penetration=radius[a]-x[a].y;
    if(penetration>0){
     if(a<Butt)floor_impulse+=penetration*mass[a];
-    for(int k=0;k<4;k++)if(a==feet[k])soles[k]+=penetration*mass[a];
+    for(int k=0;k<4;k++)if(a==feet[k]&&!f.missing(a))soles[k]+=penetration*mass[a];
     V slip=planar(x[a]-old[a]);
     x[a]=x[a]+up*penetration;
     if(friction)x[a]=x[a]-slip.limited(penetration*(a>=Butt?.47:.92));

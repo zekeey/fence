@@ -1,7 +1,7 @@
 #pragma once
 #include "rig.hpp"
 namespace misura {
-enum class Injury{Cut,Scratch,Point};
+enum class Injury{Cut,Scratch,Point,Sever};
 struct Impact{
  int attacker=0,region=0; Action move=Idle;
  double time=2,speed=0,amount=0; V point,local,velocity; Pose pose;int id=0,bone=0;double along=0;V boneNormal;

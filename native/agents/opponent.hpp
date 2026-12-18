@@ -1,5 +1,5 @@
 #pragma once
-#include "../combat/fighter.hpp"
+#include "../combat/dropped.hpp"
 namespace misura {
 struct Sight{
  double gap=10,reach=.4,tip=0,height=1.4;bool contact=false,pressed=false;double commit=0,chest=1.35;
@@ -53,6 +53,17 @@ struct Agent {
     reply=age+tune.counter_rest+10+int(random()*60);
    }
    release=-1;return out;
+  }
+  // Without a sword, go and get it. Circle in if it is to one side.
+  if(level<4&&can_fetch(self)){
+   V at=to_sword(self);double away=std::hypot(at.x,at.z);
+   bool here=self.stoop>0.?self.near_sword:self.near_sword&&away<.50&&at.z>.02;
+   auto hold=[&](int k,bool on){if(on!=self.filter.held[k])key(k,on);};
+   hold(Push,here);
+   hold(Forward,!here&&at.z>.30);hold(Back,!here&&at.z<.06);
+   hold(Right,!here&&at.x>.16);hold(Left,!here&&at.x<-.16);
+   release=hew=-1;again=0;
+   return out;
   }
   if(self.filter.held[Push]){key(Push,0);return out;}
   // Free, and the other is off balance. Strike back at once.

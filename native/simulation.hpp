@@ -2,6 +2,8 @@
 #include "agents/opponent.hpp"
 #include "physics/world.hpp"
 #include "rules/clinch.hpp"
+#include "rules/sever.hpp"
+#include "rules/fetch.hpp"
 namespace misura {
 struct Settings{
  int levels[2]={0,2},target=1,scenario=0,armour=0,style=0,arms=0;
@@ -12,6 +14,7 @@ struct State{
  Fighter players[2];Agent bots[2];Score score;
  Opening opening[2];
  Reached reached[2];
+ std::vector<Piece> pieces[2];
  int tick=0,age=0,round=1,pause=0,finish=-1,bind_age=0,cues=0,stalls=0,last=0,seq=0;
  int touch_tick=-1000,touch_slot=-1,touch_region=-1,touch_count=0;
  V touch_point;
@@ -60,15 +63,22 @@ template<class Policy> inline void decide(State&s,Frame&fr,Policy&policy){
   int v=1-h.attacker;h.id=++s.seq;
   auto& attacker=s.players[h.attacker];auto& victim=s.players[v];
   std::array<Damage,2>d{};
+  if(h.kind==Injury::Sever){
+   auto w=locate(victim,h.bone,h.along);
+   Piece p;physics::Through cut{h.attacker,h.bone,h.along,h.speed,h.point,h.flat,h.heading,true};
+   if(!sever(victim,s.score,v,s.tick,cut,w,p)){h.kind=Injury::Scratch;h.amount=0;}
+   else{if(s.pieces[v].size()<9)s.pieces[v].push_back(p);h.region=w.part;h.quality=1.;}
+  }
   d[v]=assess(h,s.score.hp[v],s.score.condition[v][h.region],victim.armour);
+  if(s.score.verdict.final()){h.amount=h.rate=h.extra=0;h.disabled=false;}
   if(policy.apply(d).final()&&s.finish<0)s.finish=s.tick;
   attacker.spent=true;attacker.contact_spent=true;
   // Ignore momentary separation and recollision within one manual sweep.
   attacker.manual_wait=24;
   attacker.scratched=h.kind==Injury::Scratch;
   if(h.kind==Injury::Scratch)continue;
-  if(h.kind!=Injury::Cut)engage(attacker,h,s.tick);
-  else if(attacker.weapon().bite>0.)slash(h,attacker,victim,s.score,v,s.reached[v]);
+  if(h.kind==Injury::Point)engage(attacker,h,s.tick);
+  else if(h.kind==Injury::Cut&&attacker.weapon().bite>0.)slash(h,attacker,victim,s.score,v,s.reached[v]);
   // Upset the balance. The muscles keep working and the feet try to
   // catch the body, so the push decides the direction of the stumble.
   auto& dyn=victim.dynamics;
@@ -114,7 +124,13 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   auto&x=f[i];auto&h=s.score.function[i];auto&d=x.dynamics;
   V dir=planar(f[1-i].pos-x.pos).unit();
   if(!d.limp&&s.score.hp[i]>0&&dir.sq()>.5){
-   double angle=std::remainder(std::atan2(dir.x,-dir.z)-x.face,2*pi);
+   V look=dir;
+   if(x.fetching&&x.stoop>.05){
+    // Turn the hand that reaches towards the sword.
+    V to=planar(pivot(x.rig.joints)-x.rig.joints[0]);
+    if(to.len()>.18)look=(to+x.side()*(x.reach_hand?.12:-.12)).unit();else look=x.front();
+   }
+   double angle=std::remainder(std::atan2(look.x,-look.z)-x.face,2*pi);
    double rate=clamp(angle*18.,-5.28,5.28);
    d.turn_speed=move_to(d.turn_speed,rate,dt*39.);
    x.face+=d.turn_speed*dt;
@@ -125,7 +141,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   if(x.disabled(2)&&x.disabled(3)){
    if(d.attached){d.attached=false;d.opening=physics::release_ticks;}
    x.begin=-1000;x.transfer=-1;
-  }else if(x.disabled(2)&&x.transfer<0)x.transfer=t;
+  }else if(x.disabled(2)&&x.transfer<0&&d.holding==0)x.transfer=t;
   if(x.transfer>=0){
    if(d.limp||d.control<.5)++x.transfer;
    else{
@@ -166,6 +182,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   if(f[1-i].working>150&&f[1-i].ready_hand())d.wish=d.wish-dir*(max(0.,d.wish.dot(dir))+.95);
   if(planar(x.pos).len()>4.75)d.wish=d.wish-planar(x.pos).unit()*min(2.8,(planar(x.pos).len()-4.75)*8.);
  }
+ fetch(f,live);
  auto report=physics::advance(f,s.score.hp[0]>0,s.score.hp[1]>0);
  fr.path.points={{0,old},{1,{f[0].actual,f[1].actual}}};
  auto g=report.closest;s.clearance=g.d;
@@ -208,6 +225,24 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
    }
    if(x.steering.sq()>1e-10)x.exert(t,min(x.available(),tune.pressure*dt*x.pressure));
   }
+ }
+ for(auto& list:s.pieces)for(auto& p:list)p.step();
+ if(live)for(auto& c:report.sliced){
+  // Several parts can go in one swing. Each is its own event.
+  if(fr.hits.size()>=4)break;
+  auto& x=f[c.slot];auto& o=f[1-c.slot];Impact h;
+  h.attacker=c.slot;h.bone=c.link;h.along=c.along;h.region=region(c.link);h.move=x.act;h.time=1.;
+  h.speed=c.speed;h.point=c.point;h.contact_at=.7;h.velocity=c.motion*c.speed;h.heading=c.axis;h.flat=c.motion;
+  h.kind=c.clean?Injury::Sever:Injury::Cut;h.quality=clamp(c.speed/6.,.5,1.);
+  h.pose=x.actual;h.sharp=x.weapon().cut;
+  auto seg=shape(o.rig.joints,c.link);V out=c.motion*-1.;
+  h.local=out*surfaces[c.link].r;
+  // The same axes as the surface marks.
+  V spine=(seg.a-seg.b).unit(),across=spine.cross(std::abs(spine.z)<.95?V{0,0,-1}:V{1,0,0}).unit();Frame3 skin{across,spine,across.cross(spine)};
+  h.boneNormal=skin.in(out);
+  if(!c.clean){h.heading=c.motion;h.flat=c.axis;h.amount=std::round((.55+.45*h.quality)*tune.cap[Swipe]*x.weapon().cut);}
+  h.boneAxis=skin.in(h.heading);h.boneFlat=skin.in(h.flat);
+  fr.hits.push_back(h);
  }
  if(live&&!fr.hits.empty())decide(s,fr,policy);
  for(int i:{0,1})

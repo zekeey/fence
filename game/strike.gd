@@ -65,7 +65,8 @@ func observe(p,t):
 	able=p.ready_hand and not p.limp
 	acting=p.act!=0
 	caught=p.pulling
-	clinch=p.offer>0 or p.driven>0 or p.brace>0.
+	# Without the sword the key reaches for it.
+	clinch=p.offer>0 or p.driven>0 or p.brace>0. or not p.attached
 
 # Aim at once, without easing.
 func look(at):

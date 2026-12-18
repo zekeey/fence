@@ -1,8 +1,8 @@
-# Misura 0.9.0
+# Misura 0.10.0
 
 Misura is an offline 3D physics game for macOS. Two plain articulated figures fight one continuous duel in a courtyard. **The duel ends only when a fighter dies.** A hit can end a fight, interrupt a step or leave a small mark. Momentum, wounds, stamina, damaged limbs and blood loss carry through the whole fight.
 
-**New in 0.9.0** — [The drive](#the-drive). Fighters drop to their knees, and carry each injury in their own way. **From 0.8.0** — A second weapon, the [scimitar](#weapons). **From 0.7.2** — Steadier aim in the deliberate controls. **From 0.7.1** — An optional control scheme for trackpads, described under [Deliberate controls](#deliberate-controls-preview). **From 0.7.0** — The body has organs. They are never drawn, but the blade’s real path decides what it cuts, from the heart and lungs to the spine. Each one fails in its own way, so a fighter may fall, struggle up, or pass out before dying. **From 0.6.2** — The sword stays in the hand. The wrist has a limit and the palm holds the edge, so a wild spin no longer leaves the blade turned around. **From 0.6.1** — The sword is a flat, tapered blade with a sharp point. Wounds are narrow slits and thin cuts that close up once the blade is out. The skin resists first, then the drag builds with depth. Only an attack can wound. Walking into someone cannot, unless they run onto the point. **From 0.6.0** — Swords are heavier and settle instead of whipping when pressure comes off. A blade enters tip first, can pass right through. No single blow ends a duel. Wounds weaken a limb over several seconds and bleed until the end. Fighters stumble, catch themselves and can still use the sword from the ground.
+**New in 0.10.0** — [The scimitar goes clean through](#clean-cuts), and a dropped sword can be picked up again. **From 0.9.0** — [The drive](#the-drive). Fighters drop to their knees, and carry each injury in their own way. **From 0.8.0** — A second weapon, the [scimitar](#weapons). **From 0.7.2** — Steadier aim in the deliberate controls. **From 0.7.1** — An optional control scheme for trackpads, described under [Deliberate controls](#deliberate-controls-preview). **From 0.7.0** — The body has organs. They are never drawn, but the blade’s real path decides what it cuts, from the heart and lungs to the spine. Each one fails in its own way, so a fighter may fall, struggle up, or pass out before dying. **From 0.6.2** — The sword stays in the hand. The wrist has a limit and the palm holds the edge, so a wild spin no longer leaves the blade turned around. **From 0.6.1** — The sword is a flat, tapered blade with a sharp point. Wounds are narrow slits and thin cuts that close up once the blade is out. The skin resists first, then the drag builds with depth. Only an attack can wound. Walking into someone cannot, unless they run onto the point. **From 0.6.0** — Swords are heavier and settle instead of whipping when pressure comes off. A blade enters tip first, can pass right through. No single blow ends a duel. Wounds weaken a limb over several seconds and bleed until the end. Fighters stumble, catch themselves and can still use the sword from the ground.
 
 Movement takes time to start, stop and reverse. A planted foot can push against the floor, a free foot can swing, and contact can interrupt either action. The [pressure comparison](docs/visual/pressure-2400.png) shows the same starting pose and inputs in 0.4.0 and 0.4.1.
 
@@ -34,11 +34,22 @@ Choose **Your weapon** and the opponent’s in Match setup or Practice.
 | | Longsword | Scimitar |
 | --- | --- | --- |
 | Length | 1.27 m | 0.90 m |
-| Cut | Steady | Sooner, harder, bleeds far more. A hard one opens organs. |
+| Cut | Steady | Sooner, harder. A fast one goes clean through. |
 | Thrust | Long and deep | Short, needs more force |
 | Wants to be | At distance | Close in |
 
-The curved edge of the scimitar has to lead. The hand turns it for you as you wind up, but the flat and the back only graze. A flick during the step of a lunge swings straight out of it. That needs the classic controls for now.
+The curved edge of the scimitar has to lead. The hand holds it edge down while you aim, and turns it into the stroke when you swing. The flat and the back only graze. A flick during the step of a lunge swings straight out of it. That needs the classic controls for now.
+
+## Clean cuts
+
+A fast swing of the scimitar does not stop at the skin. It takes off whatever it passes through, at the place and angle it passed: an arm, a leg, the head, or the body at the waist. One swing can take more than one part. The longsword cuts and stabs as before.
+
+- **It has to be a swing.** Wind up, and let the blade get going before it lands. Too close, too slow, or just the tip, and it only cuts. Aiming it about never takes anything off. The waist needs more speed than a limb.
+- **A sword in the way still stops it.**
+- Without a leg you cannot stand, but you can fight from the ground. Without the arm that held the sword, the sword falls too.
+- The head or the waist ends the duel.
+
+**Picking up a sword.** Walk up to your own sword and hold **Space** with the deliberate controls, or the thrust key with the classic ones. You go down on your knees, reach for it with a hand you still have, and get up. It takes two to three seconds, and you are open while you do it. It also works after being thrown off a drive.
 
 ## Deliberate controls (preview)
 

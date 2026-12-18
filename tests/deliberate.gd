@@ -65,6 +65,7 @@ func begin():
 	sabre()
 	clinch()
 	replays()
+	fetch()
 	pages()
 	print("Checks ",count," failed ",failed)
 	quit(int(failed>0))
@@ -362,3 +363,56 @@ func pages():
 	app.adapter.deliberate=false
 	app.start("official")
 	check(not app.adapter.planning and app.forecast==null,"classic is unchanged when the option is off")
+
+# With the hand gone, Space reaches for the sword on the ground.
+func fetch():
+	app.slot=0
+	var asked=false
+	var hint=""
+	var got=0.
+	for seed_ in range(1,80):
+		app.weapon=0
+		app.rival=1
+		app.game_seed=90000+seed_
+		app.partner=2
+		app.distance=5.75
+		app.adapter.deliberate=true
+		app.start("practice",0,false,true)
+		var keys={KEY_W:false,KEY_S:false,KEY_A:false,KEY_D:false,KEY_SPACE:false}
+		var lost=-1
+		while app.state.finish<0 and app.state.t<6000:
+			var p=me()
+			var want={KEY_W:false,KEY_S:false,KEY_A:false,KEY_D:false,KEY_SPACE:false}
+			if p.can_fetch:
+				if lost<0:
+					lost=int(app.state.t)
+				var x=p.rig
+				var grip=app.stage.geom.vec(x[17]).lerp(app.stage.geom.vec(x[18]),.135/1.265)-app.stage.geom.vec(x[0])
+				var front=Vector3(sin(p.face),0,-cos(p.face))
+				var side=Vector3(cos(p.face),0,sin(p.face))
+				var a=Vector2(grip.dot(side),grip.dot(front))
+				if p.near_sword and (p.fetching or a.length()<.5):
+					want[KEY_SPACE]=true
+					asked=true
+					hint=app.ui.clinch_hint(app.state)
+				else:
+					want[KEY_W]=a.y>.3
+					want[KEY_S]=a.y<.04
+					want[KEY_D]=a.x>.16
+					want[KEY_A]=a.x<-.16
+			for k in keys:
+				if keys[k]!=want[k]:
+					key(k,want[k])
+					keys[k]=want[k]
+			app.advance(4)
+			if lost>=0 and me().attached:
+				got=(app.state.t-lost)/240.
+				break
+		for k in keys:
+			key(k,false)
+		if got>0.:
+			break
+	check(asked and hint.contains("Pick up your sword"),"without the sword, the same key offers to pick it up")
+	check(got>0. and me().ready_hand and not app.adapter.strike.holding,"a hand lost to the scimitar, and the sword back in the other %.1f s later" % got)
+	app.weapon=0
+	app.rival=0

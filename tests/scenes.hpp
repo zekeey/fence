@@ -59,6 +59,9 @@ inline Overlap measure_overlap(const State& s){
  Overlap worst;
  for(size_t a=0;a<surfaces.size();a++)for(size_t b=0;b<surfaces.size();b++)
   if(boxes[0][a].shares(boxes[1][b])){
+   if(s.players[0].gone(int(a))||s.players[1].gone(int(b)))continue;
+   if(a==steel&&s.players[0].slicing(int(b)))continue;
+   if(b==steel&&s.players[1].slicing(int(a)))continue;
    // A blade may share space only with a region it has actually entered.
    if(a==steel&&b<steel&&s.players[0].pierces(region(int(b))))continue;
    if(b==steel&&a<steel&&s.players[1].pierces(region(int(a))))continue;
@@ -68,6 +71,7 @@ inline Overlap measure_overlap(const State& s){
  for(int i:{0,1}){
   auto& d=s.players[i].dynamics;
   for(int a=0;a<steel;a++)for(int b=a+1;b<int(surfaces.size());b++){
+   if(s.players[i].gone(a)||s.players[i].gone(b))continue;
    if(!boxes[i][a].shares(boxes[i][b])||!physics::self_pair(a,b,d.attached))continue;
    double depth=-distance(parts[i][a],parts[i][b]).d;
    // Only the palm/forearm and released handle have a temporary allowance.

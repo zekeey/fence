@@ -47,6 +47,12 @@ inline Points targets(const Fighter&f){
  if(!d.down)lean+=f.brace*(.05+.13*f.commit);
  // However much adds up, the spine only bends so far.
  lean=clamp(lean,-.20,.34);roll=clamp(roll,-.19,.19);
+ if(f.stoop>0.){
+  // Bend right down, towards the sword.
+  V to=planar(pivot(f.rig.joints)-f.rig.joints[0]),way=(to+z*.15).limited(1.)*smooth(to.len()/.25);
+  V bent=V{roll,0,lean}*(1.-smooth(f.stoop))+V{way.dot(r),0,way.dot(z)}.unit()*(.40*smooth(f.stoop));
+  roll=bent.x;lean=bent.z;
+ }
  j[0]=f.pos+up*.926;
  j[1]=j[0]+up*std::sqrt(.434*.434-lean*lean-roll*roll)+z*lean+r*roll;
  double turn=.23*f.grip+f.turn;
@@ -96,6 +102,10 @@ inline Points targets(const Fighter&f){
   if(f.resist>0.&&(i!=d.holding||!d.attached)&&!f.disabled(2+i))j[b+2]=mix(j[b+2],f.clutch,smooth(f.resist));
   if(!joins&&(!d.attached||(f.disabled(2+i)&&d.holding!=i)))
    j[b+2]=j[b]+r*(.095*k)-up*.59+z*.095;
+  if(f.stoop>0.&&f.fetching&&i==f.reach_hand){
+   auto& x=f.rig.joints;
+   j[b+2]=mix(j[b+2],mix(x[Butt],x[Tip],palm_at(i?-1.:1.,i,f.weapon())),smooth(f.stoop*1.6));
+  }
   j[b+1]=bend(j[b],j[b+2],.338,.319,r*((.44+1.25*(1.-std::abs(f.grip)))*k)-up-z*.12);
   j[b+3]=j[0]+r*(.102*k);
   double phase=d.phase+(i?pi:0.);
@@ -165,7 +175,11 @@ inline Body body(const Rig&rig){
  for(int k=0;k<steel;k++)b[k]=shape(rig.joints,k);
  return b;
 }
-inline Body body(const Fighter&f){return body(f.rig);}
+inline Body body(const Fighter&f){
+ Body b=body(f.rig);
+ if(!f.whole())for(int k=0;k<steel;k++)if(f.gone(k))b[k]={V{0,-99.,0},V{0,-99.,0},0.};
+ return b;
+}
 inline int anchor(int k){return k;}
 inline int region(int k){
  if(k==1)return 1;

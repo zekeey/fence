@@ -1,37 +1,37 @@
-Rival vs Rival    100 / 100 finished    median 25.38 s    longest 59.09 s
+Rival vs Rival    100 / 100 finished    median 25.11 s    longest 59.09 s
     Direct 0    blood loss 100    mutual 0
 Advance as Luca    100 / 100 finished    median 50.24 s    longest 100.64 s
     Direct 0    blood loss 100    mutual 0
 Advance as Matteo    100 / 100 finished    median 48.60 s    longest 151.87 s
     Direct 0    blood loss 100    mutual 0
-Weighted and reinforced    100 / 100 finished    median 28.18 s    longest 60.61 s
+Weighted and reinforced    100 / 100 finished    median 27.85 s    longest 60.61 s
     Direct 0    blood loss 100    mutual 0
-Rival without contact preference    100 / 100 finished    median 16.34 s    longest 45.60 s
+Rival without contact preference    100 / 100 finished    median 16.35 s    longest 45.60 s
     Direct 0    blood loss 100    mutual 0
-Ticks    4,366,304
-Hits    4,890
-Falls    664
-Recoveries    126
-Cuts    733
-Scratches    2,199
-Points    1,958
-Critical    1,579
-Arm losses    37
-Leg losses    13
-Withdrawals    1,864
-Embedded ticks    444,187
-Duels with no unsupported upright ticks    496 / 500
+Ticks    4,336,913
+Hits    4,945
+Falls    676
+Recoveries    140
+Cuts    746
+Scratches    2,201
+Points    1,998
+Critical    1,602
+Arm losses    38
+Leg losses    12
+Withdrawals    1,897
+Embedded ticks    445,700
+Duels with no unsupported upright ticks    499 / 500
 Max highest    0.966776
-Max air ticks    3
-Max sole gap    0.005797
-Max body air ticks    5
-Max body gap    0.005797
+Max air ticks    2
+Max sole gap    0.004929
+Max body air ticks    6
+Max body gap    0.005511
 Max rising ticks    0
-Max rising gap    1.5e-05
+Max rising gap    1.7e-05
 Max grip gap    0.0015
 Max overlap    1e-06
-Max settling overlap    9.99e-07
+Max settling overlap    1e-06
 Max self overlap    1e-06
-Max settled chest    0.4524
+Max settled chest    0.4095
 Max hold age    5686
 Max entry    0.968386

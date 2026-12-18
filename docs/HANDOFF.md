@@ -1,6 +1,6 @@
-# Misura 0.9.0 handoff
+# Misura 0.10.0 handoff
 
-[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.9.0-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
+[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.10.0-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
 
 ## Watch the example
 
@@ -12,14 +12,31 @@ Choose **Watch example** on a fresh profile. The [recording](../game/training/ex
 | 2759 | 11.50 s | Luca reaches the liver, and Matteo sinks to his knees. |
 | 2866 | 11.94 s | Luca puts both hands to the sword and drives. |
 | 2989 | 12.45 s | Matteo twists free. Luca is thrown and loses his sword. |
+| 3463 | 14.43 s | Luca kneels for his sword and takes it up again. |
 | 3761 | 15.67 s | Matteo is back on his feet before him. |
-| 4845 | 20.19 s | Matteo runs Luca through, and it is Luca on his knees. |
-| 6425 | 26.77 s | Blood loss ends the duel. |
+| 5497 | 22.90 s | Matteo runs Luca through the belly and a leg. |
+| 6629 | 27.62 s | Luca sinks to his knees. The next thrust reaches his heart. |
+| 7135 | 29.73 s | Blood loss ends the duel. |
 
 The pictures below are from 0.6.1. Wounds look the same.
 
 ![A blade through the upper arm](visual/wound-through.png)
 ![Weakened limbs, with the loss of colour](visual/wound-weakened.png)
+
+## What changed in 0.10.0
+
+The user wants to slice a fighter cleanly, with the scimitar only, and found that the blade seemed to turn with the mouse.
+
+- **Going through.** `Weapon::slice` is the slowest swing that does it, 0 for never. In `Patch::mark` a fast swing with the edge in front starts a `Slice` in place of a contact. `follow` in `world.hpp` watches the blade each substep. Once its line has crossed the middle of the link, or half the radius of a limb, the link is in two. Otherwise it was a deep cut.
+- **Coming apart.** `native/rules/sever.hpp`. `locate` turns a link and a distance into a part, `sever` takes it off. `Fighter::lost` keeps the level and the length of each stump. `remains` in `body.hpp` is the joint set for a body that has lost something. A whole body never runs it.
+- **Pieces.** `native/physics/pieces.hpp`. A few points with their own joints, floor and wall. They do not touch the fighters or each other.
+- **Drawing.** `game/view/parted.gd` ends each mesh with a plane and draws the piece with copies ended from the other side. It reads only the displayed tick.
+- **Edge.** The sabre used to turn its edge towards the last wind-up. Now it stays down and forward while the hand aims, and only a stroke turns it.
+- **Picking up a sword.** `native/rules/fetch.hpp`, with opponents doing the same. `Dynamics::closing` draws the grip into the palm. This is the only change for two longswords.
+![Reaching for the sword with the hand that is left](visual/sword-on-the-ground.jpg)
+
+- **Profile 15.** Recordings from 0.9 need 0.9.0. The last duel is kept under a new name.
+- **Balance.** `slice` in `arms.hpp` is the number to change. At 2.5 m/s the scimitar won 85 of 100 duels against the longsword, at 5.5 it won 57. It is 4.2.
 
 ## What changed in 0.9.0
 

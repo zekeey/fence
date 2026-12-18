@@ -18,6 +18,7 @@ var close_parts=[]
 var skins=[]
 var torso_skins=[]
 var limb_skins=[]
+var parted=preload("res://view/parted.gd").new()
 
 # Rings form a tapered shell around a unit length link.
 func shell_mesh(rows,material):
@@ -40,14 +41,24 @@ func shell_mesh(rows,material):
 	st.generate_normals()
 	return g.mesh(self,st.commit(),Vector3.ZERO,Vector3.ONE,material)
 
+# A copy of the material for this part alone, so that a cut can end it.
+func own(material):
+	var m=material.duplicate()
+	skins.append(m)
+	for group in [torso_skins]+limb_skins:
+		if material in group:
+			group.append(m)
+	return m
+
 func link(a,b,wide,narrow,material):
+	material=own(material)
 	var row=[[.048,0.,0.],[.063,wide*.74,wide*.74],[.119,wide,wide],[.30,wide*1.025,wide],[.71,narrow*1.08,narrow*1.06],[.87,narrow,narrow],[.932,narrow*.8,narrow*.8],[.943,0.,0.]]
 	var part=shell_mesh(row,material)
 	links.append([part,a,b])
 	return part
 
 func socket(k,r,material):
-	var part=g.oval(self,Vector3.ZERO,Vector3.ONE*r*2,material,24)
+	var part=g.oval(self,Vector3.ZERO,Vector3.ONE*r*2,own(material),24)
 	sockets.append([part,k])
 	return part
 
@@ -76,11 +87,11 @@ func build(i):
 	var core=torso_skins[1]
 	var joint=torso_skins[2]
 	root=g.node(self)
-	chest=shell_mesh([[-.15,.02,.028],[-.11,.134,.11],[.043,.157,.131],[.25,.13,.117],[.32,.135,.115],[.60,.18,.128],[.85,.217,.127],[.96,.211,.126],[1.08,.163,.099],[1.16,.082,.073],[1.17,0.,0.]],shell)
+	chest=shell_mesh([[-.15,.02,.028],[-.11,.134,.11],[.043,.157,.131],[.25,.13,.117],[.32,.135,.115],[.60,.18,.128],[.85,.217,.127],[.96,.211,.126],[1.08,.163,.099],[1.16,.082,.073],[1.17,0.,0.]],own(shell))
 	links.append([chest,0,1])
 	var neck=link(1,14,.070,.063,joint)
 	var torso=[chest,link(5,11,.111,.111,core),neck]
-	head=g.oval(self,Vector3.ZERO,Vector3.ONE*.224,shell,32)
+	head=g.oval(self,Vector3.ZERO,Vector3.ONE*.224,own(shell),32)
 	for side in 2:
 		var k=2+side*6
 		socket(k,.091,core)
@@ -95,6 +106,7 @@ func build(i):
 		socket(15+side,.054,l[1])
 		legs.append([link(k+3,k+4,.097,.078,l[0]),link(k+4,k+5,.078,.051,l[0]),link(k+5,15+side,.060,.052,l[1])])
 	blades=[g.sword(self),g.scimitar(self)]
+	parted.build(self)
 	blade=blades[0]
 	# Thin out the torso between eye level and an outside view of the body
 	# during a fall. Never fade the hands.
@@ -108,6 +120,7 @@ func animate(s,first,offset):
 	var x=[]
 	for point in p.rig:
 		x.append(g.vec(point))
+	parted.extend(p,x)
 	var top=x[0].direction_to(x[1])
 	var forward=top.cross(x[2]-x[8]).normalized()
 	var basis3=Basis(forward.cross(top).normalized(),top,-forward)
@@ -119,8 +132,9 @@ func animate(s,first,offset):
 	# Show how much strength each limb has left. Derived from the displayed
 	# tick, so seeking back restores the healthy colour.
 	for k in 4:
+		var drain=0. if parted.cut_now.has(2+k) else 1.-p["function"][2+k]/100.
 		for m in limb_skins[k]:
-			m.set_shader_parameter("drain",1.-p["function"][2+k]/100.)
+			m.set_shader_parameter("drain",drain)
 	chest.basis=basis3.scaled_local(Vector3(1.,x[0].distance_to(x[1]),1.))
 	var head_up=x[1].direction_to(x[14])
 	var right=forward.cross(head_up).normalized()
@@ -140,6 +154,7 @@ func animate(s,first,offset):
 	var size=[1.265,.90][arm]
 	blade.basis=Basis(axis.cross(y_axis),y_axis,-axis).scaled_local(Vector3(1.,1.,x[17].distance_to(x[18])/size))
 	blade.position=x[17].lerp(x[18],.135/1.265)
+	parted.show(p,x,alpha)
 
 # Open the given wounds through every part of the figure. Each is
 # [start, end, edge direction, half width, half thickness, rawness].
