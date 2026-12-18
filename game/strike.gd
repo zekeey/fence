@@ -14,8 +14,17 @@ const WINDUP=1.9
 const SETTLE=1.2
 const EARLY=60       # Ticks before recovery ends in which a release waits.
 const FINE=.4        # Gain of fine steering in the simulation.
-var aim=Vector2(.10,-.12)
+# A trackpad reports whole pixels, and a resting finger trembles by one or two.
+const TREMOR=.0048   # Movement the aim ignores, about a pixel and a half.
+const STEADY=3.2     # Smoothing of a slow finger, in hertz. Lower is calmer.
+const QUICK=16.      # How much faster it follows as the finger speeds up.
+const HOME=Vector2(.10,-.12)
+var finger=HOME      # Where the raw movement adds up to.
+var held=HOME        # The same without the tremor.
+var halfway=HOME
+var aim=HOME         # What is drawn and what the sword follows.
 var drag=Vector2.ZERO
+var drawn=Vector2.ZERO
 var holding=false
 var waiting=-1
 var swung=-1         # Tick of the last cut, while its follow-through lasts.
@@ -33,6 +42,7 @@ var caught=false
 # Called when the command stream is cleared, such as after a pause.
 func reset():
 	drag=Vector2.ZERO
+	drawn=Vector2.ZERO
 	holding=false
 	waiting=-1
 	swung=-1
@@ -42,7 +52,7 @@ func observe(p,t):
 	hand=Vector2(p.x,p.y)
 	if t<tick:
 		# A new duel or a rewind. A pause or a new camera keeps the target.
-		aim=hand if t>0 else Vector2(.10,-.12)
+		look(hand if t>0 else HOME)
 		swung=-1
 	tick=int(t)
 	ready_at=int(p.lock)
@@ -51,10 +61,29 @@ func observe(p,t):
 	acting=p.act!=0
 	caught=p.pulling
 
+# Aim at once, without easing.
+func look(at):
+	finger=at
+	held=at
+	halfway=at
+	aim=at
+
+# One tick of smoothing. Two gentle stages in a row, so that neither the
+# position nor the speed of the aim jumps when the finger moves by a pixel.
+func settle():
+	var away=finger-held
+	if away.length()>TREMOR:
+		held+=away-away.limit_length(TREMOR)
+	var rate=STEADY+QUICK*(held-aim).length()*8.
+	var k=1.-exp(-TAU*rate/240.)
+	halfway+=(held-halfway)*k
+	aim+=(halfway-aim)*k
+	drawn+=(drag-drawn)*(1.-exp(-TAU*9./240.))
+
 func stroke():
 	if drag.length()<MINIMUM:
 		return Vector2.ZERO
-	var s=drag.normalized()*clampf(drag.length()*DRAG,SHORTEST,LONGEST)
+	var s=(drawn if drawn.length()>.01 else drag).normalized()*clampf(drawn.length()*DRAG,SHORTEST,LONGEST)
 	# The game needs a little sideways motion in every cut.
 	if absf(s.x)<.12:
 		s.x=.12 if s.x>=0. else -.12
@@ -82,20 +111,23 @@ func wound():
 
 # A hurried cut still draws back first. This is what sets the rhythm.
 func cocked(at):
-	return at.distance_to(ends()[0])<.06
+	return at.distance_to(ends()[0])<.06 and drawn.distance_to(drag)<.02
 
 func move(d):
 	if holding:
 		drag+=d
 		drag=drag.limit_length(LONGEST/DRAG)
 	else:
-		aim=(aim+d*GAIN).clamp(Vector2(-.95,-.9),Vector2(.95,.9))
+		finger=(finger+d*GAIN).clamp(Vector2(-.95,-.9),Vector2(.95,.9))
 
 func press():
 	if waiting>=0:
 		return
 	holding=true
+	# Freeze what is on the screen, not where the finger got to.
+	look(aim)
 	drag=Vector2.ZERO
+	drawn=Vector2.ZERO
 
 func cancel():
 	var was=holding or waiting>=0
@@ -125,6 +157,7 @@ func commands(n):
 		waiting=-1
 		drag=Vector2.ZERO
 	for i in n:
+		settle()
 		if waiting>=0 and tick+i+1>=ready_at and not acting and (stroke()==Vector2.ZERO or cocked(h)):
 			waiting=-1
 			if stroke()==Vector2.ZERO:

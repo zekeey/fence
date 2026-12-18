@@ -58,6 +58,7 @@ func begin():
 	for slot in 2:
 		app.slot=slot
 		reposition(slot)
+		calm(slot)
 		strokes(slot)
 		discipline(slot)
 		honest(slot)
@@ -80,6 +81,36 @@ func reposition(slot):
 	slide(-.30,.20,40)
 	run_ticks(160)
 	check(absf(me().x-(.10-.24))<.02 and absf(me().y-(-.12+.16))<.02,"slot %d, the sword settles on the aim" % slot)
+
+# Whole pixels at uneven times, as a trackpad sends them. Compare the change of
+# speed of the drawn aim with that of the raw movement.
+func calm(slot):
+	fresh()
+	var s=app.adapter.strike
+	var still=s.aim
+	for i in 120:
+		var e=InputEventMouseMotion.new()
+		e.screen_relative=Vector2([1,0,-1,0][i%4],[0,1,0,-1][i%4])
+		app.adapter.ingest(e)
+		app.advance(4)
+	check(s.aim.distance_to(still)<.0005,"slot %d, a trembling finger at rest does not move the aim" % slot)
+	var past=[]
+	var raw=0.
+	var eased=0.
+	for i in 120:
+		var e=InputEventMouseMotion.new()
+		e.screen_relative=Vector2([0,1,0,2][i%4],0)
+		app.adapter.ingest(e)
+		app.advance(4)
+		past.append([s.finger.x,s.aim.x])
+		if i>30:
+			raw+=pow(past[i][0]-2.*past[i-1][0]+past[i-2][0],2.)
+			eased+=pow(past[i][1]-2.*past[i-1][1]+past[i-2][1],2.)
+	check(eased<raw*.01,"slot %d, a slow slide is %.0f times smoother than the raw movement" % [slot,sqrt(raw/eased)])
+	fresh()
+	slide(.4,0,32)
+	app.advance(6)
+	check(absf(s.aim.x-s.finger.x)<.04,"slot %d, a fast slide is followed within 25 ms" % slot)
 
 func strokes(slot):
 	for shape in [[Vector2(.5,0),"right"],[Vector2(-.5,0),"left"],[Vector2(.4,-.4),"down to the right"],[Vector2(-.03,.5),"up"]]:
@@ -181,7 +212,7 @@ func honest(slot):
 					fresh(gap)
 					if open:
 						clear_guard(slot)
-					app.adapter.strike.aim=aim
+					app.adapter.strike.look(aim)
 					run_ticks(200)
 					key(KEY_SPACE)
 					if drag!=Vector2.ZERO:

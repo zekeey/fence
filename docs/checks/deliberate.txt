@@ -2,6 +2,9 @@ Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS slot 0, 12 quick slides of the finger, 12 unwanted swings before and 0 now
 PASS slot 0, the sword settles on the aim
+PASS slot 0, a trembling finger at rest does not move the aim
+PASS slot 0, a slow slide is 15 times smoother than the raw movement
+PASS slot 0, a fast slide is followed within 25 ms
 PASS slot 0, one cut right, wound up first
 PASS slot 0, back on the target afterwards
 PASS slot 0, one cut right, wound up first
@@ -32,6 +35,9 @@ PASS slot 0, 22 of 23 strokes drawn into steel met steel
 PASS slot 0, asking for a preview changes nothing
 PASS slot 1, 12 quick slides of the finger, 12 unwanted swings before and 0 now
 PASS slot 1, the sword settles on the aim
+PASS slot 1, a trembling finger at rest does not move the aim
+PASS slot 1, a slow slide is 15 times smoother than the raw movement
+PASS slot 1, a fast slide is followed within 25 ms
 PASS slot 1, one cut right, wound up first
 PASS slot 1, back on the target afterwards
 PASS slot 1, one cut right, wound up first
@@ -64,4 +70,4 @@ PASS a duel with the new scheme replays exactly
 PASS the tutorial keeps the classic controls
 PASS practice uses the new ones
 PASS classic is unchanged when the option is off
-Checks 62 failed 0
+Checks 68 failed 0
