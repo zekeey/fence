@@ -2,19 +2,19 @@ PASS 6601 starting distances, both slots, all soles grounded, clear contact volu
 PASS both slots, four directions, acceleration, braking distance, reversal and settling
 PASS footwork, release at 1.278 m/s, coast 20.2 cm, reverse after 279 ms and 10.6 cm
 PASS steering reversal preserves momentum, weighted handling accelerates more slowly
-Seed 34034 from tick 2250, slot 1 at 2400, sole gap 0.000 mm, sole load 685.8 N, vertical speed -0.022 m/s
-Seed 34034 from tick 2250, slot 0 at 2400, sole gap 0.000 mm, sole load 685.8 N, vertical speed -0.022 m/s
+Seed 34034 from tick 2250, slot 1 at 2400, sole gap 0.000 mm, sole load 685.9 N, vertical speed -0.022 m/s
+Seed 34034 from tick 2250, slot 0 at 2400, sole gap 0.000 mm, sole load 685.9 N, vertical speed -0.022 m/s
 PASS original pressure pose and exchanged slots, continued loading without a lift
 PASS both fighters falling in contact, gravity and combined momentum over 85 ticks in all four loadouts
 PASS a high torso alone cannot clear a knockdown during free flight
-PASS unloading during a step, seed 34040, peak upright sole gap 0.053 mm
+PASS unloading during a step, seed 34040, peak upright sole gap 0.033 mm
 PASS unloading during a step, seed 34533, peak upright sole gap 0.088 mm
-PASS 2 knee-supported get-ups, clearance 0.000 mm, peak rising speed 0.235 m/s
+PASS 3 knee-supported get-ups, clearance 0.000 mm, peak rising speed 0.591 m/s
 PASS both slots step over loose objects at three distances with a sole on the floor or the object
 PASS a sideways shin contact leaves gait alone, underfoot reactions fade and supply no traction
 PASS handovers at rest, in motion, at reach and interrupted, maximum latch error 0.384 mm
 violent swirls and flicks: wrist 70.3, edge off by 75.5 in flight and 10.5 once held (degrees)
 PASS the sword stays in the hand
-PASS wounded slot 1 down at 4773, upright 5209 with 738.4 N and +0.259 m/s, vitality 10.02
-PASS wounded slot 0 down at 6217, upright 6612 with 728.1 N and +0.277 m/s, vitality 23.03
-PASS wounded slot 1 down at 4955, upright 5508 with 722.1 N and +0.264 m/s, vitality 4.36
+PASS wounded slot 1 down at 2612, upright 4931 with 715.6 N and +0.279 m/s, vitality 64.25
+PASS wounded slot 0 down at 2754, upright 5859 with 726.7 N and +0.274 m/s, vitality 30.20
+PASS wounded slot 1 down at 2423, upright 5528 with 795.0 N and +0.274 m/s, vitality 41.73

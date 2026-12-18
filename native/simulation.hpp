@@ -11,6 +11,7 @@ struct State{
  Settings cfg;
  Fighter players[2];Agent bots[2];Score score;
  Opening opening[2];
+ Reached reached[2];
  int tick=0,age=0,round=1,pause=0,finish=-1,bind_age=0,cues=0,stalls=0,last=0,seq=0;
  int touch_tick=-1000,touch_slot=-1,touch_region=-1,touch_count=0;
  V touch_point;
@@ -70,7 +71,6 @@ template<class Policy> inline void decide(State&s,Frame&fr,Policy&policy){
   // catch the body, so the push decides the direction of the stumble.
   auto& dyn=victim.dynamics;
   double jolt=clamp((h.region>=4?.42:h.region>=2?.26:h.region==1?.75:.45)+.35*h.quality,0.,1.);
-  if(h.kind==Injury::Critical)jolt=1.;
   dyn.shaken=max(dyn.shaken,jolt);
   dyn.stunned=max(dyn.stunned,int(70+210*jolt));
   // Mostly along the blow, with some of the turn a blow to one side gives.
@@ -83,7 +83,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
  Frame fr;int t=++s.tick;
  s.onset=s.separation=false;
  Fighter*f=s.players;
- if(s.finish<0)for(int i:{0,1}){wither(s.score,i);weaken(s.players[i],s.score,i);}
+ if(s.finish<0)for(int i:{0,1}){wither(s.score,i);ail(s.players[i],s.score,i);weaken(s.players[i],s.score,i);}
  if(s.finish<0&&policy.apply({Damage{s.score.bleed[0]*dt},Damage{s.score.bleed[1]*dt}},true).final())s.finish=t;
  bool live=s.finish<0;
  for(int i:{0,1}){
@@ -99,7 +99,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
  });
  for(auto&c:fr.commands){
   auto&x=f[c.slot];auto&d=x.dynamics;
-  if(c.key==Release){d.limp=!d.limp;d.control=0;d.wish={};continue;}
+  if(c.key==Release){if(x.vitals.out)continue;d.limp=!d.limp;d.control=0;d.wish={};continue;}
   // The arms keep working through a stumble and from the floor.
   if(c.x>0&&c.key>=Push&&c.key<=Leap&&(d.limp||(c.key==Leap&&(d.down||d.control<.6))))continue;
   x.input(c);
@@ -202,7 +202,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
  }
  if(live&&!fr.hits.empty())decide(s,fr,policy);
  for(int i:{0,1})
-  separation(f[1-i],f[i],s.opening[i],s.score.bleed[i],s.score.condition[i],t,s.finish<0);
+  separation(f[1-i],f[i],s.opening[i],s.reached[i],s.score,i,t,s.finish<0);
  ++s.age;
  return fr;
 }

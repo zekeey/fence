@@ -44,7 +44,7 @@ struct Session{
    auto& o=s.opening[i];
    j.add(R"(,"impaired":%d,"ready_hand":%d,"pulling":%d,"embedded":%d,"entry":%d,"depth":%.6g,"opened":%d,"increase":%.6g)",
          f.impaired,int(f.ready_hand()),int(f.pulling),e.lodged()?e.id:0,e.start,e.depth,o.tick,o.increase);
-   j.add(R"(,"shaken":%.5g,"function":[)",d.shaken);
+   j.add(R"(,"shaken":%.5g,"vigor":%.4g,"air":%.4g,"sunk":%d,"out":%d,"function":[)",d.shaken,f.vitals.vigor,f.vitals.air,int(f.vitals.sunk),int(f.vitals.out));
    for(int k=0;k<6;k++)j.add("%s%.4g",k?",":"",sc.function[i][k]);
    j.add("],\"wounds\":[");bool comma2=false;
    for(auto& w:s.players[1-i].passages)if(w.lodged()&&w.id){j.add("%s%d",comma2?",":"",w.id);comma2=true;}
@@ -60,10 +60,10 @@ struct Session{
    j.add(R"(,"injury":%d,"tip_hit":%d,"disabled":%d,"bleed":%.6g,"opened":%d,"increase":%.6g)",
          int(h.kind),int(h.endpoint),int(h.disabled),h.rate,opened?m.opened.tick:-1,opened?m.opened.increase:0.);
    // How far this wound had gone by the displayed tick.
-   double depth=0,chord=0;bool through=false;
-   if(opened){depth=m.opened.depth;chord=m.opened.chord;through=m.opened.through;}
-   else for(auto& e:s.players[h.attacker].passages)if(e.id==h.id&&e.active()){depth=e.peak;chord=e.chord;through=e.through;}
-   j.add(R"(,"deep":%.6g,"chord":%.6g,"through":%d)",depth,chord,int(through));
+   double depth=0,chord=0;bool through=false;int organ=-1;
+   if(opened){depth=m.opened.depth;chord=m.opened.chord;through=m.opened.through;organ=m.opened.organ;}
+   else for(auto& e:s.players[h.attacker].passages)if(e.id==h.id&&e.active()){depth=e.peak;chord=e.chord;through=e.through;organ=e.organ;}
+   j.add(R"(,"deep":%.6g,"chord":%.6g,"through":%d,"organ":%d)",depth,chord,int(through),organ);
    if(h.bone==0){
     j.add(R"(,"chest_point":)");j.v(m.chest_point);
     j.add(R"(,"chest_normal":)");j.v(m.chest_normal);

@@ -12,6 +12,7 @@ struct InjuryAudit{
  int embedded=0,withdrawals=0,longest=0;
  std::set<int> closed;
  double deepest=0.;
+ int organ[Organs]={};
  void check(const State& s,const Score& old,const Frame& frame){
   for(int i:{0,1}){
    auto fail=[&](const char* why){
@@ -32,9 +33,6 @@ struct InjuryAudit{
      case Injury::Point:
       if(!h.endpoint||h.rate<=0||h.extra<=0)fail("ungraded point");
       points++;break;
-     case Injury::Critical:
-      if(!h.endpoint||!core_sensor(h.bone,h.along)||h.rate<=0||h.extra<=0)fail("critical without core contact");
-      critical++;break;
     }
     if(h.disabled){
      if(h.region<2||s.score.condition[i][h.region]>0)fail("missing impairment");
@@ -42,6 +40,9 @@ struct InjuryAudit{
     }
     hp-=h.amount;rate+=h.rate;
    }
+   auto& n=s.reached[i];
+   if(n.loss<0||(n.loss>0&&(old.verdict.final()||!s.players[1-i].engaged())))fail("organ harmed without a blade");
+   rate+=n.loss;if(n.organ>=0){critical++;organ[n.organ]++;}
    auto& o=s.opening[i];
    if(o.tick==s.tick){
     if(!closed.insert(o.id).second||o.increase<=0||o.depth<=.0001||s.finish>=0)fail("invalid withdrawal");
@@ -52,6 +53,8 @@ struct InjuryAudit{
    // Strength only ever drains, at a bounded rate.
    for(int k=0;k<6;k++){
     double drop=old.function[i][k]-s.score.function[i][k];
+    auto& harm=s.players[i].vitals.harm;
+    if(k>=2&&(harm[LowCord]>=.35||(k>=4&&harm[BackCord]>=.35)))continue;
     if(drop<0||drop>tune.fade*1.35*dt+1e-9)fail("limb lost strength at once");
    }
    for(auto& e:s.players[1-i].passages)if(e.active()){

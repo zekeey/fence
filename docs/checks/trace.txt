@@ -1,3 +1,14 @@
-PASS mixed player and bot recordings from both sides
-PASS trace reconstruction, AI, continuous rules, contacts, results and reverse seeks
-PASS invalid and incompatible recordings leave the session intact
+tick 2263 event 1 recipient 0 pierced part 0 loss 16.00 VP rate +0.160/s
+tick 2267 recipient 0 right lung, vigour 1.00
+tick 2391 event 1 withdrawn, right through, after 128 ticks, rate +0.939/s, total 1.361/s
+tick 2555 event 2 recipient 1 pierced part 5 loss 11.00 VP rate +0.070/s
+tick 2698 event 3 recipient 0 cut part 0 loss 20.00 VP rate +0.410/s
+tick 2773 event 2 withdrawn, right through, after 218 ticks, rate +0.290/s, total 0.360/s
+tick 2993 player 0 down, sole load 541.9 N, vertical speed -0.617 m/s
+tick 3371 player 0 upright, sole load 766.0 N, vertical speed +0.272 m/s
+tick 5251 event 4 recipient 1 scratch part 0 loss 2.00 VP rate +0.000/s
+tick 5663 event 5 recipient 0 pierced part 0 loss 10.00 VP rate +0.160/s
+tick 5711 recipient 0 heart, vigour 0.48
+tick 5713 player 0 down, sole load 378.3 N, vertical speed +0.172 m/s
+tick 5787 event 5 withdrawn after 124 ticks, rate +3.550/s, total 7.232/s
+First crossing 370. Player 0 recovered at 3371. Death 6738. End 7578.

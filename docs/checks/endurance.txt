@@ -1,4 +1,4 @@
-Misura 0.6.2, 400 seeds (34000-34399) in all five modes, 840 ticks of settling each
-seeds 2000 median 34.3 p95 82.9 max 249.0 reasons Counter({'6': 2000}) winner Counter({'1': 1003, '0': 997})
-{'hits': 14.45, 'falls': 0.7, 'recoveries': 0.34, 'cuts': 1.56, 'points': 6.02, 'critical': 0.71, 'arm_losses': 0.14, 'leg_losses': 0.01}
-max {'overlap': 1e-06, 'self_overlap': 1e-06, 'sole_gap': 0.009414, 'grip_gap': 0.001491, 'air_ticks': 26.0, 'body_air_ticks': 26.0, 'body_gap': 0.009414, 'rising_gap': 6e-06, 'highest': 0.957516, 'max_hold_age': 854.0, 'max_entry': 0.893533}
+Misura 0.7.0, 400 seeds (34000-34399) in all five modes, 840 ticks of settling each. critical counts organs reached.
+seeds 2000 median 31.6 p95 81.3 max 250.7 reasons Counter({'6': 2000}) winner Counter({'0': 1012, '1': 988})
+{'hits': 9.49, 'falls': 1.35, 'recoveries': 0.26, 'cuts': 1.37, 'points': 3.69, 'critical': 2.58, 'arm_losses': 0.09, 'leg_losses': 0.02}
+max {'overlap': 1e-06, 'self_overlap': 1e-06, 'sole_gap': 0.008303, 'grip_gap': 0.001499, 'air_ticks': 6.0, 'body_air_ticks': 19.0, 'body_gap': 0.047993, 'rising_gap': 0.000625, 'highest': 0.966166, 'max_hold_age': 6542.0, 'max_entry': 0.893533}

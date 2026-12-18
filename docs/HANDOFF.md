@@ -1,24 +1,34 @@
-# Misura 0.6.2 handoff
+# Misura 0.7.0 handoff
 
-[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.6.2-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
+[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.7.0-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
 
 ## Watch the example
 
-Choose **Watch example** on a fresh profile. The [recording](../game/training/exchange.misura) uses two Rival controllers and seed 34177. The [event log](checks/trace.txt) has every tick at 240 Hz.
+Choose **Watch example** on a fresh profile. The [recording](../game/training/exchange.misura) uses two Rival controllers and seed 34272. The [event log](checks/trace.txt) has every tick at 240 Hz.
 
 | Tick | Elapsed | Look for |
 | ---: | ---: | --- |
-| 2156 | 8.98 s | Matteo runs Luca through the torso. The blade comes out at 2340. |
-| 2562 | 10.68 s | Luca answers with a vital torso wound. Matteo fights on for 13 seconds. |
-| 3268 | 13.62 s | Matteo's sword arm is run through and starts failing. |
-| 3864 | 16.10 s | Luca's other arm is run through. |
-| 4520 | 18.83 s | Luca goes down, then is upright at 5182. |
-| 5683 | 23.68 s | Blood loss ends the duel. |
+| 2263 | 9.43 s | Matteo runs Luca through the right lung. The blade comes out at 2391. |
+| 2555 | 10.65 s | Luca answers through Matteo's left leg, which weakens to 40%. |
+| 2993 | 12.47 s | Luca goes down. He is back on his feet at 3371, short of breath. |
+| 5711 | 23.80 s | A thrust reaches the heart. His legs give way, and he tries to rise. |
+| 6268 | 26.12 s | He passes out and drops the sword. |
+| 6738 | 28.08 s | Blood loss ends the duel. |
 
 The pictures below are from 0.6.1. Wounds look the same.
 
 ![A blade through the upper arm](visual/wound-through.png)
 ![Weakened limbs, with the loss of colour](visual/wound-weakened.png)
+
+## What changed in 0.7.0
+
+- **Organs.** `native/combat/organs.hpp` holds 19 ellipsoids and tubes in a table: centre, half size, the length of cut that ruins the part, loss per second and pain. `Anatomy` places them on the live skeleton. `Anatomy::cut` intersects the middle and both edges of the blade exactly. They never collide and are never drawn.
+- **Cost.** Checked once a tick, only for a blade inside the torso, neck or head. 0.34 microseconds on the Linux VM, against 12.7 for a whole tick.
+- **Harm.** `reach` in `wounds.hpp` counts only new length of cut. 35% of the loss starts at once and the rest when the blade comes out.
+- **Failing.** `ail` turns harm into blood flow, breath, pain and one number, `vigor`. Below .42 the figure sinks and struggles on the floor. Above .56 it can rise, more slowly the weaker it is. Below .10 it passes out and drops the sword. Damaged lungs also cap the stamina.
+- **Spine.** A cut chest cord takes the legs, and a cut neck cord takes the arms as well. The brain and upper spine drop the figure at once.
+- **Lost swords.** A blade whose owner has lost it is drawn out by the fighter it is stuck in. See the end of `Channel::solve`.
+- **Grading.** `Injury::Critical` and `core_sensor` are gone. A thrust is `Point` until it reaches something.
 
 ## What changed in 0.6.2
 
@@ -48,13 +58,11 @@ A dropped or limp sword is still free. `grip()` in `tests/dynamics.cpp` covers s
 - **Getting clear.** A steady pull loosens the blade over time. A blade left for 2.5 s is pulled automatically, and a fighter who is pulling shoves the other off.
 - **Holes.** `game/art/body.gdshader` removes the channel from every part it crosses.
 
-## Next, 0.7
+## Next, rest of 0.7
 
 Agreed with the user. Add these on top of the present system.
 
-- **Organs** as simple shapes in the chest and head frames, tested against the stored passage. Heart: collapse within seconds. Lungs: stamina and breath fail. Stomach, liver and kidneys: doubled over, slow death from bleeding. Throat and major arteries: very fast loss.
-- **Spine:** everything below the hit stops working. A blade through the brain or the upper spine drops the fighter on the spot. This is the only exception to the rule that nobody dies instantly.
 - **Bones** that stop or turn a blade.
-- **Getting up like a person.** Roll to the front or side, push up on a hand or elbow, bring a knee under, plant the other foot, then rise and step. Use target poses for the existing muscles, and move on only once the hand, knee or foot carries load. Organ and limb wounds should decide how hard each stage is. At present a fallen figure rises evenly through its legs at about 0.3 m/s.
+- **Getting up like a person.** Roll to the front or side, push up on a hand or elbow, bring a knee under, plant the other foot, then rise and step. Use target poses for the existing muscles, and move on only once the hand, knee or foot carries load. `vigor` and limb strength should decide how hard each stage is. At present a fallen figure rises evenly through its legs at about 0.3 m/s.
 
-Recordings use input format 1, tuning profile 12 and `last-match-v12.misura`. Older versions remain as Git tags.
+Recordings use input format 1, tuning profile 13 and `last-match-v13.misura`. Older versions remain as Git tags.

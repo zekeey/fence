@@ -54,7 +54,7 @@ static void entry(){
   auto& f=a.f;auto hit=report.hit[slot];
   if(mode==0){
    assert(f.pierces(part)&&patch.passing()&&hit.endpoint&&hit.region==part);
-   assert(hit.kind==(part<2?Injury::Critical:Injury::Point));
+   assert(hit.kind==Injury::Point);
    // The blade keeps the speed and position it arrived with.
    near(a.x[Tip].x,r-.0002);near(a.v[Tip].x,-2.);
    entered++;
@@ -120,10 +120,10 @@ static void tissue(){
 
 static void gradual(){
  for(int slot:{0,1}){
-  // A vital wound is survivable for a while. Strength and vitality drain.
+  // A flesh wound alone kills slowly. Strength and vitality drain.
   for(int part:{0,1}){
    State s(blank(6.));
-   auto h=contact(1-slot,part,Injury::Critical,20.,1.);
+   auto h=contact(1-slot,part,Injury::Point,20.,1.);
    apply(s,h);
    auto& f=s.players[slot];
    assert(s.finish<0&&s.score.hp[slot]>70.&&f.dynamics.attached&&!f.dynamics.limp);
@@ -142,7 +142,7 @@ static void gradual(){
    }
    assert(ticks>15*240&&quarter>75.&&s.score.function[slot][2]<90.);
    assert(s.score.verdict.reason==Loss&&s.score.verdict.winner==1-slot);
-   if(!slot)printf("PASS vital %s wound, %.1f s to live, no instant loss of strength\n",part?"head":"torso",ticks*dt);
+   if(!slot)printf("PASS %s wound that misses the organs, %.1f s to live, no instant loss of strength\n",part?"head":"torso",ticks*dt);
   }
   // One hole in the sword arm weakens it. The arm keeps its sword.
   State s(blank(6.));auto& f=s.players[slot];
@@ -186,11 +186,11 @@ static void gradual(){
 
 static void stumble(){
  // Run a standing figure through with three attacks from each slot.
- int through=0,steps=0;double furthest=0,lowest=2;
+ int through=0,steps=0,dropped=0;double furthest=0,lowest=2;
  for(int slot:{0,1})for(int action:{Quick,Prepared,Lunge})for(double gap:{1.75,1.90}){
   State s(blank(gap));int other=1-slot;
   auto& f=s.players[slot];auto& v=s.players[other];
-  int hit=0,clear=0;double depth=0;bool out=false,lifted=false;V start;
+  int hit=0,clear=0;double depth=0;bool out=false,lifted=false,gone=false;V start;
   for(int t=1;t<=1300;t++){
    Trace row{t};
    if(t==1){row.aim(other,.74,.57);row.aim(slot,.098,-.127);}
@@ -202,18 +202,21 @@ static void stumble(){
    if(!hit)continue;
    for(auto& e:f.passages){depth=max(depth,e.peak);out|=e.through;}
    if(!clear&&t>hit+2&&!f.engaged())clear=t-hit;
+   // Only a failing organ may bring the figure down.
+   if(v.vitals.sunk||v.vitals.out||v.leg_loss()==2){dropped++;gone=true;break;}
    assert(!v.dynamics.down&&!v.dynamics.limp&&v.dynamics.attached&&s.finish<0);
    lifted|=v.dynamics.support<4;
    furthest=max(furthest,planar(v.dynamics.centre-start).len());
    lowest=min(lowest,v.rig.joints[1].y);
    auto g=measure_overlap(s);assert(max(g.opposing,g.self)<.00001);
   }
+  if(gone)continue;
   assert(hit&&clear>20&&clear<600&&depth>.01&&lifted);
   assert(v.dynamics.shaken==0.&&v.dynamics.control==1.&&planar(v.dynamics.velocity_cm).len()<.12);
   through+=out;steps++;
  }
- assert(through&&furthest>.20);
- printf("PASS %d body thrusts, %d right through, staggered up to %.0f cm, chest never below %.2f m, all regained balance\n",steps,through,furthest*100,lowest);
+ assert(through&&steps>=6&&furthest>.12);
+ printf("PASS %d body thrusts, %d felled by an organ, the others regained balance, %d right through, staggered up to %.0f cm, chest never below %.2f m\n",steps+dropped,dropped,through,furthest*100,lowest);
 }
 
 static void release(){
@@ -249,6 +252,7 @@ static void recorded(){
    for(int i:{0,1}){
     double after=old.hp[i]-(live?old.bleed[i]*dt:0.),rate=old.bleed[i];
     for(auto& h:frame.hits)if(h.attacker!=i){after-=h.amount;rate+=h.rate;}
+    rate+=s.reached[i].loss;
     auto& o=s.opening[i];
     if(o.tick==s.tick){
      assert(o.increase>0.&&o.depth>.0001);rate+=o.increase;opened++;through+=o.through;

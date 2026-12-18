@@ -14,7 +14,8 @@ const CAMS=["Shoulder","Side","Elevated","Wide","First person","First person •
 const LEVEL=["Still","Apprentice","Rival","Master","Repeat a lunge","Moving contact","Repeat a draw"]
 const FINISH=["","","","","Death","Simultaneous death","Blood loss"]
 const ATTACK=["Guard","Swipe","Quick thrust","Lunge","Prepared thrust"]
-const INJURY=["Cut","Scratch","Pierced","Vital wound"]
+const INJURY=["Cut","Scratch","Pierced"]
+const ORGAN=["Brain","Upper spine","Heart","Neck cord","Aorta","Right carotid","Left carotid","Vena cava","Spinal cord","Windpipe","Right lung","Left lung","Liver","Spleen","Right kidney","Left kidney","Stomach","Lower back nerves","Bowel"]
 const coral=Color("f59b7d")
 const LIMB=["R arm","L arm","R leg","L leg"]
 const PART=["Torso","Head","Right arm","Left arm","Right leg","Left leg"]
@@ -260,14 +261,14 @@ func damage_label(s,reviewing):
 	var slot=1-int(m.who)
 	var target=s.p[slot]
 	var location=NAMES[slot]+"   ·   "+PART[int(m.part)]
+	if m.organ>=0:
+		location=NAMES[slot]+"   ·   "+ORGAN[int(m.organ)]
 	var held=target.wounds.has(float(m.id))
 	if not reviewing and not held and s.t-newest>288 and s.finish<0:
 		return ""
 	if m.opened>=0:
 		return location+"   ·   Withdrawn   ·   %s   ·   Bleed +%.2f/s" % ["Hole right through" if m.through else "%d cm deep" % roundi(m.deep*100.),m.increase]
 	var label=("Run through" if m.through else "Lodged") if held else INJURY[int(m.injury)]
-	if held and m.injury==3:
-		label="Vital wound   ·   "+label
 	var change="−%d VP" % ceili(m.amount) if m.amount>0 else "No loss"
 	if m.injury==1:
 		change+="   ·   No new bleed"
@@ -367,8 +368,6 @@ func pause_screen(result):
 		txt(x,y+42,label.to_upper(),20,amber,mono)
 		txt(x,y+147,NAMES[int(s.winner)] if s.winner>=0 else "Draw",87,paper,serif)
 		var reason=FINISH[int(s.reason)]
-		if s.reason==4 and s.marks and s.marks[-1].injury==3:
-			reason="Critical hit"
 		txt(x,y+206,"%s    /    %.1f s    /    %d hits" % [reason,s.finish/240.,s.marks.size()],24,paper)
 		txt(x,y+254,"Vitality     %d   /   %d" % [ceili(s.p[0].hp),ceili(s.p[1].hp)],18,faded,mono)
 	else:

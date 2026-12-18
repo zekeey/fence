@@ -92,11 +92,7 @@ struct Patch{
   hit.endpoint=endpoint;
   hit.quality=grade;
   auto seg=shape(w.x,k);
-  // How far the line of the blade passes from the middle of the link.
-  V bone=(seg.b-seg.a),cross=axis.cross(bone);
-  double miss=cross.sq()>1e-10?std::abs((u.x[Tip]-seg.a).dot(cross.unit())):(u.x[Tip]-seg.a-axis*(u.x[Tip]-seg.a).dot(axis)).len();
-  bool core=enters&&core_sensor(k,g.v)&&miss<.62*surfaces[k].r;
-  hit.kind=core?Injury::Critical:enters?Injury::Point:graze?Injury::Scratch:Injury::Cut;
+  hit.kind=enters?Injury::Point:graze?Injury::Scratch:Injury::Cut;
   hit.attacker=slot;hit.region=part;hit.bone=k;hit.along=g.v;
   hit.move=f.act;hit.time=time;hit.point=g.b;hit.local=g.n*surfaces[k].r;
   hit.velocity=velocity;hit.pose=orientation(u.x,f.face);hit.speed=speed;
@@ -207,10 +203,10 @@ struct Channel{
  Surface link{};
  V axis{};
  End ends[2];
- double across=0,fill=0,in_left=0,out_left=0,h=0;
+ double across=0,fill=0,in_left=0,out_left=0,drawn=0,h=0;
  int passes=1;
  void prepare(BodyState& holder,BodyState& other,const Engagement& e,double step,int count){
-  in_left=out_left=0;link={};
+  in_left=out_left=drawn=0;link={};
   if(!e.active())return;
   Span s=passage(holder.old,other.old,e.part);
   if(s.link<0)return;
@@ -237,6 +233,12 @@ struct Channel{
   // Working the blade back and forth loosens it. The first pull still
   // meets the full grip.
   out_left/=1.+max(0,holder.f.working-45)/90.;
+  // Hands on a loose sword push against the body it is leaving, so the two
+  // forces cancel.
+  if(!holder.d.attached&&holder.f.caught>=tune.draw_wait&&!other.d.limp&&other.f.vitals.vigor>.2){
+   drawn=tune.draw_force*h*h;
+   for(auto& e:ends)e.left*=.2;
+  }
  }
  void shift(BodyState& holder,BodyState& other,double u,double t,V value){
   Patch::shift(holder,surfaces[steel],u,value*(-1.));
@@ -265,6 +267,17 @@ struct Channel{
   double drag=(in?tune.enter_drag:tune.leave_drag)*fill*h*std::abs(along)/passes;
   double used=min(std::abs(along)/w,left/passes+drag);
   shift(holder,other,u,t,axis*(in?used:-used));
+  if(drawn>0.){
+   double lag=motion(u,t).dot(axis)+tune.draw_speed*h;
+   if(lag>0.)shift(holder,other,u,t,axis*min(lag/w,drawn/passes));
+   // Lift a hilt that hangs down, or it would wedge against the floor.
+   double low=holder.x[Tip].y-.10-holder.x[Butt].y;
+   double rise=(holder.x[Butt]-holder.old[Butt]).y-(Patch::mix_at(other.x,link,t)-Patch::mix_at(other.old,link,t)).y;
+   if(low>0.&&rise<.7*h){
+    double lift=min((.7*h-rise)/(holder.inv[Butt]+Patch::weight(other,link,t)),drawn/passes);
+    shift(holder,other,0.,t,up*(-lift));
+   }
+  }
  }
 };
 inline bool self_pair(int a,int b,bool held){

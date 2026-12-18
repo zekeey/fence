@@ -45,16 +45,29 @@ struct Dynamics {
 };
 // The blade can run through several regions at once, such as a forearm
 // and then the body behind it. Each passage keeps its own wound.
+constexpr int organ_count=19;
 struct Engagement{
  int part=-1,link=-1,id=0,start=0;
  double depth=0,peak=0,chord=0,extra=0;
- bool core=false,through=false;
+ bool through=false;
+ // Cut made so far in each organ on the way, and the loss it holds back.
+ std::array<double,organ_count> cuts{};
+ double held=0;
+ int organ=-1;
  bool active()const{return part>=0;}
  bool lodged()const{return active()&&depth>.0001;}
+};
+// What the organs still manage. Each part fails over seconds, and together
+// they decide how much the body can do at all.
+struct Vitals{
+ std::array<double,organ_count> harm{};
+ double flow=1,air=1,pain=0,vigor=1;
+ bool sunk=false,out=false;
 };
 struct Fighter{
  Rig rig;
  Dynamics dynamics;
+ Vitals vitals;
  std::array<Engagement,4> passages{};
  std::array<int,6> closed{};
  bool pulling=false,resting=false;
@@ -165,7 +178,7 @@ struct Fighter{
   if(manual_wait>0)--manual_wait;
   for(int& n:closed)if(n>0)--n;
   caught=lodged()?caught+1:0;
-  working=pulling&&lodged()?working+1:0;
+  working=lodged()&&(pulling||(!dynamics.attached&&caught>=tune.draw_wait))?working+1:0;
   if(!engaged())pulling=false;
   // Work a forgotten blade loose rather than dragging each other about.
   if(caught>=tune.hold_limit&&ready_hand())pulling=true;
@@ -194,7 +207,9 @@ struct Fighter{
     unlock=max(unlock,t+1+int(std::ceil(tune.back[act]-recovery)));
    }
    peak=max(peak,extension);rest=t+tune.rest;
-  }else if(preparing())rest=t+tune.rest;else if(t>=rest)stamina=min(100.,stamina+tune.regen*dt);
+  }else if(preparing())rest=t+tune.rest;else if(t>=rest)stamina=stamina+tune.regen*vitals.air*dt;
+  // Failing lungs leave less breath to spend.
+  stamina=min(stamina,100.*vitals.air);
   turn=move_to(turn,clamp(x*.18,-.12,.12),.008);
   int f=filter.held[Forward]-filter.held[Back],s=filter.held[Right]-filter.held[Left];
   V desire=(front()*(f*tune.speeds[f<0?2:0])+side()*(s*tune.speeds[1]))*(mobility*(armour?.87:1.)/max(1.,std::sqrt(double(f*f+s*s))));

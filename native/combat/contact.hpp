@@ -1,11 +1,7 @@
 #pragma once
 #include "rig.hpp"
 namespace misura {
-enum class Injury{Cut,Scratch,Point,Critical};
-// Abstract sensors on the moving figures, expressed in collider space.
-inline bool core_sensor(int link,double along){
- return link==1||(link==0&&std::abs(along-.5)<=.18);
-}
+enum class Injury{Cut,Scratch,Point};
 struct Impact{
  int attacker=0,region=0; Action move=Idle;
  double time=2,speed=0,amount=0; V point,local,velocity; Pose pose;int id=0,bone=0;double along=0;V boneNormal;

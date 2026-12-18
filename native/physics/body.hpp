@@ -68,10 +68,17 @@ struct BodyState{
   d.crouch=(d.down||d.control<.99||d.crouch>.01)?.926-rise:move_to(d.crouch,0.,.002);
   if(f.leg_loss()==2){d.down=true;d.control=0;}
   else if(d.limp)d.control=0;
+  else if(f.vitals.sunk){
+   // Too weak to stand. The legs gather and give way again, more feebly
+   // each time.
+   d.down=true;
+   double heave=max(0.,.30+.70*std::sin(d.sway*.42));
+   d.control=move_to(d.control,(.15+1.1*f.vitals.vigor)*heave,dt*1.5);
+  }
   else{
    // A blow loosens the legs for a moment. It never switches them off.
    double steady=d.stunned?1.-.30*d.shaken:1.;
-   d.control=move_to(d.control,steady,dt*(d.control>steady?5.:d.down?1.15:2.2));
+   d.control=move_to(d.control,steady,dt*(d.control>steady?5.:d.down?1.15*f.vitals.vigor*f.vitals.vigor:2.2));
   }
   if(!d.stunned)d.shaken=move_to(d.shaken,0.,dt*1.1);
   d.sway+=dt*(5.1+1.4*d.shaken);
@@ -356,7 +363,7 @@ struct BodyState{
   }
   d.planted=d.support&&d.sole_load>total*gravity*.12?min(6,d.planted+1):0;
   if(d.down&&d.planted>=6&&x[0].y>.882&&x[1].y>1.21&&d.control>.8&&
-     !d.limp&&!d.stunned&&std::abs(d.velocity_cm.y)<.62)d.down=false;
+     !d.limp&&!d.stunned&&!f.vitals.sunk&&std::abs(d.velocity_cm.y)<.62)d.down=false;
  }
 };
 }

@@ -278,11 +278,11 @@ func begin():
 		check(app.lesson.done and app.state.winner==slot and app.state.reason==6 and app.state.marks.size()>blows,"lesson 7 continues in place until the partner bleeds out")
 		run_ticks(660)
 		check(app.state.p[1-slot].limp and not app.state.p[1-slot].attached and app.state.p[1-slot].rig[1][1]<.58,"defeated character falls and releases the grip")
-		# The two schedules exercise losing, retrying and winning a full duel.
-		var lost=not finish_lesson(7,0,1300,192) and app.state.winner==1-slot
+		# Never thrusting loses the duel. Then retry and win it.
+		var lost=not finish_lesson(7,0,1300,324) and app.state.winner==1-slot
 		app.live_action(10)
 		check(lost and not app.lesson.done and app.state.t==0 and app.state.finish<0 and app.game_seed==1300,"lesson 8 loss and retry in slot %d" % slot)
-		var win=finish_lesson(7,0,1300,256)
+		var win=finish_lesson(7,0,1300,292)
 		check(win,"lesson 8 win in slot %d" % slot)
 		app.start("practice")
 		run_ticks(297)

@@ -1,7 +1,7 @@
 #pragma once
 namespace misura {
 struct Profile{
- int version=12,hz=240;
+ int version=13,hz=240;
  int ready=84, expire=216, rearm=72, heavy_rearm=132, rest=144;
  int wheel_quiet=38, swipe_history=8, plant=74;
  double speeds[3]={1.80,1.45,1.25},regen=18,pressure=6;
@@ -25,6 +25,8 @@ struct Profile{
  // with the length of blade inside.
  double skin_force=340.,skin_depth=.022,enter_force=100.,enter_grip=520.,enter_drag=44.;
  double leave_force=115.,leave_drag=70.;
+ // A sword its owner has lost is drawn out by whoever it is stuck in.
+ double draw_force=210.,draw_speed=.45;int draw_wait=300;
  double across_rate=700.,across_force=950.;
  // Furthest a loaded hand and blade may run ahead of where they are.
  double lead=.055,lead_turn=.15;
