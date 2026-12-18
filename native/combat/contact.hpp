@@ -9,6 +9,8 @@ struct Impact{
  bool endpoint=false,disabled=false;
  double contact_at=0,quality=0,rate=0,extra=0,sharp=1;int organ=-1;
  V boneAxis,heading,boneFlat,flat;
+ // Depth of a chop that stopped in the body, and its deepest place.
+ double wedge=0;V apex;
 };
 // The stretch of the blade inside one link, as fractions of its length.
 // Walk outwards from the closest point, where the overlap is deepest.
@@ -48,6 +50,25 @@ inline Span passage(const Points& holder,const Points& other,int part){
   if(s.link>=0&&(best.link<0||s.deepest*surfaces[k].r>best.deepest*surfaces[best.link].r))best=s;
  }
  return best;
+}
+// Which part a cut takes, and how far along that part's link it passed.
+struct Where{int part=-1,level=0,link=0;double at=0;};
+inline Where locate(const Fighter& f,int link,double along){
+ auto limb=[&](int part,int level,int l,double at){return Where{part,level,l,at};};
+ if(link==1)return limb(1,1,1,.5);
+ if(link==14)return limb(1,2,14,clamp(along,.15,.85));
+ for(int i:{0,1}){
+  if(link==2+2*i)return limb(2+i,2,link,clamp(along,.06,.97));
+  if(link==3+2*i)return limb(2+i,1,link,clamp(along,.05,.97));
+  if(link==10+i)return limb(2+i,1,3+2*i,.93);
+  if(link==6+i)return limb(4+i,2,link,clamp(along,.10,.97));
+  if(link==8+i)return limb(4+i,1,link,clamp(along,.05,.97));
+  if(link==15+i)return limb(4+i,1,8+i,.95);
+ }
+ // Across the shoulders or the hips, the outer thirds are the limb.
+ if(link==13)return along<.22?limb(2,2,2,.08):along>.78?limb(3,2,4,.08):limb(0,1,0,.90);
+ if(link==12)return along<.20?limb(4,2,6,.12):along>.80?limb(5,2,7,.12):limb(0,1,0,.12);
+ return limb(0,1,0,clamp(along,.10,.90));
 }
 inline double body_gap(Pose pose,const Body&links){
  double gap=1e9;

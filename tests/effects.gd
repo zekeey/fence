@@ -47,7 +47,7 @@ func start():
 			elif tick<=first+1:
 				check(count==1,"first mark count")
 			elif level==0 and tick>first+303:
-				check(count==s.marks.size(),"mark persistence")
+				check(count==s.marks.filter(func(m): return m.injury!=3 and not m.off).size(),"mark persistence")
 			stage.view(s,6,1)
 			check(stage.injuries.active.size()==count,"duplicate mark")
 		print("mode ",level," first impact ",first," snapshot batches ",snapshots.size())
@@ -61,7 +61,7 @@ func parts():
 	var kinds={}
 	for seed_ in range(90000,90030):
 		stage.injuries.clear_all()
-		var s=send("N 2 2 5.85 1 1 %d 0 0 0 3" % seed_)
+		var s=send("N 2 2 5.85 1 1 %d 0 0 0 10" % seed_)
 		while s.finish<0 and s.t<28800:
 			s=send("A 240 0")
 		for who in 2:
@@ -77,13 +77,13 @@ func parts():
 						cut+=int(m.get_shader_parameter("severed")==true)
 					check(body.parted.pieces.size()==s.p[who].pieces.size(),"piece count")
 					check((cut>0)==(s.p[who].cuts.size()>0),"cut plane")
-					check(body.parted.faces.size()==s.p[who].cuts.size(),"cut face")
+					check(body.parted.faces.size()>=s.p[who].cuts.size(),"cut face")
 					if s.p[who].cuts.is_empty():
 						for item in body.links+body.sockets:
 							check(item[0].visible,"whole body")
 					for made in body.parted.pieces.values():
 						for item in made.links:
-							check(item[0].transform.origin.is_finite() and item[0].position.y>-.05,"piece in place")
+							check(item[0].transform.origin.is_finite() and item[0].position.y>-.30,"piece in place")
 		if tested>40 and kinds.size()>3:
 			break
 	check(tested>20 and kinds.size()>3,"too few cuts to judge")

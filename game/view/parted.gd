@@ -19,19 +19,20 @@ var cut_now={}
 
 func build(figure):
 	body=figure
-	flesh=StandardMaterial3D.new()
-	flesh.roughness=.55
-	flesh.cull_mode=BaseMaterial3D.CULL_DISABLED
+	flesh=ShaderMaterial.new()
+	flesh.shader=preload("res://art/flesh.gdshader")
 	bone=StandardMaterial3D.new()
 	bone.roughness=.6
 	bone.cull_mode=BaseMaterial3D.CULL_DISABLED
 
 func paint(shown):
 	blood=shown
-	flesh.albedo_color=Color("8e211b") if shown else body.torso_skins[2].get_shader_parameter("tint")
-	bone.albedo_color=Color("e6d9bd") if shown else flesh.albedo_color
+	var skin=body.torso_skins[0].get_shader_parameter("tint")
+	flesh.set_shader_parameter("skin",skin)
+	flesh.set_shader_parameter("plain",not shown)
+	bone.albedo_color=Color("e6d9bd") if shown else skin*.6
 	for m in body.skins:
-		m.set_shader_parameter("inside",flesh.albedo_color)
+		m.set_shader_parameter("inside",Color("5a100d") if shown else skin*.5)
 
 # Stretch each stump back to its whole length, so that the mesh keeps its
 # shape and only the plane ends it.
@@ -104,8 +105,8 @@ func face(parent,at,n,axis,right,link,keep):
 	lay(row,at,n,axis,right,link,keep)
 	return row
 
-func lay(row,at,n,axis,right,link,keep):
-	var size=size_at(link,keep)
+func lay(row,at,n,axis,right,link,keep,known=null):
+	var size=size_at(link,keep) if known==null else known
 	var slant=clampf(absf(n.dot(axis)),.35,1.)
 	if link==1:
 		slant=1.
@@ -120,6 +121,7 @@ func lay(row,at,n,axis,right,link,keep):
 	row[1].visible=core>0.
 	row[1].transform=Transform3D(Basis(wide*core,n*.0016,long*core/slant),at+n*(.0-.0002)-(body.root.basis.z*-.055 if link==0 else Vector3.ZERO))
 
+var tick=0
 func show(p,x,alpha):
 	for row in faces:
 		for part in row:
@@ -152,7 +154,77 @@ func show(p,x,alpha):
 		var axis=x[ends[0]].direction_to(x[ends[1]])
 		if alpha>.5:
 			faces.append(face(body,row.at,row.n,axis,right,link,float(row.c.keep)))
+	chops(p,x,right)
 	show_pieces(p)
+
+const GROUP={2:0,3:0,10:0,4:1,5:1,11:1,6:2,8:2,15:2,7:3,9:3,16:3}
+const BALL={10:.068,11:.068,15:.055,16:.055,1:.112}
+# A chop that stopped leaves a wedge. The skin opens along two planes that
+# meet where the edge got to, and each plane is drawn as a face of the cut.
+func chops(p,x,right):
+	var groups=[[],[],[],[],[]]
+	for q in p.get("gashes",[]):
+		if not q.wedge:
+			continue
+		var link=int(q.link)
+		var root=body.g.vec(q.p)
+		var open=body.g.vec(q.open).normalized()
+		var line=body.g.vec(q.along)
+		line=(line-open*line.dot(open)).normalized()
+		var age=(tick-float(q.t))/240.
+		# It gapes as the sword leaves and the weight pulls it open.
+		var gape=lerpf(.035,.40 if GROUP.has(link) else .46,smoothstep(0.,.55,age))
+		var trunk=not GROUP.has(link)
+		groups[GROUP.get(link,4)].append([root,open,line,gape,q.depth+.03 if not trunk else q.depth+.05,.16 if not trunk else .30])
+		if q.depth<.012:
+			continue
+		var here=link
+		var size=Vector2.ONE*.07
+		var a=root
+		var axis=open.cross(line)
+		var keep=.5
+		if BALL.has(link):
+			a=x[14] if link==1 else x[{10:4,11:10,15:7,16:13}[link]]
+			size=Vector2.ONE*BALL[link]
+		else:
+			if link in [12,13]:
+				here=0
+			var ends=ENDS[here]
+			a=x[ends[0]]
+			axis=a.direction_to(x[ends[1]])
+			keep=clampf((root-a).dot(axis)/LENGTH[here],.02,.98)
+			size=size_at(here,keep)
+		var n=open.cross(line).normalized()
+		for side in [-1.,1.]:
+			var slope=atan(gape)
+			var up=open*cos(slope)+n*side*sin(slope)
+			var out=up.cross(line).normalized()
+			if out.dot(n)*side>0.:
+				out=-out
+			var at
+			var wide=size
+			if BALL.has(link):
+				var far=(a-root).dot(out)
+				at=a-out*far
+				wide=Vector2.ONE*sqrt(maxf(0.,size.x*size.x-far*far))
+			else:
+				var lean=axis.dot(out)
+				if absf(lean)<.22:
+					continue
+				at=a+axis*((root-a).dot(out)/lean)
+			var row=[body.g.rod(body,Vector3.ZERO,Vector3.UP,1.,flesh,32),body.g.rod(body,Vector3.ZERO,Vector3.UP,1.,bone,20)]
+			var m=flesh.duplicate()
+			m.set_shader_parameter("clipped",true)
+			m.set_shader_parameter("root",root)
+			m.set_shader_parameter("open",open)
+			row[0].material_override=m
+			lay(row,at,out,axis,right,1 if BALL.has(link) else here,keep,wide)
+			if not BALL.has(link) and q.depth<size.x*.8:
+				row[1].visible=false
+			faces.append(row)
+	body.open_wedges(body.torso_skins,groups[4])
+	for k in 4:
+		body.open_wedges(body.limb_skins[k],groups[k])
 
 func show_pieces(p):
 	var keep={}

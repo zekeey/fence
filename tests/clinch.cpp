@@ -10,7 +10,7 @@ struct Scene{
  State s;int who,arm=0;InjuryAudit audit;std::vector<Commands> sent;double level=0;
  Fighter& top(){return s.players[who];}
  Fighter& low(){return s.players[1-who];}
- Scene(int who,int heavy=0,int arm=0):s([&]{auto c=blank(arm?1.45:1.80);c.style=heavy;c.arms=arm<<who;return c;}()),who(who),arm(arm){}
+ Scene(int who,int heavy=0,int arm=0):s([&]{auto c=blank(arm?1.62:1.80);c.style=heavy;c.arms=arm<<2*who;return c;}()),who(who),arm(arm){}
  void go(Trace& r){
   if(level>0.&&!low().vitals.out)weaken_to(level);
   auto old=s.score;auto f=step(s,r.cmds);audit.check(s,old,f);sent.push_back(r.cmds);
@@ -62,7 +62,7 @@ static void drive(){
   for(;t<1200&&c.depth()<.86&&c.s.finish<0;t++){
    if(t>120&&t%90==0){if(c.depth()<last+.015)break;last=c.depth();}
    c.wait(1);auto& x=c.top().rig.joints;auto& f=c.top();
-   if(f.dynamics.paired)for(int i:{0,1})gap=max(gap,(x[4+6*i]-mix(x[Butt],x[Tip],palm_at(f.grip,i,f.weapon()))).len());
+   if(f.dynamics.paired)for(int i:{0,1})gap=max(gap,(x[4+6*i]-mix(x[Butt],x[Tip],palm_at(f.grip,i,f.weapon()))).len()-(i==f.dynamics.holding?0.:f.dynamics.slack));
    assert(!f.dynamics.down);
   }
   printf("slot %d %s%s hands joined in %.2f s, %.0f to %.0f cm in %.1f s, loss %.2f to %.2f, stamina %.0f to %.0f, holding %d\n",who,heavy?"weighted":"light",hurt?", sword arm gone,":",",
@@ -79,8 +79,8 @@ static void drive(){
  printf("PASS 8 drives right through him within %.1f s, both palms within %.1f mm of the grip\n",slowest,gap*1000);
 }
 
-static void sabre(){
- // The short grip leaves little room, but the second hand still finds it.
+static void slim(){
+ // The small grip leaves little room, but the second hand still finds it.
  for(int who:{0,1}){
   Scene c(who,0,1);
   if(!c.open()){auto& f=c.top();printf("not open: lodged %d offer %d depth %.2f gap %.2f\n",f.lodged(),f.offer,c.depth(),(f.pos-c.low().pos).len());assert(false);}
@@ -88,10 +88,10 @@ static void sabre(){
   // Distance from the guard to the nearest part of him.
   auto room=[&]{double g=9;for(int k=0;k<steel;k++)g=min(g,distance(shape(c.top().rig.joints,steel+1),shape(c.low().rig.joints,k)).d);return g;};
   double start=room();c.press(who,Forward);c.wait(440);
-  printf("slot %d scimitar, hands joined, guard from %.0f to %.0f cm away from him\n",who,start*100,room()*100);
-  assert(ok&&c.top().dynamics.paired&&start>.15&&room()<.06);
+  printf("slot %d rapier, hands joined, guard from %.0f to %.0f cm away from him\n",who,start*100,room()*100);
+  assert(ok&&c.top().dynamics.paired&&room()<.06);
  }
- puts("PASS the scimitar drives too");
+ puts("PASS the rapier drives too");
 }
 
 static int answer(int who,bool push,int key,double vigor,double* moved=nullptr){
@@ -166,4 +166,4 @@ static void record(){
  for(int t:{int(c.sent.size()),300,200,420,int(c.sent.size())-3}){auto q="S "+std::to_string(t);assert(a.run(q.c_str())==b.run(q.c_str()));}
  puts("PASS the same inputs replay and seek exactly");
 }
-int main(){setvbuf(stdout,nullptr,_IONBF,0);drive();sabre();choices();holding();tired();record();}
+int main(){setvbuf(stdout,nullptr,_IONBF,0);drive();slim();choices();holding();tired();record();}

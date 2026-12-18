@@ -2,25 +2,6 @@
 #include "wounds.hpp"
 #include "../physics/pieces.hpp"
 namespace misura {
-// Which part a cut takes, and how far along that part's link it passed.
-struct Where{int part=-1,level=0,link=0;double at=0;};
-inline Where locate(const Fighter& f,int link,double along){
- auto limb=[&](int part,int level,int l,double at){return Where{part,level,l,at};};
- if(link==1)return limb(1,1,1,.5);
- if(link==14)return limb(1,2,14,clamp(along,.15,.85));
- for(int i:{0,1}){
-  if(link==2+2*i)return limb(2+i,2,link,clamp(along,.06,.97));
-  if(link==3+2*i)return limb(2+i,1,link,clamp(along,.05,.97));
-  if(link==10+i)return limb(2+i,1,3+2*i,.93);
-  if(link==6+i)return limb(4+i,2,link,clamp(along,.10,.97));
-  if(link==8+i)return limb(4+i,1,link,clamp(along,.05,.97));
-  if(link==15+i)return limb(4+i,1,8+i,.95);
- }
- // Across the shoulders or the hips, the outer thirds are the limb.
- if(link==13)return along<.22?limb(2,2,2,.08):along>.78?limb(3,2,4,.08):limb(0,1,0,.90);
- if(link==12)return along<.20?limb(4,2,6,.12):along>.80?limb(5,2,7,.12):limb(0,1,0,.12);
- return limb(0,1,0,clamp(along,.10,.90));
-}
 // Attitude of a stump in the body it belongs to. The body axis furthest from
 // the link at the time of the cut is the reference.
 inline Frame3 stump(const Rig& rig,const Stump& loss,int link){
@@ -44,7 +25,7 @@ inline bool sever(Fighter& f,Score& score,int i,int tick,const physics::Through&
  if(line.sq()<.5)line=up;
  if(normal.dot(line)<0.)normal=normal*-1.;
  // Never along the link, or the cut would run its whole length.
- if(normal.dot(line)<.42)normal=(normal-line*normal.dot(line)).unit()*.907+line*.42;
+ if(normal.dot(line)<.42)normal=(normal-line*normal.dot(line)).unit()*std::sqrt(1.-.42*.42)+line*.42;
  double share=w.part==0?1.-w.at:w.at,keep=again?share*loss.keep:share;
  V at=w.link==1?x[Head]:mix(x[s.a],x[s.b],share),speed=w.link==1?v[Head]:mix(v[s.a],v[s.b],share);
  V away=normal*.55+cut.motion*.8+up*.35;
@@ -55,11 +36,13 @@ inline bool sever(Fighter& f,Score& score,int i,int tick,const physics::Through&
   // The top of the head. Small enough to be three points.
   out.add(x[Head],speed+away+up*.5,.035,1.2,-1);
   out.add(x[Head]+line*.085,speed+away+up*.5+cut.motion*.8,.022,.8,-1);
-  out.add(x[Head]+f.rig.forward*.08,speed+away+up*.5,.022,.8,-1);
+  out.add(x[Head]+frame3(line,f.rig.forward).side*.08,speed+away+up*.5,.022,.8,-1);
  }else{
-  int c=out.add(at,speed+away,w.part==0?.10:surfaces[w.link].r*.85,w.part==0?5.:.8,-1);
+  // Two ends in one place would have no direction.
+  V root=(x[s.b]-at).len()<.02?x[s.b]-line*.02:at;
+  int c=out.add(root,speed+away,w.part==0?.10:surfaces[w.link].r*.85,w.part==0?5.:.8,-1);
   int e=whole(s.b);
-  out.add(mix(at,x[s.b],.5)+(w.part<2?f.rig.forward:frame3(line,f.rig.forward).side)*.05,speed+away,.02,.4,-1);
+  out.add(mix(at,x[s.b],.5)+frame3(line,f.rig.forward).side*.05,speed+away,.02,.4,-1);
   (void)c;(void)e;
  }
  out.join(0,1);out.join(0,2);out.join(1,2);

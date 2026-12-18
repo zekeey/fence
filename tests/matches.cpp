@@ -88,8 +88,11 @@ int main(int argc,char**argv){
       if(d.closing>.06)fail("loose hold");
       grip_gap=max(grip_gap,(x[4+6*d.holding]-mix(x[Butt],x[Tip],palm)).len()-d.closing);
      }
-     if(grip_gap>.006)fail("detached hand");
-     if(x[0].y>1.10||flight[i]>60)fail("unsupported stance");
+     // A jammed sword can strain the grip for an instant.
+     if(grip_gap>.012)fail("detached hand");
+     // Joined by a blade, one may stand on the other or hang from him.
+     bool joined=s.players[0].lodged()||s.players[1].lodged();
+     if(x[0].y>1.10||flight[i]>(joined?240:60))fail("unsupported stance");
     }else if(s.score.hp[i]<=0){
      if(s.tick>s.finish&&(!d.limp||d.attached))fail("control after death");
      if(s.tick-s.finish==840)rest=max(rest,x[1].y);

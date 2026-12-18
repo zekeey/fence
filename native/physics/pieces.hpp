@@ -1,16 +1,6 @@
 #pragma once
 #include "body.hpp"
 namespace misura {
-// Directions in the frame of a link, with any other vector for reference.
-struct Frame3{V side,axis,back;
- V in(V d)const{return {side.dot(d),axis.dot(d),back.dot(d)};}
- V out(V d)const{return side*d.x+axis*d.y+back*d.z;}
-};
-inline Frame3 frame3(V axis,V ref){
- axis=axis.unit();V side=(ref-axis*ref.dot(axis)).unit();
- if(side.sq()<.5)side=axis.cross(std::abs(axis.z)<.95?V{0,0,1}:V{1,0,0}).unit();
- return {side,axis,side.cross(axis)};
-}
 // Something that has come off. The first three points are the cut, the next
 // joint and a marker to one side, which together give its whole attitude.
 // It keeps the points and the speed it had, and

@@ -1,27 +1,41 @@
-# Misura 0.10.0 handoff
+# Misura 0.11.0 handoff
 
-[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.10.0-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
+[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.11.0-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
 
 ## Watch the example
 
-Choose **Watch example** on a fresh profile. The [recording](../game/training/exchange.misura) uses two Rival controllers and seed 34086. The [event log](checks/trace.txt) has every tick at 240 Hz.
+Choose **Watch example** on a fresh profile. The [recording](../game/training/exchange.misura) uses two Rival controllers and seed 34101. The [event log](checks/trace.txt) has every tick at 240 Hz.
 
 | Tick | Elapsed | Look for |
 | ---: | ---: | --- |
-| 2277 | 9.49 s | Matteo runs Luca through the right lung. Luca hunches over that side. |
-| 2759 | 11.50 s | Luca reaches the liver, and Matteo sinks to his knees. |
-| 2866 | 11.94 s | Luca puts both hands to the sword and drives. |
-| 2989 | 12.45 s | Matteo twists free. Luca is thrown and loses his sword. |
-| 3463 | 14.43 s | Luca kneels for his sword and takes it up again. |
-| 3761 | 15.67 s | Matteo is back on his feet before him. |
-| 5497 | 22.90 s | Matteo runs Luca through the belly and a leg. |
-| 6629 | 27.62 s | Luca sinks to his knees. The next thrust reaches his heart. |
-| 7135 | 29.73 s | Blood loss ends the duel. |
+| 1912 | 7.97 s | Luca runs Matteo through the heart. Matteo sinks to his knees. |
+| 2048 | 8.53 s | Luca puts his second hand to the sword. |
+| 2133 | 8.89 s | Matteo breaks free. Luca is thrown and loses his sword. |
+| 2296 | 9.57 s | Matteo cuts the arm of the man on the ground. |
+| 2645 | 11.02 s | Luca has his sword again. |
+| 2647 | 11.03 s | A chop leaves a wedge in his chest and opens the left lung. |
+| 3466 | 14.44 s | Matteo runs him through the belly. |
+| 5025 | 20.94 s | Blood loss ends the duel. |
 
 The pictures below are from 0.6.1. Wounds look the same.
 
 ![A blade through the upper arm](visual/wound-through.png)
 ![Weakened limbs, with the loss of colour](visual/wound-weakened.png)
+
+## What changed in 0.11.0
+
+The user wanted the scimitar gone, a rapier that lives on thrusts and ripostes and bends like tempered steel, a slow one-handed greatsword for cutting through bodies, a longsword that cuts harder and leaves a wedge, and swords that stay put in a body instead of swivelling.
+
+- **Weapons.** `armoury` in `arms.hpp` has three rows. `Settings::arms` has two bits per player, so recordings from 0.10 need 0.10.0.
+- **Jammed swords.** `Channel` used to resist sideways speed only, so a blade crept round: up to 140 degrees as a body fell. `settle` now remembers the line the blade lies on in the frame of the body, and `seated` holds it there against the body as one solid piece (`Hold`). Past `seat_edge` or `seat_flat` newtons the line itself moves. `separation` then records a `Gash` and adds bleeding.
+- **Chops.** A `Slice` has a `core`, the part of the link the blade may not enter. `-1` lets it through. The longsword gets a core in the trunk and skull, and only one part per swing (`Fighter::parted`). `cleaves` lifts that.
+- **Wedges.** `Gash` with `wedge` set keeps the deepest place, the blade and the way out. `body.gdshader` removes the wedge and `parted.gd` draws its two faces.
+- **The spring.** `BodyState::spring`. The hilt is stiff and the point stands off its line by a force: 60 N/m across the flat, 380 on edge, stiffer the further it goes. Collisions use the straight line from pommel to point. The drawn blade curves to within a few centimetres of it.
+- **Riposte.** In `step_with`, a new crossing during an attack sets `Fighter::parried` if the blade was moved to meet it. `start` turns the next thrust into an answer.
+- **Opponents.** The rapier answers a parry, the greatsword winds up and cuts, the others step in behind a spent greatsword.
+- **Balance.** Over 200 duels a pair: longsword 93 against the rapier and 88 against the greatsword, rapier 121 against the greatsword.
+
+![A rapier under a greatsword: before, at the deepest bend, and after](visual/rapier-bend.jpg)
 
 ## What changed in 0.10.0
 

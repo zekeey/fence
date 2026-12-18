@@ -18,6 +18,7 @@ var close_parts=[]
 var skins=[]
 var torso_skins=[]
 var limb_skins=[]
+const SIZE=[1.265,1.10,1.45]
 var parted=preload("res://view/parted.gd").new()
 
 # Rings form a tapered shell around a unit length link.
@@ -105,7 +106,7 @@ func build(i):
 		socket(k+5,.066,l[2])
 		socket(15+side,.054,l[1])
 		legs.append([link(k+3,k+4,.097,.078,l[0]),link(k+4,k+5,.078,.051,l[0]),link(k+5,15+side,.060,.052,l[1])])
-	blades=[g.sword(self),g.scimitar(self)]
+	blades=[g.sword(self),g.rapier(self),g.greatsword(self)]
 	parted.build(self)
 	blade=blades[0]
 	# Thin out the torso between eye level and an outside view of the body
@@ -149,12 +150,54 @@ func animate(s,first,offset):
 	var y_axis=(x[19]-x[20]).cross(axis).normalized()
 	var arm=int(p.get("arm",0))
 	blade=blades[arm]
-	blades[1-arm].visible=false
-	blade.visible=true
-	var size=[1.265,.90][arm]
+	for k in 3:
+		blades[k].visible=k==arm
+	var size=SIZE[arm]
 	blade.basis=Basis(axis.cross(y_axis),y_axis,-axis).scaled_local(Vector3(1.,1.,x[17].distance_to(x[18])/size))
 	blade.position=x[17].lerp(x[18],.135/1.265)
+	if arm==1:
+		flex(p,x,s.t)
+	parted.tick=s.t
 	parted.show(p,x,alpha)
+
+# The hilt follows the hand, and the blade curves from it to the point.
+func flex(p,x,tick):
+	var guard=(x[19]+x[20])*.5
+	var axis=x[17].direction_to(guard)
+	var flat=(x[19]-x[20]).cross(axis).normalized()
+	blade.basis=Basis(axis.cross(flat),flat,-axis)
+	blade.position=x[17]+axis*.1174
+	var back=blade.basis.transposed()
+	var off=back*(x[18]-blade.position)-Vector3(0,0,-.9826)
+	var steel=blade.get_meta("spring")
+	steel.set_shader_parameter("bend",off)
+	var short=maxf(0.,1.10-x[17].distance_to(x[18]))
+	var side=Vector3(off.x*.2,off.y,0.)
+	side=side.normalized() if side.length()>.004 else Vector3.UP
+	steel.set_shader_parameter("bow",side*minf(.26,.62*sqrt(short*.9))*clampf(1.-Vector2(off.x,off.y).length()/.16,0.,1.) if short>.002 else Vector3.ZERO)
+	var ring=g.vec(p.ring)
+	var beat=sin(tick*.62)
+	steel.set_shader_parameter("quiver",back*ring*beat)
+
+# Wedges for one part of the body, each [root, way out, blade, gape, reach, half length].
+func open_wedges(group,list):
+	var root_=PackedVector4Array()
+	var open=PackedVector4Array()
+	var line=PackedVector4Array()
+	for w in list.slice(maxi(0,list.size()-6)):
+		root_.append(Vector4(w[0].x,w[0].y,w[0].z,w[4]))
+		open.append(Vector4(w[1].x,w[1].y,w[1].z,w[3]))
+		line.append(Vector4(w[2].x,w[2].y,w[2].z,w[5]))
+	var n=root_.size()
+	root_.resize(6)
+	open.resize(6)
+	line.resize(6)
+	for m in group:
+		m.set_shader_parameter("wedges",n)
+		if n>0:
+			m.set_shader_parameter("wedge_root",root_)
+			m.set_shader_parameter("wedge_open",open)
+			m.set_shader_parameter("wedge_line",line)
 
 # Open the given wounds through every part of the figure. Each is
 # [start, end, edge direction, half width, half thickness, rawness].

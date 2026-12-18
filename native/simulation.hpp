@@ -6,7 +6,7 @@
 #include "rules/fetch.hpp"
 namespace misura {
 struct Settings{
- int levels[2]={0,2},target=1,scenario=0,armour=0,style=0,arms=0;
+ int levels[2]={0,2},target=1,scenario=0,armour=0,style=0,arms=0; // Two bits of `arms` for each player.
  unsigned seed=921;double gap=5.85;bool continuous=true,contest=true;
 };
 struct State{
@@ -15,6 +15,7 @@ struct State{
  Opening opening[2];
  Reached reached[2];
  std::vector<Piece> pieces[2];
+ std::vector<Gash> gashes[2];
  int tick=0,age=0,round=1,pause=0,finish=-1,bind_age=0,cues=0,stalls=0,last=0,seq=0;
  int touch_tick=-1000,touch_slot=-1,touch_region=-1,touch_count=0;
  V touch_point;
@@ -26,7 +27,7 @@ struct State{
   for(int i:{0,1}){
    auto&f=players[i];f.pos.z=(i?-1.:1.)*cfg.gap*.5;f.face=i?pi:0;
    f.armour=cfg.armour;f.heavy=cfg.style;
-   f.arm=cfg.arms>>i&1;
+   f.arm=min(cfg.arms>>2*i&3,arm_count-1);
    f.request=f.desired();
    f.rig.joints=targets(f);
    physics::BodyState(f).measure();
@@ -78,7 +79,10 @@ template<class Policy> inline void decide(State&s,Frame&fr,Policy&policy){
   attacker.scratched=h.kind==Injury::Scratch;
   if(h.kind==Injury::Scratch)continue;
   if(h.kind==Injury::Point)engage(attacker,h,s.tick);
-  else if(h.kind==Injury::Cut&&attacker.weapon().bite>0.)slash(h,attacker,victim,s.score,v,s.reached[v]);
+  else if(h.kind==Injury::Cut&&h.wedge>0.){
+   slash(h,attacker,victim,s.score,v,s.reached[v]);
+   if(s.gashes[v].size()<40)s.gashes[v].push_back(gash(victim.rig,h.id,h.bone,s.tick,true,h.apex,h.flat,h.heading*-1.,h.wedge));
+  }
   // Upset the balance. The muscles keep working and the feet try to
   // catch the body, so the push decides the direction of the stumble.
   auto& dyn=victim.dynamics;
@@ -196,6 +200,19 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   auto centre=(g.a+g.b)*.5;
   s.onset=!s.bind_age;if(s.onset){s.cues++;s.last=t;}else s.sliding=(centre-s.crossing).len()*tune.hz;
   s.crossing=centre;++s.bind_age;
+  // A light blade that meets an attack with its strong half, on purpose, has
+  // the opening for an answer.
+  if(s.onset&&live)for(int i:{0,1}){
+   auto& x=f[i];auto& o=f[1-i];
+   double u=i?g.v:g.u;
+   bool attack=o.act!=Idle&&o.return_tick<0&&t-o.launch>4;
+   bool meant=(x.act==Idle||x.return_tick>=0)&&!x.preparing()&&t-x.swept<60;
+   if(x.weapon().riposte&&attack&&meant&&u<.72&&u>guard_at*.8&&x.ready_hand()&&!o.lodged()){
+    x.parried=t;
+    // His stroke has been led past. A greatsword has too much behind it.
+    if(o.arm!=Greatsword){o.retract_now(t);o.unlock=max(o.unlock,t+86);}
+   }
+  }
   if(crossed)fr.path.contacts.push_back(report.crossing);
  }else{s.separation=s.bind_age>0;s.bind_age=0;}
  for(int i:{0,1}){
@@ -240,13 +257,19 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   // The same axes as the surface marks.
   V spine=(seg.a-seg.b).unit(),across=spine.cross(std::abs(spine.z)<.95?V{0,0,-1}:V{1,0,0}).unit();Frame3 skin{across,spine,across.cross(spine)};
   h.boneNormal=skin.in(out);
-  if(!c.clean){h.heading=c.motion;h.flat=c.axis;h.amount=std::round((.55+.45*h.quality)*tune.cap[Swipe]*x.weapon().cut);}
+  if(!c.clean){h.heading=c.motion;h.flat=c.axis;h.amount=min(26.,std::round((6.+110.*c.depth)*x.weapon().cut));h.wedge=c.depth;h.apex=c.apex;}
   h.boneAxis=skin.in(h.heading);h.boneFlat=skin.in(h.flat);
-  fr.hits.push_back(h);
+  // One wound to one part in one tick. The deeper cut counts.
+  bool done=false;
+  for(auto& old:fr.hits)if(old.attacker==h.attacker&&old.region==h.region){
+   if(old.kind!=Injury::Sever&&old.kind!=Injury::Point)old=h;
+   done=true;break;
+  }
+  if(!done)fr.hits.push_back(h);
  }
  if(live&&!fr.hits.empty())decide(s,fr,policy);
  for(int i:{0,1})
-  separation(f[1-i],f[i],s.opening[i],s.reached[i],s.score,i,t,s.finish<0);
+  separation(f[1-i],f[i],s.opening[i],s.reached[i],s.score,i,t,s.finish<0,s.gashes[i]);
  ++s.age;
  return fr;
 }

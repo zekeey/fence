@@ -32,8 +32,14 @@ inline Damage assess(Impact& hit,double vitality,double condition,bool armour){
  if(hit.kind==Injury::Cut){
   wear=limb?24.+46.*grade:head?18.+26.*grade:9.+14.*grade;
   hit.rate=(limb?.07+.18*grade:.11+.30*grade)*(covered?.72:1.);
-  // A keen edge opens the same stroke deeper.
-  if(hit.sharp>1.){wear*=hit.sharp;hit.rate*=hit.sharp*hit.sharp;}
+  // A heavier blow opens it deeper, a light edge hardly at all.
+  wear*=hit.sharp;hit.rate*=hit.sharp*hit.sharp;
+  if(hit.wedge>0.){
+   // A chop that stopped in the body. What it parted counts by its depth.
+   double part_=limb?min(1.,hit.wedge/.12):min(1.,hit.wedge/.144);
+   wear=limb?34.+60.*part_:22.+46.*part_;
+   hit.rate=(limb?.14+.55*part_:head?.30+1.3*part_:.25+1.15*part_)*(covered?.72:1.);
+  }
  }else{
   // Only the flesh. Organs count once the blade really reaches them.
   hit.amount=std::round(hit.amount*(limb?.55:.8));
@@ -53,6 +59,34 @@ struct Opening{
  bool through=false;
  int organ=-1;
 };
+// A mark that a point and a direction cannot describe: a wedge left by a chop,
+// or the way a lodged sword was forced through the flesh around it. Kept in
+// the frame of the body, like the stumps.
+struct Gash{
+ int id=0,link=0,ref=0,tick=0;bool wedge=false;
+ V p,along,open;        // Deepest place or middle, the blade, and the way out.
+ double depth=0;        // Of a wedge, or half the length of a channel.
+};
+inline Frame3 gash_frame(const Rig& rig,const Gash& g){
+ auto& x=rig.joints;Surface s=surfaces[g.link];
+ if(g.link<2||(g.link>=12&&g.link<=14))return frame3(g.link==1?x[Head]-x[1]:x[1]-x[0],x[2]-x[8]);
+ V refs[]={rig.forward,rig.across,rig.top};
+ V bone=s.a==s.b?x[s.a]-x[s.a-1]:x[s.b]-x[s.a];
+ return frame3(bone,refs[g.ref]);
+}
+inline V gash_root(const Rig& rig,const Gash& g){return rig.joints[g.link==1?Head:g.link>=12&&g.link<=14?0:surfaces[g.link].a];}
+inline Gash gash(const Rig& rig,int id,int link,int tick,bool wedge,V p,V along,V open,double depth){
+ Gash g;g.id=id;g.link=link;g.tick=tick;g.wedge=wedge;g.depth=depth;
+ Surface s=surfaces[link];
+ if(link>1&&link<12){
+  V bone=(s.a==s.b?rig.joints[s.a]-rig.joints[s.a-1]:rig.joints[s.b]-rig.joints[s.a]).unit();
+  V refs[]={rig.forward,rig.across,rig.top};double best=2;
+  for(int k=0;k<3;k++){double d=std::abs(refs[k].dot(bone));if(d<best){best=d;g.ref=k;}}
+ }
+ Frame3 f=gash_frame(rig,g);
+ g.p=f.in(p-gash_root(rig,g));g.along=f.in(along);g.open=f.in(open);
+ return g;
+}
 // Loss an organ added this tick, for the player's own opponent.
 struct Reached{double loss=0;int organ=-1;};
 
@@ -111,19 +145,19 @@ inline void reach(Engagement& e,const Fighter& holder,Fighter& other,Score& scor
  }
 }
 
-// A hard cut from a keen edge goes deep enough to open what lies under the
-// skin. Follow the slash inwards at a few places along the edge.
+// A chop opens what lies in its way. Follow the edge down to where it
+// stopped, at a few places along the blade.
 inline void slash(Impact& hit,const Fighter& holder,Fighter& other,Score& score,int i,Reached& now){
- double bite=holder.weapon().bite*smooth((hit.quality-.20)/.55)*(other.armour&&hit.region==0?.5:1.)*(hit.region==1||hit.bone==14?.6:1.);
+ double bite=hit.wedge*(other.armour&&hit.region==0?.6:1.);
  if(hit.kind!=Injury::Cut||hit.region>1||bite<.01)return;
  Anatomy body(other.rig.joints);
  auto& x=holder.rig.joints;
- V along=(x[Tip]-x[Butt]).unit(),in=hit.heading.unit(),point=hit.point+in*bite;
+ V along=(x[Tip]-x[Butt]).unit(),in=hit.heading.unit(),point=hit.apex;
  double none=0;
  for(int k=0;k<Organs;k++){
   if((organs[k].part==Part::Head)!=(hit.region==1))continue;
   double best=0;
-  for(int n=-5;n<=5;n++)best=max(best,body.cut(organs[k],point+along*(.012*n),in,along,bite/(1.-guard_at)));
+  for(int n=-12;n<=12;n++)best=max(best,body.cut(organs[k],point+along*(.012*n),in,along,bite/(1.-guard_at)));
   if(best<=0.)continue;
   // A slash lies across an organ and opens it more than a point would.
   harm(other,score,i,k,best*1.5,hit.region,1.,none,now);
@@ -134,7 +168,7 @@ inline void slash(Impact& hit,const Fighter& holder,Fighter& other,Score& score,
 // wound opens once, when the whole blade has left it. Report at most one
 // opening per tick so every change has its own place on the timeline.
 inline void separation(Fighter& holder,Fighter& other,Opening& last,Reached& organ,
-                       Score& score,int i,int tick,bool live){
+                       Score& score,int i,int tick,bool live,std::vector<Gash>& gashes){
  double* condition=score.condition[i];
  bool reported=false;
  for(auto& e:holder.passages){
@@ -156,6 +190,16 @@ inline void separation(Fighter& holder,Fighter& other,Opening& last,Reached& org
      double more=min(e.held,.45*holder.commit*dt);
      e.held-=more;organ.loss+=more;score.bleed[i]+=more;
     }
+   }
+   if(live&&e.id&&e.torn-e.told>.016&&gashes.size()<40){
+    // Forced sideways through the flesh. The wound grows where it went.
+    auto& x=holder.rig.joints;
+    V line=(x[Tip]-x[Butt]).unit(),mid=mix(x[Butt],x[Tip],(s.from+s.to)*.5);
+    double wider=e.torn-e.told;e.told=e.torn;
+    gashes.push_back(gash(other.rig,e.id,s.link,tick,false,mid,line,(x[GuardR]-x[GuardL]).unit(),s.size()*.5));
+    condition[e.part]=max(0.,condition[e.part]-260.*wider);
+    double more=4.5*wider;score.bleed[i]+=more;organ.loss+=more;
+    if(e.part<2)reach(e,holder,other,score,i,organ);
    }
    continue;
   }

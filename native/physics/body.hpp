@@ -7,6 +7,7 @@ constexpr double kg[N]={13,16,3,2.1,1.2,5,5,1.45,3,2.1,1.2,5,5,1.45,5,.75,.75,.9
 constexpr double radius[N]={.144,.144,.096,.079,.069,.112,.095,.066,.096,.079,.069,.112,.095,.066,.112,.054,.054,.033,.007,.016,.016};
 constexpr int feet[]={7,13,15,16};
 constexpr int release_ticks=48;
+inline double mix_angle(double a,double b,double t){return a+std::remainder(b-a,2*pi)*t;}
 struct BodyState{
  Fighter&f;
  Dynamics&d;
@@ -15,6 +16,7 @@ struct BodyState{
  Points old{},goal{};
  V aim,edge;
  double span=0; // Length of the current substep.
+ double sprung[2]={},bowed=0; // Pull of a bent blade so far in this substep.
  double mass[N],inv[N],total=0;
  double floor_impulse=0;
  std::array<double,4> soles{};
@@ -127,16 +129,30 @@ struct BodyState{
   // ahead of the real sword. Once free it catches up over a few tenths of
   // a second instead of being flung there by the stored error.
   bool loaded=f.resting||f.lodged();
-  f.strain=move_to(f.strain,loaded?1.:0.,loaded?.09:.011);
+  f.strain=move_to(f.strain,loaded?1.:0.,loaded&&f.riposte!=f.launch?.09:limber()?.055:.011);
   f.request=f.desired();
   if(f.strain>0.&&d.attached){
    double slack=1.-f.strain;slack*=slack;
-   double reach=tune.lead+(f.lodged()?.10:0.)+.12*f.brace+.55*slack,arc=tune.lead_turn+1.5*slack;
+   double reach=tune.lead+(f.lodged()?.10:0.)+.12*f.brace+.55*slack,arc=tune.lead_turn*(limber()?4.:1.)+1.5*slack;
    Pose now=f.actual;
    f.request.p=now.p+(f.request.p-now.p).limited(reach);
    f.request.yaw=now.yaw+clamp(std::remainder(f.request.yaw-now.yaw,2*pi),-arc,arc);
    f.request.pitch=now.pitch+clamp(f.request.pitch-now.pitch,-arc,arc);
+   if(f.lodged()&&f.brace>.3){
+    // Both hands follow the channel and put everything into it.
+    V line=(x[Tip]-x[Butt]).unit(),way=f.request.p-now.p;
+    f.request.p=now.p+line*max(way.dot(line),.14*f.commit)+(way-line*way.dot(line))*.35;
+    f.request.yaw=mix_angle(f.request.yaw,now.yaw,.85);f.request.pitch=mix_angle(f.request.pitch,now.pitch,.85);
+   }else if(f.lodged()&&(f.pulling||f.return_tick>=0)){
+    // Draw it out the way it went in. A sword does not come out sideways.
+    V line=(x[Tip]-x[Butt]).unit(),way=f.request.p-now.p;
+    double back=min(way.dot(line),f.pulling?-.10:-.03);
+    f.request.p=now.p+line*back+(way-line*way.dot(line))*.25;
+    f.request.yaw=mix_angle(f.request.yaw,now.yaw,.8);f.request.pitch=mix_angle(f.request.pitch,now.pitch,.8);
+   }
   }
+  // Nobody lifts a man on the end of a sword.
+  if(f.hoist>0.&&d.attached)f.request.p.y-=.50*f.hoist;
   goal=targets(f);
   aim=(goal[Tip]-goal[Butt]).unit();edge=(goal[GuardR]-goal[GuardL]).unit();
   if(d.attached){
@@ -156,7 +172,7 @@ struct BodyState{
  // Servo forces are internal. The mass-weighted reaction on the rest of
  // the chain cancels their sum, including when airborne or falling.
  void integrate(double h){
-  old=x;span=h;
+  old=x;span=h;sprung[0]=sprung[1]=0.;bowed=f.weapon().buckle*h*h;
   Points accel{};
   if(!d.limp){
    // Ease off as the body rises. A braced knee can otherwise launch the
@@ -171,6 +187,8 @@ struct BodyState{
    for(int a=0;a<N;a++){
     if(a>=Butt&&!d.attached)continue;
     if(a<Butt&&f.missing(a))continue;
+    // The hand moves the hilt. Only the steel moves the point.
+    if(a==Tip&&limber())continue;
     int part=owner[a]<0?2+d.holding:owner[a];
     bool arm=part==2||part==3;
     double power=f.strength[part];
@@ -210,7 +228,7 @@ struct BodyState{
     V drive=error*(rate*rate)-relative*(rate*(held?2.05:1.66));
     if(f.strain>0.&&(held||wrist)){
      // Let a freed blade drift back to the aim instead of whipping there.
-     double slack=1.-f.strain,pace=1.9+14.*slack*slack;
+     double slack=1.-f.strain,pace=(limber()?5.5:1.9)+14.*slack*slack;
      double damping=rate*(held?2.05:1.66);
      V approach=(error*(rate*rate/damping)).limited(pace);
      drive=(approach-relative)*damping;
@@ -252,10 +270,11 @@ struct BodyState{
  // where the hand holds it, whichever way the blade points by now.
  void hold_edge(double h){
   if(!d.attached||d.limp)return;
+  for(auto& e:f.passages)if(e.lodged()&&e.seat>=0&&e.depth>.05)return;
   // Start from the last substep, so the hand sets the turning speed instead
   // of adding to a spin the sword already has.
-  V axis=(x[Tip]-x[Butt]).unit();
-  V now=carry(old[GuardR]-old[GuardL],(old[Tip]-old[Butt]).unit(),axis);
+  V axis=hilt(x);
+  V now=carry(old[GuardR]-old[GuardL],hilt(old),axis);
   now=(now-axis*now.dot(axis)).unit();
   V want=carry(edge,aim,axis);want=(want-axis*want.dot(axis)).unit();
   if(now.sq()<.5||want.sq()<.5)return;
@@ -278,7 +297,47 @@ struct BodyState{
   double dist=(x[b]-x[a]).len();
   if(dist<low||dist>high)strut(a,b,clamp(dist,low,high),stiffness);
  }
+ // How readily a push part way along moves this end. Near the hilt of a
+ // springy blade the push goes into the hand, and the point lags behind.
+ double give(int a,double t=1.)const{return a==Tip&&limber()?inv[a]*(tune.whip+(1.-tune.whip)*t*t*t):inv[a];}
+ bool limber()const{return f.weapon().flat>0.;}
+ // The way the hilt points. A stiff blade points the same way.
+ V hilt(const Points& q)const{return limber()?((q[GuardR]+q[GuardL])*.5-q[Butt]).unit():(q[Tip]-q[Butt]).unit();}
+ // Tempered steel. The hilt is stiff, the blade springs. It gives easily
+ // across the flat and hardly at all on edge. Pushed end on, it stands up to
+ // a limit and then bows. It comes back straight unless it is forced very far.
+ void spring(){
+  const Weapon& w=f.weapon();double size=w.length;
+  strut(GuardR,GuardL,2.*w.cross);
+  double side=std::sqrt(guard_at*size*guard_at*size+w.cross*w.cross);
+  strut(Butt,GuardR,side);strut(Butt,GuardL,side);
+  V line=x[Tip]-x[Butt];double now=line.len();
+  if(now<1e-9)return;
+  if(now>size||now<.80*size)strut(Butt,Tip,clamp(now,.80*size,size));
+  else{
+   double push=min((size-now)/(inv[Butt]+inv[Tip]),bowed);bowed-=push;
+   V way=line*(push/now);x[Butt]=x[Butt]-way*inv[Butt];x[Tip]=x[Tip]+way*inv[Tip];
+  }
+  V hand=(x[GuardR]+x[GuardL])*.5-x[Butt],axis=hand.unit(),keen=(x[GuardR]-x[GuardL]).unit(),broad=axis.cross(keen).unit();
+  double k=1./guard_at,m=k*k*.25*(inv[GuardR]+inv[GuardL])+(k-1.)*(k-1.)*inv[Butt]+inv[Tip];
+  V off=x[Tip]-x[Butt]-hand*k;
+  // The further it bends, the harder it gets to bend.
+  double far=off.len()/(.28*size);far*=far*far;double firm=1.+far*far;
+  for(int n:{0,1}){
+   V way=n?keen:broad;double soft=1./((n?w.edge:w.flat)*firm*span*span);
+   double c=off.dot(way)-(n?0.:d.kink),add=-(c+soft*sprung[n])/(m+soft);
+   sprung[n]+=add;
+   x[Tip]=x[Tip]+way*(add*inv[Tip]);x[Butt]=x[Butt]+way*(add*(k-1.)*inv[Butt]);
+   for(int a:{GuardR,GuardL})x[a]=x[a]-way*(add*k*.5*inv[a]);
+  }
+ }
+ // How far the point stands off the line of the hilt, flat and on edge.
+ V flexed()const{
+  V hand=(x[GuardR]+x[GuardL])*.5-x[Butt],axis=hand.unit(),keen=(x[GuardR]-x[GuardL]).unit();
+  V off=x[Tip]-x[Butt]-hand/guard_at;return {off.dot(axis.cross(keen)),off.dot(keen),off.dot(axis)};
+ }
  void rod(){
+  if(limber())return spring();
   // Rigid cross piece, perpendicular to the shaft. Correct the midpoint
   // with the inverse masses of all four endpoints.
   strut(Butt,Tip,f.weapon().length);
@@ -374,7 +433,7 @@ struct BodyState{
    return std::abs((x[b]-x[a]).sq()-target*target)>2.*target*tolerance;
   };
   if(d.attached&&(x[4+6*d.holding]-mix(x[Butt],x[Tip],palm_at(f.grip,d.holding,f.weapon()))).sq()>tolerance*tolerance)return true;
-  if(off(Butt,Tip,f.weapon().length)||off(GuardR,GuardL,2.*f.weapon().cross))return true;
+  if((!limber()&&off(Butt,Tip,f.weapon().length))||off(GuardR,GuardL,2.*f.weapon().cross))return true;
   if(!f.whole())return false;
   if(off(0,1,.434))return true;
   for(int k:{2,8})if(off(k,k+1,.338)||off(k+1,k+2,.319)||off(k+3,k+4,.459)||off(k+4,k+5,.454))return true;
@@ -398,10 +457,20 @@ struct BodyState{
  }
  void finish(double h){
   for(int a=0;a<N;a++)v[a]=(x[a]-old[a])/h;
+  // Internal friction. A blade squeezed and let go does not become a whip.
+  if(limber())v[Tip]=v[Butt]+(v[Tip]-v[Butt]).limited(13.);
   f.stride+=planar(x[0]-old[0]).len();
   measure();
  }
  void complete(double h){
+  if(limber()){
+   // Past about a third of its length the steel keeps a little of the bend.
+   double limit=.34*f.weapon().length,bend=flexed().x;
+   if(std::abs(bend)>limit)d.kink=clamp(d.kink+(bend>0.?1.:-1.)*(std::abs(bend)-limit)*.02,-.045,.045);
+   V jump=v[Tip]-d.last_tip;d.last_tip=v[Tip];
+   d.ring=d.ring*std::exp(-5.*dt);
+   if(jump.len()>.9&&f.actual.p.sq()>0.)d.ring=(d.ring+jump.limited(8.)*.0022).limited(.016);
+  }
   d.load=floor_impulse/(h*dt);
   d.sole_load=0;
   for(int k=0;k<4;k++){

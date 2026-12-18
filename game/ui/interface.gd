@@ -17,7 +17,7 @@ const ATTACK=["Guard","Swipe","Quick thrust","Lunge","Prepared thrust"]
 const INJURY=["Cut","Scratch","Pierced","Severed"]
 const ORGAN=["Brain","Upper spine","Heart","Neck cord","Aorta","Right carotid","Left carotid","Vena cava","Spinal cord","Windpipe","Right lung","Left lung","Liver","Spleen","Right kidney","Left kidney","Stomach","Lower back nerves","Bowel"]
 const coral=Color("f59b7d")
-const WEAPON=["Longsword","Scimitar"]
+const WEAPON=["Longsword","Rapier","Greatsword"]
 const SCHEME=["Classic","Deliberate (preview)"]
 const LIMB=["R arm","L arm","R leg","L leg"]
 const PART=["Torso","Head","Right arm","Left arm","Right leg","Left leg"]
@@ -282,6 +282,8 @@ func damage_label(s,reviewing):
 		change+="   ·   No new bleed"
 	elif m.injury==3:
 		change+="   ·   Bleed +%.2f/s" % m.bleed if m.part>=2 else "   ·   Fatal"
+	elif m.wedge>.03 and m.part<2:
+		change+="   ·   %d cm deep   ·   Bleed +%.2f/s" % [roundi(m.wedge*100.),m.bleed]
 	elif m.disabled:
 		change+="   ·   Limb failing"
 	elif m.bleed>0:
@@ -412,6 +414,8 @@ func clinch_hint(s):
 		var rest=1.-clampf((s.t-p.countered)/260.,0.,1.)
 		var answer="%s   Shove when he sets his feet      %s / %s   Twist when he pushes" % [a.label(2),a.label(3),a.label(4)]
 		return answer if rest<=0. else "Hold %s   Grip the blade" % hold
+	if s.t-p.parried<=110 and p.ready_hand:
+		return "Parried   ·   Thrust now"
 	if s.t-p.freed<200:
 		return "You broke free"
 	return ""

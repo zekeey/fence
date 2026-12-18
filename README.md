@@ -1,8 +1,8 @@
-# Misura 0.10.0
+# Misura 0.11.0
 
 Misura is an offline 3D physics game for macOS. Two plain articulated figures fight one continuous duel in a courtyard. **The duel ends only when a fighter dies.** A hit can end a fight, interrupt a step or leave a small mark. Momentum, wounds, stamina, damaged limbs and blood loss carry through the whole fight.
 
-**New in 0.10.0** — [The scimitar goes clean through](#clean-cuts), and a dropped sword can be picked up again. **From 0.9.0** — [The drive](#the-drive). Fighters drop to their knees, and carry each injury in their own way. **From 0.8.0** — A second weapon, the [scimitar](#weapons). **From 0.7.2** — Steadier aim in the deliberate controls. **From 0.7.1** — An optional control scheme for trackpads, described under [Deliberate controls](#deliberate-controls-preview). **From 0.7.0** — The body has organs. They are never drawn, but the blade’s real path decides what it cuts, from the heart and lungs to the spine. Each one fails in its own way, so a fighter may fall, struggle up, or pass out before dying. **From 0.6.2** — The sword stays in the hand. The wrist has a limit and the palm holds the edge, so a wild spin no longer leaves the blade turned around. **From 0.6.1** — The sword is a flat, tapered blade with a sharp point. Wounds are narrow slits and thin cuts that close up once the blade is out. The skin resists first, then the drag builds with depth. Only an attack can wound. Walking into someone cannot, unless they run onto the point. **From 0.6.0** — Swords are heavier and settle instead of whipping when pressure comes off. A blade enters tip first, can pass right through. No single blow ends a duel. Wounds weaken a limb over several seconds and bleed until the end. Fighters stumble, catch themselves and can still use the sword from the ground.
+**New in 0.11.0** — Three swords. The scimitar has made way for a [rapier and a greatsword](#weapons), the longsword cuts deeper, and a sword in a body jams. **From 0.10.0** — A dropped sword can be picked up again. **From 0.9.0** — [The drive](#the-drive). Fighters drop to their knees, and carry each injury in their own way. **From 0.8.0** — A second weapon, the [scimitar](#weapons). **From 0.7.2** — Steadier aim in the deliberate controls. **From 0.7.1** — An optional control scheme for trackpads, described under [Deliberate controls](#deliberate-controls-preview). **From 0.7.0** — The body has organs. They are never drawn, but the blade’s real path decides what it cuts, from the heart and lungs to the spine. Each one fails in its own way, so a fighter may fall, struggle up, or pass out before dying. **From 0.6.2** — The sword stays in the hand. The wrist has a limit and the palm holds the edge, so a wild spin no longer leaves the blade turned around. **From 0.6.1** — The sword is a flat, tapered blade with a sharp point. Wounds are narrow slits and thin cuts that close up once the blade is out. The skin resists first, then the drag builds with depth. Only an attack can wound. Walking into someone cannot, unless they run onto the point. **From 0.6.0** — Swords are heavier and settle instead of whipping when pressure comes off. A blade enters tip first, can pass right through. No single blow ends a duel. Wounds weaken a limb over several seconds and bleed until the end. Fighters stumble, catch themselves and can still use the sword from the ground.
 
 Movement takes time to start, stop and reverse. A planted foot can push against the floor, a free foot can swing, and contact can interrupt either action. The [pressure comparison](docs/visual/pressure-2400.png) shows the same starting pose and inputs in 0.4.0 and 0.4.1.
 
@@ -31,23 +31,29 @@ Unzip the Mac build and open **Misura.app**. It targets macOS 12 and later. This
 
 Choose **Your weapon** and the opponent’s in Match setup or Practice.
 
-| | Longsword | Scimitar |
-| --- | --- | --- |
-| Length | 1.27 m | 0.90 m |
-| Cut | Steady | Sooner, harder. A fast one goes clean through. |
-| Thrust | Long and deep | Short, needs more force |
-| Wants to be | At distance | Close in |
+| | Longsword | Rapier | Greatsword |
+| --- | --- | --- | --- |
+| Length | 1.27 m | 1.10 m | 1.45 m |
+| Cut | One part at most | Scratches | Everything in the way |
+| Thrust | Long and deep | Quickest, and goes in easily | Clumsy |
+| Ready again after a swing | 0.3 s | 0.2 s | 1.3 s |
+| Wants | Either distance | A mistake to answer | Room and time |
 
-The curved edge of the scimitar has to lead. The hand holds it edge down while you aim, and turns it into the stroke when you swing. The flat and the back only graze. A flick during the step of a lunge swings straight out of it. That needs the classic controls for now.
+The hand holds the edge still while you aim, and turns it into the stroke when you swing. The flat only grazes.
 
-## Clean cuts
+**Longsword.** A hard swing goes through an arm, a leg or the neck. In the trunk or the skull it stops at most half way and leaves an open wedge. It never takes more than one part in a swing.
 
-A fast swing of the scimitar does not stop at the skin. It takes off whatever it passes through, at the place and angle it passed: an arm, a leg, the head, or the body at the waist. One swing can take more than one part. The longsword cuts and stabs as before.
+**Rapier.** The blade is sprung steel. It whips in quick moves, gives under a heavy blow, bows when pushed end on, and comes back straight. Its answer is the **riposte**: move your blade into an attack so that it meets the half nearest your hand, and for just under half a second a thrust or a lunge comes quicker, costs half the breath and slides along the other blade. The screen says **Parried**. Holding still does not count.
 
-- **It has to be a swing.** Wind up, and let the blade get going before it lands. Too close, too slow, or just the tip, and it only cuts. Aiming it about never takes anything off. The waist needs more speed than a limb.
-- **A sword in the way still stops it.**
-- Without a leg you cannot stand, but you can fight from the ground. Without the arm that held the sword, the sword falls too.
-- The head or the waist ends the duel.
+**Greatsword.** Held in one hand. It starts slowly, lands hard and takes over a second to come back. At full speed it goes through limbs, neck and waist, and on into the next part. Slower, it leaves a wedge.
+
+Wind up first with any of them. Too close, too slow or with just the tip, a swing only cuts. A sword in the way still stops it.
+
+Losing the head or the waist ends the duel. Without a leg you cannot stand, but you can fight from the ground. Without the arm that held the sword, the sword falls too.
+
+## A sword in the body
+
+It jams. It gives a few degrees and then holds, so a falling body takes the sword with it. A steady pull brings it out the way it went in. Great force sideways can still cut the wound wider. The gash grows where the blade went, and bleeds more.
 
 **Picking up a sword.** Walk up to your own sword and hold **Space** with the deliberate controls, or the thrust key with the classic ones. You go down on your knees, reach for it with a hand you still have, and get up. It takes two to three seconds, and you are open while you do it. It also works after being thrown off a drive.
 

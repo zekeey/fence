@@ -283,7 +283,7 @@ func begin():
 		var lost=not finish_lesson(7,0,1300,324) and app.state.winner==1-slot
 		app.live_action(10)
 		check(lost and not app.lesson.done and app.state.t==0 and app.state.finish<0 and app.game_seed==1300,"lesson 8 loss and retry in slot %d" % slot)
-		var win=finish_lesson(7,0,1300,292)
+		var win=finish_lesson(7,0,1300,250)
 		check(win,"lesson 8 win in slot %d" % slot)
 		app.start("practice")
 		run_ticks(297)

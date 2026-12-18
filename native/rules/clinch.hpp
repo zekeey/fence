@@ -35,6 +35,9 @@ inline void clinch(Fighter* f,Score& score,int t,bool live){
     b.clutch=mix(x[Butt],x[Tip],max(guard_at+.07,s.from-.11));
    }
   }
+  double under=1;for(int k=0;k<Butt;k++)under=min(under,b.rig.joints[k].y-physics::radius[k]);
+  bool hung=a.lodged()&&!a.pulling&&under>.004;
+  a.hoist=move_to(a.hoist,hung?1.:0.,hung?.10:.012);
   // The second hand catches the grip once it is near, then closes on it.
   if(a.brace<=.5||!d.attached)d.paired=false;
   else if(d.paired)d.slack=max(0.,d.slack-.0016);
@@ -42,7 +45,7 @@ inline void clinch(Fighter* f,Score& score,int t,bool live){
    auto& x=a.rig.joints;
    int o=10-6*d.holding;
    double away=(x[o]-mix(x[Butt],x[Tip],palm_at(a.grip,1-d.holding,a.weapon()))).len();
-   if(away<(a.brace<1.?.03:t-a.braced>150?.26:.135)){d.paired=true;d.slack=away;a.joined=t;}
+   if(away<(a.brace<1.?.03:t-a.braced>150?min(.36,.26+.0008*(t-a.braced-150)):.135)){d.paired=true;d.slack=away;a.joined=t;}
   }
   // The sword arm has failed, but the other hand is already there.
   if(d.paired&&d.slack<=0.&&d.holding==0&&a.disabled(2)&&!a.disabled(3)){

@@ -28,9 +28,9 @@ PASS slot 0, a press in the middle of recovery is not stored
 PASS slot 0, a press just before ready waits for it
 PASS slot 0, a pause drops the plan
 PASS slot 0, and the next press works
-brushed [true, 1.75, (-0.1, 0.12), (0.4, -0.35), [3], 0]
+brushed [true, 1.75, (-0.1, 0.12), (0.4, -0.35), [3, 3], 1]
 PASS slot 0, 5 of 5 strokes met the region the preview named
-PASS slot 0, 32 strokes drawn clear wounded nobody and passed within 5.3 cm of the drawn end
+PASS slot 0, of 32 strokes drawn clear 1 still caught him, and all passed within 4.7 cm of the drawn end
 PASS slot 0, 22 of 23 strokes drawn into steel met steel
 PASS slot 0, asking for a preview changes nothing
 PASS slot 1, 12 quick slides of the finger, 12 unwanted swings before and 0 now
@@ -61,18 +61,24 @@ PASS slot 1, a press in the middle of recovery is not stored
 PASS slot 1, a press just before ready waits for it
 PASS slot 1, a pause drops the plan
 PASS slot 1, and the next press works
-brushed [true, 1.75, (-0.1, 0.12), (0.4, -0.35), [3], 0]
+brushed [true, 1.75, (-0.1, 0.12), (0.4, -0.35), [3, 3], 1]
 PASS slot 1, 5 of 5 strokes met the region the preview named
-PASS slot 1, 32 strokes drawn clear wounded nobody and passed within 5.3 cm of the drawn end
+PASS slot 1, of 32 strokes drawn clear 1 still caught him, and all passed within 4.7 cm of the drawn end
 PASS slot 1, 22 of 23 strokes drawn into steel met steel
 PASS slot 1, asking for a preview changes nothing
 PASS the chosen weapons are in the right hands
-PASS a planned cut with the scimitar, 10.1 m/s
+PASS a planned cut with the greatsword, 6.7 m/s
 PASS and they follow a change of side
-PASS slot 0, holding Space takes both hands, W drives 22 cm deeper, letting go ends it
+PASS slot 0, holding Space takes both hands, W drives 30 cm deeper, letting go ends it
 PASS slot 0, and Q pulls the sword free
 PASS slot 0, a lunge brought the partner to his knees
-PASS slot 1, holding Space takes both hands, W drives 22 cm deeper, letting go ends it
+PASS slot 1, holding Space takes both hands, W drives 30 cm deeper, letting go ends it
 PASS slot 1, and Q pulls the sword free
 PASS slot 1, a lunge brought the partner to his knees
 PASS a duel with the new scheme replays exactly
+PASS without the sword, the same key offers to pick it up
+PASS a hand lost to the greatsword, and the sword back in the other 1.7 s later
+PASS the tutorial keeps the classic controls
+PASS practice uses the new ones
+PASS classic is unchanged when the option is off
+Checks 79 failed 0

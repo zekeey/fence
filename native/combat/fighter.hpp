@@ -48,6 +48,8 @@ struct Dynamics {
  bool limp=false,attached=true;
  bool paired=false; // The second hand has caught the grip.
  double slack=0;    // How far it still has to close, in metres.
+ double kink=0;     // Bend a blade kept after being forced past its limit.
+ V ring,last_tip;   // Quiver after a knock. Only drawn.
 };
 // The blade can run through several regions at once, such as a forearm
 // and then the body behind it. Each passage keeps its own wound.
@@ -60,6 +62,9 @@ struct Engagement{
  std::array<double,organ_count> cuts{};
  double held=0;
  int organ=-1;
+ // The channel the blade lies in, in the frame of the body around it. The
+ // sword can only leave this line by cutting a wider one.
+ int seat=-1;V seat_p,seat_d,seat_e;double torn=0,told=0;
  bool active()const{return part>=0;}
  bool lodged()const{return active()&&depth>.0001;}
 };
@@ -83,12 +88,15 @@ struct Vitals{
 // much of the cut link is left, from the end nearest the heart.
 struct Stump{int level=0;double keep=1;V face;int tick=-1000,link=0,ref=0;};
 // A blade on its way through a link.
-struct Slice{int link=-1,start=0;V side;double speed=0;V motion;bool through=false;double least=9,along=0;};
+// `core` is how close to the middle it can get, or -1 to pass.
+struct Slice{int link=-1,start=0;V side;double speed=0;V motion;bool through=false,told=false,mute=false;double least=9,along=0,core=-1,depth=0;V apex;};
 struct Fighter{
  Rig rig;
  std::array<Stump,6> lost{};
  std::array<Slice,6> slices{};
  bool slicing(int link)const{for(auto& s:slices)if(s.link==link)return true;return false;}
+ double core(int link)const{for(auto& s:slices)if(s.link==link)return s.core;return -1.;}
+ bool chopping()const{for(auto& s:slices)if(s.link>=0)return true;return false;}
  bool whole()const{for(auto& l:lost)if(l.level)return false;return true;}
  bool halved()const{return lost[0].level>0;}
  bool legless()const{return lost[4].level||lost[5].level||halved();}
@@ -124,8 +132,11 @@ struct Fighter{
  int fetching=0,reach_hand=0;double stoop=0;bool near_sword=false,fetched=false;
  int arm=0; // Index into `armoury`.
  const Weapon& weapon()const{return armoury[arm];}
- // The curved edge leads the stroke. Angle in the plane across the blade.
- double edge=-1.65;int charge=-1000;
+ // Angle of the edge in the plane across the blade. It leads a stroke.
+ double edge=1.134;int charge=-1000;
+ int parted=-1; // The last swing that took something off or stopped in a body.
+ // Turned a blow aside just now. An answer in time comes faster.
+ int parried=-1000,riposte=-1000;
  Dynamics dynamics;
  Vitals vitals;
  std::array<Engagement,4> passages{};
@@ -140,6 +151,7 @@ struct Fighter{
  double brace=0,commit=0,resist=0,own_grip=1;
  V wound,clutch; // The middle of the wound, and the place to seize the blade.
  double strain=0;
+ double hoist=0; // Someone is hanging on this blade. The arms give way.
  std::array<double,6> strength{{1,1,1,1,1,1}};
  double recovery=0,effort_blend=0,pullback=0;
  bool contact_spent=false,scratched=false;
@@ -193,17 +205,21 @@ struct Fighter{
   unlock=max(launch+rearm(),tick+timed(tune.back[act]));
  }
  // A lighter blade strikes and recovers sooner.
- int timed(int ticks)const{return arm?int(ticks*weapon().recover+.5):ticks;}
+ int timed(int ticks)const{return int(ticks*weapon().recover*(riposte==launch&&act!=Idle?.88:1.)+.5);}
  int rearm()const{return timed(act==Lunge||act==Prepared?tune.heavy_rearm:tune.rearm);}
  bool start(int tick,Action a){
-  // A sabre can be swung out of the step of a lunge.
-  bool running=weapon().sabre&&a==Swipe&&act==Lunge&&return_tick<0&&tick-launch>=18&&!lodged();
+  // A swing can come out of the step of a lunge.
+  bool running=arm!=Rapier&&a==Swipe&&act==Lunge&&return_tick<0&&tick-launch>=18&&!lodged();
   if(running)unlock=tick;
-  if(!ready_hand()||(lodged()&&a!=Quick)||(a==Lunge&&leg_loss())||(act!=Idle&&!running)||preparing()||tick<unlock||available()+1e-8<tune.costs[a]){denied=tick;return false;}
+  // Straight from the parry, before the other has recovered his sword.
+  bool answer=(a==Quick||a==Lunge)&&(act==Idle||return_tick>=0)&&!lodged()&&tick-parried<=weapon().riposte;
+  double cost=tune.costs[a]*weapon().cost*(answer?.5:1.);
+  if(!ready_hand()||(lodged()&&a!=Quick)||(a==Lunge&&leg_loss())||(act!=Idle&&!running&&!answer)||preparing()||(tick<unlock&&!answer)||available()+1e-8<cost){denied=tick;return false;}
   pulling=false;
   if(running)charge=launch+tune.plant;
   act=last_move=a;launch=tick;peak=0;return_tick=-1;stopped=spent=false;++serial;
-  exert(tick,tune.costs[a]);unlock=tick+max(rearm(),timed(tune.out[a])+timed(tune.back[a]));
+  if(answer){riposte=tick;parried=-1000;}
+  exert(tick,cost);unlock=tick+max(rearm(),timed(tune.out[a])+timed(tune.back[a]));
   if(a==Lunge){
    step_dir=(front()+side()*((filter.held[Right]-filter.held[Left])*.34)).unit()*(filter.held[Back]?.65:1.);
    brake=1;
@@ -301,13 +317,13 @@ struct Fighter{
   }else if(preparing())rest=t+tune.rest;else if(t>=rest)stamina=stamina+tune.regen*vitals.air*dt;
   // Failing lungs leave less breath to spend.
   stamina=min(stamina,100.*vitals.air);
-  if(weapon().sabre){
-   // The edge hangs down and forward and stays there while the hand aims.
-   // Only a stroke turns it, to lead, and then it comes back.
-   bool stroke=act==Swipe&&return_tick<0;
-   double want=stroke?std::atan2(stroke_y,stroke_x):act==Swipe?edge:-1.65;
-   double most=stroke?.24:.045;
-   edge+=clamp(std::remainder(want-edge,2*pi),-most,most);
+  {
+   // The hand holds the edge at one angle while it aims. Only a stroke turns
+   // it, to lead with whichever edge is nearer, and then it comes back.
+   bool stroke=act==Swipe&&return_tick<0&&arm!=Rapier;
+   double want=stroke?std::atan2(stroke_y,stroke_x):act==Swipe&&arm!=Rapier?edge:1.134;
+   double most=(stroke?.24:.045)*min(1.3,weapon().turn);
+   if(!lodged())edge+=clamp(std::remainder(want-edge,pi),-most,most);
   }
   turn=move_to(turn,clamp(x*.18,-.12,.12),.008);
   // Someone holding himself together takes short steps.
@@ -322,8 +338,13 @@ struct Fighter{
    rest=t+tune.rest;
    // Stand where both hands have room between the body and the pommel.
    double room=(actual.p-rig.joints[0]).dot(front());
-   double adjust=dynamics.paired?0.:clamp((room-.33)*4.,-.35,0.)+clamp((room-.52)*4.,0.,.35);
-   desire=front()*((tune.drive_speed*commit*mobility+adjust)*smooth(brace));
+   double adjust=dynamics.paired?0.:clamp((room-.33)*4.,-.35,0.)+clamp((room-.46)*5.,0.,1.);
+   // The sword will not turn in the wound, so get behind it and walk its line.
+   V line=planar(rig.joints[Tip]-rig.joints[Butt]).unit();
+   if(line.dot(front())<.35)line=front();
+   V across=line.cross(up),off=planar(actual.p-rig.joints[0]);
+   double drift=clamp((off.dot(across)-.06*grip)*3.,-.6,.6);
+   desire=(line*(tune.drive_speed*commit*mobility+adjust)+across*drift)*smooth(brace);
    exert(t,(commit>.3?tune.drive_cost:tune.set_cost)*brace*dt);
   }
   if(resist>0.)exert(t,tune.resist_cost*resist*dt);

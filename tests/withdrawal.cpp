@@ -11,7 +11,7 @@ static Outcome play(int slot,int weighted,Action action,Response response){
  auto cfg=blank(1.90);cfg.style=weighted;
  Tape tape(cfg);auto& s=tape.state;auto& f=s.players[slot];
  int other=1-slot;Outcome run;
- for(int t=1;t<=1100;t++){
+ for(int t=1;t<=1600;t++){
   Trace row{t};
   if(t==1){row.aim(other,.74,.57);row.aim(slot,.098,-.127);}
   if(t==35&&action==Prepared)row.tap(slot,Pull);
@@ -31,6 +31,7 @@ static Outcome play(int slot,int weighted,Action action,Response response){
   if(out.tick==t&&out.id==1){run.cleared=t;run.depth=out.depth;break;}
   auto gap=measure_overlap(s);assert(max(gap.opposing,gap.self)<.00001);
  }
+ if(!(run.contact>154&&run.cleared>run.contact+16))fprintf(stderr,"action %d response %d contact %d cleared %d depth %.2f\n",action,response,run.contact,run.cleared,f.held().depth);
  assert(run.contact>154&&run.cleared>run.contact+16);
  assert(!f.preparing()&&f.serial==1);
  assert(tape.restore(run.cleared-1).players[slot].engaged());

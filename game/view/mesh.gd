@@ -95,44 +95,82 @@ func blade_mesh():
 	st.generate_normals()
 	return st.commit()
 
-# A curved sabre. The edge bellies out on the +x side and sweeps back to the
-# point, which stays where the simulation has it. [z, edge, back, thickness].
-func sabre_mesh():
-	var rows=[]
-	for k in 15:
-		var u=k/14.
-		var belly=.012+.042*sin(PI*pow(u,1.55))+.006*u
-		var back=-.013+.017*sin(PI*pow(u,.8))
-		var close=smoothstep(.84,1.,u)
-		rows.append([-.074-.734*u,lerpf(belly,0.,pow(close,1.35)),lerpf(back,0.,close),lerpf(.0034,.0012,u)])
+# Rows of [z, half width, half thickness] joined into a blade with a ridge, or
+# with a flat middle when `flat` gives the share of the width it takes.
+func forged(rows,flat=0.):
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
 	for k in rows.size()-1:
 		var rings=[]
 		for row in [rows[k],rows[k+1]]:
-			var ridge=lerpf(row[2],row[1],.34)
-			rings.append([Vector3(row[1],0,row[0]),Vector3(ridge,row[3],row[0]),Vector3(row[2],row[3]*.8,row[0]),Vector3(row[2],-row[3]*.8,row[0]),Vector3(ridge,-row[3],row[0])])
-		for n in 5:
-			var m=(n+1)%5
+			var z=row[0]
+			var w=row[1]
+			var t=row[2]
+			if flat>0.:
+				rings.append([Vector3(w,0,z),Vector3(w*flat,t,z),Vector3(-w*flat,t,z),Vector3(-w,0,z),Vector3(-w*flat,-t,z),Vector3(w*flat,-t,z)])
+			else:
+				rings.append([Vector3(w,0,z),Vector3(0,t,z),Vector3(-w,0,z),Vector3(0,-t,z)])
+		var count=rings[0].size()
+		for n in count:
+			var m=(n+1)%count
 			for v in [rings[0][n],rings[1][n],rings[1][m],rings[0][n],rings[1][m],rings[0][m]]:
 				st.add_vertex(v)
 	st.generate_normals()
 	return st.commit()
 
-func scimitar(parent):
+# Slim and springy. The blade has its own material, which bends it.
+func rapier(parent):
 	var n=node(parent)
-	var steel=mat("dbe1e6",.16,.6).duplicate()
+	var rows=[]
+	for k in 25:
+		var u=k/24.
+		rows.append([lerpf(-.070,-.9826,u),lerpf(.0105,.0048,pow(u,.8))*(1. if k<24 else 0.),lerpf(.0048,.0022,u)*(1. if k<24 else 0.)])
+	var steel=ShaderMaterial.new()
+	steel.shader=preload("res://art/spring.gdshader")
+	var blade=mesh(n,forged(rows),Vector3.ZERO,Vector3.ONE,steel)
+	blade.extra_cull_margin=.6
+	var dark=mat("3f464c",.30,.7)
+	var bright=mat("aab2b8",.25,.65)
+	capsule(n,Vector3(0,0,.085),Vector3(0,0,-.058),.0125,"2a2320")
+	oval(n,Vector3(0,0,.108),Vector3(.036,.036,.044),bright,18)
+	capsule(n,Vector3(-.095,0,-.0904),Vector3(.095,0,-.0904),.0052,bright)
+	# A shallow cup and one bow over the knuckles.
+	var cup=SphereMesh.new()
+	cup.radius=.055
+	cup.height=.042
+	cup.is_hemisphere=true
+	cup.radial_segments=28
+	cup.rings=8
+	var shell=mesh(n,cup,Vector3(0,0,-.070),Vector3.ONE,dark.duplicate())
+	shell.material_override.cull_mode=BaseMaterial3D.CULL_DISABLED
+	shell.basis=Basis(Vector3.RIGHT,-PI*.5)
+	var last=Vector3(0.,0.,.100)
+	for k in range(1,9):
+		var a=k/8.
+		var p=Vector3(-.062*sin(a*PI*.82),0,lerpf(.100,-.0904,a))
+		capsule(n,last,p,.0034,bright)
+		last=p
+	n.set_meta("spring",steel)
+	return n
+
+# Broad and heavy, with a blunt stretch above the guard and a wide groove.
+func greatsword(parent):
+	var n=node(parent)
+	var steel=mat("9aa3aa",.30,.6).duplicate()
 	steel.cull_mode=BaseMaterial3D.CULL_DISABLED
-	steel.disable_receive_shadows=true
-	var hilt=mat("c39a52",.34,.65)
-	mesh(n,sabre_mesh(),Vector3.ZERO,Vector3.ONE,steel)
-	capsule(n,Vector3(-.067,0,-.074),Vector3(.067,0,-.074),.0075,hilt)
+	var rows=[[-.119,.026,.0085],[-.200,.026,.0085],[-.235,.046,.0078],[-.60,.0435,.0070],[-1.00,.0400,.0060],[-1.12,.0380,.0054],[-1.23,.0235,.0040],[-1.2953,0.,0.]]
+	mesh(n,forged(rows,.62),Vector3.ZERO,Vector3.ONE,steel)
+	var groove=mat("5d666e",.38,.6).duplicate()
+	groove.cull_mode=BaseMaterial3D.CULL_DISABLED
+	mesh(n,forged([[-.25,.010,.0086],[-.60,.0095,.0078],[-.86,.0070,.0068],[-.90,0.,.0062]],.8),Vector3.ZERO,Vector3.ONE,groove)
+	var iron=mat("4a4f55",.42,.65)
+	box(n,Vector3(0,0,-.119),Vector3(.34,.026,.030),iron)
 	for side in [-1.,1.]:
-		oval(n,Vector3(.070*side,0,-.074),Vector3(.019,.017,.019),hilt,12)
-	capsule(n,Vector3(0,0,-.066),Vector3(.004,0,.070),.0145,"3a241c")
-	# The grip ends in a hook towards the edge.
-	capsule(n,Vector3(.004,0,.070),Vector3(.024,0,.092),.0135,hilt)
+		oval(n,Vector3(.168*side,0,-.122),Vector3(.034,.036,.046),iron,14)
+	box(n,Vector3(0,0,-.165),Vector3(.056,.024,.062),"33241b")
+	capsule(n,Vector3(0,0,.125),Vector3(0,0,-.104),.0168,"33241b")
+	oval(n,Vector3(0,0,.152),Vector3(.066,.044,.052),iron,18)
 	return n
 
 func sword(parent):

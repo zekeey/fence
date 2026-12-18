@@ -82,8 +82,35 @@ func show_events(s,fighters,level):
 			row.lining.visible=not m.through and not held and depth>.03
 			var centre=spot[0]+out*(.020+length*.5)
 			row.lining.transform=Transform3D(Basis(edge,out,edge.cross(out)).scaled_local(Vector3(wide*1.5,length,thin*3.)),centre)
+		elif cut and m.get("wedge",0.)>0.:
+			pass
 		elif cut:
 			channels[victim].append([spot[0]-out*.020,spot[0]+out*.012,edge,.024,.0009,.85])
+	# Where a lodged sword was forced sideways, the slit has grown. Join each
+	# place it was held to the next, from where it went in.
+	for i in 2:
+		if level==2:
+			break
+		var last={}
+		for m in s.marks:
+			if 1-int(m.who)==i and m.injury==2 and not m.off and s.t>=m.t:
+				last[int(m.id)]=place(m,fighters[i])[0]
+		for q in s.p[i].gashes:
+			if q.wedge:
+				continue
+			var mid=g.vec(q.p)
+			var along=g.vec(q.along)
+			var reach=along*(q.depth+.03)
+			var from=last.get(int(q.id),mid)
+			# Compare the two places at the same depth.
+			var moved=mid-from
+			moved-=along*moved.dot(along)
+			last[int(q.id)]=mid
+			if moved.length()>.004 and moved.length()<.12:
+				var centre=mid-moved*.5
+				channels[i].append([centre-reach,centre+reach,moved.normalized(),moved.length()*.5+.010,.0030,1.])
+			else:
+				channels[i].append([mid-reach,mid+reach,g.vec(q.open),.0145,.0030,1.])
 	for k in active.keys():
 		if not keep.has(k):
 			for part in active[k].values():

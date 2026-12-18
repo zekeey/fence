@@ -107,6 +107,7 @@ static void tissue(){
   for(int k=0;k<10;k++)c.solve(a,b);
   V total{};
   for(int n=0;n<N;n++)total=total+(a.x[n]-ax[n])*a.mass[n]+(b.x[n]-bx[n])*b.mass[n];
+  if(total.len()>=1e-12)fprintf(stderr,"bone %d speed %.0f across %.0f total %.3g\n",bone,speed,across,total.len());
   assert(total.len()<1e-12);
   V rest=mix(a.x[Butt],a.x[Tip],.75)-mix(a.old[Butt],a.old[Tip],.75);
   V body=mix(b.x[link.a],b.x[link.b],.49)-mix(b.old[link.a],b.old[link.b],.49);
@@ -196,7 +197,7 @@ static void stumble(){
    if(t==1){row.aim(other,.74,.57);row.aim(slot,.098,-.127);}
    if(t==35&&action==Prepared)row.tap(slot,Pull);
    if(t==154)row.tap(slot,action==Lunge?Leap:Push);
-   if(hit&&t==hit+60)row.tap(slot,Pull);
+   if(hit&&t==hit+78)row.tap(slot,Pull);
    auto frame=step(s,row.cmds);
    for(auto& h:frame.hits)if(!hit&&h.kind>=Injury::Point){hit=t;start=v.dynamics.centre;}
    if(!hit)continue;
@@ -215,6 +216,7 @@ static void stumble(){
   assert(v.dynamics.shaken==0.&&v.dynamics.control==1.&&planar(v.dynamics.velocity_cm).len()<.12);
   through+=out;steps++;
  }
+ if(!(through&&steps>=6&&furthest>.12))fprintf(stderr,"through %d steps %d furthest %.3f dropped %d\n",through,steps,furthest,dropped);
  assert(through&&steps>=6&&furthest>.12);
  printf("PASS %d body thrusts, %d felled by an organ, the others regained balance, %d right through, staggered up to %.0f cm, chest never below %.2f m\n",steps+dropped,dropped,through,furthest*100,lowest);
 }

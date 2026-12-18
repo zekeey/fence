@@ -64,6 +64,10 @@ func observe(p,t):
 	stamina=p.st-p.reserve
 	able=p.ready_hand and not p.limp
 	acting=p.act!=0
+	# Turned a blow aside. The answer does not wait for the arm to settle.
+	if t-int(p.parried)<=110 and p.ready_hand:
+		ready_at=int(t)
+		acting=false
 	caught=p.pulling
 	# Without the sword the key reaches for it.
 	clinch=p.offer>0 or p.driven>0 or p.brace>0. or not p.attached

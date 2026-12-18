@@ -1,7 +1,7 @@
 #pragma once
 namespace misura {
 struct Profile{
- int version=15,hz=240;
+ int version=16,hz=240;
  int ready=84, expire=216, rearm=72, heavy_rearm=132, rest=144;
  int wheel_quiet=38, swipe_history=8, plant=74;
  double speeds[3]={1.80,1.45,1.25},regen=18,pressure=6;
@@ -30,14 +30,19 @@ struct Profile{
  // joins, walking speed behind the blade, stamina per second, and the most a
  // hand on the blade can hold back, in newtons.
  int hold_press=34,brace_rest=230,counter_rest=260;
- double brace_rate=.014,drive_speed=.46,drive_cost=8.5,set_cost=1.5,resist_cost=6.,resist_force=170.;
+ double brace_rate=.014,drive_speed=.46,drive_cost=8.5,set_cost=1.5,resist_cost=6.,resist_force=380.;
  double counter_cost=16.,counter_break=.45,counter_throw=.58,surge=12.;
  double draw_force=210.,draw_speed=.45;int draw_wait=300;
  double across_rate=700.,across_force=950.;
+ // The channel around a blade: free play at each end in metres, how far it
+ // gives before it holds in radians, then the newtons it takes to cut sideways with the edge
+ // and to force the flat through.
+ double seat_play=.0012,seat_bend=.045,seat_edge=2000.,seat_flat=3600.;
  // Furthest a loaded hand and blade may run ahead of where they are.
  double lead=.055,lead_turn=.15;
  // A gripped sword. Largest bend at the wrist and furthest turn the hand
  // asks for at once, in radians, and how fast it corrects a twist.
+ double whip=.10;
  double wrist=1.22,swing=.62,twist=70.;
  // Share of muscle strength lost per second towards a wounded limb's limit.
  double fade=15.;

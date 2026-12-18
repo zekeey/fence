@@ -1,73 +1,79 @@
-# Misura 0.10.0 validation
+# Misura 0.11.0 validation
 
 These tests measure the rules of the game. They provide no evidence about human injury. All simulation and engine checks ran on Linux arm64 with GCC 11.4 and Godot 4.8 stable. The Mac app was cross-compiled with Zig 0.14.1 from the same source. Other platforms can differ in the last digits, which changes long duels.
 
-## Clean cuts, new in 0.10.0
+## The three swords, new in 0.11.0
 
-[The test](checks/slice.txt) cuts along every link, swings at partners in four guards from both sides, and runs whole duels.
+[The weapon test](checks/weapons.txt) runs each sword from both sides with the same input. [The cutting test](checks/slice.txt) covers the greatsword.
 
-- 255 staged cuts, at five places on each link and three angles. The two faces of every cut match, nothing moved faster than 13 m/s, and every piece came to rest above the floor.
-- 128 swings took off 44 parts, up to two in one swing. The same swings with a longsword took off none. Neither did slow steering or thrusts with a scimitar.
-- In 100 duels between Rivals with one of each, 123 parts came off: the waist 26 times, the head 22, arms 56 and legs 19. 48 of those ended the duel. Another 126 fast cuts did not go through, mostly because only the end of the blade caught.
-- The scimitar won 149 of 200 such duels. In 0.9.0 it won 82. It is the stronger sword now.
-- Opposing overlap stayed at or below 0.001 mm for the simulated shapes, with the blade and the link it is cutting left out. Pieces pass through fighters and each other.
-- Aiming in wide circles for five seconds rolls the edge by 3 degrees at most.
+| Wound-up swing to the right | Longsword | Rapier | Greatsword |
+| --- | ---: | ---: | ---: |
+| Fastest point | 9.5 m/s | 8.9 m/s | 6.9 m/s |
+| Time to get there | 125 ms | 142 ms | 212 ms |
+| Ready to act again | 300 ms | 208 ms | 1,258 ms |
 
-## Picking up a sword, new in 0.10.0
+Between Rivals, 200 duels a pair:
 
-- 16 of 16 staged pick-ups worked, with either hand and either weapon. The hand closed after 0.4 s at best, and he was standing again within 2.6 s.
-- In 300 duels between a longsword and a scimitar, 40 sword arms came off. 20 of those fighters got their sword back, and 2 of them won. Losing the sword arm is close to losing the duel.
+| | First wins | Median | Parts off | Swings that took two | Wedges | Ripostes that hit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Longsword, longsword | 116 | 24 s | 90 | 0 | 265 | |
+| Longsword, rapier | 93 | 22 s | 47 | 0 | 148 | 10 of 21 |
+| Longsword, greatsword | 88 | 24 s | 189 | 5 | 301 | |
+| Rapier, rapier | 105 | 22 s | 0 | 0 | 0 | 9 of 24 |
+| Rapier, greatsword | 121 | 21 s | 114 | 2 | 193 | 23 of 53 |
+| Greatsword, greatsword | 100 | 29 s | 237 | 5 | 596 | |
+
+- **Longsword.** In 144 staged swings and 30 duels it never took more than one part in a swing, and never went past the middle of the trunk.
+- **Spring.** Loads of 4, 8 and 16 N bend the point 18, 34 and 66 mm. Let go, it swings past straight and is still within a quarter of a second. Under 18 heavy downward swings of the greatsword the point gave 12 cm on average and 48 at most.
+- **Riposte.** 6 of 72 timed sweeps parried a lunge, and all 6 answers landed. Holding still never earned one.
+- **Edge.** Aiming in wide circles for five seconds rolls it by 6 degrees at most.
+- **Overlap** stayed at or below 0.001 mm for the simulated shapes, leaving out a blade and the part it is cutting. Every blade is simulated as a thin straight line. The greatsword is drawn up to 4.6 cm wider on each side, and a bent rapier runs a few centimetres off its line. Pieces pass through fighters and each other.
+
+## A sword in the body, new in 0.11.0
+
+- Held, the sword turned by up to 8 degrees in the body, and 6 as the body fell. In 0.10.0 the same falls turned it by up to 140.
+- Wrenched sideways with far more force than an arm has, it turned 20 and cut new gashes. Left alone, one of eight deep thrusts cut the wound 2 cm wider on the way in.
+- A pull takes 0.1 to 0.2 s to clear a thrust and around 3 s after a full drive.
+- Two people joined by a blade can still lift each other. The largest gap under both feet in 4,112 duels was 13 cm.
+
+## Picking up a sword, from 0.10.0
+
+- 24 of 24 staged pick-ups worked, with either hand and any sword. The hand closed after 0.5 s at best, and he was standing again within 2.6 s.
 
 ## The drive, from 0.9.0
 
 [The test](checks/clinch.txt) stages the moment from both sides, with light and weighted swords, and with the sword arm gone.
 
-- All eight drives went right through, in 0.4 to 1.7 s of pushing. Both palms stayed within 1.5 mm of the grip.
+- All eight drives went right through, in 0.4 to 1.1 s of pushing. Both palms stayed within 1.2 mm of the grip.
 - With 25% or more of his strength left, a twist broke every push and a shove broke every set stance. The wrong answer never worked. At 18% and below nothing did.
-- Holding the blade cut 1.3 s of pushing from 18 cm to 5 cm.
-- With the scimitar the second hand joins as well, and the guard ends up within 6 cm of the body. Computer players hardly ever try it, because they hardly thrust with one.
+- Holding the blade cut 1.3 s of pushing from 50 cm to 11 cm.
+- The second hand joins on the rapier as well.
 - Counters add no momentum to the pair, to within 1e-6.
 
 Between computer players of each strength, 200 duels a row:
 
 | | Drives | Broken | Escapee won the duel |
 | --- | ---: | ---: | ---: |
-| Rival, Rival | 74 | 28 | 2 |
-| Master, Apprentice | 62 | 18 | 0 |
-| Master, Rival | 74 | 27 | 2 |
+| Rival, Rival | 34 | 6 | 2 |
+| Master, Apprentice | 40 | 7 | 0 |
+| Master, Rival | 45 | 11 | 0 |
 
-Master beat Apprentice in 116 of 200 duels, and Rival in 98.
+Master beat Apprentice in 118 of 200 duels, and Rival in 103. The gap in skill is still much too small.
 
 ## Injury poses, from 0.9.0
 
 | | Leans | To the side | Walks |
 | --- | ---: | ---: | ---: |
-| Unhurt | 6.2 cm | -0.2 cm | 1.37 m/s |
-| Right lung | 12.9 cm | +4.0 cm | 1.11 m/s |
-| Left lung | 13.2 cm | -4.7 cm | 1.11 m/s |
-| Stomach | 18.5 cm | -0.6 cm | 1.07 m/s |
-| Liver | 10.6 cm | +4.6 cm | 1.11 m/s |
-| Left kidney | 11.2 cm | -5.8 cm | 1.10 m/s |
-| Heart | 11.6 cm | -1.0 cm | 1.15 m/s |
-| Windpipe | 10.8 cm | -0.3 cm | 1.11 m/s |
+| Unhurt | 6.2 cm | -0.2 cm | 1.42 m/s |
+| Right lung | 12.9 cm | +4.0 cm | 1.13 m/s |
+| Left lung | 13.2 cm | -4.7 cm | 1.13 m/s |
+| Stomach | 18.5 cm | -0.6 cm | 1.09 m/s |
+| Liver | 10.6 cm | +4.6 cm | 1.13 m/s |
+| Left kidney | 11.2 cm | -5.8 cm | 1.11 m/s |
+| Heart | 11.6 cm | -1.0 cm | 1.19 m/s |
+| Windpipe | 10.8 cm | -0.3 cm | 1.12 m/s |
 
 [The pose test](checks/poses.txt) holds each injury for several seconds from both sides, without pain or blood loss. Nobody fell or overlapped. A lung or windpipe also brings heavy breathing and coughing.
-
-## Scimitar, from 0.8.0
-
-[The scimitar test](checks/scimitar.txt) compares both weapons with the same input, from both sides.
-
-| Wound-up swing to the right | Longsword | Scimitar |
-| --- | ---: | ---: |
-| Fastest point | 8.9 m/s | 10.5 m/s |
-| Time to get there | 125 ms | 79 ms |
-| Ready to act again | 300 ms | 217 ms |
-| Loss per cut on a still partner | 10.3 VP | 17.3 VP |
-| Bleeding per cut | 0.22/s | 0.78/s |
-| Thrusts that enter, of 16 | 12 | 6 |
-
-- The losses per cut are for cuts that do not go through.
-- Opposing overlap stayed at or below 0.001 mm for the simulated shapes. The drawn curve is not part of that.
 
 ## Deliberate controls, from 0.7.1
 
@@ -80,7 +86,7 @@ Master beat Apprentice in 116 of 200 duels, and Rival in 98.
 
 - Frame-to-frame roughness of the aim ring in pixels, 0.7.1 to 0.7.2: 1.13 to 0.04 with a resting finger, 1.05 to 0.08 in a slow slide and 1.97 to 0.42 in a medium one. With the finger off the pad it was and is zero. After a slide of .40 the aim settles in 8 to 16 ms, and after a tiny one of .03 in about 0.2 s.
 - Wound up for a quarter of a second, cuts of three lengths reached 6.1, 7.9 and 8.7 m/s. Released at once they reached 3.7, 5.2 and 6.5. The scheme waits for the wind-up.
-- Against a still partner, strokes drawn clear passed within 5.3 cm of the drawn end and wounded nobody. All five strokes drawn into a body part met it. 22 of 23 drawn into steel met steel. These figures are per side.
+- Against a still partner, strokes drawn clear passed within 4.7 cm of the drawn end. One of 32 still caught him. All five strokes drawn into a body part met it. 22 of 23 drawn into steel met steel. These figures are per side.
 - Asking for a preview changes nothing, and a duel with the scheme replays exactly.
 
 These figures are from 0.7.1. The checks still pass.
@@ -154,15 +160,15 @@ Organs now decide how long a body or head wound takes to kill.
 
 | Mode, 400 seeds | Median | Longest |
 | --- | ---: | ---: |
-| Rival against Rival | 23.2 s | 80.6 s |
-| Hold Advance as Luca | 49.2 s | 141.5 s |
-| Hold Advance as Matteo | 48.2 s | 168.2 s |
-| Weighted and reinforced | 27.6 s | 71.2 s |
-| Rival without contact preference | 16.7 s | 57.1 s |
+| Rival against Rival | 25.4 s | 87.6 s |
+| Hold Advance as Luca | 38.7 s | 139.7 s |
+| Hold Advance as Matteo | 40.1 s | 121.9 s |
+| Weighted and reinforced | 27.9 s | 147.6 s |
+| Rival without contact preference | 15.1 s | 84.1 s |
 
-- Two fighters can run each other through, fall and die with both blades still in. The longest such hold was 35 s.
+- Two fighters can run each other through, fall and die with both blades still in. The longest such hold was 56 s.
 - Residual overlap outside an entered region stayed at or below 0.001 mm.
-- 1,993 of the 2,000 duels had no unsupported upright ticks, and the longest interval was 2 ticks.
+- 1,887 of the 2,000 duels had no unsupported upright ticks, and the longest interval was 42 ticks.
 
 ## Focused checks
 

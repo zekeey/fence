@@ -4,19 +4,19 @@ PASS 1000 close passes with 0.01 to 2 mm clearance, no crossing, pressure or dam
 PASS 1000 substep grazes with verified impact times and 1000 matching clear passes
 PASS 1000 rotating contacts against moving forearms and palms, 1000 near misses, both slots
 PASS live friction under sustained pressure, slip 0.42 to 0.000046 m/s in 120 ticks
-PASS slot 0, one body event during crossing at tick 1568, held for 78 ticks before impact
-PASS slot 1, one body event during crossing at tick 1963, held for 103 ticks before impact
+PASS slot 0, one body event during crossing at tick 1542, held for 79 ticks before impact
+PASS slot 1, one body event during crossing at tick 1579, held for 116 ticks before impact
 Running wounds with AddressSanitizer and UndefinedBehaviorSanitizer
 PASS 12 thrusts enter every region, 72 sideways, slow, shallow, edge, leaving and missed contacts do not
 PASS 768 walks into a fighter without an attack, no marks
 PASS tissue slows a blade both ways, grips it sideways, conserves momentum and never pushes back
 PASS torso wound that misses the organs, 116.7 s to live, no instant loss of strength
 PASS head wound that misses the organs, 102.4 s to live, no instant loss of strength
-PASS slot 0, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 78 cm
-PASS slot 1, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 78 cm
-PASS 12 body thrusts, 4 felled by an organ, the others regained balance, 2 right through, staggered up to 55 cm, chest never below 1.24 m
-PASS pressed blades, support removed, freed point stays under 1.08 m/s
-PASS three recorded duels, 12 withdrawals, 7 right through, 135 ticks with two regions on one blade, seek, save and branch
+PASS slot 0, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 75 cm
+PASS slot 1, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 75 cm
+PASS 12 body thrusts, 4 felled by an organ, the others regained balance, 2 right through, staggered up to 59 cm, chest never below 1.24 m
+PASS pressed blades, support removed, freed point stays under 1.02 m/s
+PASS three recorded duels, 10 withdrawals, 6 right through, 410 ticks with two regions on one blade, seek, save and branch
 Running organs with AddressSanitizer and UndefinedBehaviorSanitizer
 PASS 9 organ volumes in the human range, all 19 parts at least 7 mm under the skin in 6 poses
 PASS 6000 random blades against a 0.1 mm walk, 2250 reached an organ, largest difference 0.10 mm
@@ -43,47 +43,46 @@ lumbar nerves        1.1  126.7        131.6
 bowel               75.6  96.11         99.0
 PASS only the brain and upper spine drop anyone on the spot, vessels before soft organs, the fallen keep their sword
 PASS a lost sword is drawn out within 1.7 s
-Running scimitar with AddressSanitizer and UndefinedBehaviorSanitizer
-light left: longsword 8.7 m/s after 129 ms, ready in 300 ms. Scimitar 9.4 m/s after 71 ms, ready in 217 ms, edge leading 0.93
-light right: longsword 8.9 m/s after 125 ms, ready in 300 ms. Scimitar 10.5 m/s after 79 ms, ready in 217 ms, edge leading 0.96
-weighted left: longsword 7.3 m/s after 158 ms, ready in 300 ms. Scimitar 7.6 m/s after 88 ms, ready in 217 ms, edge leading 0.93
-weighted right: longsword 7.4 m/s after 154 ms, ready in 300 ms. Scimitar 8.4 m/s after 96 ms, ready in 217 ms, edge leading 0.96
-PASS the scimitar is faster, sooner and ready earlier, with the edge in front both ways
-Aiming rolls the edge 3 degrees at most. After a stroke it is back within 0
-PASS the edge stays where it is while the hand aims, and returns after a stroke
-12 strokes at a still partner. Longsword 6 cuts, 10.3 VP and 0.22/s each. Scimitar 6 cuts, 17.3 VP and 0.78/s each, 0 into an organ
-PASS it hits harder and the wounds bleed three times as fast
-belly: a hard cut reaches the bowel
-throat: a hard cut reaches the right carotid
-side of the neck: a hard cut reaches the right carotid
-right side: a hard cut reaches the right lung
-PASS only a hard, keen cut opens what is underneath
-PASS at 6 m/s the edge goes into the arm without stopping, at 3.2 it takes 19 VP. The flat and the back only graze
-PASS of 16 thrusts 12 enter with the longsword, up to 54 cm, and 6 with the scimitar, up to 37 cm
-PASS it changes hands in 0.6 s and falls when both are gone
-PASS duels with each mix of weapons replay exactly, and older recordings still open
+Running weapons with AddressSanitizer and UndefinedBehaviorSanitizer
+longsword to the left: 9.3 m/s after 125 ms, ready in 300 ms
+rapier to the left: 9.1 m/s after 146 ms, ready in 208 ms
+greatsword to the left: 6.9 m/s after 217 ms, ready in 1258 ms
+longsword to the right: 9.5 m/s after 125 ms, ready in 300 ms
+rapier to the right: 8.9 m/s after 142 ms, ready in 208 ms
+greatsword to the right: 6.9 m/s after 212 ms, ready in 1258 ms
+PASS the rapier is ready first, the greatsword winds up slowly and leaves a long gap, and both cutting edges lead
+Aiming rolls an edge 6 degrees at most. After a stroke it is back within 0
+Loads of 4, 8 and 16 N bend the point 18, 34 and 66 mm. Let go, it swings past straight 2 times in 250 ms and stops within 1.3 mm
+PASS under 18 heavy downward swings the point gives 12 cm on average and 48 at most, and springs back at up to 15 m/s
+6 of 72 timed sweeps parry the lunge, 0 by only holding still. 6 answers land, thrust 38% quicker than a longsword's
+PASS only a blade moved to meet the attack earns a riposte
+In the wound a sword turns 8 degrees while it is held, 6 as the body falls, 20 when wrenched with great force, which cut 2 new gashes. Left alone, 1
+PASS a lodged sword jams, and only force cuts the wound wider
+PASS duels with every pair of swords replay exactly
+144 longsword swings: 8 wedges, up to 9 cm into the trunk, 6 shallow cuts. Through the neck 0, arms 10, legs 4
+PASS the longsword takes one part at most in a swing and never the trunk, also in 30 duels with 16 parts off
 Running slice with AddressSanitizer and UndefinedBehaviorSanitizer
 PASS 255 cuts along every link: both faces match, nothing faster than 13.0 m/s, and every piece comes to rest
 PASS steering slowly across him, or thrusting, takes nothing off
 PASS without a leg he cannot stand but still wields the sword, without the left arm he fights on
-PASS 16 of 16 dropped swords picked up again, in 0.4 s at best and back on his feet within 2.6 s
+PASS 24 of 24 dropped swords picked up again, in 0.5 s at best and back on his feet within 2.6 s
 PASS cuts and pieces replay exactly, and seeking back puts him together again
-128 swings took off: torso 8, head 14, right arm 0, left arm 0, right leg 16, left leg 6
-40 duels between Rivals with one of each: 57 parts came off, 3 right arms and 22 left
-PASS every part can come off, up to 2 in one swing, and the longsword takes off nothing
+384 swings took off: torso 2, head 10, right arm 4, left arm 6, right leg 6, left leg 0
+40 duels between Rivals with one of each: 37 parts came off, 5 right arms and 13 left
+PASS every part can come off, up to 2 in one swing, and the rapier takes off nothing
 Running clinch with AddressSanitizer and UndefinedBehaviorSanitizer
-slot 0 light, hands joined in 0.51 s, 58 to 86 cm in 1.6 s, loss 3.28 to 3.28, stamina 76 to 62, holding 0
-slot 0 light, sword arm gone, hands joined in 1.09 s, 56 to 86 cm in 0.4 s, loss 2.79 to 2.79, stamina 75 to 71, holding 1
-slot 0 weighted, hands joined in 0.55 s, 59 to 86 cm in 1.6 s, loss 3.29 to 3.29, stamina 76 to 62, holding 0
-slot 0 weighted, sword arm gone, hands joined in 1.09 s, 57 to 86 cm in 0.4 s, loss 2.89 to 3.00, stamina 75 to 72, holding 1
-slot 1 light, hands joined in 0.51 s, 58 to 86 cm in 1.7 s, loss 3.28 to 3.28, stamina 76 to 62, holding 0
-slot 1 light, sword arm gone, hands joined in 1.09 s, 55 to 86 cm in 0.4 s, loss 2.79 to 2.79, stamina 75 to 71, holding 1
-slot 1 weighted, hands joined in 0.55 s, 59 to 86 cm in 1.6 s, loss 3.29 to 3.29, stamina 76 to 62, holding 0
-slot 1 weighted, sword arm gone, hands joined in 1.09 s, 57 to 86 cm in 0.4 s, loss 2.89 to 3.03, stamina 75 to 72, holding 1
-PASS 8 drives right through him within 1.7 s, both palms within 1.5 mm of the grip
-slot 0 scimitar, hands joined, guard from 28 to 3 cm away from him
-slot 1 scimitar, hands joined, guard from 28 to 3 cm away from him
-PASS the scimitar drives too
+slot 0 light, hands joined in 0.96 s, 61 to 86 cm in 0.4 s, loss 1.16 to 1.16, stamina 75 to 72, holding 0
+slot 0 light, sword arm gone, hands joined in 1.09 s, 56 to 78 cm in 1.1 s, loss 1.72 to 3.67, stamina 75 to 67, holding 1
+slot 0 weighted, hands joined in 0.97 s, 61 to 86 cm in 0.4 s, loss 1.17 to 1.17, stamina 75 to 72, holding 0
+slot 0 weighted, sword arm gone, hands joined in 1.09 s, 54 to 86 cm in 0.6 s, loss 1.13 to 1.13, stamina 75 to 72, holding 1
+slot 1 light, hands joined in 0.95 s, 61 to 86 cm in 0.4 s, loss 1.15 to 1.15, stamina 75 to 72, holding 0
+slot 1 light, sword arm gone, hands joined in 1.09 s, 54 to 83 cm in 1.1 s, loss 1.10 to 1.10, stamina 75 to 67, holding 1
+slot 1 weighted, hands joined in 0.96 s, 61 to 86 cm in 0.4 s, loss 1.17 to 1.17, stamina 75 to 72, holding 0
+slot 1 weighted, sword arm gone, hands joined in 1.09 s, 53 to 86 cm in 0.6 s, loss 1.13 to 1.13, stamina 75 to 72, holding 1
+PASS 8 drives right through him within 1.1 s, both palms within 1.2 mm of the grip
+slot 0 rapier, hands joined, guard from 13 to 3 cm away from him
+slot 1 rapier, hands joined, guard from 13 to 2 cm away from him
+PASS the rapier drives too
 Left below         drive: shove  twist     feet set: shove  twist
  40%                      0      1               1      0
  32%                      0      1               1      0
@@ -91,34 +90,36 @@ Left below         drive: shove  twist     feet set: shove  twist
  18%                      0      0               0      0
  12%                      0      0               0      0
 PASS the right answer breaks the drive while enough strength is left, the wrong one never does, and nothing helps at the end
-slot 0, 1.3 s of pushing goes in 18 cm, or 5 cm against a hand on the blade, which keeps 94%
-slot 1, 1.3 s of pushing goes in 18 cm, or 5 cm against a hand on the blade, which keeps 94%
+slot 0, 1.3 s of pushing goes in 49 cm, or 11 cm against a hand on the blade, which keeps 94%
+slot 1, 1.3 s of pushing goes in 50 cm, or 11 cm against a hand on the blade, which keeps 94%
 PASS holding the blade slows the drive
 PASS a drive ends when the breath does
 PASS the same inputs replay and seek exactly
 Running poses with AddressSanitizer and UndefinedBehaviorSanitizer
                  lean   to the side  head   hand to wound  walks     chest moves
-unhurt          6.2 cm   -0.2 cm    2.6 cm        -    1.37 m/s   0.0 mm
-right lung     12.9 cm   +4.0 cm    4.3 cm     22 cm    1.11 m/s  33.5 mm  coughs
-left lung      13.2 cm   -4.7 cm    3.7 cm     23 cm    1.11 m/s  33.5 mm  coughs
-stomach        18.5 cm   -0.6 cm    7.4 cm     24 cm    1.07 m/s   0.0 mm
-liver          10.6 cm   +4.6 cm    3.7 cm     24 cm    1.11 m/s   0.1 mm
-left kidney    11.2 cm   -5.8 cm    3.1 cm     27 cm    1.10 m/s   0.0 mm
-heart          11.6 cm   -1.0 cm    4.9 cm     19 cm    1.15 m/s   0.0 mm
-windpipe       10.8 cm   -0.3 cm    8.5 cm     14 cm    1.11 m/s  27.9 mm  coughs
+unhurt          6.2 cm   -0.3 cm    2.6 cm        -    1.42 m/s   0.0 mm
+right lung     12.9 cm   +4.0 cm    4.3 cm     22 cm    1.13 m/s  33.4 mm  coughs
+left lung      13.2 cm   -4.7 cm    3.7 cm     23 cm    1.13 m/s  33.5 mm  coughs
+stomach        18.5 cm   -0.6 cm    7.4 cm     24 cm    1.09 m/s   0.0 mm
+liver          10.6 cm   +4.6 cm    3.7 cm     24 cm    1.13 m/s   0.1 mm
+left kidney    11.2 cm   -5.8 cm    3.1 cm     27 cm    1.11 m/s   0.0 mm
+heart          11.6 cm   -1.0 cm    4.9 cm     19 cm    1.19 m/s   0.0 mm
+windpipe       10.8 cm   -0.3 cm    8.5 cm     14 cm    1.12 m/s  27.9 mm  coughs
 PASS seven injuries, each held, carried and walked with in its own way, from both sides, without falling or overlapping
-PASS kneels with the chest at 0.93 m, still thrusts 37 cm, and topples when too weak
+PASS kneels with the chest at 0.93 m, still thrusts 38 cm, and topples when too weak
 Running withdrawal with AddressSanitizer and UndefinedBehaviorSanitizer
-0 929 against 945
+0 1184 against 1185
+0 1238 against 1237
 Handling Input     speed   automatic      pull   step back   (ms from entry to clear)
-Standard Quick     1.86       471       138       246     2 cm deep
-Standard Prepared  2.23      2750       217       321     30 cm deep
-Standard Lunge     1.65      3250       321      1079     47 cm deep
-Weighted Quick     1.79       475       138       246     2 cm deep
-Weighted Prepared  2.18      2750       221       325     31 cm deep
-Weighted Lunge     1.65      3017       308       862     42 cm deep
+Standard Quick     1.94       358        88       221     2 cm deep
+Standard Prepared  2.22      2850       129       296     30 cm deep
+Standard Lunge     1.65      4083       154       333     32 cm deep
+Weighted Quick     1.87       408       104       238     5 cm deep
+Weighted Prepared  2.21      2879       138       296     26 cm deep
+Weighted Lunge     1.66      4304       179       438     31 cm deep
 PASS a pull clears sooner, key and wheel agree, both slots match within 3 ticks, or 24 when left alone
 Running input_stress with AddressSanitizer and UndefinedBehaviorSanitizer
 PASS 12 dual-input runs of 4000 ticks, seeds 3000-3011
-Maxima: opposing overlap 0.000999 mm, self overlap 0.000998 mm, grip error 1.488 mm, unsupported 0 ticks, speed 13.92 m/s
+Maxima: opposing overlap 0.000998 mm, self overlap 0.001000 mm, grip error 0.987 mm, unsupported 23 ticks, speed 15.67 m/s
+Longest unsupported interval ends at seed 3005 slot 1 tick 2153
 Longest unsupported interval while upright with control above 82 percent, 0 ticks

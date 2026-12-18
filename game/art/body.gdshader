@@ -18,6 +18,12 @@ uniform vec4 hole_edge[16];
 uniform bool severed = false;
 uniform vec4 plane = vec4(0.0, 1.0, 0.0, 1000.0);
 uniform vec3 inside : source_color = vec3(.30, .030, .026);
+// Wedges left by chops: the deepest edge, the way out with how wide it gapes,
+// and the line of the blade with how far the cut reaches.
+uniform int wedges = 0;
+uniform vec4 wedge_root[6];
+uniform vec4 wedge_open[6];
+uniform vec4 wedge_line[6];
 varying vec3 world;
 
 void vertex() {
@@ -35,6 +41,19 @@ void fragment() {
 		discard;
 	}
 	float raw = 0.0;
+	for (int i = 0; i < min(wedges, 6); i++) {
+		vec3 q = world - wedge_root[i].xyz;
+		float y = dot(q, wedge_open[i].xyz);
+		float l = dot(q, wedge_line[i].xyz);
+		float s = abs(dot(q, cross(wedge_open[i].xyz, wedge_line[i].xyz)));
+		if (y > -.004 && y < wedge_root[i].w && abs(l) < wedge_line[i].w) {
+			float gape = max(y, 0.0) * wedge_open[i].w + .0012;
+			if (s < gape) {
+				discard;
+			}
+			raw = max(raw, 1.0 - smoothstep(0.0, .006, s - gape));
+		}
+	}
 	float inner = 0.0;
 	for (int i = 0; i < min(holes, 16); i++) {
 		vec3 a = hole_from[i].xyz;

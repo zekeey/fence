@@ -3,15 +3,18 @@
 namespace misura {
 struct Sight{
  double gap=10,reach=.4,tip=0,height=1.4;bool contact=false,pressed=false;double commit=0,chest=1.35;
+ // Swinging at the moment, or still busy getting the sword back.
+ bool swinging=false,spent=false,heavy=false;
 };
 inline Sight observe(const Fighter&self,const Fighter&other,bool bind){
  V tip=other.actual.at({0,0,1.13});
- return {(other.pos-self.pos).len(),(other.actual.p-other.pos).dot(other.front()),(tip-self.pos).dot(self.side()),tip.y,bind,self.in_body,other.commit,other.rig.joints[1].y};
+ return {(other.pos-self.pos).len(),(other.actual.p-other.pos).dot(other.front()),(tip-self.pos).dot(self.side()),tip.y,bind,self.in_body,other.commit,other.rig.joints[1].y,
+  other.act==Swipe&&other.return_tick<0,other.act!=Idle&&other.return_tick>=0,other.arm==Greatsword};
 }
 // One snapshot every 12 ticks. No access to the other slot's command stream.
 struct Agent {
  Sight history[9]; int at=0,decision=0,release=-1,cycle=0,until=0,mode=0,habits=0;
- double aimx=0,aimy=0;int f=0,s=0,crowded=0,escapes=0;int stuck=0,hew=-1,again=0,grim=-1,turn_at=0,give_up=0,reply=0;bool shove_in=false;bool fine=true;unsigned seed=13;
+ double aimx=0,aimy=0;int f=0,s=0,crowded=0,escapes=0;int stuck=0,hew=-1,again=0,grim=-1,turn_at=0,give_up=0,reply=0;bool shove_in=false,cut=false;int dodge=0,answered=-1;bool fine=true;unsigned seed=13;
  double random(){seed=1664525u*seed+1013904223u;return (seed>>8)/16777216.;}
  Commands drive(int tick,int age,int i,int level,const Fighter&self,Sight now,bool contest=true){
   Commands out;
@@ -70,9 +73,22 @@ struct Agent {
   if(self.freed==tick-1||(self.freed>tick-4&&release<0&&mode!=3)){mode=3;cycle+=1;until=age+230;release=age+34;}
   const bool revenge=tick-self.freed<840&&view.chest<1.05;
   if(revenge&&mode!=3&&release<0&&self.available()>18){mode=3;until=age+150;release=age+40;}
-  // With a short blade, play the same distances from closer in.
-  const bool sabre=self.weapon().sabre;
-  if(sabre)view.gap+=.50;
+  // Play the same distances, seen from the end of this blade.
+  const bool chopper=self.arm==Greatsword,quick=self.arm==Rapier;
+  view.gap+=self.weapon().closer;
+  // Turned his blade aside. Answer before he has it back.
+  if(quick&&tick-self.parried<=self.weapon().riposte-42&&answered!=self.parried&&release<0&&tick-self.parried>(level==1?26:level==2?12:5)){
+   answered=self.parried;
+   if(random()<(level==1?.45:level==2?.75:.95)){mode=3;cut=false;aimx=.105;aimy=-.12;release=age+26;until=age+92;decision=age+28;f=1;s=0;}
+  }
+  // A heavy sword that has gone past is slow to come back. Step out of its
+  // way, then in behind it.
+  if(view.heavy&&!chopper&&level>1&&level<4&&release<0&&mode!=3&&mode!=5&&age>dodge){
+   if(quick&&view.swinging&&view.gap<1.5){dodge=age+90;mode=2;until=age+30;}
+   else if(view.spent&&view.gap<3.1&&self.available()>18&&random()<(level==3?.16:.09)){
+    dodge=age+150;mode=3;cut=!quick&&random()<.35;until=age+120;release=age+(view.gap>2.1?26:12);
+   }
+  }
   if(age>=decision){
    decision=age+12;
    double g=view.gap;
@@ -104,16 +120,17 @@ struct Agent {
      double dist=contest?3.09:1.8;
      if(self.available()<14&&!self.preparing()){mode=4;until=age+305;release=-1;}
      else if(g>dist+.20){mode=0;until=age+36;}
-     else if(contest&&mode==0&&choice>.057){mode=1;until=age+(sabre?240:830)+int(random()*(sabre?320:850))+(3-level)*75;}
+     else if(contest&&mode==0&&choice>.057){mode=1;until=age+(chopper?330:quick?520:700)+int(random()*(chopper?420:quick?620:760))+(3-level)*75;}
      else if(contest&&choice<.135&&g>1.95){mode=1;until=age+156+int(random()*167);}
      else if(choice<.16){mode=2;until=age+45+int(random()*70);}
      else if(choice<.32&&contest){mode=1;until=age+114+int(random()*96);}
      else{mode=3;until=age+104+int(random()*85)+(3-level)*34;}
      // A short blade does its work close in, and leaves the middle distance.
-     if(sabre&&(mode==1||mode==2)&&g<2.9&&random()<.62){mode=3;until=age+150+int(random()*70);}
+     if(chopper&&(mode==1||mode==2)&&g<2.9&&random()<.62){mode=3;until=age+150+int(random()*70);}
      s=mode==1?(random()<.5?-1:1):mode==3&&random()<.37?(random()<.5?1:-1):0;
      aimx=(random()-.5)*error;aimy=(random()-.5)*error;
      if(mode==3){
+      cut=chopper?random()<.93:!quick&&random()<.52;
       aimx+=.107;aimy-=.125;
       if(g>2.07||choice>.84)release=age+44+int(random()*39);
       else if(choice>.55&&self.available()>39){pulse(Pull);release=age+86+int(random()*54);until=max(until,release+125);}
@@ -139,7 +156,7 @@ struct Agent {
     if(mode==3){
      f=g>1.70?1:g<1.55?-1:0;
      if(view.contact&&release-age>26){aimx=cycle%2?.45:-.4;aimy=-.33;}
-     else if(sabre&&release>0&&release-age<=48){
+     else if(cut&&release>0&&release-age<=(chopper?78:56)){
       // Draw the edge back to one side, then cut across.
       aimx=.05+(cycle%2?.46:-.46);aimy=(cycle%3?.10:-.22)+error*(random()-.5);
      }
@@ -167,15 +184,15 @@ struct Agent {
   if(age>=release&&release>=0){
    release=-1;
    if(self.lodged()){}
-   else if(sabre&&!self.preparing()&&(view.gap>1.80||random()<.9)){
+   else if(cut&&!self.preparing()){
     // Step in with the cut when he is too far, otherwise cut from here.
     if(view.gap>1.80&&self.available()>=32){pulse(Leap);hew=age+20;}
     else hew=age;
-    again=random()<.30+.15*level?1+int(random()<.35):0;
+    again=random()<(chopper?.12:.22)+.12*level?1:0;
    }
    else if(self.preparing())pulse(level==6||random()>.12?Push:Pull);
    else if(view.gap>1.96&&self.available()>=24)pulse(Leap);
-   else if(random()<.43){
+   else if(!quick&&random()<.12){
     if(self.filter.held[Fine])key(Fine,0);
     key(Motion,self.x>.05?-.45:.45,(random()-.5)*.16);fine=false;
    }else pulse(Push);
@@ -186,7 +203,7 @@ struct Agent {
    key(Motion,self.x>.05?-1.:1.,(random()-.5)*.5);fine=true;
    aimx=self.x>.05?-.4:.5;
    // Forehand, then backhand, for as long as there is breath.
-   if(again>0&&self.available()>26){--again;hew=age+58+(3-min(level,3))*8;decision=max(decision,hew+30);until=max(until,hew+40);release=-1;}
+   if(again>0&&self.available()>26){--again;hew=age+(chopper?118:74)+(3-min(level,3))*8;decision=max(decision,hew+30);until=max(until,hew+40);release=-1;}
    return out;
   }
   if(fine!=self.filter.held[Fine])key(Fine,fine);

@@ -1,15 +1,15 @@
-slot 0 light, hands joined in 0.51 s, 58 to 86 cm in 1.6 s, loss 3.28 to 3.28, stamina 76 to 62, holding 0
-slot 0 light, sword arm gone, hands joined in 1.09 s, 56 to 86 cm in 0.4 s, loss 2.79 to 2.79, stamina 75 to 71, holding 1
-slot 0 weighted, hands joined in 0.55 s, 59 to 86 cm in 1.6 s, loss 3.29 to 3.29, stamina 76 to 62, holding 0
-slot 0 weighted, sword arm gone, hands joined in 1.09 s, 57 to 86 cm in 0.4 s, loss 2.89 to 3.00, stamina 75 to 72, holding 1
-slot 1 light, hands joined in 0.51 s, 58 to 86 cm in 1.7 s, loss 3.28 to 3.28, stamina 76 to 62, holding 0
-slot 1 light, sword arm gone, hands joined in 1.09 s, 55 to 86 cm in 0.4 s, loss 2.79 to 2.79, stamina 75 to 71, holding 1
-slot 1 weighted, hands joined in 0.55 s, 59 to 86 cm in 1.6 s, loss 3.29 to 3.29, stamina 76 to 62, holding 0
-slot 1 weighted, sword arm gone, hands joined in 1.09 s, 57 to 86 cm in 0.4 s, loss 2.89 to 3.03, stamina 75 to 72, holding 1
-PASS 8 drives right through him within 1.7 s, both palms within 1.5 mm of the grip
-slot 0 scimitar, hands joined, guard from 28 to 3 cm away from him
-slot 1 scimitar, hands joined, guard from 28 to 3 cm away from him
-PASS the scimitar drives too
+slot 0 light, hands joined in 0.96 s, 61 to 86 cm in 0.4 s, loss 1.16 to 1.16, stamina 75 to 72, holding 0
+slot 0 light, sword arm gone, hands joined in 1.09 s, 56 to 78 cm in 1.1 s, loss 1.72 to 3.67, stamina 75 to 67, holding 1
+slot 0 weighted, hands joined in 0.97 s, 61 to 86 cm in 0.4 s, loss 1.17 to 1.17, stamina 75 to 72, holding 0
+slot 0 weighted, sword arm gone, hands joined in 1.09 s, 54 to 86 cm in 0.6 s, loss 1.13 to 1.13, stamina 75 to 72, holding 1
+slot 1 light, hands joined in 0.95 s, 61 to 86 cm in 0.4 s, loss 1.15 to 1.15, stamina 75 to 72, holding 0
+slot 1 light, sword arm gone, hands joined in 1.09 s, 54 to 83 cm in 1.1 s, loss 1.10 to 1.10, stamina 75 to 67, holding 1
+slot 1 weighted, hands joined in 0.96 s, 61 to 86 cm in 0.4 s, loss 1.17 to 1.17, stamina 75 to 72, holding 0
+slot 1 weighted, sword arm gone, hands joined in 1.09 s, 53 to 86 cm in 0.6 s, loss 1.13 to 1.13, stamina 75 to 72, holding 1
+PASS 8 drives right through him within 1.1 s, both palms within 1.2 mm of the grip
+slot 0 rapier, hands joined, guard from 13 to 3 cm away from him
+slot 1 rapier, hands joined, guard from 13 to 2 cm away from him
+PASS the rapier drives too
 Left below         drive: shove  twist     feet set: shove  twist
  40%                      0      1               1      0
  32%                      0      1               1      0
@@ -17,8 +17,8 @@ Left below         drive: shove  twist     feet set: shove  twist
  18%                      0      0               0      0
  12%                      0      0               0      0
 PASS the right answer breaks the drive while enough strength is left, the wrong one never does, and nothing helps at the end
-slot 0, 1.3 s of pushing goes in 18 cm, or 5 cm against a hand on the blade, which keeps 94%
-slot 1, 1.3 s of pushing goes in 18 cm, or 5 cm against a hand on the blade, which keeps 94%
+slot 0, 1.3 s of pushing goes in 49 cm, or 11 cm against a hand on the blade, which keeps 94%
+slot 1, 1.3 s of pushing goes in 50 cm, or 11 cm against a hand on the blade, which keeps 94%
 PASS holding the blade slows the drive
 PASS a drive ends when the breath does
 PASS the same inputs replay and seek exactly

@@ -139,7 +139,7 @@ func start(which,trial=0,demo=false,keep_seed=false):
 	sounds.last_impact=0
 	sounds.last_touch=0
 	sounds.last_opening=-1
-	state=send("N %d %d %.3f %d %d %d %d %d %d %d" % [0 if slot==0 else level,level if slot==0 else 0,gap,1,1,game_seed,scenario,int(armour and which!="tutorial"),int(style and which!="tutorial"),0 if which=="tutorial" else (weapon<<slot|rival<<(1-slot))])
+	state=send("N %d %d %.3f %d %d %d %d %d %d %d" % [0 if slot==0 else level,level if slot==0 else 0,gap,1,1,game_seed,scenario,int(armour and which!="tutorial"),int(style and which!="tutorial"),0 if which=="tutorial" else (weapon<<(2*slot)|rival<<(2*(1-slot)))])
 	hud=true
 	frozen=false
 	saved=false
@@ -269,8 +269,8 @@ func click(k):
 		"markers": inspect=not inspect
 		"armour": armour=not armour
 		"style": style=not style
-		"weapon": weapon=1-weapon
-		"rival": rival=1-rival
+		"weapon": weapon=(weapon+1)%3
+		"rival": rival=(rival+1)%3
 		"resume": swap_page("live")
 		"review": open_review()
 		"watch": watch()

@@ -137,9 +137,8 @@ inline Points targets(const Fighter&f){
  const Weapon& w=f.weapon();
  j[Butt]=f.request.at({0,0,-w.tail});
  j[Tip]=f.request.at({0,0,w.point});
- // The edge is held about 25 degrees off vertical, as in a relaxed grip.
- double across_=w.cross*.4226,up_=w.cross*.9063;
- if(w.sabre){across_=w.cross*std::cos(f.edge);up_=w.cross*std::sin(f.edge);}
+ // At rest the edge is about 25 degrees off vertical, as in a relaxed grip.
+ double across_=w.cross*std::cos(f.edge),up_=w.cross*std::sin(f.edge);
  j[GuardR]=f.request.at({across_,up_,w.guard});
  j[GuardL]=f.request.at({-across_,-up_,w.guard});
  return j;
@@ -157,6 +156,16 @@ inline V toward(V from,V to,double most){
  V side=(to-from*c).unit();
  if(side.sq()<.5)side=from.cross(std::abs(from.y)<.9?up:V{1,0,0}).unit();
  return from*std::cos(most)+side*std::sin(most);
+}
+// Directions in the frame of a link, with any other vector for reference.
+struct Frame3{V side,axis,back;
+ V in(V d)const{return {side.dot(d),axis.dot(d),back.dot(d)};}
+ V out(V d)const{return side*d.x+axis*d.y+back*d.z;}
+};
+inline Frame3 frame3(V axis,V ref){
+ axis=axis.unit();V side=(ref-axis*ref.dot(axis)).unit();
+ if(side.sq()<.5)side=axis.cross(std::abs(axis.z)<.95?V{0,0,1}:V{1,0,0}).unit();
+ return {side,axis,side.cross(axis)};
 }
 struct Surface {int a,b; double r;};
 inline constexpr std::array<Surface,20> surfaces{{
