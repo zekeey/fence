@@ -7,6 +7,7 @@ var root
 var chest
 var head
 var blade
+var blades=[]
 var arms=[]
 var legs=[]
 var links=[]
@@ -93,7 +94,8 @@ func build(i):
 		socket(k+5,.066,l[2])
 		socket(15+side,.054,l[1])
 		legs.append([link(k+3,k+4,.097,.078,l[0]),link(k+4,k+5,.078,.051,l[0]),link(k+5,15+side,.060,.052,l[1])])
-	blade=g.sword(self)
+	blades=[g.sword(self),g.scimitar(self)]
+	blade=blades[0]
 	# Thin out the torso between eye level and an outside view of the body
 	# during a fall. Never fade the hands.
 	for item in sockets:
@@ -131,7 +133,12 @@ func animate(s,first,offset):
 		m.set_shader_parameter("fade",alpha)
 	var axis=x[17].direction_to(x[18])
 	var y_axis=(x[19]-x[20]).cross(axis).normalized()
-	blade.basis=Basis(axis.cross(y_axis),y_axis,-axis).scaled_local(Vector3(1.,1.,x[17].distance_to(x[18])/1.265))
+	var arm=int(p.get("arm",0))
+	blade=blades[arm]
+	blades[1-arm].visible=false
+	blade.visible=true
+	var size=[1.265,.90][arm]
+	blade.basis=Basis(axis.cross(y_axis),y_axis,-axis).scaled_local(Vector3(1.,1.,x[17].distance_to(x[18])/size))
 	blade.position=x[17].lerp(x[18],.135/1.265)
 
 # Open the given wounds through every part of the figure. Each is

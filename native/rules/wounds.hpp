@@ -24,6 +24,8 @@ inline Damage assess(Impact& hit,double vitality,double condition,bool armour){
  if(hit.kind==Injury::Cut){
   wear=limb?24.+46.*grade:head?18.+26.*grade:9.+14.*grade;
   hit.rate=(limb?.07+.18*grade:.11+.30*grade)*(covered?.72:1.);
+  // A keen edge opens the same stroke deeper.
+  if(hit.sharp>1.){wear*=hit.sharp;hit.rate*=hit.sharp*hit.sharp;}
  }else{
   // Only the flesh. Organs count once the blade really reaches them.
   hit.amount=std::round(hit.amount*(limb?.55:.8));
@@ -53,30 +55,19 @@ inline void engage(Fighter& f,const Impact& hit,int tick){
  }
 }
 
-// Cut the organs along the blade. Only new length does harm, so a blade at
-// rest, or drawn back through its own channel, changes nothing. A blade that
-// stays in holds back most of the loss.
-inline void reach(Engagement& e,const Fighter& holder,Fighter& other,Score& score,int i,Reached& now){
- const auto& x=holder.rig.joints;
- Anatomy body(other.rig.joints);
- V axis=(x[Tip]-x[Butt]).unit(),edge=(x[GuardR]-x[GuardL]).unit();
- auto& v=other.vitals;
- for(int k=0;k<Organs;k++){
-  auto& o=organs[k];
-  if((o.part==Part::Head)!=(e.part==1))continue;
-  double cut=body.cut(o,x[Tip],axis,edge),gain=cut-e.cuts[k];
-  if(gain<=0.)continue;
-  e.cuts[k]=cut;
+// Hurt one organ. `open` is the share of the loss that starts at once. The
+// rest is added to `kept`, for a blade that is still in the way.
+inline double harm(Fighter& other,Score& score,int i,int k,double gain,int region,double open,double& kept,Reached& now){
+ auto& v=other.vitals;auto& o=organs[k];
   double before=v.harm[k];
   v.harm[k]=min(1.,before+gain/o.full);
   double part=v.harm[k]-before;
-  if(part<=0.)continue;
+  if(part<=0.)return 0.;
   double loss=part*o.bleed*(other.armour&&o.part==Part::Torso?.72:1.);
-  now.loss+=.35*loss;score.bleed[i]+=.35*loss;e.held+=.65*loss;
+  now.loss+=open*loss;score.bleed[i]+=open*loss;kept+=(1.-open)*loss;
   v.pain=min(1.,v.pain+part*o.pain);
   auto& limbs=score.condition[i];auto& left=score.function[i];
-  limbs[e.part]=max(0.,limbs[e.part]-30.*part);
-  if(v.harm[k]>=.10&&(e.organ<0||k<e.organ))e.organ=k;
+  limbs[region]=max(0.,limbs[region]-30.*part);
   if(v.harm[k]>=.10&&before<.10){
    if(now.organ<0||k<now.organ)now.organ=k;
    auto& d=other.dynamics;
@@ -91,22 +82,58 @@ inline void reach(Engagement& e,const Fighter& holder,Fighter& other,Score& scor
    if(k==BackCord)for(int p:{4,5})limbs[p]=left[p]=0.;
    if(k==Nerves)for(int p:{4,5})limbs[p]=min(limbs[p],35.);
   }
+ return part;
+}
+// Cut the organs along the blade. Only new length does harm, so a blade at
+// rest, or drawn back through its own channel, changes nothing. A blade that
+// stays in holds back most of the loss.
+inline void reach(Engagement& e,const Fighter& holder,Fighter& other,Score& score,int i,Reached& now){
+ const auto& x=holder.rig.joints;
+ Anatomy body(other.rig.joints);
+ V axis=(x[Tip]-x[Butt]).unit(),edge=(x[GuardR]-x[GuardL]).unit();
+ auto& v=other.vitals;
+ for(int k=0;k<Organs;k++){
+  auto& o=organs[k];
+  if((o.part==Part::Head)!=(e.part==1))continue;
+  double cut=body.cut(o,x[Tip],axis,edge,holder.weapon().length),gain=cut-e.cuts[k];
+  if(gain<=0.)continue;
+  e.cuts[k]=cut;
+  double part=harm(other,score,i,k,gain,e.part,.35,e.held,now);
+  if(part>0.&&v.harm[k]>=.10&&(e.organ<0||k<e.organ))e.organ=k;
  }
 }
 
+// A hard cut from a keen edge goes deep enough to open what lies under the
+// skin. Follow the slash inwards at a few places along the edge.
+inline void slash(Impact& hit,const Fighter& holder,Fighter& other,Score& score,int i,Reached& now){
+ double bite=holder.weapon().bite*smooth((hit.quality-.20)/.55)*(other.armour&&hit.region==0?.5:1.)*(hit.region==1||hit.bone==14?.6:1.);
+ if(hit.kind!=Injury::Cut||hit.region>1||bite<.01)return;
+ Anatomy body(other.rig.joints);
+ auto& x=holder.rig.joints;
+ V along=(x[Tip]-x[Butt]).unit(),in=hit.heading.unit(),point=hit.point+in*bite;
+ double none=0;
+ for(int k=0;k<Organs;k++){
+  if((organs[k].part==Part::Head)!=(hit.region==1))continue;
+  double best=0;
+  for(int n=-5;n<=5;n++)best=max(best,body.cut(organs[k],point+along*(.012*n),in,along,bite/(1.-guard_at)));
+  if(best<=0.)continue;
+  // A slash lies across an organ and opens it more than a point would.
+  harm(other,score,i,k,best*1.5,hit.region,1.,none,now);
+  if(other.vitals.harm[k]>=.10&&(hit.organ<0||k<hit.organ))hit.organ=k;
+ }
+}
 // Measure each passage. Going deeper keeps weakening the region. The
 // wound opens once, when the whole blade has left it. Report at most one
 // opening per tick so every change has its own place on the timeline.
 inline void separation(Fighter& holder,Fighter& other,Opening& last,Reached& organ,
                        Score& score,int i,int tick,bool live){
  double* condition=score.condition[i];
- organ={};
  bool reported=false;
  for(auto& e:holder.passages){
   if(!e.active())continue;
   Span s=passage(holder.rig.joints,other.rig.joints,e.part);
   if(s.link>=0){
-   e.link=s.link;e.depth=(1.-s.from)*length;
+   e.link=s.link;e.depth=(1.-s.from)*s.whole;
    double gain=max(0.,min(e.depth,s.size())-e.peak);
    e.peak+=gain;
    e.through=e.through||s.through();

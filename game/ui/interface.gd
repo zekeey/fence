@@ -17,6 +17,7 @@ const ATTACK=["Guard","Swipe","Quick thrust","Lunge","Prepared thrust"]
 const INJURY=["Cut","Scratch","Pierced"]
 const ORGAN=["Brain","Upper spine","Heart","Neck cord","Aorta","Right carotid","Left carotid","Vena cava","Spinal cord","Windpipe","Right lung","Left lung","Liver","Spleen","Right kidney","Left kidney","Stomach","Lower back nerves","Bowel"]
 const coral=Color("f59b7d")
+const WEAPON=["Longsword","Scimitar"]
 const SCHEME=["Classic","Deliberate (preview)"]
 const LIMB=["R arm","L arm","R leg","L leg"]
 const PART=["Torso","Head","Right arm","Left arm","Right leg","Left leg"]
@@ -74,7 +75,7 @@ func button(k,x,y,width,height,t,style=0):
 		right(x+width-10,y+height*.5+7,"›",26,c,sans)
 
 func option(k,x,y,width,label,value):
-	buttons[k]=Rect2(x,y,width,50)
+	buttons[k]=Rect2(x,y,width,46)
 	var over=buttons[k].has_point(hovered)
 	txt(x,y+31,label,19,paper if not over else amber)
 	right(x+width-28,y+31,value,19,amber,bold)
@@ -119,17 +120,14 @@ func setup(practice):
 	var y=(h-780)*.5
 	txt(x,y+53,"P R A C T I C E" if practice else "D U E L",17,amber,mono)
 	txt(x,y+137,"Training floor" if practice else "Match setup",64,paper,serif)
+	var rows=[]
 	if practice:
-		option("partner",x,y+178,514,"Partner",LEVEL[app.partner])
-		option("distance",x,y+232,514,"Opening distance","%.2f m" % app.distance)
-		option("markers",x,y+286,514,"Contact markers","On" if app.inspect else "Off")
+		rows=[["partner","Partner",LEVEL[app.partner]],["distance","Opening distance","%.2f m" % app.distance],["markers","Contact markers","On" if app.inspect else "Off"]]
 	else:
-		option("skill",x,y+178,514,"Opponent",LEVEL[app.skill])
-		option("armour",x,y+232,514,"Protection","Reinforced" if app.armour else "Standard")
-		option("style",x,y+286,514,"Handling","Weighted" if app.style else "Light")
-	option("scheme",x,y+340,514,"Controls",SCHEME[int(app.adapter.deliberate)])
-	option("camera",x,y+394,514,"Camera",CAMS[app.cam])
-	option("side",x,y+448,514,"Your side",NAMES[app.slot])
+		rows=[["skill","Opponent",LEVEL[app.skill]],["armour","Protection","Reinforced" if app.armour else "Standard"],["style","Handling","Weighted" if app.style else "Light"]]
+	rows+=[["weapon","Your weapon",WEAPON[app.weapon]],["rival","Partner’s weapon" if practice else "Opponent’s weapon",WEAPON[app.rival]],["scheme","Controls",SCHEME[int(app.adapter.deliberate)]],["camera","Camera",CAMS[app.cam]],["side","Your side",NAMES[app.slot]]]
+	for i in rows.size():
+		option(rows[i][0],x,y+164+i*46,514,rows[i][1],rows[i][2])
 	var a="Hits can knock you down. Only death ends the duel."
 	if practice:
 		a="G releases or restores the partner’s muscles. Shift + G controls yours."

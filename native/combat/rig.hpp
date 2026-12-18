@@ -8,9 +8,9 @@ inline V bend(V a,V b,double l,double r,V pole){
  return a+d*x+(pole-d*pole.dot(d)).unit()*std::sqrt(max(0.,l*l-x*x));
 }
 constexpr double length=1.265,grip_at=.135/length,guard_at=.239/length;
-inline double palm_at(double grip,int side){
- double shift=0.08*(1.-smooth((std::abs(grip)-.53)/.46));
- return grip_at+(side?-shift:shift)/length;
+inline double palm_at(double grip,int side,const Weapon& w=armoury[0]){
+ double shift=w.slide*(1.-smooth((std::abs(grip)-.53)/.46));
+ return grip_at+(side?-shift:shift)/w.length;
 }
 inline V pivot(const Points&p){return mix(p[Butt],p[Tip],grip_at);}
 inline Pose orientation(const Points&p,double base){
@@ -64,8 +64,8 @@ inline Points targets(const Fighter&f){
   double hold=clamp(1.35+2.65*k*f.grip,0.,1.);
   bool joins=f.brace>0.&&i!=d.holding&&d.attached;
   if(joins)hold=max(hold,smooth(f.brace));
-  double palm=palm_at(f.grip,i);
-  V destination=f.request.at({0,0,(palm-grip_at)*length});
+  double palm=palm_at(f.grip,i,f.weapon());
+  V destination=f.request.at({0,0,(palm-grip_at)*f.weapon().length});
   if((i==1&&d.holding==0&&hold>0)||joins){
    auto&x=f.rig.joints;
    destination=mix(x[Butt],x[Tip],palm);
@@ -119,12 +119,14 @@ inline Points targets(const Fighter&f){
    j[b+4]=mix(j[b+4],knee,n);j[b+5]=mix(j[b+5],heel,n);j[Toe+i]=mix(j[Toe+i],toe,n);
   }
  }
- j[Butt]=f.request.at({0,0,-.135});
- j[Tip]=f.request.at({0,0,1.13});
+ const Weapon& w=f.weapon();
+ j[Butt]=f.request.at({0,0,-w.tail});
+ j[Tip]=f.request.at({0,0,w.point});
  // The edge is held about 25 degrees off vertical, as in a relaxed grip.
- constexpr double across_=.143*.4226,up_=.143*.9063;
- j[GuardR]=f.request.at({across_,up_,.104});
- j[GuardL]=f.request.at({-across_,-up_,.104});
+ double across_=w.cross*.4226,up_=w.cross*.9063;
+ if(w.sabre){across_=w.cross*std::cos(f.edge);up_=w.cross*std::sin(f.edge);}
+ j[GuardR]=f.request.at({across_,up_,w.guard});
+ j[GuardL]=f.request.at({-across_,-up_,w.guard});
  return j;
 }
 // Turn a direction by the shortest rotation that takes one axis to another.

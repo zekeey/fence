@@ -23,6 +23,8 @@ var partner=5
 var progress=0
 var armour=false
 var style=false
+var weapon=0
+var rival=0
 var contrast=false
 var inspect=true
 var rebind=0
@@ -57,7 +59,7 @@ func prefs(write):
 	if not write:
 		if config.load("user://misura.cfg")!=OK:
 			return
-	var links=[[self,["skill","slot","cam","progress","contrast"]],[adapter,["codes","sensitivity","flip","deliberate"]],[sounds,["volume"]],[stage,["blood","reduced"]]]
+	var links=[[self,["skill","slot","cam","progress","contrast","weapon","rival"]],[adapter,["codes","sensitivity","flip","deliberate"]],[sounds,["volume"]],[stage,["blood","reduced"]]]
 	for pair in links:
 		for name_ in pair[1]:
 			if write:
@@ -137,7 +139,7 @@ func start(which,trial=0,demo=false,keep_seed=false):
 	sounds.last_impact=0
 	sounds.last_touch=0
 	sounds.last_opening=-1
-	state=send("N %d %d %.3f %d %d %d %d %d %d" % [0 if slot==0 else level,level if slot==0 else 0,gap,1,1,game_seed,scenario,int(armour and which!="tutorial"),int(style and which!="tutorial")])
+	state=send("N %d %d %.3f %d %d %d %d %d %d %d" % [0 if slot==0 else level,level if slot==0 else 0,gap,1,1,game_seed,scenario,int(armour and which!="tutorial"),int(style and which!="tutorial"),0 if which=="tutorial" else (weapon<<slot|rival<<(1-slot))])
 	hud=true
 	frozen=false
 	saved=false
@@ -267,6 +269,8 @@ func click(k):
 		"markers": inspect=not inspect
 		"armour": armour=not armour
 		"style": style=not style
+		"weapon": weapon=1-weapon
+		"rival": rival=1-rival
 		"resume": swap_page("live")
 		"review": open_review()
 		"watch": watch()

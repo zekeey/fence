@@ -4,7 +4,7 @@
 #include "rules/clinch.hpp"
 namespace misura {
 struct Settings{
- int levels[2]={0,2},target=1,scenario=0,armour=0,style=0;
+ int levels[2]={0,2},target=1,scenario=0,armour=0,style=0,arms=0;
  unsigned seed=921;double gap=5.85;bool continuous=true,contest=true;
 };
 struct State{
@@ -23,6 +23,7 @@ struct State{
   for(int i:{0,1}){
    auto&f=players[i];f.pos.z=(i?-1.:1.)*cfg.gap*.5;f.face=i?pi:0;
    f.armour=cfg.armour;f.heavy=cfg.style;
+   f.arm=cfg.arms>>i&1;
    f.request=f.desired();
    f.rig.joints=targets(f);
    physics::BodyState(f).measure();
@@ -67,6 +68,7 @@ template<class Policy> inline void decide(State&s,Frame&fr,Policy&policy){
   attacker.scratched=h.kind==Injury::Scratch;
   if(h.kind==Injury::Scratch)continue;
   if(h.kind!=Injury::Cut)engage(attacker,h,s.tick);
+  else if(attacker.weapon().bite>0.)slash(h,attacker,victim,s.score,v,s.reached[v]);
   // Upset the balance. The muscles keep working and the feet try to
   // catch the body, so the push decides the direction of the stumble.
   auto& dyn=victim.dynamics;
@@ -82,6 +84,7 @@ template<class Policy> inline void decide(State&s,Frame&fr,Policy&policy){
 template<class Policy> inline Frame step_with(State&s,const Commands&input,Policy&policy){
  Frame fr;int t=++s.tick;
  s.onset=s.separation=false;
+ s.reached[0]=s.reached[1]={};
  Fighter*f=s.players;
  if(s.finish<0)for(int i:{0,1}){wither(s.score,i);ail(s.players[i],s.score,i);weaken(s.players[i],s.score,i);}
  if(s.finish<0&&policy.apply({Damage{s.score.bleed[0]*dt},Damage{s.score.bleed[1]*dt}},true).final())s.finish=t;
@@ -131,7 +134,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
      // Keep the old hand closed if a contact obstructs the handover.
      // The new hand has to travel to the solved grip under its own power.
      auto&j=x.rig.joints;
-     if((j[10]-mix(j[Butt],j[Tip],palm_at(0.,1))).len()<.006)d.holding=1;
+     if((j[10]-mix(j[Butt],j[Tip],palm_at(0.,1,x.weapon()))).len()<.006)d.holding=1;
      else{++x.transfer;next=0.;}
     }
     x.own_grip=x.grip=next;
@@ -154,9 +157,10 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   // Walking slows before the points are past the body. A lunge, or
   // following a blade that is already in, can still close the distance.
   bool closing=x.act==Lunge||x.lodged();
-  double limit=x.brace>.5?clamp((.86-gap)/.16,0.,1.):closing?clamp((1.62-gap)/.42,0.,1.):clamp((2.02-gap)/.40,0.,1.);
+  double limit=x.brace>.5?clamp((.86-.4*x.weapon().closer-gap)/.16,0.,1.):closing?clamp((1.62-.6*x.weapon().closer-gap)/.42,0.,1.):clamp((2.02-x.weapon().closer-gap)/.40,0.,1.);
   if(into>0)d.wish=d.wish-dir*(into*limit);
-  if(gap<1.21&&x.brace<=0.&&f[1-i].brace<=0.)d.wish=d.wish-dir*min(1.25,(1.21-gap)*6.);
+  double least=1.21-.6*max(f[0].weapon().closer,f[1].weapon().closer);
+  if(gap<least&&x.brace<=0.&&f[1-i].brace<=0.)d.wish=d.wish-dir*min(1.25,(least-gap)*6.);
   // After a short struggle the fighter pulling the blade shoves the other
   // off it. Without this, one with a wall behind has no room to pull.
   if(f[1-i].working>150&&f[1-i].ready_hand())d.wish=d.wish-dir*(max(0.,d.wish.dot(dir))+.95);

@@ -30,7 +30,7 @@ struct BodyState{
  }
  explicit BodyState(Fighter&player):f(player),d(f.dynamics),x(f.rig.joints),v(d.velocity){
   for(int a=0;a<N;a++){
-   mass[a]=kg[a]*(a>=Butt?(f.heavy?1.45:1.):(a<=Chest&&f.armour?1.15:1.));
+   mass[a]=(a>=Butt?f.weapon().mass[a-Butt]:kg[a])*(a>=Butt?(f.heavy?1.45:1.):(a<=Chest&&f.armour?1.15:1.));
    inv[a]=1./mass[a];total+=mass[a];
   }
  }
@@ -139,12 +139,13 @@ struct BodyState{
    // Swing through an arc. Aim the muscles at a pose part of the way round,
    // never straight across at the far side, which folds the sword up.
    int hand=4+6*d.holding;
-   double t=palm_at(f.grip,d.holding);
+   double t=palm_at(f.grip,d.holding,f.weapon());
    V grip=mix(goal[Butt],goal[Tip],t),now=(x[Tip]-x[Butt]).unit();
    V to=toward(now,aim,tune.swing),g=carry(edge,aim,to);
-   goal[Butt]=grip-to*(length*t);goal[Tip]=grip+to*(length*(1.-t));
+   double size=f.weapon().length,half=f.weapon().cross;
+   goal[Butt]=grip-to*(size*t);goal[Tip]=grip+to*(size*(1.-t));
    V cross=mix(goal[Butt],goal[Tip],guard_at);
-   goal[GuardR]=cross+g*.143;goal[GuardL]=cross-g*.143;
+   goal[GuardR]=cross+g*half;goal[GuardL]=cross-g*half;
    goal[hand]=grip;
   }
  }
@@ -179,7 +180,7 @@ struct BodyState{
     bool driving=d.attached&&(a>=Butt||a==4+6*d.holding||a==3+6*d.holding);
     // Braced arms work slowly with all their strength.
     double backed=d.paired?1.+.85*f.brace:1.;
-    if(driving)rate*=1.-(1.-tune.attack_rate)*f.effort_blend;
+    if(driving)rate*=(1.-(1.-tune.attack_rate)*f.effort_blend)*f.weapon().pace;
     if(f.heavy&&held)rate*=.84;
     V error=goal[a]-x[a]-offset;
     if(shoe){
@@ -214,7 +215,7 @@ struct BodyState{
     // every object mass at full strength can suspend the entire body.
     double limit=shoe?340.:held?118./(f.heavy?1.45:1.):wrist?150.:180.;
     if(arm)limit*=.08+.92*power;
-    if(driving)limit*=d.paired?backed:1.-(1.-tune.attack_drive)*f.effort_blend;
+    if(driving)limit*=(d.paired?backed:1.-(1.-tune.attack_drive)*f.effort_blend)*f.weapon().drive;
     accel[a]=drive.limited(limit)*effort;
     sum=sum+accel[a]*mass[a];
    }
@@ -256,11 +257,11 @@ struct BodyState{
   double angle=std::atan2(now.cross(want).dot(axis),now.dot(want));
   // Never faster than a hand can turn, or a guard caught on the floor would
   // throw the whole figure.
-  double most=26.*h*(.25+.75*f.grip_strength());
+  double most=26.*f.weapon().turn*h*(.25+.75*f.grip_strength());
   double turn=clamp(angle*(1.-std::exp(-h*tune.twist*(.25+.75*f.grip_strength()))),-most,most);
   V middle=(x[GuardR]+x[GuardL])*.5;
   V side=now*std::cos(turn)+axis.cross(now)*std::sin(turn);
-  x[GuardR]=middle+side*.143;x[GuardL]=middle-side*.143;
+  x[GuardR]=middle+side*f.weapon().cross;x[GuardL]=middle-side*f.weapon().cross;
  }
  void strut(int a,int b,double target,double stiffness=1.){
   V line=x[b]-x[a];double len=line.len();
@@ -275,8 +276,8 @@ struct BodyState{
  void rod(){
   // Rigid cross piece, perpendicular to the shaft. Correct the midpoint
   // with the inverse masses of all four endpoints.
-  strut(Butt,Tip,length);
-  strut(GuardR,GuardL,.286);
+  strut(Butt,Tip,f.weapon().length);
+  strut(GuardR,GuardL,2.*f.weapon().cross);
   V side=x[GuardR]-x[GuardL],axis=x[Tip]-x[Butt];
   double e=side.dot(axis)/((inv[GuardR]+inv[GuardL])*axis.sq()+(inv[Butt]+inv[Tip])*side.sq()+1e-12);
   x[GuardR]=x[GuardR]-axis*(e*inv[GuardR]);
@@ -309,21 +310,21 @@ struct BodyState{
   stop(6,12,.186,1.025);stop(Head,0,.604,.701);
   if(d.attached){
    int a=4+d.holding*6;
-   double t=palm_at(f.grip,d.holding),l=1.-t;
+   double t=palm_at(f.grip,d.holding,f.weapon()),l=1.-t;
    V err=x[a]-mix(x[Butt],x[Tip],t);
    // The latch is already closed. Use the full constraint so pressure
    // cannot ratchet the handle out of the hand on consecutive ticks.
    V q=err/(inv[a]+l*l*inv[Butt]+t*t*inv[Tip]);
    x[a]=x[a]-q*inv[a];x[Butt]=x[Butt]+q*(l*inv[Butt]);x[Tip]=x[Tip]+q*(t*inv[Tip]);
    if(d.paired){
-    int o=10-d.holding*6;double u=palm_at(f.grip,1-d.holding),m=1.-u;
+    int o=10-d.holding*6;double u=palm_at(f.grip,1-d.holding,f.weapon()),m=1.-u;
     V gap=x[o]-mix(x[Butt],x[Tip],u);
     gap=gap-gap.limited(d.slack);
     V p=gap/(inv[o]+m*m*inv[Butt]+u*u*inv[Tip]);
     x[o]=x[o]-p*inv[o];x[Butt]=x[Butt]+p*(m*inv[Butt]);x[Tip]=x[Tip]+p*(u*inv[Tip]);
    }
    // A wrist only bends so far. Past that the whole arm has to follow.
-   double reach=length*l;
+   double reach=f.weapon().length*l;
    double least=std::sqrt(.319*.319+reach*reach+2.*.319*reach*std::cos(tune.wrist));
    // Hold the limit, but ease back into range after a blow or a fall.
    least=min(least,(old[Tip]-old[a-1]).len()+1.5*span);
@@ -338,8 +339,8 @@ struct BodyState{
   auto off=[&](int a,int b,double target){
    return std::abs((x[b]-x[a]).sq()-target*target)>2.*target*tolerance;
   };
-  if(d.attached&&(x[4+6*d.holding]-mix(x[Butt],x[Tip],palm_at(f.grip,d.holding))).sq()>tolerance*tolerance)return true;
-  if(off(Butt,Tip,length)||off(GuardR,GuardL,.286)||off(0,1,.434))return true;
+  if(d.attached&&(x[4+6*d.holding]-mix(x[Butt],x[Tip],palm_at(f.grip,d.holding,f.weapon()))).sq()>tolerance*tolerance)return true;
+  if(off(Butt,Tip,f.weapon().length)||off(GuardR,GuardL,2.*f.weapon().cross)||off(0,1,.434))return true;
   for(int k:{2,8})if(off(k,k+1,.338)||off(k+1,k+2,.319)||off(k+3,k+4,.459)||off(k+4,k+5,.454))return true;
   return false;
  }

@@ -27,7 +27,7 @@ struct Session{
   for(int i=0;i<2;i++){
    const auto&f=s.players[i];
    j.add("%s{\"pos\":",i?",":"");j.v(f.pos);j.add(",\"vel\":");j.v(f.vel);
-   j.add(",\"hand\":");j.v(f.actual.p);j.add(",\"tip\":");j.v(f.actual.at({0,0,1.13}));j.add(",\"want\":");j.v(f.request.at({0,0,1.13}));
+   j.add(",\"hand\":");j.v(f.actual.p);j.add(",\"tip\":");j.v(f.actual.at({0,0,f.weapon().point}));j.add(",\"want\":");j.v(f.request.at({0,0,f.weapon().point}));
    j.add(",\"face\":%.10g,\"yaw\":%.10g,\"pitch\":%.10g,\"x\":%.6f,\"y\":%.6f,\"win\":%d,\"hp\":%.4f,\"st\":%.5f,\"reserve\":%d,\"draw\":%.5g,\"ext\":%.5g,\"grip\":%.6g,\"stride\":%.7g,\"press\":%.7g,\"speed\":%.6g,\"slope\":%.5g,\"act\":%d,\"start\":%d,\"launch\":%d,\"returning\":%d,\"lock\":%d,\"deny\":%d,\"block\":%d,\"check\":%d,\"feint\":%d,\"retract\":%d,\"stop\":%d,\"fine\":%d,\"serial\":%d,\"armour\":%d,\"bleed\":%.4g,\"health\":[",
     f.face,f.actual.yaw,f.actual.pitch,f.x,f.y,0,sc.hp[i],f.stamina,f.preparing()?20:0,f.draw,f.extension,f.grip,f.stride,f.pressure,f.filter.speed,f.slope,
     int(f.act),f.begin,f.launch,f.return_tick,f.unlock,f.denied,f.blocked,f.checked,f.feint,f.retract,int(f.stopped),int(f.filter.held[Fine]),f.serial,int(f.armour),sc.bleed[i]);
@@ -37,8 +37,8 @@ struct Session{
    bool comma=false;
    for(auto v:f.rig.joints){if(comma)j.add(",");j.v(v);comma=true;}
    const auto&d=f.dynamics;
-   j.add(R"(],"limp":%d,"down":%d,"support":%d,"attached":%d,"load":%.6g,"balance":%.6g,"control":%.6g,"stun":%d,"com":)",
-         int(d.limp),int(d.down),d.support,int(d.attached),d.load,d.balance,d.control,d.stunned);
+   j.add(R"(],"arm":%d,"limp":%d,"down":%d,"support":%d,"attached":%d,"load":%.6g,"balance":%.6g,"control":%.6g,"stun":%d,"com":)",
+         f.arm,int(d.limp),int(d.down),d.support,int(d.attached),d.load,d.balance,d.control,d.stunned);
    j.v(d.centre);
    j.add(R"(,"holding":%d,"sole_load":%.6g)",d.holding,d.sole_load);
    auto& e=s.players[1-i].held();
@@ -61,7 +61,7 @@ struct Session{
    j.add(R"(,"injury":%d,"tip_hit":%d,"disabled":%d,"bleed":%.6g,"opened":%d,"increase":%.6g)",
          int(h.kind),int(h.endpoint),int(h.disabled),h.rate,opened?m.opened.tick:-1,opened?m.opened.increase:0.);
    // How far this wound had gone by the displayed tick.
-   double depth=0,chord=0;bool through=false;int organ=-1;
+   double depth=0,chord=0;bool through=false;int organ=h.organ;
    if(opened){depth=m.opened.depth;chord=m.opened.chord;through=m.opened.through;organ=m.opened.organ;}
    else for(auto& e:s.players[h.attacker].passages)if(e.id==h.id&&e.active()){depth=e.peak;chord=e.chord;through=e.through;organ=e.organ;}
    j.add(R"(,"deep":%.6g,"chord":%.6g,"through":%d,"organ":%d)",depth,chord,int(through),organ);
@@ -94,7 +94,7 @@ struct Session{
    case 'N':{
     Settings cfg;cfg.levels[0]=number();cfg.levels[1]=number();cfg.gap=clamp(number(),1.4,8.);
     cfg.target=clamp(int(number()),1,9);cfg.continuous=number();cfg.seed=number();cfg.scenario=clamp(int(number()),0,2);
-    cfg.armour=number();cfg.style=number();tape=Tape(cfg);break;
+    cfg.armour=number();cfg.style=number();cfg.arms=clamp(int(number()),0,3);tape=Tape(cfg);break;
    }
    case 'S':return view(tape.restore(int(number())));
    case 'P':{
@@ -130,7 +130,7 @@ struct Session{
    }
    case 'T':{
     Json out;auto&cfg=tape.state.cfg;
-    out.add("MISURA %d %d %u %d %.17g %d %d %d %d %d %d %d\n",Tape::version,tune.version,cfg.seed,tape.duration(),cfg.gap,cfg.levels[0],cfg.levels[1],cfg.target,cfg.continuous?1:0,cfg.scenario,cfg.armour,cfg.style);
+    out.add("MISURA %d %d %u %d %.17g %d %d %d %d %d %d %d %d\n",Tape::version,tune.version,cfg.seed,tape.duration(),cfg.gap,cfg.levels[0],cfg.levels[1],cfg.target,cfg.continuous?1:0,cfg.scenario,cfg.armour,cfg.style,cfg.arms);
     for(auto&cs:tape.all)for(auto&c:cs)out.add("%d %d %d %d %d %.17g %.17g %d\n",c.tick,c.slot,c.order,c.seq,c.key,c.x,c.y,c.device);
     return out.buf;
    }

@@ -1,6 +1,6 @@
-# Misura 0.7.2 handoff
+# Misura 0.8.0 handoff
 
-[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.7.2-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
+[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.8.0-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
 
 ## Watch the example
 
@@ -19,6 +19,18 @@ The pictures below are from 0.6.1. Wounds look the same.
 
 ![A blade through the upper arm](visual/wound-through.png)
 ![Weakened limbs, with the loss of colour](visual/wound-weakened.png)
+
+## What changed in 0.8.0
+
+The user asked for a one-handed scimitar that cuts sharp, hard and fast.
+
+- **Weapons.** `native/combat/arms.hpp` is the table. `Settings::arms` has one bit per player. The grip and guard sit at the same share of every blade, so the solver only needs the length. The longsword is bit for bit what it was, and recordings from 0.7 still open.
+- **Edge.** `Fighter::edge` turns the sabre so that its edge faces the way back during a wind-up and leads in the stroke. `Patch::mark` grades a cut by how well it leads.
+- **Deep cuts.** `slash` in `wounds.hpp` follows a hard cut inwards and hurts the organs it meets.
+- **Opponent.** With a sabre it plays closer, winds up, steps in with the cut and follows with a backhand.
+- **Drawn blade.** The solver uses a straight line from grip to point. The drawn edge bellies up to 5 cm past it, so it can sink slightly into what it touches.
+
+The branch `drive` holds unfinished work for the next version: the two-handed drive on a kneeling opponent and the ways out of it, kneeling, and body poses for injuries. It predates the scimitar.
 
 ## What changed in 0.7.2
 

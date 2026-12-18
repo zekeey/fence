@@ -1,10 +1,28 @@
-# Misura 0.7.2 validation
+# Misura 0.8.0 validation
 
 These tests measure the rules of the game. They provide no evidence about human injury. All simulation and engine checks ran on Linux arm64 with GCC 11.4 and Godot 4.8 stable. The Mac app was cross-compiled with Zig 0.14.1 from the same source. Other platforms can differ in the last digits, which changes long duels.
 
-## Deliberate controls, new in 0.7.1
+## Scimitar, new in 0.8.0
 
-[68 checks](checks/deliberate.txt) send mouse and key events through the real input code, from both sides. The user has played it on a trackpad. The steadier aim in 0.7.2 has only been measured with simulated fingers.
+[The scimitar test](checks/scimitar.txt) compares both weapons with the same input, from both sides.
+
+| Wound-up swing to the right | Longsword | Scimitar |
+| --- | ---: | ---: |
+| Fastest point | 8.9 m/s | 10.5 m/s |
+| Time to get there | 125 ms | 79 ms |
+| Ready to act again | 300 ms | 217 ms |
+| Loss per cut on a still partner | 10.3 VP | 17.0 VP |
+| Bleeding per cut | 0.22/s | 0.71/s |
+| Thrusts that enter, of 16 | 12 | 6 |
+
+- In 200 duels between Rivals with one of each, the scimitar won 88. A sample of 80 had 151 sabre cuts, of which 19 reached an organ.
+- Opposing overlap stayed at or below 0.001 mm for the simulated shapes. The drawn curve is not part of that.
+- The example duel with two longswords is identical to 0.7.2, command for command.
+- The large samples below were not repeated. They use longswords only.
+
+## Deliberate controls, from 0.7.1
+
+[71 checks](checks/deliberate.txt) send mouse and key events through the real input code, from both sides. The user has played it on a trackpad. The steadier aim in 0.7.2 has only been measured with simulated fingers.
 
 | Check | Classic | Deliberate |
 | --- | ---: | ---: |

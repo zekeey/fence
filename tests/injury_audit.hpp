@@ -41,7 +41,7 @@ struct InjuryAudit{
     hp-=h.amount;rate+=h.rate;
    }
    auto& n=s.reached[i];
-   if(n.loss<0||(n.loss>0&&(old.verdict.final()||!s.players[1-i].engaged())))fail("organ harmed without a blade");
+   if(n.loss<0||(n.loss>0&&(old.verdict.final()||(!s.players[1-i].engaged()&&!s.players[1-i].weapon().sabre))))fail("organ harmed without a blade");
    rate+=n.loss;if(n.organ>=0){critical++;organ[n.organ]++;}
    auto& o=s.opening[i];
    if(o.tick==s.tick){

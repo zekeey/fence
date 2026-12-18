@@ -62,6 +62,7 @@ func begin():
 		strokes(slot)
 		discipline(slot)
 		honest(slot)
+	sabre()
 	replays()
 	pages()
 	print("Checks ",count," failed ",failed)
@@ -256,6 +257,29 @@ func honest(slot):
 	for i in 20:
 		app.send("P %d -.5 0 .5 .1 .045" % slot)
 	check(JSON.stringify(app.send("S %d" % app.state.t))==before,"slot %d, asking for a preview changes nothing" % slot)
+
+# The same controls drive the scimitar, and the choice reaches the figures.
+func sabre():
+	app.slot=0
+	app.weapon=1
+	app.rival=0
+	fresh()
+	check(app.state.p[0].arm==1 and app.state.p[1].arm==0 and app.stage.fighters[0].blades[1].visible and not app.stage.fighters[1].blades[1].visible,"the chosen weapons are in the right hands")
+	key(KEY_SPACE)
+	slide(.5,0,24)
+	run_ticks(90)
+	key(KEY_SPACE,false)
+	var peak=0.
+	for i in 60:
+		var was=app.stage.geom.vec(me().tip)
+		app.advance(2)
+		peak=maxf(peak,app.stage.geom.vec(me().tip).distance_to(was)*120.)
+	check(me().serial==1 and me().last_move==1 and peak>6.,"a planned cut with the scimitar, %.1f m/s" % peak)
+	app.slot=1
+	fresh(1.75)
+	check(app.state.p[1].arm==1 and app.state.p[0].arm==0,"and they follow a change of side")
+	app.slot=0
+	app.weapon=0
 
 func replays():
 	app.slot=0

@@ -41,7 +41,7 @@ inline void clinch(Fighter* f,Score& score,int t,bool live){
   else if(!d.paired){
    auto& x=a.rig.joints;
    int o=10-6*d.holding;
-   double away=(x[o]-mix(x[Butt],x[Tip],palm_at(a.grip,1-d.holding))).len();
+   double away=(x[o]-mix(x[Butt],x[Tip],palm_at(a.grip,1-d.holding,a.weapon()))).len();
    if(away<(a.brace>=1.?.11:.03)){d.paired=true;d.slack=away;}
   }
   // The sword arm has failed, but the other hand is already there.

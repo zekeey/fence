@@ -66,8 +66,11 @@ PASS slot 1, 5 of 5 strokes met the region the preview named
 PASS slot 1, 32 strokes drawn clear wounded nobody and passed within 5.3 cm of the drawn end
 PASS slot 1, 22 of 23 strokes drawn into steel met steel
 PASS slot 1, asking for a preview changes nothing
+PASS the chosen weapons are in the right hands
+PASS a planned cut with the scimitar, 10.1 m/s
+PASS and they follow a change of side
 PASS a duel with the new scheme replays exactly
 PASS the tutorial keeps the classic controls
 PASS practice uses the new ones
 PASS classic is unchanged when the option is off
-Checks 68 failed 0
+Checks 71 failed 0

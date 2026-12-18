@@ -95,6 +95,46 @@ func blade_mesh():
 	st.generate_normals()
 	return st.commit()
 
+# A curved sabre. The edge bellies out on the +x side and sweeps back to the
+# point, which stays where the simulation has it. [z, edge, back, thickness].
+func sabre_mesh():
+	var rows=[]
+	for k in 15:
+		var u=k/14.
+		var belly=.012+.042*sin(PI*pow(u,1.55))+.006*u
+		var back=-.013+.017*sin(PI*pow(u,.8))
+		var close=smoothstep(.84,1.,u)
+		rows.append([-.074-.734*u,lerpf(belly,0.,pow(close,1.35)),lerpf(back,0.,close),lerpf(.0034,.0012,u)])
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	for k in rows.size()-1:
+		var rings=[]
+		for row in [rows[k],rows[k+1]]:
+			var ridge=lerpf(row[2],row[1],.34)
+			rings.append([Vector3(row[1],0,row[0]),Vector3(ridge,row[3],row[0]),Vector3(row[2],row[3]*.8,row[0]),Vector3(row[2],-row[3]*.8,row[0]),Vector3(ridge,-row[3],row[0])])
+		for n in 5:
+			var m=(n+1)%5
+			for v in [rings[0][n],rings[1][n],rings[1][m],rings[0][n],rings[1][m],rings[0][m]]:
+				st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
+func scimitar(parent):
+	var n=node(parent)
+	var steel=mat("dbe1e6",.16,.6).duplicate()
+	steel.cull_mode=BaseMaterial3D.CULL_DISABLED
+	steel.disable_receive_shadows=true
+	var hilt=mat("c39a52",.34,.65)
+	mesh(n,sabre_mesh(),Vector3.ZERO,Vector3.ONE,steel)
+	capsule(n,Vector3(-.067,0,-.074),Vector3(.067,0,-.074),.0075,hilt)
+	for side in [-1.,1.]:
+		oval(n,Vector3(.070*side,0,-.074),Vector3(.019,.017,.019),hilt,12)
+	capsule(n,Vector3(0,0,-.066),Vector3(.004,0,.070),.0145,"3a241c")
+	# The grip ends in a hook towards the edge.
+	capsule(n,Vector3(.004,0,.070),Vector3(.024,0,.092),.0135,hilt)
+	return n
+
 func sword(parent):
 	var n = node(parent)
 	var steel = mat("d4dce0",.20,.55).duplicate()
