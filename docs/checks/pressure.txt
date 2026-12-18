@@ -4,6 +4,6 @@ Tick 2400    sole 41.301 mm    body floor load 0.0 N    vertical speed -0.157 m/
 Longest unsupported interval    109 ticks    peak gap 42.336 mm at tick 2394
 Ticks 2318-2426    vertical impulse from floor +0.000 N s    from opponent +252.748 N s
 Working source
-Tick 2400    sole 0.000 mm    body floor load 555.6 N    vertical speed -0.027 m/s
+Tick 2400    sole 0.000 mm    body floor load 723.3 N    vertical speed -0.065 m/s
 Longest unsupported interval    0 ticks    peak gap 0.000 mm
-Ticks 2318-2426    vertical impulse from floor +218.855 N s    from opponent +80.063 N s
+Ticks 2318-2426    vertical impulse from floor +253.560 N s    from opponent +51.689 N s

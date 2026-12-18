@@ -1,17 +1,18 @@
 PASS 6601 starting distances, both slots, all soles grounded, clear contact volumes
 PASS both slots, four directions, acceleration, braking distance, reversal and settling
-PASS footwork, release at 1.267 m/s, coast 20.0 cm, reverse after 279 ms and 10.5 cm
+PASS footwork, release at 1.269 m/s, coast 20.0 cm, reverse after 279 ms and 10.5 cm
 PASS steering reversal preserves momentum, weighted handling accelerates more slowly
-Seed 34034 from tick 2250, slot 1 at 2400, sole gap 0.000 mm, sole load 555.6 N, vertical speed -0.027 m/s
-Seed 34034 from tick 2250, slot 0 at 2400, sole gap 0.000 mm, sole load 555.5 N, vertical speed -0.027 m/s
+Seed 34034 from tick 2250, slot 1 at 2400, sole gap 0.000 mm, sole load 723.3 N, vertical speed -0.065 m/s
+Seed 34034 from tick 2250, slot 0 at 2400, sole gap 0.000 mm, sole load 723.3 N, vertical speed -0.065 m/s
 PASS original pressure pose and exchanged slots, continued loading without a lift
 PASS both fighters falling in contact, gravity and combined momentum over 85 ticks in all four loadouts
 PASS a high torso alone cannot clear a knockdown during free flight
-PASS unloading during a step, seed 34040, peak upright sole gap 0.032 mm
-PASS unloading during a step, seed 34533, peak upright sole gap 0.027 mm
-PASS knee-supported get-up, seed 34024, clearance 0.000 mm, peak rising speed 0.659 m/s
-PASS both slots step over loose objects at three distances while keeping a foot near the floor
+PASS unloading during a step, seed 34040, peak upright sole gap 0.065 mm
+PASS unloading during a step, seed 34533, peak upright sole gap 0.028 mm
+PASS 2 knee-supported get-ups, clearance 0.000 mm, peak rising speed 0.256 m/s
+PASS both slots step over loose objects at three distances with a sole on the floor or the object
 PASS a sideways shin contact leaves gait alone, underfoot reactions fade and supply no traction
-PASS handovers at rest, in motion, at reach and interrupted, maximum latch error 1.113 mm
-PASS slot 0 interrupted at 3813, upright 4324 with 728.4 N and +0.305 m/s, vitality 59.86
-PASS slot 1 interrupted at 2545, upright 3182 with 721.6 N and +0.319 m/s, vitality 61.75
+PASS handovers at rest, in motion, at reach and interrupted, maximum latch error 0.640 mm
+PASS wounded slot 1 down at 4517, upright 5063 with 738.4 N and +0.270 m/s, vitality 10.51
+PASS wounded slot 1 down at 3836, upright 4203 with 799.6 N and +0.277 m/s, vitality 62.72
+PASS wounded slot 1 down at 3203, upright 3538 with 800.2 N and +0.290 m/s, vitality 55.00

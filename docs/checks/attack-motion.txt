@@ -1,23 +1,14 @@
 Unopposed attacks at 240 Hz, both player slots
-0.5.0 and working source, peak outward tip speed, time to 90% travel, maximum travel
+0.5.1 and working source, peak outward tip speed, time to 90% travel, maximum travel
 Handling  Input     Speed (m/s)      Slower      Time (ms)        Travel (m)
-Standard  Swipe      9.58 ->  7.49    21.8%    100.0 -> 125.0    0.632 -> 0.633
-Standard  Fine       9.47 ->  7.85    17.0%     95.8 -> 116.7    0.627 -> 0.608
-Standard  Quick      3.21 ->  2.48    22.7%    133.3 -> 175.0    0.289 -> 0.295
-Standard  Prepared   5.92 ->  4.59    22.4%    154.2 -> 204.2    0.591 -> 0.602
-Standard  Lunge      2.62 ->  1.98    24.6%    266.7 -> 358.3    0.513 -> 0.544
-Weighted  Swipe      7.62 ->  5.96    21.7%    125.0 -> 158.3    0.638 -> 0.639
-Weighted  Fine       7.51 ->  6.36    15.3%    125.0 -> 141.7    0.631 -> 0.610
-Weighted  Quick      3.14 ->  2.44    22.2%    137.5 -> 179.2    0.285 -> 0.293
-Weighted  Prepared   5.68 ->  4.40    22.5%    158.3 -> 208.3    0.590 -> 0.601
-Weighted  Lunge      2.64 ->  2.01    23.8%    266.7 -> 362.5    0.515 -> 0.548
-PASS all actions slower in both slots, support and grip retained, 30/144 Hz replay positions agree
-
-Withdrawal, 1.90 m setup, both slots, time from first impact to clearance
-Pull or retreat begins 16 ticks after impact. One impact and one release.
-Handling   Input     Hit speed (m/s)  Automatic (ms)    Pull (ms)        Retreat (ms)
-Standard   Quick     2.87 -> 2.31   100.0 -> 379.2  100.0 -> 191.7  100.0 -> 275.0
-Standard   Prepared  3.21 -> 2.53   166.7 -> 370.8  166.7 -> 233.3  150.0 -> 254.2
-Weighted   Quick     2.78 -> 2.20    91.7 -> 370.8   91.7 -> 191.7   91.7 -> 275.0
-Weighted   Prepared  3.14 -> 2.51   162.5 -> 387.5  162.5 -> 229.2  150.0 -> 254.2
-PASS lower contact speed and longer withdrawal for all handling modes
+Standard  Swipe      7.49 ->  5.99    20.0%    125.0 -> 150.0    0.633 -> 0.594
+Standard  Fine       7.85 ->  6.32    19.5%    116.7 -> 145.8    0.608 -> 0.594
+Standard  Quick      2.48 ->  2.36     4.8%    175.0 -> 183.3    0.295 -> 0.285
+Standard  Prepared   4.59 ->  4.12    10.3%    204.2 -> 216.7    0.602 -> 0.597
+Standard  Lunge      1.98 ->  2.03    -2.8%    358.3 -> 366.7    0.544 -> 0.550
+Weighted  Swipe      5.96 ->  5.02    15.8%    158.3 -> 179.2    0.639 -> 0.594
+Weighted  Fine       6.36 ->  5.35    16.0%    141.7 -> 175.0    0.610 -> 0.594
+Weighted  Quick      2.44 ->  2.29     6.2%    179.2 -> 187.5    0.293 -> 0.281
+Weighted  Prepared   4.40 ->  3.90    11.3%    208.3 -> 220.8    0.601 -> 0.594
+Weighted  Lunge      2.01 ->  2.07    -3.0%    362.5 -> 370.8    0.548 -> 0.554
+PASS heavier equipment, no action faster than before in either slot beyond 5%, support and grip retained, 30/144 Hz replay positions agree

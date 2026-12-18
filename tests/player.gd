@@ -179,7 +179,7 @@ func begin():
 		key(5,false)
 		long_frame(1)
 		run_ticks(649)
-		check(app.lesson.done and app.state.p[1-slot].intercepted>first_catch and app.state.p[slot].hp==100 and app.state.p[1-slot].hp==100,"two separate interceptions without a body hit")
+		check(app.lesson.done and app.state.p[1-slot].intercepted>first_catch and app.state.p[slot].hp==100,"two separate interceptions without being hit")
 		trial(0,1)
 		steer(-.42,0)
 		steer(.48,0)
@@ -261,22 +261,28 @@ func begin():
 			run_ticks(4)
 		var standing=app.state.p[1-slot]
 		check(not standing.down and standing.support>0 and standing.sole_load>0 and standing.hp<100 and not app.lesson.done,"lesson 7 recovery on loaded feet")
-		key(1)
-		run_ticks(33)
-		tap(7)
-		run_ticks(11)
-		key(1,false)
-		run_ticks(109)
-		tap(6)
-		run_ticks(92)
-		check(app.lesson.done and app.state.winner==slot and app.state.marks.size()>=2,"lesson 7 continues in place through the last hit")
+		# Nothing ends on a single blow. Keep pressing until the loss does.
+		var blows=app.state.marks.size()
+		for t in 60:
+			if app.state.finish>=0:
+				break
+			key(1)
+			run_ticks(60)
+			key(1,false)
+			tap(8 if t%2 else 6)
+			run_ticks(90)
+			tap(7)
+			run_ticks(90)
+			tap(7)
+			run_ticks(20)
+		check(app.lesson.done and app.state.winner==slot and app.state.reason==6 and app.state.marks.size()>blows,"lesson 7 continues in place until the partner bleeds out")
 		run_ticks(660)
 		check(app.state.p[1-slot].limp and not app.state.p[1-slot].attached and app.state.p[1-slot].rig[1][1]<.58,"defeated character falls and releases the grip")
 		# The two schedules exercise losing, retrying and winning a full duel.
-		var lost=not finish_lesson(7,0,1300,188) and app.state.winner==1-slot
+		var lost=not finish_lesson(7,0,1300,256) and app.state.winner==1-slot
 		app.live_action(10)
 		check(lost and not app.lesson.done and app.state.t==0 and app.state.finish<0 and app.game_seed==1300,"lesson 8 loss and retry in slot %d" % slot)
-		var win=finish_lesson(7,0,1300,200)
+		var win=finish_lesson(7,0,1300,112)
 		check(win,"lesson 8 win in slot %d" % slot)
 		app.start("practice")
 		run_ticks(297)

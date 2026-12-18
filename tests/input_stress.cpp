@@ -41,10 +41,10 @@ int main(int argc,char** argv){
    auto old=s.score;
    auto frame=step(s,row.cmds);
    audit.check(s,old,frame);
-   bool hit[2]={};
+   bool hit[2][6]={};
    for(auto& h:frame.hits){
-    assert(!hit[h.attacker]&&h.time>=0&&h.time<=1.);
-    hit[h.attacker]=true;
+    assert(!hit[h.attacker][h.region]&&h.time>=0&&h.time<=1.);
+    hit[h.attacker][h.region]=true;
    }
    for(int i:{0,1}){
     auto& f=s.players[i];auto& d=f.dynamics;auto& x=f.rig.joints;

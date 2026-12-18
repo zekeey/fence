@@ -1,8 +1,8 @@
-# Misura 0.5.1
+# Misura 0.6.0
 
 Misura is an offline 3D physics game for macOS. Two plain articulated figures fight one continuous duel in a courtyard. **The duel ends only when a fighter dies.** A hit can end a fight, interrupt a step or leave a small mark. Momentum, wounds, stamina, damaged limbs and blood loss carry through the whole fight.
 
-**New in 0.5.1** — Attacks are slower and land with less speed. A lodged point now resists on the way out. Leave it and the arm works free slowly, or press Q or wheel down once for a steady pull. New attacks wait until the point is clear. A confirmed collision can still leave a scratch, cause ongoing loss, disable a limb or end the duel. The [example timeline](docs/HANDOFF.md#watch-the-example) shows all four results.
+**New in 0.6.0** — Swords are heavier and settle instead of whipping when pressure comes off. A blade enters tip first, slides through and leaves a hole you can see through. No single blow ends a duel. Wounds weaken a limb over several seconds and bleed until the end. Fighters stumble, catch themselves and can still use the sword from the ground.
 
 Movement takes time to start, stop and reverse. A planted foot can push against the floor, a free foot can swing, and contact can interrupt either action. The [pressure comparison](docs/visual/pressure-2400.png) shows the same starting pose and inputs in 0.4.0 and 0.4.1.
 
@@ -33,15 +33,15 @@ The thick bar shows vitality in points (VP). The adjacent number shows the total
 
 | Message | What changes |
 | --- | --- |
-| Scratch | A small, pale mark. At most 2 VP are lost. A scratch cannot deliver the last point, add bleeding, interrupt control or disable a limb. Earlier injuries keep draining. |
-| Cut | Vitality drops, control briefly weakens and a continuing loss begins. |
-| Point contact / Lodged | The impact counts once. A confirmed overlap has an amber mark and a reduced rate while held. |
-| Pull free / Pulling free… | Your point is lodged. The first message names the pull control and the second confirms that the pull has started. |
-| Withdrawn | The rate increases once as the point clears. The original hit is still the only impact. |
-| Disabled | The affected limb changes colour and stays impaired for this duel. The status by the bars identifies the side. |
-| Critical hit | A qualifying moving tip contact with a critical game sensor can end the duel, including a graze. A resting touch cannot score. |
+| Scratch | A small, pale mark. At most 2 VP are lost. No bleeding or weakness. |
+| Cut | An edge hit. It costs vitality, starts a loss and weakens the region. |
+| Pierced / Lodged / Run through | The point went in. The blade holds back most of the loss while it stays. One thrust can pass through an arm and the body behind it. |
+| Pull free / Pulling free… | Your blade is caught. Press the pull control once, or step back. You can also thrust again to go deeper. |
+| Withdrawn | The loss increases once. The message says how deep the wound is, or that the hole goes right through. |
+| Vital wound | The head or the middle of the torso. The fighter goes on, weakening, until the loss wins. |
+| Limb failing / R arm 40% | The weakest limb and the strength it has left. The limb also loses colour. |
 
-When the holding arm fails, attacks pause while the other hand takes over. If both arms fail, the fighter drops the equipment. A disabled leg shortens the stride and prevents a lunge. A fighter with both legs disabled stays down. Surviving fighters can still lose the duel to accumulated blood loss. Simultaneous deaths give a draw.
+Strength drains towards what each wound allows. A torso wound weakens every limb a little. A weak sword arm carries the point lower. When it fails, the other hand takes over. If both fail, the sword drops. A failed leg is a limp, and with two the fighter stays down but can still aim and thrust. A duel ends only when the vitality runs out. If both run out together it is a draw.
 
 The figures use broad collision regions and vitality points. A critical result, limb failure and each rate change are rules for these articulated figures. The game does not model individual organs, blood vessels or tendons or predict a person's injuries.
 
@@ -53,7 +53,7 @@ Choose a moving partner. Tap **G** while the partner is moving. Watch the body c
 
 The native simulation runs at 240 Hz. Each fighter uses 17 body masses and four additional masses for the held object. The solver integrates gravity, mass, velocity, joint limits, contact between the figures, selected self contacts, friction and floor support. Player input and AI set muscle targets. Internal forces balance in the air, so a movement command alone cannot accelerate the whole figure in flight. A walking figure needs traction.
 
-A cut or point impact temporarily weakens the balance controller. Recovering fighters flex their legs to find support and rise under muscle power. At death the controller switches off permanently, the grip opens and the body and dropped object keep moving. The result screen waits 3.5 seconds while the simulation continues. Review includes this motion.
+A wound upsets the stance for up to about 1.2 seconds. The feet step after the moving body to catch it. The arms keep working, also in a fall. At death the controller switches off permanently, the grip opens and the body and dropped object keep moving. The result screen waits 3.5 seconds while the simulation continues. Review includes this motion.
 
 This is a game model. The joints use distance constraints, the contact volumes are capsules and the court has a flat floor and a circular boundary. Damage and motor recovery follow gameplay rules. The courtyard scenery is static. See [validation](docs/VALIDATION.md) for measured tolerances and limitations.
 
@@ -69,7 +69,7 @@ During a match, press **V** for Review. **Save replay** writes the entire sessio
 
 One saved replay is kept. Saving again replaces it. The limit is 30 minutes or 32 MiB, whichever comes first. A damaged file produces a message and leaves the example available. Reopened recordings are read-only. You can still use **Take over** in the current practice session or tutorial.
 
-On macOS, settings and saves live under `~/Library/Application Support/Godot/app_userdata/Misura/`. This build uses `last-match-v9.misura`. Earlier recordings stay in place because the updated physics changes how the same inputs play out. Use 0.5.0 for `last-match-v8.misura`, 0.4.1 for `last-match-v7.misura`, 0.4.0 for `last-match-v6.misura`, 0.3.1 for `last-match-v5.misura`, 0.3.0 for `last-match-v4.misura` and 0.2.0 for `last-match.misura`.
+On macOS, settings and saves live under `~/Library/Application Support/Godot/app_userdata/Misura/`. This build uses `last-match-v10.misura`. Earlier recordings stay in place because the updated physics changes how the same inputs play out. Use 0.5.1 for `last-match-v9.misura`, 0.5.0 for `last-match-v8.misura`, 0.4.1 for `last-match-v7.misura`, 0.4.0 for `last-match-v6.misura`, 0.3.1 for `last-match-v5.misura`, 0.3.0 for `last-match-v4.misura` and 0.2.0 for `last-match.misura`.
 
 ## Git project
 
@@ -83,7 +83,7 @@ git status --short --branch
 git log --oneline --decorate
 ```
 
-The clone’s initial origin points at the bundle. The game is on `main`. Tag `v0.5.1-alpha.1` identifies this release. The earlier builds and original LINEA Duel design remain in Git history. No external repository was created or pushed.
+The clone’s initial origin points at the bundle. The game is on `main`. Tag `v0.6.0-alpha.1` identifies this release. The earlier builds and original LINEA Duel design remain in Git history. No external repository was created or pushed.
 
 From the Git clone, run `python3 tools/package_source.py` on `main` to recreate the two source ZIPs in `outputs` using committed files. The module ZIP includes an independent `Slide-only` folder with a runnable C++17 example.
 
@@ -109,7 +109,7 @@ python3 tools/verify_mac.py outputs/Misura-macOS.zip
 
 For the extended checks, run `python3 tools/endurance.py` after `./tools/test.sh`. This covers 10,000 duels including the standard 500, a separate 2,112 duels across opening distances and equipment settings, and 2,400 independent input sequences. It writes summaries to `docs/checks` and the per-duel data to `build/endurance.csv` and `build/setups.csv`.
 
-In the Git clone, `./tools/attack_motion.sh` compares attack speed and withdrawal time with 0.5.0. `./tools/pressure.sh` compares the original 0.4.0 physics and your working source from the same recorded pose. It leaves the current branch and saved games alone. To check the movement and collision tests with AddressSanitizer and UndefinedBehaviorSanitizer, run `./tools/sanitizers.sh` with a compiler that supports them.
+In the Git clone, `./tools/attack_motion.sh` compares attack speed with 0.5.1. `./tools/pressure.sh` compares the original 0.4.0 physics and your working source from the same recorded pose. It leaves the current branch and saved games alone. To check the movement and collision tests with AddressSanitizer and UndefinedBehaviorSanitizer, run `./tools/sanitizers.sh` with a compiler that supports them.
 
 On Linux x86_64, `./tools/native.sh` builds the local library. For the Mac export also run `ZIG=/path/to/zig ./tools/cross-mac.sh` with Zig 0.14.1 before exporting. The two releases share the same native source and extension manifest. The Linux test package can be built with `"$GODOT" --headless --path game --export-release Linux`. Launch `outputs/Misura` beside its PCK and shared library.
 

@@ -31,9 +31,9 @@ def package(output):
         with ZipFile(source, "a") as export:
             export.write(bundle, bundle.name, compress_type=ZIP_STORED)
             export.writestr("START-HERE.md",
-                "# Misura 0.5.1\n\n"
-                "See [the handoff](Misura/docs/HANDOFF.md) for the new hit rules, "
-                "mobility, blood loss and replay times. [Validation](Misura/docs/VALIDATION.md) "
+                "# Misura 0.6.0\n\n"
+                "See [the handoff](Misura/docs/HANDOFF.md) for the new wounds, "
+                "balance, loss of strength and replay times. [Validation](Misura/docs/VALIDATION.md) "
                 "lists results and remaining limits.\n\n"
                 "Use the editable `Misura` directory or restore the complete local history.\n\n"
                 "```sh\ngit clone Misura.bundle Misura-dev\ncd Misura-dev\n"

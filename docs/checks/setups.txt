@@ -2,30 +2,30 @@ Misura opening and equipment checks at 240 Hz
 Seeds 36000-36003. Both slots, standing still and holding Advance.
 All four handling/protection combinations, all ten Practice distances and 5.85 m.
 Completed duels    2,112    with 840 further ticks each
-Ticks through death    10,813,008
-Apprentice    704 finished    703 with no unsupported upright ticks
-Rival    704 finished    703 with no unsupported upright ticks
-Master    704 finished    702 with no unsupported upright ticks
-Total cuts    5,975
-Total scratches    4,918
-Total points    3,425
-Total critical    775
-Total arm losses    580
-Total leg losses    74
-Total withdrawals    2,950
-Total embedded ticks    162,334
+Ticks through death    20,582,610
+Apprentice    704 finished    699 with no unsupported upright ticks
+Rival    704 finished    697 with no unsupported upright ticks
+Master    704 finished    704 with no unsupported upright ticks
+Total cuts    10,118
+Total scratches    11,100
+Total points    16,414
+Total critical    912
+Total arm losses    953
+Total leg losses    130
+Total withdrawals    15,352
+Total embedded ticks    3,483,043
 Largest values (distances in metres, durations in ticks)
-ticks                       22621    gap=4.75 level=3 reinforced=1 weighted=0 slot=1 advance=0 seed=36000
-air_ticks                       2    gap=3.25 level=2 reinforced=1 weighted=1 slot=1 advance=1 seed=36002
-sole_gap                 0.004783    gap=3.25 level=2 reinforced=1 weighted=1 slot=1 advance=1 seed=36002
-body_air_ticks                 33    gap=4.75 level=2 reinforced=0 weighted=0 slot=0 advance=1 seed=36003
-body_gap                 0.104521    gap=4.75 level=2 reinforced=0 weighted=0 slot=0 advance=1 seed=36003
+ticks                       65521    gap=6.25 level=2 reinforced=0 weighted=0 slot=0 advance=1 seed=36003
+air_ticks                      45    gap=3.75 level=1 reinforced=1 weighted=1 slot=1 advance=1 seed=36003
+sole_gap                 0.029921    gap=3.75 level=1 reinforced=1 weighted=1 slot=1 advance=1 seed=36003
+body_air_ticks                194    gap=3.75 level=1 reinforced=1 weighted=1 slot=1 advance=1 seed=36003
+body_gap                 0.029921    gap=3.75 level=1 reinforced=1 weighted=1 slot=1 advance=1 seed=36003
 rising_ticks                    0    gap=1.75 level=1 reinforced=0 weighted=0 slot=0 advance=0 seed=36000
-rising_gap               0.002978    gap=2.75 level=1 reinforced=0 weighted=1 slot=0 advance=0 seed=36000
-grip_gap                 0.001499    gap=5.85 level=2 reinforced=0 weighted=0 slot=0 advance=0 seed=36002
-overlap               0.000001000    gap=3.75 level=1 reinforced=0 weighted=0 slot=1 advance=1 seed=36000
-settling_overlap      0.000001000    gap=3.75 level=2 reinforced=0 weighted=0 slot=1 advance=1 seed=36000
-self_overlap          0.000001000    gap=1.75 level=1 reinforced=0 weighted=0 slot=1 advance=0 seed=36000
-settled_chest              0.5069    gap=3.75 level=2 reinforced=1 weighted=0 slot=0 advance=1 seed=36002
-max_hold_age                 2996    gap=5.75 level=3 reinforced=0 weighted=0 slot=0 advance=1 seed=36003
-max_entry                0.073429    gap=2.75 level=3 reinforced=0 weighted=0 slot=1 advance=0 seed=36003
+rising_gap               0.000000    gap=1.75 level=1 reinforced=0 weighted=0 slot=0 advance=0 seed=36000
+grip_gap                 0.001811    gap=4.25 level=1 reinforced=0 weighted=1 slot=1 advance=1 seed=36003
+overlap               0.000001000    gap=2.25 level=1 reinforced=0 weighted=0 slot=1 advance=1 seed=36000
+settling_overlap      0.000001000    gap=2.25 level=1 reinforced=1 weighted=1 slot=0 advance=0 seed=36000
+self_overlap          0.000001000    gap=2.25 level=1 reinforced=0 weighted=0 slot=1 advance=1 seed=36000
+settled_chest              0.5153    gap=5.75 level=2 reinforced=0 weighted=1 slot=1 advance=0 seed=36000
+max_hold_age                 4658    gap=3.75 level=3 reinforced=1 weighted=1 slot=0 advance=0 seed=36002
+max_entry                1.011421    gap=6.25 level=1 reinforced=0 weighted=0 slot=1 advance=0 seed=36002

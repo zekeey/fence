@@ -1,16 +1,17 @@
-Misura 0.5.1    macOS 27.3    arm64    Godot 4.8.stable
-0bee5e1f21b53aa21cb5a0098c5394267cef4d505ea69ac06d8b205c6fd977c5  Misura-macOS.zip
+Misura 0.6.0    exported on Linux arm64    Godot 4.8.stable    Zig 0.14.1
+4bdc8175ba82b92d762fce7c5164cacc6aea6d72c2d6c1c77d0e1a5eeafe3f24  Misura-macOS.zip
 MacOS/Misura arm64 ad hoc CodeDirectory. Verified 34098 page hashes.
 MacOS/Misura x86_64 ad hoc CodeDirectory. Verified 37834 page hashes.
-Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 82 page hashes.
-Frameworks/libmisura.dylib arm64 ad hoc CodeDirectory. Verified 82 page hashes.
+Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 338 page hashes.
+Frameworks/libmisura.dylib arm64 ad hoc CodeDirectory. Verified 356 page hashes.
 ZIP integrity, PCK header, executable bit and sealed file hashes verified.
-PASS run, pause, review, practice branch 91.0
-PASS example, first contact, ongoing duel, final fall, save and replace 648.0
-PASS restart, timeline, rules, read-only replay, preferences and damaged save
+
+Game checks, same source, Godot on Linux arm64
 PASS both slots, 320 articulated poses, floor, collapse, standing and rewind
-PASS both hands in 3120 shoulder, side and first-person poses, feet and equipment in side view, maximum grip gap 0.092 mm
-PASS both figures and equipment above paving in 474 samples through settling, 0.1 mm tolerance
-PASS scratch, disablement, lodged and released wound, critical result, reverse seek and timeline
-PASS withdrawal prompt, deliberate pull, one hit, released at [237.0, 237.0, 237.0]
-PASS named app matches the verified ZIP
+PASS both hands in 4384 shoulder, side and first-person poses, feet and equipment in side view, maximum grip gap 0.072 mm
+PASS both figures and equipment above paving in 632 samples through settling, 0.1 mm tolerance
+PASS scratch, lodged blade, open hole, vital wound survived, gradual weakness, final result, reverse seek and timeline
+PASS withdrawal prompt, deliberate pull, one hit, released at [234.0, 234.0, 234.0]
+PASS restart, timeline, rules, read-only replay, preferences and damaged save
+PASS example, first contact, ongoing duel, final fall, save and replace 648.0
+PASS run, pause, review, practice branch 91.0

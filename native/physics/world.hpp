@@ -2,7 +2,10 @@
 #include "body.hpp"
 namespace misura::physics {
 struct ActionReport{
+ // The first scored contact of the tick, then any further region the
+ // point reached in the same tick.
  Impact hit[2]{};
+ std::vector<Impact> more[2];
  int touched[2]={-1,-1};
  V point[2];
  double press[2]={};
@@ -29,6 +32,8 @@ inline bool grip_pair(int a,int b){
 struct Patch{
  BodyState *p,*q;
  int a,b;
+ bool struck=false;
+ Gap at;
 
  static V mix_at(const Points&j,Surface s,double t){return mix(j[s.a],j[s.b],t);}
  static double weight(BodyState&body,Surface s,double t){
@@ -38,53 +43,77 @@ struct Patch{
   body.x[s.a]=body.x[s.a]+value*(body.inv[s.a]*(1-t));
   body.x[s.b]=body.x[s.b]+value*(body.inv[s.b]*t);
  }
- void mark(BodyState&u,BodyState&w,int slot,int k,Gap g,double h,double time,ActionReport&out){
-  if(g.u<guard_at)return;
+ // Returns true if the point enters. The pair stops colliding at once,
+ // so the blade keeps its speed and only meets the tissue resistance.
+ bool mark(BodyState&u,BodyState&w,int slot,int k,Gap g,double h,double time,ActionReport&out){
+  if(g.u<guard_at)return false;
   auto&f=u.f;
   if(out.touched[slot]<0){out.touched[slot]=k;out.point[slot]=g.b;}
   bool endpoint=g.u>=1.-1.e-7;
-  bool critical=endpoint&&core_sensor(k,g.v);
-  bool promoted=f.scratched&&critical;
-  if(out.hit[slot].amount>0||(f.contact_spent&&!promoted)||f.engagement.active()||!f.ready_hand()||
-     u.d.limp||u.d.stunned||u.d.down||u.d.control<.8)return;
+  int part=region(k);
+  V velocity=mix_at(u.v,surfaces[steel],g.u);
+  V limb=mix_at(w.v,surfaces[k],g.v);
+  V axis=(u.old[Tip]-u.old[Butt]).unit(),relative=velocity-limb;
+  double forward=relative.dot(axis),across=(relative-axis*forward).len();
+  Engagement* slot_free=nullptr;
+  for(auto& e:f.passages)if(!e.active()){slot_free=&e;break;}
+  bool inside=f.engaged();
+  bool enters=endpoint&&slot_free&&f.ready_hand()&&!u.d.limp&&!f.pulling&&!f.closed[part]&&
+   forward>=tune.pierce_speed*(inside?.35:1.)&&across<=forward*tune.pierce_slope&&
+   axis.dot(g.n)<=-tune.pierce_angle;
+  if(!enters&&(out.hit[slot].amount>0||f.contact_spent||inside||!f.ready_hand()||u.d.limp))return false;
   // Walking into a new surface can cause an impact. Continuing to hold
   // that key against a resting contact cannot manufacture a new one.
   bool walking=f.filter.held[Forward]||f.filter.held[Right]||f.filter.held[Left];
   bool manual=f.act==Idle&&((!f.in_body&&walking)||f.steering.sq()>1e-10);
-  if(manual&&f.manual_wait>0&&!critical)return;
-  if(!manual&&(f.act==Idle||f.return_tick>=0||(f.spent&&!promoted)))return;
-  V velocity=mix_at(u.v,surfaces[steel],g.u);
-  V limb=mix_at(w.v,surfaces[k],g.v);
-  double closing=-(velocity-limb).dot(g.n);
+  double closing=-relative.dot(g.n);
   double approach=-velocity.dot(g.n);
   double speed=(f.act==Swipe||manual)?velocity.len():velocity.dot(f.front());
   double threshold=manual?tune.slide_speed:tune.minimum[f.act];
-  double grade=clamp(speed/((manual||f.act==Swipe)?6.:3.15),0.,1.);
-  // Retain a deliberate skim below the normal hit threshold. Resting
-  // contact, passive motion and separating surfaces stay harmless.
-  if(closing<.01||approach<.01||speed<threshold*.55)return;
-  bool graze=closing<.11||approach<.08||speed<threshold;
+  if(!enters){
+   if(manual&&f.manual_wait>0)return false;
+   if(!manual&&(f.act==Idle||f.return_tick>=0||f.spent))return false;
+   // Retain a deliberate skim below the normal hit threshold. Resting
+   // contact, passive motion and separating surfaces stay harmless.
+   if(closing<.01||approach<.01||speed<threshold*.55)return false;
+  }else speed=forward;
+  double grade=clamp(speed/(!enters&&(manual||f.act==Swipe)?6.:3.15),0.,1.);
+  bool graze=!enters&&(endpoint||closing<.11||approach<.08||speed<threshold);
   // A grazing touch earlier in the substep may be on a different link.
   // Make the feedback point and region agree with the damaging event.
   out.touched[slot]=k;out.point[slot]=g.b;
-  auto&hit=out.hit[slot];
+  Impact hit;
   hit.contact_at=g.u;
   hit.endpoint=endpoint;
   hit.quality=grade;
-  hit.kind=graze?Injury::Scratch:hit.endpoint?Injury::Point:Injury::Cut;
-  hit.attacker=slot;hit.region=region(k);hit.bone=k;hit.along=g.v;
+  auto seg=shape(w.x,k);
+  // How far the line of the blade passes from the middle of the link.
+  V bone=(seg.b-seg.a),cross=axis.cross(bone);
+  double miss=cross.sq()>1e-10?std::abs((u.x[Tip]-seg.a).dot(cross.unit())):(u.x[Tip]-seg.a-axis*(u.x[Tip]-seg.a).dot(axis)).len();
+  bool core=enters&&core_sensor(k,g.v)&&miss<.62*surfaces[k].r;
+  hit.kind=core?Injury::Critical:enters?Injury::Point:graze?Injury::Scratch:Injury::Cut;
+  hit.attacker=slot;hit.region=part;hit.bone=k;hit.along=g.v;
   hit.move=f.act;hit.time=time;hit.point=g.b;hit.local=g.n*surfaces[k].r;
   hit.velocity=velocity;hit.pose=orientation(u.x,f.face);hit.speed=speed;
-  hit.amount=std::round((.55+.45*grade)*tune.cap[manual?Swipe:f.act]);
-  auto seg=shape(w.x,k);
-  V axis=(seg.a-seg.b).unit(),side=axis.cross(std::abs(axis.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
-  hit.boneNormal={side.dot(g.n),axis.dot(g.n),side.cross(axis).dot(g.n)};
+  hit.amount=std::round((.55+.45*grade)*tune.cap[enters&&f.act==Idle?Quick:manual?Swipe:f.act]);
+  V line=(seg.a-seg.b).unit(),side=line.cross(std::abs(line.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
+  auto local=[&](V d){return V{side.dot(d),line.dot(d),side.cross(line).dot(d)};};
+  hit.boneNormal=local(g.n);hit.boneAxis=local(axis);hit.heading=axis;
+  if(enters){
+   *slot_free={};
+   slot_free->part=part;slot_free->link=k;slot_free->depth=.0002;
+  }
+  // A graze that turns into an entry in the same tick is one wound.
+  if(out.hit[slot].amount>0&&!(enters&&out.hit[slot].region==part))out.more[slot].push_back(hit);
+  else out.hit[slot]=hit;
+  return enters;
  }
- double length_a()const{return p!=q&&a==steel?contact_length(p->f,b):1.;}
- double length_b()const{return p!=q&&b==steel?contact_length(q->f,a):1.;}
+ bool passing()const{
+  return p!=q&&((a==steel&&b<steel&&p->f.pierces(region(b)))||(b==steel&&a<steel&&q->f.pierces(region(a))));
+ }
  Gap contact()const{
   auto sa=surfaces[a],sb=surfaces[b];
-  Gap g=distance(clipped(shape(p->x,a),length_a()),clipped(shape(q->x,b),length_b()));
+  Gap g=distance(shape(p->x,a),shape(q->x,b));
   // Restore the enclosing palm and forearm contacts gradually. A dropped
   // object can come to rest in the palm before it has cleared every link.
   if(p==q&&p->d.opening&&grip_pair(a,b))
@@ -93,6 +122,7 @@ struct Patch{
  }
  enum Pass{Sweep,Constrain,Polish};
  bool resolve(BodyState*both,double h,int substep,ActionReport&out,Pass pass){
+  if(passing())return false;
   auto sa=surfaces[a],sb=surfaces[b];
   Gap g=contact();
   double fraction=-1.;
@@ -100,12 +130,10 @@ struct Patch{
   if(g.d>0){
    // Check the actual motion once. Later passes refine the same instant.
    if(pass!=Sweep||(p==q&&p->d.opening&&grip_pair(a,b)))return false;
-   auto hit=between({clipped(shape(p->old,a),length_a()),clipped(shape(p->x,a),length_a())},
-                    {clipped(shape(q->old,b),length_b()),clipped(shape(q->x,b),length_b())},g);
+   auto hit=between({shape(p->old,a),shape(p->x,a)},{shape(q->old,b),shape(q->x,b)},g);
    if(hit.t>1.)return false;
    fraction=hit.t;g=hit.g;
   }
-  g.u*=length_a();g.v*=length_b();
   if(g.n.sq()<.5){
    g.n=(mix_at(p->old,sa,g.u)-mix_at(q->old,sb,g.v)).unit();
    if(g.n.sq()<.5)g.n={1,0,0};
@@ -125,8 +153,8 @@ struct Patch{
    double time=(substep+fraction)*h/dt;
    if(a>=steel&&b>=steel&&time<out.crossing.time)
     out.crossing={time,a-steel,b-steel,g};
-   if(a==steel&&b<steel)mark(*p,*q,int(p-both),b,g,h,time,out);
-   if(b==steel&&a<steel)mark(*q,*p,int(q-both),a,{g.d,g.b,g.a,g.n*(-1.),g.v,g.u},h,time,out);
+   if(a==steel&&b<steel&&mark(*p,*q,int(p-both),b,g,h,time,out))return true;
+   if(b==steel&&a<steel&&mark(*q,*p,int(q-both),a,{g.d,g.b,g.a,g.n*(-1.),g.v,g.u},h,time,out))return true;
    if(a>=steel)out.press[p-both]+=depth;
    if(b>=steel)out.press[q-both]+=depth;
   }
@@ -140,39 +168,87 @@ struct Patch{
    q->load_foot(sb,g.v,-g.n.y,-delta.y);
   }
   shift(*p,sa,g.u,delta);shift(*q,sb,g.v,delta*(-1.));
+  struck=true;at=g;
   return true;
  }
+ // Pushing overlapping surfaces apart must not leave them flying apart.
+ // Steel on steel and steel on a body end up moving together. The equal
+ // and opposite change conserves momentum.
+ void settle(){
+  if(!struck||p==q||(a<steel&&b<steel))return;
+  auto sa=surfaces[a],sb=surfaces[b];
+  double apart=(mix_at(p->v,sa,at.u)-mix_at(q->v,sb,at.v)).dot(at.n)-.02;
+  if(apart<=0.)return;
+  V change=at.n*(apart/(weight(*p,sa,at.u)+weight(*q,sb,at.v)));
+  auto push=[](BodyState& body,Surface s,double t,V value){
+   body.v[s.a]=body.v[s.a]-value*(body.inv[s.a]*(1-t));
+   body.v[s.b]=body.v[s.b]-value*(body.inv[s.b]*t);
+  };
+  push(*p,sa,at.u,change);push(*q,sb,at.v,change*(-1.));
+ }
 };
-// The normal belongs to the original moving link, not the trimmed
-// collider. Consume a single force budget across all structural passes.
-// Resistance is dissipative and can never draw a separated pair together.
-struct ExitDrag{
+// Soft tissue around a blade. It grips firmly across the blade at both
+// ends of the passage and drags along it, more on the way out. All of it
+// only removes relative motion within a fixed force budget, so it can
+// never push, pull or fling either body by itself.
+struct Channel{
+ struct End{double u=0,t=0,left=0;};
  Surface link{};
- V normal{};
- double along=0,amount=0,budget=0;
- void prepare(BodyState& holder,BodyState& other,double h,int passes){
-  const auto& e=holder.f.engagement;
-  if(!e.lodged()||!holder.d.attached||e.allowance<=0.)return;
-  V tip=holder.old[Tip];
-  Gap g=distance({tip,tip,surfaces[steel].r},shape(other.old,e.link));
-  if(g.d>=0.||g.n.sq()<.5)return;
-  link=surfaces[e.link];along=g.v;normal=g.n;
-  double depth=clamp(-g.d/(.35*e.allowance),0.,1.);
-  double drag=1.-std::exp(-h*tune.exit_drag*depth/passes);
-  amount=drag/(holder.inv[Tip]+Patch::weight(other,link,along));
-  budget=tune.exit_force*h*h*depth;
+ V axis{};
+ End ends[2];
+ double across=0,fill=0,in_left=0,out_left=0,h=0;
+ int passes=1;
+ void prepare(BodyState& holder,BodyState& other,const Engagement& e,double step,int count){
+  in_left=out_left=0;link={};
+  if(!e.active())return;
+  Span s=passage(holder.old,other.old,e.part);
+  if(s.link<0)return;
+  h=step;passes=count;
+  link=surfaces[s.link];
+  V line=holder.old[Tip]-holder.old[Butt];axis=line.unit();
+  V bone=other.old[link.b]-other.old[link.a];
+  auto where=[&](double u){
+   V p=mix(holder.old[Butt],holder.old[Tip],u);
+   return bone.sq()>1e-9?clamp((p-other.old[link.a]).dot(bone)/bone.sq(),0.,1.):0.;
+  };
+  double grip=tune.across_force*h*h*clamp(s.deepest*2.,.15,1.)*.5;
+  ends[0]={s.from,where(s.from),grip};ends[1]={s.to,where(s.to),grip};
+  across=1.-std::exp(-h*tune.across_rate/passes);
+  // Resistance grows with the length inside. A forearm holds a blade
+  // less than a chest does.
+  fill=clamp(s.size()/.26,.22,1.25);
+  in_left=tune.enter_force*fill*h*h;out_left=tune.leave_force*fill*h*h;
+  // Working the blade back and forth loosens it. The first pull still
+  // meets the full grip.
+  out_left/=1.+max(0,holder.f.working-45)/90.;
+ }
+ void shift(BodyState& holder,BodyState& other,double u,double t,V value){
+  Patch::shift(holder,surfaces[steel],u,value*(-1.));
+  Patch::shift(other,link,t,value);
  }
  void solve(BodyState& holder,BodyState& other){
-  if(budget<=0.)return;
-  V travel=holder.x[Tip]-holder.old[Tip]
-          -(Patch::mix_at(other.x,link,along)-Patch::mix_at(other.old,link,along));
-  double outward=travel.dot(normal);
-  if(outward<=0)return;
-  double used=min(budget,outward*amount);
-  budget-=used;
-  V change=normal*used;
-  holder.x[Tip]=holder.x[Tip]-change*holder.inv[Tip];
-  Patch::shift(other,link,along,change);
+  if(in_left<=0.&&out_left<=0.)return;
+  auto motion=[&](double u,double t){
+   return Patch::mix_at(holder.x,surfaces[steel],u)-Patch::mix_at(holder.old,surfaces[steel],u)
+         -(Patch::mix_at(other.x,link,t)-Patch::mix_at(other.old,link,t));
+  };
+  for(auto& e:ends){
+   V slip=motion(e.u,e.t);slip=slip-axis*slip.dot(axis);
+   double size=slip.len();
+   if(size<1e-12||e.left<=0.)continue;
+   double w=Patch::weight(holder,surfaces[steel],e.u)+Patch::weight(other,link,e.t);
+   double used=min(e.left,size*across/w);
+   e.left-=used;
+   shift(holder,other,e.u,e.t,slip*(used/size));
+  }
+  double u=(ends[0].u+ends[1].u)*.5,t=(ends[0].t+ends[1].t)*.5;
+  double along=motion(u,t).dot(axis);
+  bool in=along>0;
+  double& left=in?in_left:out_left;
+  double w=Patch::weight(holder,surfaces[steel],u)+Patch::weight(other,link,t);
+  double drag=(in?tune.enter_drag:tune.leave_drag)*fill*h*std::abs(along)/passes;
+  double used=min(std::abs(along)/w,left/passes+drag);
+  shift(holder,other,u,t,axis*(in?used:-used));
  }
 };
 inline bool self_pair(int a,int b,bool held){
@@ -209,8 +285,8 @@ inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
   Bounds bounds[2][surfaces.size()];
   for(auto& body:both)body.integrate(h);
   constexpr int passes=10;
-  ExitDrag drag[2];
-  if(alive0&&alive1)for(int i:{0,1})drag[i].prepare(both[i],both[1-i],h,passes);
+  Channel channels[2][4];
+  for(int i:{0,1})for(int k=0;k<4;k++)channels[i][k].prepare(both[i],both[1-i],f[i].passages[k],h,passes);
   for(int i:{0,1}){
    for(int a=0;a<int(surfaces.size());a++)bounds[i][a]=Bounds::enclose(shape(both[i].x,a));
   }
@@ -221,12 +297,13 @@ inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
     if(!bounds[i][a].shares(bounds[k][b]))continue;
     if(i==k&&!self_pair(a,b,both[i].d.attached))continue;
     if(distance(shape(both[i].x,a),shape(both[k].x,b)).d>.026)continue;
-    patches[count++]={both+i,both+k,a,b};
+    patches[count]={both+i,both+k,a,b};
+    if(!patches[count].passing())count++;
    }
   }
   for(int pass=0;pass<passes;pass++){
    for(auto&body:both)body.joints();
-   for(int i:{0,1})drag[i].solve(both[i],both[1-i]);
+   for(int i:{0,1})for(auto& c:channels[i])c.solve(both[i],both[1-i]);
    for(int k=0;k<count;k++)patches[k].resolve(both,h,j,out,pass?Patch::Constrain:Patch::Sweep);
    for(auto&body:both)body.ground();
   }
@@ -246,6 +323,7 @@ inline ActionReport advance(Fighter*f,bool alive0,bool alive1){
    for(auto&body:both)body.ground(false);
   }
   for(auto&body:both)body.finish(h);
+  for(int k=0;k<count;k++)patches[k].settle();
  }
  for(auto&body:both)body.complete(h);
  for(int a=steel;a<int(surfaces.size());a++)for(int b=steel;b<int(surfaces.size());b++){

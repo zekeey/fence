@@ -14,8 +14,9 @@ const CAMS=["Shoulder","Side","Elevated","Wide","First person","First person •
 const LEVEL=["Still","Apprentice","Rival","Master","Repeat a lunge","Moving contact","Repeat a draw"]
 const FINISH=["","","","","Death","Simultaneous death","Blood loss"]
 const ATTACK=["Guard","Swipe","Quick thrust","Lunge","Prepared thrust"]
-const INJURY=["Cut","Scratch","Point contact","Critical hit"]
+const INJURY=["Cut","Scratch","Pierced","Vital wound"]
 const coral=Color("f59b7d")
+const LIMB=["R arm","L arm","R leg","L leg"]
 const PART=["Torso","Head","Right arm","Left arm","Right leg","Left leg"]
 var app
 var buttons={}
@@ -175,7 +176,7 @@ func impairment(f):
 	var bits=int(f.impaired)
 	for k in 4:
 		if bits & (1<<(k+2)):
-			tags.append(["R arm","L arm","R leg","L leg"][k])
+			tags.append(LIMB[k])
 	if tags.size()==4:
 		return "Arms and legs out"
 	if tags.size()==3:
@@ -184,7 +185,14 @@ func impairment(f):
 		return "Both arms out"
 	if bits==48:
 		return "Both legs out"
-	return " + ".join(tags)+" out" if tags else ""
+	if tags:
+		return " + ".join(tags)+" out"
+	# Otherwise name the weakest limb and what strength it has left.
+	var worst=2
+	for k in range(3,6):
+		if f["function"][k]<f["function"][worst]:
+			worst=k
+	return "%s %d%%" % [LIMB[worst-2],roundi(f["function"][worst])] if f["function"][worst]<80. else ""
 
 func status(f):
 	if f.hp<=0:
@@ -194,15 +202,15 @@ func status(f):
 	if (int(f.impaired)&48)==48:
 		return "Down"
 	if f.down:
-		return "Down" if f.stun or f.control<.25 or f.vel[1]<-.2 else "Rising"
-	if f.stun:
+		return "Down" if f.control<.25 or f.vel[1]<-.2 else "Rising"
+	if f.shaken>.12:
 		return "Staggered"
 	if not f.attached:
 		return "Disarmed"
 	if not f.ready_hand:
 		return "Switching hands"
 	if f.embedded:
-		return "Lodged"
+		return "Impaled"
 	return "Bleeding" if f.bleed else ""
 
 func scoreboard(s):
@@ -252,19 +260,19 @@ func damage_label(s,reviewing):
 	var slot=1-int(m.who)
 	var target=s.p[slot]
 	var location=NAMES[slot]+"   ·   "+PART[int(m.part)]
-	var held=target.embedded==m.id
+	var held=target.wounds.has(float(m.id))
 	if not reviewing and not held and s.t-newest>288 and s.finish<0:
 		return ""
 	if m.opened>=0:
-		return location+"   ·   Withdrawn   ·   Bleed +%.2f/s" % m.increase
-	var label="Lodged" if held else INJURY[int(m.injury)]
+		return location+"   ·   Withdrawn   ·   %s   ·   Bleed +%.2f/s" % ["Hole right through" if m.through else "%d cm deep" % roundi(m.deep*100.),m.increase]
+	var label=("Run through" if m.through else "Lodged") if held else INJURY[int(m.injury)]
+	if held and m.injury==3:
+		label="Vital wound   ·   "+label
 	var change="−%d VP" % ceili(m.amount) if m.amount>0 else "No loss"
 	if m.injury==1:
 		change+="   ·   No new bleed"
-	elif m.injury==3 or (s.finish==m.t and target.hp<=0):
-		change="Fatal"
 	elif m.disabled:
-		change+="   ·   Disabled"
+		change+="   ·   Limb failing"
 	elif m.bleed>0:
 		change+="   ·   Bleed +%.2f/s" % m.bleed
 	return location+"   ·   "+label+"   ·   "+change
@@ -290,7 +298,7 @@ func touch_cue(s,reviewing=false):
 
 func pull_hint(s):
 	var f=s.p[app.slot]
-	if s.finish>=0 or not s.p[1-app.slot].embedded or not f.ready_hand or f.down or f.stun or f.limp:
+	if s.finish>=0 or not s.p[1-app.slot].embedded or not f.ready_hand or f.limp:
 		return ""
 	if f.pulling:
 		return "Pulling free…"

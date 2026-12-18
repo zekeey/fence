@@ -1,4 +1,4 @@
-# Misura 0.5.1 design
+# Misura 0.6.0 design
 
 Two plain, articulated figures share a courtyard. The player should be able to watch a contact at quarter speed, see where the force went, and understand why a fighter held their balance or fell.
 
@@ -10,9 +10,11 @@ Only death ends the duel. Vitality can reach zero through impact or ongoing bloo
 
 ## Consequences
 
-A light touch, a scratch, a damaging impact and a critical event should feel distinct. Use the contact actually solved in motion. An ordinary scratch can never finish a duel or cause new blood loss. An active tip touching a critical sensor can finish the duel even on a glancing contact. The sensors are gameplay abstractions on the figure.
+A scratch, a cut, a thrust through a limb and a vital wound should all feel different. Use the contact actually solved in motion. A blade goes in only point first, along its own length, and then passes through like jelly. It should be possible to put a hole through an arm without killing anyone.
 
-Track immediate vitality loss, local limb condition and continuing loss separately. For a lodged point, keep a reduced rate until verified separation. Resist the withdrawal without ever pulling separated figures back together. A deliberate pull or a step back should clear it sooner than waiting. A release changes the rate only once. Preserve any previous loss. An impaired arm should change the grip or leave the player empty-handed. Leg impairment should reduce mobility or leave the figure unable to stand. Show each event in the HUD and preserve it when stepping backward or taking over a replay.
+Nobody dies on the spot. A fatal wound starts a heavy loss, and the fighter weakens until it wins. Strength leaves a wounded limb gradually and some of it leaves the parts around it. Resist the withdrawal, and open the wound once when the blade is out. Show each wound on the figure and preserve it when stepping backward or taking over a replay.
+
+A blow makes a fighter stumble. The feet try to catch the body and the arms keep working, even in a fall.
 
 ## Movement and contact
 

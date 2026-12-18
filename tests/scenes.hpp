@@ -59,16 +59,10 @@ inline Overlap measure_overlap(const State& s){
  Overlap worst;
  for(size_t a=0;a<surfaces.size();a++)for(size_t b=0;b<surfaces.size();b++)
   if(boxes[0][a].shares(boxes[1][b])){
+   // A blade may share space only with a region it has actually entered.
+   if(a==steel&&b<steel&&s.players[0].pierces(region(int(b))))continue;
+   if(b==steel&&a<steel&&s.players[1].pierces(region(int(a))))continue;
    auto first=parts[0][a],second=parts[1][b];
-   // Reconstruct the permitted end interval independently. Check the
-   // full length against every other surface, including adjacent links.
-   auto limit=[&](Shape& seg,int owner,int other){
-    auto& e=s.players[owner].engagement;
-    if(e.link==other&&other<steel&&e.allowance>0.&&e.allowance<=surfaces[other].r*.51)
-     seg.b=seg.b-(seg.b-seg.a)*(e.allowance/length);
-   };
-   if(a==steel)limit(first,0,b);
-   if(b==steel)limit(second,1,a);
    worst.opposing=max(worst.opposing,-distance(first,second).d);
   }
  for(int i:{0,1}){

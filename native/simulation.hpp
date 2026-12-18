@@ -51,43 +51,39 @@ struct Frame{
  Path path;Commands commands;std::vector<Impact> hits;
 };
 template<class Policy> inline void decide(State&s,Frame&fr,Policy&policy){
- std::array<Damage,2>d{};
  std::stable_sort(fr.hits.begin(),fr.hits.end(),[](auto&a,auto&b){return a.time<b.time;});
- // Grade each actual contact once, before deciding which events share
- // the tick. In particular, a nonlethal scratch cannot cancel a reply.
- for(auto& h:fr.hits){
-  int v=1-h.attacker;
-  auto& victim=s.players[v];
-  d[v]=assess(h,s.score.hp[v],s.score.condition[v][h.region],victim.armour);
- }
- if(fr.hits.size()>1&&(fr.hits.back().time-fr.hits.front().time)*dt>tune.simultaneous){
-  auto& first=fr.hits.front();
-  if(first.amount>=s.score.hp[1-first.attacker]){
-   d[first.attacker]={};fr.hits.resize(1);
-  }
- }
+ // Grade each actual contact once. Nobody dies on the spot, so a reply
+ // later in the same tick always counts.
  for(auto& h:fr.hits){
   int v=1-h.attacker;h.id=++s.seq;
   auto& attacker=s.players[h.attacker];auto& victim=s.players[v];
+  std::array<Damage,2>d{};
+  d[v]=assess(h,s.score.hp[v],s.score.condition[v][h.region],victim.armour);
+  if(policy.apply(d).final()&&s.finish<0)s.finish=s.tick;
   attacker.spent=true;attacker.contact_spent=true;
   // Ignore momentary separation and recollision within one manual sweep.
   attacker.manual_wait=24;
   attacker.scratched=h.kind==Injury::Scratch;
   if(h.kind==Injury::Scratch)continue;
-  if(h.amount<s.score.hp[v])engage(attacker,h,s.tick);
-  if(h.disabled)victim.impaired|=1<<h.region;
-  // Interrupt balance without prescribing a direction or a pose.
+  if(h.kind!=Injury::Cut)engage(attacker,h,s.tick);
+  // Upset the balance. The muscles keep working and the feet try to
+  // catch the body, so the push decides the direction of the stumble.
   auto& dyn=victim.dynamics;
-  dyn.stunned=max(dyn.stunned,h.amount>=30?148:h.amount>=21?94:25);
-  dyn.control=0;
-  if(victim.act!=Idle&&victim.return_tick<0)victim.retract_now(s.tick);
+  double jolt=clamp((h.region>=4?.42:h.region>=2?.26:h.region==1?.75:.45)+.35*h.quality,0.,1.);
+  if(h.kind==Injury::Critical)jolt=1.;
+  dyn.shaken=max(dyn.shaken,jolt);
+  dyn.stunned=max(dyn.stunned,int(70+210*jolt));
+  // Mostly along the blow, with some of the turn a blow to one side gives.
+  V along=planar(h.kind==Injury::Cut?h.velocity:h.heading).unit();
+  double side=planar(h.point-victim.rig.joints[0]).dot(victim.side());
+  dyn.lurch=along*(2.1*jolt)+victim.side()*clamp(side*4.,-.6,.6)*jolt;
  }
- if(policy.apply(d).final())s.finish=s.tick;
 }
 template<class Policy> inline Frame step_with(State&s,const Commands&input,Policy&policy){
  Frame fr;int t=++s.tick;
  s.onset=s.separation=false;
  Fighter*f=s.players;
+ if(s.finish<0)for(int i:{0,1}){wither(s.score,i);weaken(s.players[i],s.score,i);}
  if(s.finish<0&&policy.apply({Damage{s.score.bleed[0]*dt},Damage{s.score.bleed[1]*dt}},true).final())s.finish=t;
  bool live=s.finish<0;
  for(int i:{0,1}){
@@ -104,12 +100,13 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
  for(auto&c:fr.commands){
   auto&x=f[c.slot];auto&d=x.dynamics;
   if(c.key==Release){d.limp=!d.limp;d.control=0;d.wish={};continue;}
-  if((d.limp||d.down||d.stunned)&&c.key>=Push&&c.key<=Leap&&c.x>0)continue;
+  // The arms keep working through a stumble and from the floor.
+  if(c.x>0&&c.key>=Push&&c.key<=Leap&&(d.limp||(c.key==Leap&&(d.down||d.control<.6))))continue;
   x.input(c);
  }
  Pair old={f[0].actual,f[1].actual};
  for(int i:{0,1}){
-  auto&x=f[i];auto&h=s.score.condition[i];auto&d=x.dynamics;
+  auto&x=f[i];auto&h=s.score.function[i];auto&d=x.dynamics;
   V dir=planar(f[1-i].pos-x.pos).unit();
   if(!d.limp&&s.score.hp[i]>0&&dir.sq()>.5){
    double angle=std::remainder(std::atan2(dir.x,-dir.z)-x.face,2*pi);
@@ -117,13 +114,13 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
    d.turn_speed=move_to(d.turn_speed,rate,dt*39.);
    x.face+=d.turn_speed*dt;
   }else d.turn_speed=0;
-  for(int part=2;part<6;part++)if(h[part]<=0)x.impaired|=1<<part;
+  for(int part=2;part<6;part++)if(h[part]<=14.)x.impaired|=1<<part;
   if(x.disabled(2)&&x.disabled(3)){
    if(d.attached){d.attached=false;d.opening=physics::release_ticks;}
    x.begin=-1000;x.transfer=-1;
   }else if(x.disabled(2)&&x.transfer<0)x.transfer=t;
   if(x.transfer>=0){
-   if(d.limp||d.stunned||d.down||d.control<.8)++x.transfer;
+   if(d.limp||d.control<.5)++x.transfer;
    else{
     double next=1-2*smooth((t-x.transfer-42.)/155.);
     if(next<0&&d.holding==0){
@@ -136,13 +133,24 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
     x.grip=next;
    }
   }
-  x.walk(t,.58+.0021*(h[4]+h[5]));
+  double mobility=.58+.0021*(h[4]+h[5]);
+  // A blade through the body or a leg hinders every step. Nobody can
+  // walk quickly up a blade, wherever it went in.
+  x.hindered=1.;
+  for(auto& e:f[1-i].passages)if(e.lodged()){
+   x.hindered=.45;
+   if(e.part==0||e.part>=4)mobility*=.75;
+  }
+  x.walk(t,mobility);
   if(!live)d.wish={};
   // Step back from the edge and from an occupied stance, using traction.
   double gap=planar(f[1-i].pos-x.pos).len();
   double into=d.wish.dot(dir);
   if(into>0)d.wish=d.wish-dir*(into*clamp((1.62-gap)/.42,0.,1.));
   if(gap<1.21)d.wish=d.wish-dir*min(1.25,(1.21-gap)*6.);
+  // After a short struggle the fighter pulling the blade shoves the other
+  // off it. Without this, one with a wall behind has no room to pull.
+  if(f[1-i].working>150&&f[1-i].ready_hand())d.wish=d.wish-dir*(max(0.,d.wish.dot(dir))+.95);
   if(planar(x.pos).len()>4.75)d.wish=d.wish-planar(x.pos).unit()*min(2.8,(planar(x.pos).len()-4.75)*8.);
  }
  auto report=physics::advance(f,s.score.hp[0]>0,s.score.hp[1]>0);
@@ -164,6 +172,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   auto&x=f[i];
   bool touched=report.touched[i]>=0;
   auto&hit=report.hit[i];
+  auto&more=report.more[i];
   if(live&&touched&&(!x.in_body||hit.amount>0)){
    s.touch_tick=t;s.touch_slot=i;s.touch_region=region(report.touched[i]);
    s.touch_point=report.point[i];++s.touch_count;
@@ -171,10 +180,13 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   if(live&&hit.amount>0){
    fr.hits.push_back(hit);
    if(x.intercepted==x.launch)x.intercepted=-1000;
+   fr.hits.insert(fr.hits.end(),more.begin(),more.end());
   }
   x.in_body=touched||(x.in_body&&body_gap(x.actual,body(f[1-i]))<.003);
-  if(!x.in_body&&!x.engagement.active()){x.contact_spent=false;x.scratched=false;}
+  if(!x.in_body&&!x.engaged()){x.contact_spent=false;x.scratched=false;}
   x.pressure=clamp(report.press[i]*180.,0.,1.);
+  // Even a light contact can hold back a blade that is aimed elsewhere.
+  x.resting=contact||report.press[i]>0.;
   if(x.pressure>.002){
    x.blocked=t;
    if(x.act!=Idle&&x.return_tick<0){
@@ -186,7 +198,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
  }
  if(live&&!fr.hits.empty())decide(s,fr,policy);
  for(int i:{0,1})
-  separation(f[1-i],f[i],s.opening[i],s.score.bleed[i],t,s.finish<0);
+  separation(f[1-i],f[i],s.opening[i],s.score.bleed[i],s.score.condition[i],t,s.finish<0);
  ++s.age;
  return fr;
 }

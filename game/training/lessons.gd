@@ -1,5 +1,5 @@
 extends RefCounted
-const TITLES=["Follow the cursor","Catch and hold","Move the X","Choose the distance","Read the draw","Answer manually","Knockdown and recovery","Unassisted duel"]
+const TITLES=["Follow the cursor","Catch and hold","Move the X","Choose the distance","Read the draw","Answer manually","Wounds and recovery","Unassisted duel"]
 const PARTNERS=[0,5,5,0,6,4,0,2]
 const GAPS=[4.2,3.1,2.68,5.45,3.8,3.45,1.93,5.85]
 const COUNTS=[4,2,2,4,4,3,2,1]
@@ -80,7 +80,7 @@ func hint(input):
 		["Tap %s and let the arm reach full extension." % a,"Tap %s then %s immediately to pull back early." % [a,b],"Tap %s and let the step finish." % l,"Tap %s then %s before the step finishes." % [l,retreat]],
 		["Tap %s then %s before the bar fills." % [b,a],"Tap %s. When the bar fills, tap %s." % [b,a],"Tap %s twice to cancel the draw." % b,"Hold %s and move slightly left to catch the incoming attack." % fine],
 		["Hold %s and move slightly left to catch the approach." % fine,"Adjust the mouse, then tap %s to answer." % a,"Catch the next approach. Hold %s and adjust left." % fine],
-		["Land a damaging hit on the still partner. Try %s." % l,"Keep fighting. Watch the partner recover and bring vitality to zero."],
+		["Run the still partner through. Aim the point and try %s." % l,"Pull free with %s and keep fighting until the partner bleeds out." % b],
 		["Win a continuous duel against the Rival."]]
 	return tasks[lesson][mini(phase,COUNTS[lesson]-1)]
 
@@ -91,7 +91,7 @@ func status(s,p,a):
 		return "Watch first. Press %s to skip and take control." % a.label(10)
 	if failure:
 		return failure
-	if p.down: return "Your fighter is getting up. Control returns with balance."
+	if p.down: return "You are down but can still aim and thrust while you get up."
 	if s.t<p.lock and p.start<0 and not (lesson==3 and phase in [1,3] and p.act and p.returning<0):
 		return "Recovering   ·   %.2f s until ready" % ((p.lock-s.t)/240./pace())
 	match lesson:

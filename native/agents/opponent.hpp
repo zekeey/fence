@@ -11,7 +11,7 @@ inline Sight observe(const Fighter&self,const Fighter&other,bool bind){
 // One snapshot every 12 ticks. No access to the other slot's command stream.
 struct Agent {
  Sight history[9]; int at=0,decision=0,release=-1,cycle=0,until=0,mode=0,habits=0;
- double aimx=0,aimy=0;int f=0,s=0,crowded=0,escapes=0;bool fine=true;unsigned seed=13;
+ double aimx=0,aimy=0;int f=0,s=0,crowded=0,escapes=0;int stuck=0;bool fine=true;unsigned seed=13;
  double random(){seed=1664525u*seed+1013904223u;return (seed>>8)/16777216.;}
  Commands drive(int tick,int age,int i,int level,const Fighter&self,Sight now,bool contest=true){
   Commands out;
@@ -102,7 +102,8 @@ struct Agent {
   }
   if(age>=release&&release>=0){
    release=-1;
-   if(self.preparing())pulse(level==6||random()>.12?Push:Pull);
+   if(self.lodged()){}
+   else if(self.preparing())pulse(level==6||random()>.12?Push:Pull);
    else if(view.gap>1.96&&self.available()>=24)pulse(Leap);
    else if(random()<.43){
     if(self.filter.held[Fine])key(Fine,0);
@@ -110,6 +111,11 @@ struct Agent {
    }else pulse(Push);
   }
   if(fine!=self.filter.held[Fine])key(Fine,fine);
+  // Feel the blade catch, then pull it clear and step away from it.
+  stuck=self.lodged()?stuck+1:0;
+  int patience=34+(3-min(level,3))*22;
+  if(stuck==patience||(stuck>patience&&!self.pulling&&stuck%60==0))pulse(Pull);
+  if(stuck>patience){f=-1;s=0;}
   for(int k=1;k<=4;k++){bool on=k==Forward?f>0:k==Back?f<0:k==Left?s<0:s>0;if(on!=self.filter.held[k])key(k,on);}
   if(fine&&age%3==0)key(Motion,clamp((aimx-self.x)*2.5,-.088,.088),clamp((aimy-self.y)*2.5,-.085,.085));
   return out;

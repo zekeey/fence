@@ -2,7 +2,7 @@
 #include "../simulation.hpp"
 namespace misura {
 struct Mark{
- int tick,round,kind;Impact hit;V anchor;double face;V chest_point,chest_normal;
+ int tick,round,kind;Impact hit;V anchor;double face;V chest_point,chest_normal,chest_heading;
  Opening opened;
 };
 struct Tape {
@@ -24,7 +24,7 @@ struct Tape {
    // first rendered frame is later or the user seeks past the contact.
    auto local=[&](V d){return V{d.dot(v.rig.across),d.dot(v.rig.top),-d.dot(v.rig.forward)};};
    marks.push_back({state.tick,round,int(state.score.verdict.reason),h,v.pos,v.face,
-                    local(h.point-v.rig.joints[0]),local(h.local.unit())});
+                    local(h.point-v.rig.joints[0]),local(h.local.unit()),local(h.heading)});
    if(contacts.empty()||contacts.back()!=state.tick)contacts.push_back(state.tick);
   }
   // Withdrawal is a change to an existing wound, not a second impact.

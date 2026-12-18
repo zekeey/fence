@@ -56,7 +56,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assert info["CFBundleIdentifier"]=="studio.misura.duel"
     assert info["CFBundleName"]==info["CFBundleDisplayName"]==info["CFBundleExecutable"]=="Misura"
     assert info["LSApplicationCategoryType"]=="public.app-category.games"
-    assert info["CFBundleShortVersionString"]==info["CFBundleVersion"]=="0.5.1"
+    assert info["CFBundleShortVersionString"]==info["CFBundleVersion"]=="0.6.0"
     main="MacOS/"+info["CFBundleExecutable"]
     assert (z.getinfo(root+main).external_attr>>16)&0o111
     assert z.read(root+"Resources/Misura.pck")[:4]==b"GDPC"

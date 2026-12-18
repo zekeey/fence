@@ -13,13 +13,19 @@ static void events(){
   for(int t=0;t<1240;t++)step(s);
   assert(s.round==1&&s.score.hp[1-i]<65&&s.players[1-i].rig.joints[1].y>1.20);
   a.amount=82;frame.hits={b,a};decide(s,frame,s.score);
-  assert(frame.hits.size()==1&&s.score.verdict.winner==i&&s.score.verdict.reason==Death);
+  // Even an overwhelming hit leaves the last of the vitality to drain.
+  assert(frame.hits.size()==2&&s.finish<0&&s.score.hp[1-i]>0&&s.score.hp[1-i]<=1.);
+  assert(!s.players[1-i].dynamics.limp&&s.players[1-i].dynamics.attached);
+  while(s.finish<0)step(s);
+  assert(s.score.verdict.winner==i&&s.score.verdict.reason==Loss);
   double remaining=s.score.hp[i];
   for(int t=0;t<880;t++)step(s);
   assert(s.score.hp[i]==remaining&&!s.players[1-i].dynamics.attached);
   State simultaneous(blank(3));
   a.time=b.time=.5;a.amount=b.amount=100;
   frame.hits={a,b};decide(simultaneous,frame,simultaneous.score);
+  assert(simultaneous.finish<0);
+  while(simultaneous.finish<0)step(simultaneous);
   assert(simultaneous.score.verdict.reason==Mutual);
  }
  puts("PASS ongoing damage, recovery, lethal order, simultaneous deaths and final outcome");
@@ -88,11 +94,10 @@ static void replay(){
     if(!fr.hits.empty())tick_of_hit=t;
    }
   }
-  assert(tick_of_hit>0&&counter.total==1&&tape.marks.size()>=2);
+  assert(tick_of_hit>0&&counter.total==1&&tape.marks.size()>=1);
   auto before=tape.restore(tick_of_hit-1),after=tape.restore(tick_of_hit);
   assert(!before.seq&&after.seq==1&&after.finish<0&&!after.pause);
   assert(after.touch_tick==tick_of_hit&&after.touch_slot==i);
-  assert(tape.state.score.verdict.winner==i);
   for(int hz:{30,60,120,144}){
    State replayed(c);int frame=0;
    while(replayed.tick<tape.duration()){
@@ -116,8 +121,8 @@ static void attrition(){
  assert(s.bleed[1]>.4&&s.condition[0][2]==0&&s.verdict.reason==Live);
  s.apply({Damage{64},Damage{64}},true);assert(s.verdict.reason==Mutual);
  Settings c=blank(3);c.continuous=true;
- State x(c);x.score.condition[0][2]=0;
- for(int i=0;i<265;i++){step(x);assert(x.clearance> -1e-8);}
+ State x(c);x.score.condition[0][2]=x.score.function[0][2]=0;
+ for(int i=0;i<560;i++){step(x);assert(x.clearance> -1e-8);}
  assert(x.players[0].grip<-.99);
  x.score.hp[1]=.01;x.score.bleed[1]=3.;
  assert(step(x).hits.empty()&&x.score.verdict.reason==Loss);
@@ -139,7 +144,7 @@ static void guard(){
 }
 static void hands(){
  for(int side:{0,1}){
-  State s(blank(5.85));if(side)s.score.condition[0][2]=0;
+  State s(blank(5.85));if(side)s.score.condition[0][2]=s.score.function[0][2]=0;
   for(int t=0;t<460;t++)step(s);
   auto&f=s.players[0];auto&j=f.rig.joints;
   assert((j[4+6*side]-f.actual.p).len()<.003);

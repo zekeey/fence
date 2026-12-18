@@ -2,13 +2,15 @@
 #include "scenes.hpp"
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 
 namespace misura {
 // Count openings separately from impacts. Reconstruct each player's
 // health and accumulated loss independently on every tick, even on death.
 struct InjuryAudit{
  int cuts=0,scratches=0,points=0,critical=0,arms=0,legs=0;
- int embedded=0,withdrawals=0,longest=0,last_id[2]={};
+ int embedded=0,withdrawals=0,longest=0;
+ std::set<int> closed;
  double deepest=0.;
  void check(const State& s,const Score& old,const Frame& frame){
   for(int i:{0,1}){
@@ -20,10 +22,10 @@ struct InjuryAudit{
    if(!old.verdict.final())hp-=rate*dt;
    int count=0;
    for(auto& h:frame.hits)if(h.attacker==1-i){
-    if(++count>1||old.verdict.final()||h.region!=region(h.bone)||h.time<0||h.time>1)fail("invalid hit");
+    if(++count>4||old.verdict.final()||h.region!=region(h.bone)||h.time<0||h.time>1)fail("invalid hit");
     switch(h.kind){
      case Injury::Scratch:
-      if(h.amount>=hp||h.rate||h.extra||h.disabled||s.score.condition[i][h.region]!=old.condition[i][h.region])
+      if((h.amount>0&&h.amount>=hp)||h.rate||h.extra||h.disabled||(frame.hits.size()==1&&!s.players[1-i].lodged()&&s.score.condition[i][h.region]!=old.condition[i][h.region]))
        fail("scratch caused persistent injury");
       scratches++;break;
      case Injury::Cut:cuts++;break;
@@ -31,28 +33,32 @@ struct InjuryAudit{
       if(!h.endpoint||h.rate<=0||h.extra<=0)fail("ungraded point");
       points++;break;
      case Injury::Critical:
-      if(!h.endpoint||!core_sensor(h.bone,h.along)||s.score.hp[i]>0)fail("critical without core contact");
+      if(!h.endpoint||!core_sensor(h.bone,h.along)||h.rate<=0||h.extra<=0)fail("critical without core contact");
       critical++;break;
     }
     if(h.disabled){
-     if(h.region<2||s.score.condition[i][h.region]>0||!s.players[i].disabled(h.region))fail("missing impairment");
+     if(h.region<2||s.score.condition[i][h.region]>0)fail("missing impairment");
      if(h.region<4)arms++;else legs++;
     }
     hp-=h.amount;rate+=h.rate;
    }
    auto& o=s.opening[i];
    if(o.tick==s.tick){
-    if(o.id<=last_id[i]||o.increase<=0||o.depth<=.0001||s.finish>=0)fail("invalid withdrawal");
-    last_id[i]=o.id;
-    rate+=o.increase;withdrawals++;
+    if(!closed.insert(o.id).second||o.increase<=0||o.depth<=.0001||s.finish>=0)fail("invalid withdrawal");
+        rate+=o.increase;withdrawals++;
    }
    if(std::abs(max(0.,hp)-s.score.hp[i])>1e-7||std::abs(rate-s.score.bleed[i])>1e-7)
     fail("health or loss mismatch");
-   auto& e=s.players[1-i].engagement;
-   if(e.active()){
-    if(e.link>=steel||e.depth>e.allowance+.00001||e.allowance>surfaces[e.link].r*.51)fail("entry outside allowance");
+   // Strength only ever drains, at a bounded rate.
+   for(int k=0;k<6;k++){
+    double drop=old.function[i][k]-s.score.function[i][k];
+    if(drop<0||drop>tune.fade*1.35*dt+1e-9)fail("limb lost strength at once");
+   }
+   for(auto& e:s.players[1-i].passages)if(e.active()){
+    if(!e.id&&s.finish<0)fail("entry without a wound");
+    if(e.link>=steel||region(e.link)!=e.part||e.depth>length)fail("invalid passage");
     deepest=max(deepest,e.depth);
-    if(e.depth>.0001&&s.finish<0){embedded++;longest=max(longest,s.tick-e.start);}
+    if(e.lodged()&&s.finish<0){embedded++;longest=max(longest,s.tick-e.start);}
    }
   }
  }

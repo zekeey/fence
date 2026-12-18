@@ -34,8 +34,11 @@ inline Points targets(const Fighter&f){
  // excess upward travel. Only the motor targets change.
  double compression=!d.down&&d.support&&d.control>.95?clamp(.125*(d.velocity_cm.y-.24),0.,.085):0.;
  double lean=.06+f.extension*.21+f.lean*.06-.03*f.draw+.22*d.crouch;
+ // A shaken figure rolls through the hips while the feet catch up.
+ double roll=.075*d.shaken*std::sin(d.sway);
+ lean+=.055*d.shaken*std::cos(d.sway*.73);
  j[0]=f.pos+up*.926;
- j[1]=j[0]+up*std::sqrt(.434*.434-lean*lean)+z*lean;
+ j[1]=j[0]+up*std::sqrt(.434*.434-lean*lean-roll*roll)+z*lean+r*roll;
  double turn=.23*f.grip+f.turn;
  V across=r*std::cos(turn)+z*std::sin(turn);
  j[Head]=j[1]+up*.266+z*.032;
@@ -63,10 +66,10 @@ inline Points targets(const Fighter&f){
   double swing=max(0.,std::sin(phase));
   V foot=f.pos+r*((.157+.16*d.crouch)*k)+z*(k*.198*(1.-.60*d.gait))+up*(d.crouch+compression+.023*d.gait);
   foot=foot-step*(.16*d.gait*std::cos(phase));
-  V catch_step=planar(d.velocity_cm-d.pace).limited(1.4)*(.048*swing);
+  V catch_step=planar(d.velocity_cm-d.pace*(1.-.5*d.shaken)).limited(1.6)*((.048+.10*d.shaken)*swing);
   double rise=.145*d.gait*swing*(2.-swing);
   // Let the loaded knee bend and bring the other foot down to take weight.
-  if(!d.down&&d.control>.82)
+  if(!d.down&&d.control>.6)
    rise=max(rise*(1.-d.knee_flex[1-i]),.09*d.knee_flex[i]);
   if(f.disabled(4+i))rise*=.48;
   j[b+5]=foot+catch_step+up*(ankle_height+rise);

@@ -35,28 +35,48 @@ struct Dynamics {
  int planted=0;
  double phase=0,gait=0,load=0,balance=1,control=1;
  int stunned=0,opening=0;
+ // A blow upsets the stance without switching the muscles off.
+ double shaken=0,sway=0;
+ V lurch;
  bool down=false;
  double crouch=0;
  int support=0;
  bool limp=false,attached=true;
 };
-// A point contact opens one small, temporary allowance on a single
-// opposing collider. The rest of the object keeps its ordinary contacts.
+// The blade can run through several regions at once, such as a forearm
+// and then the body behind it. Each passage keeps its own wound.
 struct Engagement{
- int link=-1,id=0,start=0;
- double allowance=0,depth=0,peak=0,extra=0;
- bool pulling=false;
- bool active()const{return link>=0;}
+ int part=-1,link=-1,id=0,start=0;
+ double depth=0,peak=0,chord=0,extra=0;
+ bool core=false,through=false;
+ bool active()const{return part>=0;}
  bool lodged()const{return active()&&depth>.0001;}
 };
 struct Fighter{
  Rig rig;
  Dynamics dynamics;
- Engagement engagement;
+ std::array<Engagement,4> passages{};
+ std::array<int,6> closed{};
+ bool pulling=false,resting=false;
+ int caught=0,working=0;
+ double hindered=1;
+ double strain=0;
+ std::array<double,6> strength{{1,1,1,1,1,1}};
  double recovery=0,effort_blend=0,pullback=0;
  bool contact_spent=false,scratched=false;
  int manual_wait=0;
  int impaired=0;
+ bool pierces(int part)const{
+  for(auto& e:passages)if(e.part==part)return true;
+  return false;
+ }
+ bool engaged()const{for(auto& e:passages)if(e.active())return true;return false;}
+ bool lodged()const{for(auto& e:passages)if(e.lodged())return true;return false;}
+ const Engagement& held()const{
+  for(auto& e:passages)if(e.lodged())return e;
+  return passages[0];
+ }
+ double grip_strength()const{return strength[2+dynamics.holding];}
  bool disabled(int part)const{return impaired&(1<<part);}
  bool unarmed()const{return !dynamics.attached||(disabled(2)&&disabled(3));}
  bool ready_hand()const{return !unarmed()&&!disabled(2+dynamics.holding);}
@@ -87,7 +107,8 @@ struct Fighter{
  }
  int rearm()const{return act==Lunge||act==Prepared?tune.heavy_rearm:tune.rearm;}
  bool start(int tick,Action a){
-  if(!ready_hand()||engagement.active()||(a==Lunge&&leg_loss())||act!=Idle||preparing()||tick<unlock||available()+1e-8<tune.costs[a]){denied=tick;return false;}
+  if(!ready_hand()||(lodged()&&a!=Quick)||(a==Lunge&&leg_loss())||act!=Idle||preparing()||tick<unlock||available()+1e-8<tune.costs[a]){denied=tick;return false;}
+  pulling=false;
   act=last_move=a;launch=tick;peak=0;return_tick=-1;stopped=spent=false;++serial;
   exert(tick,tune.costs[a]);unlock=tick+max(rearm(),tune.out[a]+tune.back[a]);
   if(a==Lunge){
@@ -117,8 +138,8 @@ struct Fighter{
   if(!ready_hand()&&(c.key==Pull||c.key==Push||c.key==Leap)){denied=t;return;}
   // A single key or wheel pulse asks for a steady pull, never a new
   // preparation. Continue passing directional input and release edges.
-  if(c.key==Pull&&engagement.lodged()){
-   engagement.pulling=true;released=t;begin=-1000;
+  if(c.key==Pull&&lodged()){
+   pulling=true;released=t;begin=-1000;
    if(act!=Idle&&return_tick<0)retract_now(t);
    if(act==Lunge)checked=t;
    return;
@@ -142,6 +163,12 @@ struct Fighter{
  void before(int tick){
   steering={};
   if(manual_wait>0)--manual_wait;
+  for(int& n:closed)if(n>0)--n;
+  caught=lodged()?caught+1:0;
+  working=pulling&&lodged()?working+1:0;
+  if(!engaged())pulling=false;
+  // Work a forgotten blade loose rather than dragging each other about.
+  if(caught>=tune.hold_limit&&ready_hand())pulling=true;
   if(preparing()&&tick-begin>=tune.expire)begin=-1000;
   if(act!=Idle&&return_tick>=0&&recovery>=tune.back[act]){act=Idle;extension=0;return_tick=-1;}
   filter.idle(tick);
@@ -149,19 +176,20 @@ struct Fighter{
  void walk(int t,double mobility){
   if(leg_loss())mobility*=leg_loss()==2?0.:.38;
   int age=t-launch;
-  bool pulling=engagement.pulling&&ready_hand();
-  pullback=move_to(pullback,pulling?1.:0.,pulling?.017:.014);
-  if(pulling){rest=t+tune.rest;unlock=max(unlock,t+24);}
+  bool drawing=pulling&&ready_hand();
+  pullback=move_to(pullback,drawing?1.:0.,drawing?.017:.014);
+  if(drawing){rest=t+tune.rest;unlock=max(unlock,t+24);}
   draw=move_to(draw,preparing()?1.:0.,preparing()?.038:.050);
   bool steering_now=steering.sq()>1e-10||act!=Idle||preparing()||pullback>0;
   effort_blend=steering_now?1.:max(0.,effort_blend-dt*4.);
   if(act!=Idle){
-   if(age>=tune.out[act]&&return_tick<0)retract_now(t);
+   // Once the point is in, follow through before drawing back.
+   if(age>=tune.out[act]+(lodged()?tune.follow:0)&&return_tick<0)retract_now(t);
    if(return_tick<0)extension=tune.extension[act]*smooth((age+1.)/tune.out[act]);
    else{
     // Slow the arm, never the clock. On release, resume from the actual
     // return phase, so the arm cannot jump straight back to guard.
-    recovery+=engagement.lodged()?(pulling?tune.pull_return:tune.held_return):1.;
+    recovery+=lodged()?(drawing?tune.pull_return:tune.held_return):1.;
     extension=return_from*(1-smooth(recovery/tune.back[act]));
     unlock=max(unlock,t+1+int(std::ceil(tune.back[act]-recovery)));
    }
@@ -170,17 +198,37 @@ struct Fighter{
   turn=move_to(turn,clamp(x*.18,-.12,.12),.008);
   int f=filter.held[Forward]-filter.held[Back],s=filter.held[Right]-filter.held[Left];
   V desire=(front()*(f*tune.speeds[f<0?2:0])+side()*(s*tune.speeds[1]))*(mobility*(armour?.87:1.)/max(1.,std::sqrt(double(f*f+s*s))));
-  if(act==Lunge&&age<tune.plant){
+  // Put the legs into a pull. The same traction limits still apply.
+  if(lodged()&&!drawing&&f>0)desire=desire*.55;
+  if(f>0)desire=desire*hindered;
+  if(drawing&&(f<=0||caught>=tune.hold_limit))desire=front()*(-1.05*max(.8,mobility))+side()*desire.dot(side());
+  if(lodged()&&act!=Idle&&act!=Swipe&&return_tick<0&&!filter.held[Back])desire=desire+front()*(1.25*mobility);
+  if(act==Lunge&&age<tune.plant&&!lodged()){
    if(checked>=launch)brake=max(0.,brake-.087);
    desire=step_dir*(tune.lunge_speed*brake*mobility);
   }
   lean=act==Lunge?std::sin(pi*clamp(double(age)/(tune.out[Lunge]+tune.back[Lunge]),0.,1.)):0;
   dynamics.wish=desire;
  }
+ // Upright, the hands follow the hips. In a fall they follow the chest,
+ // so a figure on its knees or its side can still aim and thrust.
+ V anchor()const{
+  if(rig.joints[1].y<=0.)return pos; // Not placed yet.
+  V chest=rig.joints[1]-(pos+up*1.356+front()*.06);
+  return pos+chest*(.9*smooth((1.22-rig.joints[1].y)/.36));
+ }
  Pose desired()const{
   double reach=.395+extension-.225*draw-.18*pullback;
-  V base=pos+V{0,1.13+.27*y+.08*draw+.24*extension,0}+front()*reach+side()*(.235*grip+.155*x+.08*draw*grip);
-  Pose standard={base,face-.335*grip+1.01*x+.12*extension*grip,.28+.85*y-.26*extension+.09*draw};
+  V base=anchor()+V{0,1.13+.27*y+.08*draw+.24*extension,0}+front()*reach+side()*(.235*grip+.155*x+.08*draw*grip);
+  // A weakening arm carries the point lower.
+  double weak=1.-grip_strength();
+  base.y-=.17*weak;
+  Pose standard={base,face-.335*grip+1.01*x+.12*extension*grip,.28+.85*y-.26*extension+.09*draw-.42*weak};
+  if(dynamics.down){
+   // Fight from the floor without driving the point into the paving.
+   standard.p.y=max(standard.p.y,.15);
+   standard.pitch=max(standard.pitch,std::asin(clamp((.07-standard.p.y)/1.13,-1.,1.)));
+  }
   if(std::abs(grip)>.8)return standard;
   // Pass through a reachable pose between the shoulders.
   return mix(standard,Pose{pos+up*1.20+front()*.40,face,.24},smooth(1.-std::abs(grip)/.8));

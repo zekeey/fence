@@ -1,6 +1,9 @@
-PASS moving endpoint, edge, core and ordinary sensors, passive, clear and guard contacts in both slots
-PASS repeated scratches never finish, disable or bleed, ordinary wounds drain at the reported rate
-PASS slot 0, handover then disarmed, movement 1.43 to 0.25 m/s, loss of both legs leaves figure down
-PASS slot 1, handover then disarmed, movement 1.43 to 0.25 m/s, loss of both legs leaves figure down
-PASS earlier critical, simultaneous criticals and a scratch followed by a valid response
-PASS held ticks 139 / 87, 2 withdrawals, per-tick health and bleed accounting, seek, save and branch
+PASS 12 thrusts enter every region, 72 sideways, slow, shallow, edge, leaving and missed contacts do not
+PASS tissue slows a blade both ways, grips it sideways, conserves momentum and never pushes back
+PASS vital torso wound, 33.5 s to live, no instant loss of strength
+PASS vital head wound, 24.8 s to live, no instant loss of strength
+PASS slot 0, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 78 cm
+PASS slot 1, weak arm drops the point 37 cm, fails after 1.9 s, handover, disarm, limp, and a thrust from the ground moving the point 78 cm
+PASS 12 body thrusts, 4 right through, staggered up to 58 cm, chest never below 1.21 m, all regained balance
+PASS pressed blades, support removed, freed point stays under 1.08 m/s
+PASS three recorded duels, 32 withdrawals, 19 right through, 1227 ticks with two regions on one blade, seek, save and branch

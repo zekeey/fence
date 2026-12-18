@@ -1,37 +1,37 @@
-Rival vs Rival    100 / 100 finished    median 10.85 s    longest 21.84 s
-    Direct 84    blood loss 16    mutual 0
-Advance as Luca    100 / 100 finished    median 18.81 s    longest 38.47 s
-    Direct 68    blood loss 32    mutual 0
-Advance as Matteo    100 / 100 finished    median 19.22 s    longest 45.60 s
-    Direct 74    blood loss 26    mutual 0
-Weighted and reinforced    100 / 100 finished    median 10.48 s    longest 23.75 s
-    Direct 89    blood loss 11    mutual 0
-Rival without contact preference    100 / 100 finished    median 6.07 s    longest 15.34 s
-    Direct 82    blood loss 18    mutual 0
-Ticks    1,641,151
-Hits    3,530
-Falls    682
-Recoveries    388
-Cuts    1,519
-Scratches    1,115
-Points    690
-Critical    206
-Arm losses    109
-Leg losses    15
-Withdrawals    574
-Embedded ticks    27,676
-Duels with no unsupported upright ticks    498 / 500
-Max highest    0.954193
-Max air ticks    2
-Max sole gap    0.004351
-Max body air ticks    37
-Max body gap    0.08653
+Rival vs Rival    100 / 100 finished    median 20.77 s    longest 40.10 s
+    Direct 0    blood loss 100    mutual 0
+Advance as Luca    100 / 100 finished    median 46.28 s    longest 103.62 s
+    Direct 0    blood loss 100    mutual 0
+Advance as Matteo    100 / 100 finished    median 45.65 s    longest 95.57 s
+    Direct 0    blood loss 100    mutual 0
+Weighted and reinforced    100 / 100 finished    median 22.28 s    longest 38.05 s
+    Direct 0    blood loss 100    mutual 0
+Rival without contact preference    100 / 100 finished    median 13.54 s    longest 24.48 s
+    Direct 0    blood loss 100    mutual 0
+Ticks    3,685,255
+Hits    9,441
+Falls    620
+Recoveries    245
+Cuts    2,943
+Scratches    2,703
+Points    3,439
+Critical    356
+Arm losses    221
+Leg losses    42
+Withdrawals    3,341
+Embedded ticks    655,267
+Duels with no unsupported upright ticks    499 / 500
+Max highest    0.942077
+Max air ticks    4
+Max sole gap    0.02821
+Max body air ticks    10
+Max body gap    0.02821
 Max rising ticks    0
-Max rising gap    0.000612
-Max grip gap    0.001499
+Max rising gap    0
+Max grip gap    0.001362
 Max overlap    1e-06
 Max settling overlap    1e-06
 Max self overlap    1e-06
-Max settled chest    0.4791
-Max hold age    692
-Max entry    0.073282
+Max settled chest    0.4439
+Max hold age    2441
+Max entry    0.999525

@@ -45,7 +45,7 @@ func run():
 		app.cam=1
 		app.hud=true
 		app.stage.blood=1
-		var ticks=range(1690,1930) if kind=="wound-frames" else range(0,int(meta.duration),10)
+		var ticks=range(1440,1680) if kind=="wound-frames" else range(0,int(meta.duration),10)
 		for n in ticks.size():
 			app.state=app.send("S %d" % ticks[n])
 			app.show_world()
@@ -414,7 +414,7 @@ func check_hands():
 							if not in_frame(app.stage.camera,actor.g.vec(player.rig[k])):
 								return fail_replay("Joint %d outside side view at %d" % [k,tick])
 				samples+=1
-	if worst>.007 or not crossing or moving.has(false) or recovering.has(false):
+	if worst>.007 or not crossing or moving.has(false) or not recovering.has(true):
 		return fail_replay("Grip or pose coverage, worst error %.3f mm" % (worst*1000))
 	print("PASS both hands in ",samples," shoulder, side and first-person poses, feet and equipment in side view, maximum grip gap %.3f mm" % (worst*1000))
 	print("PASS both figures and equipment above paving in ",poses," samples through settling, 0.1 mm tolerance")
@@ -442,42 +442,46 @@ func check_injuries():
 	app.hud=true
 	app.stage.blood=0
 	var held_snapshot=""
-	for t in [0,976,1321,1780,1824,1867,1868,1931,2686,2740,2826,3433,3896,4176,1824,976]:
+	for t in [0,793,1468,1500,1625,1626,1900,2022,2100,3440,4640,5476,5756,1500,793]:
 		app.state=app.send("S %d" % t)
 		app.show_world()
 		var s=app.state
 		var label=app.ui.damage_label(s,false)
-		var player=s.p[1]
-		var actor=app.stage.fighters[1]
-		if t==976 and (player.impaired or actor.arms[0][0].material_override!=actor.shell):
-			return fail_replay("Premature impairment")
-		if t==2686 and (not s.marks[-1].disabled or not label.contains("Disabled") or actor.arms[0][0].material_override!=actor.impaired_material):
-			return fail_replay("Disabled limb indication")
-		if t==1321 and (not label.contains("Scratch") or s.marks[-1].bleed!=0 or player.hp<=0):
-			return fail_replay("Scratch indication")
-		if t==1824:
-			if not label.contains("Lodged") or not player.embedded or s.marks[-1].opened!=-1 or player.depth<=0:
+		var luca=s.p[0]
+		var matteo=s.p[1]
+		var sword_arm=app.stage.fighters[0].limb_skins[0][0]
+		if t==793:
+			if not label.contains("Scratch") or s.marks[-1].bleed!=0 or sword_arm.get_shader_parameter("drain")>0. or sword_arm.get_shader_parameter("holes")!=0:
+				return fail_replay("Scratch indication")
+		if t==1500:
+			if not (label.contains("Lodged") or label.contains("Run through")) or not luca.embedded or s.marks[5].opened!=-1 or luca.depth<=0:
 				return fail_replay("Lodged state")
 			if held_snapshot and JSON.stringify(s)!=held_snapshot:
 				return fail_replay("Rewound wound")
 			held_snapshot=JSON.stringify(s)
-		if t==1868:
-			if not label.contains("Withdrawn") or player.embedded or player.increase<=0 or player.opened!=t or not s.events.has(float(t)):
+		if t==1626:
+			if not label.contains("Hole right through") or luca.embedded or luca.increase<=0 or luca.opened!=t or not s.events.has(float(t)):
 				return fail_replay("Opening feedback or timeline")
-		if t==3896 and (s.finish!=t or not label.contains("Critical") or s.p[0].hp>0):
-			return fail_replay("Critical result")
+			if sword_arm.get_shader_parameter("holes")<1:
+				return fail_replay("Missing hole")
+		if t==1900 and (s.finish>=0 or not label.contains("Vital wound") and not label.contains("Left arm") or matteo.hp<50):
+			return fail_replay("Vital wound is survivable at first")
+		if t==4640 and (not matteo.down or s.finish>=0 or matteo["function"][4]>=80. or sword_arm.get_shader_parameter("drain")<.1):
+			return fail_replay("Gradual weakness")
+		if t==5476 and (s.finish!=t or not label.contains("Blood loss") or s.p[1-int(s.winner)].hp>0):
+			return fail_replay("Final result")
 		if out:
 			await shot("wound-%04d" % t)
 	app.open_review()
 	app.playing=false
-	app.seek(1868)
+	app.seek(1626)
 	if out:
 		await shot("wound-review")
-	app.seek(1867)
+	app.seek(1625)
 	app.click("next")
-	if app.state.t!=1868:
+	if app.state.t!=1626:
 		return fail_replay("Next wound change")
-	print("PASS scratch, disablement, lodged and released wound, critical result, reverse seek and timeline")
+	print("PASS scratch, lodged blade, open hole, vital wound survived, gradual weakness, final result, reverse seek and timeline")
 	get_tree().quit()
 
 # Run the actual input adapter for two different bindings. A single pulse

@@ -1,5 +1,5 @@
 // Measure how long a lasting contact takes to clear in ordinary AI duels,
-// with and without a pull. This is a study, not part of tools/test.sh.
+// with and without an extra early pull. The AI also pulls on its own. This is a study, not part of tools/test.sh.
 //   c++ -std=c++17 -O3 -ffp-contract=off tests/pull_study.cpp -o build/pull_study
 #include "scenes.hpp"
 #include <algorithm>
@@ -18,17 +18,18 @@ int main(){
    for(int t=1;t<108000&&s.finish<0;t++){
     int start[2];
     for(int i:{0,1}){
-     auto& f=s.players[i];auto& e=f.engagement;
-     start[i]=e.active()?e.start:-1;
-     if(!e.active()){asked[i]=false;continue;}
+     auto& f=s.players[i];auto& e=f.held();
+     bool in=f.engaged();
+     start[i]=in?e.start:-1;
+     if(!in){asked[i]=false;continue;}
      bool able=!f.dynamics.down&&!f.dynamics.stunned&&f.ready_hand();
-     if(asked[i]||!e.lodged()||t-e.start<wait||!able)continue;
+     if(asked[i]||!f.lodged()||t-e.start<wait||!able)continue;
      asked[i]=true;requests++;
      if(pull){f.input({i,t,0,s.seq,Pull,1});f.input({i,t,1,s.seq,Pull,0});}
     }
     step(s);
     for(int i:{0,1})if(asked[i]){
-     if(start[i]>=0&&!s.players[i].engagement.active())after.push_back(s.tick-start[i]-wait);
+     if(start[i]>=0&&!s.players[i].engaged())after.push_back(s.tick-start[i]-wait);
      else if(s.finish>=0)unfinished++;
     }
    }

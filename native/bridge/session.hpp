@@ -40,10 +40,15 @@ struct Session{
          int(d.limp),int(d.down),d.support,int(d.attached),d.load,d.balance,d.control,d.stunned);
    j.v(d.centre);
    j.add(R"(,"holding":%d,"sole_load":%.6g)",d.holding,d.sole_load);
-   auto& e=s.players[1-i].engagement;
+   auto& e=s.players[1-i].held();
    auto& o=s.opening[i];
-   j.add(R"(,"impaired":%d,"ready_hand":%d,"pulling":%d,"embedded":%d,"entry":%d,"depth":%.6g,"opened":%d,"increase":%.6g})",
-         f.impaired,int(f.ready_hand()),int(f.engagement.pulling),e.lodged()?e.id:0,e.start,e.depth,o.tick,o.increase);
+   j.add(R"(,"impaired":%d,"ready_hand":%d,"pulling":%d,"embedded":%d,"entry":%d,"depth":%.6g,"opened":%d,"increase":%.6g)",
+         f.impaired,int(f.ready_hand()),int(f.pulling),e.lodged()?e.id:0,e.start,e.depth,o.tick,o.increase);
+   j.add(R"(,"shaken":%.5g,"function":[)",d.shaken);
+   for(int k=0;k<6;k++)j.add("%s%.4g",k?",":"",sc.function[i][k]);
+   j.add("],\"wounds\":[");bool comma2=false;
+   for(auto& w:s.players[1-i].passages)if(w.lodged()&&w.id){j.add("%s%d",comma2?",":"",w.id);comma2=true;}
+   j.add("]}");
   }
   j.add("],\"marks\":[");bool comma=false;
   for(auto&m:tape.marks){
@@ -54,13 +59,22 @@ struct Session{
    bool opened=m.opened.tick>=0&&m.opened.tick<=s.tick;
    j.add(R"(,"injury":%d,"tip_hit":%d,"disabled":%d,"bleed":%.6g,"opened":%d,"increase":%.6g)",
          int(h.kind),int(h.endpoint),int(h.disabled),h.rate,opened?m.opened.tick:-1,opened?m.opened.increase:0.);
+   // How far this wound had gone by the displayed tick.
+   double depth=0,chord=0;bool through=false;
+   if(opened){depth=m.opened.depth;chord=m.opened.chord;through=m.opened.through;}
+   else for(auto& e:s.players[h.attacker].passages)if(e.id==h.id&&e.active()){depth=e.peak;chord=e.chord;through=e.through;}
+   j.add(R"(,"deep":%.6g,"chord":%.6g,"through":%d)",depth,chord,int(through));
    if(h.bone==0){
     j.add(R"(,"chest_point":)");j.v(m.chest_point);
     j.add(R"(,"chest_normal":)");j.v(m.chest_normal);
+    j.add(R"(,"chest_heading":)");j.v(m.chest_heading);
    }
    auto seg=shape(s.players[1-h.attacker].rig.joints,h.bone);
    V axis=(seg.a-seg.b).unit(),side=axis.cross(std::abs(axis.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
    V normal=axis.sq()<.1?h.local.unit():side*h.boneNormal.x+axis*h.boneNormal.y+side.cross(axis)*h.boneNormal.z;
+   // The heading follows the link, like the surface point.
+   V entry=axis.sq()<.1?h.heading:side*h.boneAxis.x+axis*h.boneAxis.y+side.cross(axis)*h.boneAxis.z;
+   j.add(R"(,"heading":)");j.v(entry);
    j.add(R"(,"surface":)");j.v(s.tick==m.tick?h.point:mix(seg.a,seg.b,h.along)+normal*seg.r);
    j.add(",\"local\":");j.v(h.local);j.add(",\"velocity\":");j.v(h.velocity);j.add("}");comma=true;
   }

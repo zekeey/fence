@@ -4,4 +4,5 @@ compatibility_minimum = "4.7"
 reloadable = false
 [libraries]
 linux.x86_64 = "res://bin/libmisura.so"
+linux.arm64 = "res://bin/libmisura.so"
 macos = "res://bin/libmisura.dylib"

@@ -3,7 +3,7 @@
 namespace misura::physics {
 // Kilograms and metres. Shared endpoints are ball joints. Rigid struts,
 // cross braces and joint stops remain active even without muscle power.
-constexpr double kg[N]={13,16,3,2.1,1.2,5,5,1.45,3,2.1,1.2,5,5,1.45,5,.75,.75,.47,.44,.17,.17};
+constexpr double kg[N]={13,16,3,2.1,1.2,5,5,1.45,3,2.1,1.2,5,5,1.45,5,.75,.75,.92,.66,.26,.26};
 constexpr double radius[N]={.144,.144,.096,.079,.069,.112,.095,.066,.096,.079,.069,.112,.095,.066,.112,.054,.054,.033,.014,.016,.016};
 constexpr int feet[]={7,13,15,16};
 constexpr int release_ticks=48;
@@ -28,7 +28,7 @@ struct BodyState{
  }
  explicit BodyState(Fighter&player):f(player),d(f.dynamics),x(f.rig.joints),v(d.velocity){
   for(int a=0;a<N;a++){
-   mass[a]=kg[a]*(a>=Butt?(f.heavy?1.6:1.):(a<=Chest&&f.armour?1.15:1.));
+   mass[a]=kg[a]*(a>=Butt?(f.heavy?1.45:1.):(a<=Chest&&f.armour?1.15:1.));
    inv[a]=1./mass[a];total+=mass[a];
   }
  }
@@ -66,11 +66,28 @@ struct BodyState{
   d.crouch=(d.down||d.control<.99||d.crouch>.01)?.926-rise:move_to(d.crouch,0.,.002);
   if(f.leg_loss()==2){d.down=true;d.control=0;}
   else if(d.limp)d.control=0;
-  else if(d.stunned)d.control=0;
-  else d.control=move_to(d.control,1.,dt*(d.down?1.15:3.8));
+  else{
+   // A blow loosens the legs for a moment. It never switches them off.
+   double steady=d.stunned?1.-.30*d.shaken:1.;
+   d.control=move_to(d.control,steady,dt*(d.control>steady?5.:d.down?1.15:2.2));
+  }
+  if(!d.stunned)d.shaken=move_to(d.shaken,0.,dt*1.1);
+  d.sway+=dt*(5.1+1.4*d.shaken);
   // The step target takes time to turn, accelerate and brake. It never
   // writes body velocity. Regain footing at the actual speed after a fall.
-  if(d.control<.82||d.down){d.wish={};d.pace={};}
+  if(d.control<.45||d.down){d.wish={};d.pace={};}
+  else if(d.shaken>.12&&d.sole_load>0){
+   // Step after the moving body to catch it. Little of the player's own
+   // direction gets through until the balance returns.
+   V drift=planar(d.velocity_cm);
+   V reel=f.side()*(.75*std::sin(d.sway*.61))+f.front()*(.45*std::sin(d.sway*.37));
+   // Held on a blade, the figure sags onto it. It reels once it is free.
+   bool held_up=f.hindered<1.;
+   V aim=(drift*(.35+.25*d.shaken)+d.lurch*(held_up?.25:1.)+reel*d.shaken+d.wish*(1.-.62*d.shaken)).limited(1.9);
+   d.lurch=d.lurch*(1.-(held_up?.5:1.5)*dt);
+   d.pace=d.pace+(aim-d.pace).limited(15.*dt);
+   d.wish=mix(d.wish,d.pace,.55*d.shaken);
+  }
   else if(d.sole_load>0){
    bool braking=d.wish.dot(d.pace)<d.pace.sq();
    double rate=f.act==Lunge?tune.lunge_accel:braking?13.:10.;
@@ -82,10 +99,23 @@ struct BodyState{
   if(d.gait<.02&&d.wish.sq()>.2)d.phase=d.wish.dot(f.front())>.1?2.6:0.;
   // Finish the swing early if the supporting leg has been lifted.
   // The other foot can then reach the floor without adding a net force.
-  double gait=d.down||!d.support?0.:clamp(speed/1.24,0.,1.);
+  double gait=d.down||!d.support?0.:clamp(max(speed/1.24,min(.85,1.1*d.shaken)*min(1.,d.pace.len()*3.)),0.,1.);
   d.gait=move_to(d.gait,gait,dt*(d.support?6.:12.));
   d.phase+=(4.8+min(2.65,speed)*3.45)*dt*min(1.,d.gait*5.);
+  // Under pressure, or with the blade caught, the aim cannot wind up far
+  // ahead of the real sword. Once free it catches up over a few tenths of
+  // a second instead of being flung there by the stored error.
+  bool loaded=f.resting||f.lodged();
+  f.strain=move_to(f.strain,loaded?1.:0.,loaded?.09:.011);
   f.request=f.desired();
+  if(f.strain>0.&&d.attached){
+   double slack=1.-f.strain;slack*=slack;
+   double reach=tune.lead+(f.lodged()?.10:0.)+.55*slack,arc=tune.lead_turn+1.5*slack;
+   Pose now=f.actual;
+   f.request.p=now.p+(f.request.p-now.p).limited(reach);
+   f.request.yaw=now.yaw+clamp(std::remainder(f.request.yaw-now.yaw,2*pi),-arc,arc);
+   f.request.pitch=now.pitch+clamp(f.request.pitch-now.pitch,-arc,arc);
+  }
   goal=targets(f);
  }
  // Servo forces are internal. The mass-weighted reaction on the rest of
@@ -93,21 +123,32 @@ struct BodyState{
  void integrate(double h){
   old=x;
   Points accel{};
-  if(d.control>0){
+  if(!d.limp){
    // Ease off as the body rises. A braced knee can otherwise launch the
    // whole figure before the soles take the load. Momentum stays intact.
-   double effort=d.control;
-   if(d.down)effort*=1.-.9*smooth((d.velocity_cm.y-.40)/.42);
+   double legs=d.control;
+   if(d.down)legs*=1.-.9*smooth((d.velocity_cm.y-.40)/.42);
+   // Aiming does not depend on standing.
+   double arms=max(legs,.85);
+   static constexpr int owner[N]={0,0,2,2,2,4,4,4,3,3,3,5,5,5,1,4,5,-1,-1,-1,-1};
    V offset=mean(goal)-d.centre;
    V sum{};
    for(int a=0;a<N;a++){
     if(a>=Butt&&!d.attached)continue;
+    int part=owner[a]<0?2+d.holding:owner[a];
+    bool arm=part==2||part==3;
+    double power=f.strength[part];
+    if(part<2)power=.45+.55*power;
+    // The good arm helps to steady the sword while it changes hands.
+    if(f.transfer>=0&&part==2+d.holding)power=max(power,.55*f.strength[3-d.holding]);
+    double effort=(arm?arms:legs)*(arm?1.:d.down?.5+.5*power:min(1.,.10+1.35*power));
+    if(effort<=0.)continue;
     bool shoe=a==7||a==13||a==15||a==16;
-    bool wrist=a==4||a==10||a>=Butt;
-    double rate=shoe?52.:wrist?56.:a==3||a==9?39.:44.;
+    bool wrist=a==4||a==10,held=a>=Butt;
+    double rate=shoe?52.:held?47.:wrist?(a==4+6*d.holding?50.:58.):a==3||a==9?39.:44.;
     bool driving=d.attached&&(a>=Butt||a==4+6*d.holding||a==3+6*d.holding);
     if(driving)rate*=1.-(1.-tune.attack_rate)*f.effort_blend;
-    if(f.heavy&&a>=Butt)rate*=.80;
+    if(f.heavy&&held)rate*=.84;
     V error=goal[a]-x[a]-offset;
     if(shoe){
      error.y-=.031-.052*d.velocity_cm.y;
@@ -115,7 +156,7 @@ struct BodyState{
      // a swing. Reach down with the toes as the stance extends. If both
      // soles unload, bring the other foot back too. The reaction stays
      // internal and the usual acceleration limit still applies.
-     if(!d.down&&d.control>.82&&d.support<4){
+     if(!d.down&&d.control>.6&&d.support<4){
       double gap=x[a].y-radius[a];
       bool reach=d.sole_load==0;
       if(a>=Toe&&x[0].y>.926){
@@ -127,10 +168,20 @@ struct BodyState{
      }
     }
     V relative=v[a]-d.velocity_cm;
-    V drive=error*(rate*rate)-relative*(rate*1.66);
+    // The held object is damped past the point where it could ring.
+    V drive=error*(rate*rate)-relative*(rate*(held?2.05:1.66));
+    if(f.strain>0.&&(held||wrist)){
+     // Let a freed blade drift back to the aim instead of whipping there.
+     double slack=1.-f.strain,pace=1.9+14.*slack*slack;
+     double damping=rate*(held?2.05:1.66);
+     V approach=(error*(rate*rate/damping)).limited(pace);
+     drive=(approach-relative)*damping;
+    }
+    if(arm)drive=drive*(.10+.90*power);
     // Limit sustained effort at the extremities. With a rigid grip, driving
     // every object mass at full strength can suspend the entire body.
-    double limit=shoe?340.:a>=Butt?150./(f.heavy?1.6:1.):wrist?155.:180.;
+    double limit=shoe?340.:held?118./(f.heavy?1.45:1.):wrist?150.:180.;
+    if(arm)limit*=.08+.92*power;
     if(driving)limit*=1.-(1.-tune.attack_drive)*f.effort_blend;
     accel[a]=drive.limited(limit)*effort;
     sum=sum+accel[a]*mass[a];

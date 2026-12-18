@@ -17,10 +17,13 @@ struct Damage{
 };
 struct Score{
  double hp[2]={100,100},bleed[2]={},condition[2][6]={{100,100,100,100,100,100},{100,100,100,100,100,100}};
+ // Strength that is left right now. It drains towards the condition.
+ double function[2][6]={{100,100,100,100,100,100},{100,100,100,100,100,100}};
  Verdict verdict;
  Verdict apply(std::array<Damage,2> lost,bool drain=false){
   if(verdict.final())return verdict;
-  for(int i:{0,1})if(lost[i].amount>0){
+  // A wound on the last point of vitality still opens and weakens.
+  for(int i:{0,1})if(lost[i].amount>0||lost[i].rate>0||lost[i].wear>0){
    hp[i]=std::max(0.,hp[i]-lost[i].amount);
    if(!drain){
     auto&h=condition[i][lost[i].region];h=std::max(0.,h-lost[i].wear);

@@ -12,10 +12,11 @@ var legs=[]
 var links=[]
 var sockets=[]
 var close_parts=[]
-var shell
-var joint
-var core
-var impaired_material
+# Every figure owns its materials. The wounds cut into them are its own, and
+# each limb loses colour separately as it loses strength.
+var skins=[]
+var torso_skins=[]
+var limb_skins=[]
 
 # Rings form a tapered shell around a unit length link.
 func shell_mesh(rows,material):
@@ -49,12 +50,30 @@ func socket(k,r,material):
 	sockets.append([part,k])
 	return part
 
+func skin(color,rough,metal,drained="000000"):
+	var m=ShaderMaterial.new()
+	m.shader=preload("res://art/body.gdshader")
+	m.set_shader_parameter("tint",Color(color))
+	m.set_shader_parameter("drained",Color(drained))
+	m.set_shader_parameter("rough",rough)
+	m.set_shader_parameter("metal",metal)
+	skins.append(m)
+	return m
+
+func skin_set():
+	var out=[skin("488aa4" if who==0 else "e4af76",.48,.08,"75525c" if who==0 else "8d4c41")]
+	out.append(skin("386c83" if who==0 else "c78b56",.53,.07,"5d4550" if who==0 else "7f463c"))
+	out.append(skin("25343b",.53,.17,"25343b"))
+	return out
+
 func build(i):
 	who=i
-	shell=g.mat("488aa4" if i==0 else "e4af76",.48,.08)
-	core=g.mat("386c83" if i==0 else "c78b56",.53,.07)
-	joint=g.mat("25343b",.53,.17)
-	impaired_material=g.mat("6b4850" if i==0 else "915344",.64,.04)
+	torso_skins=skin_set()
+	for k in 4:
+		limb_skins.append(skin_set())
+	var shell=torso_skins[0]
+	var core=torso_skins[1]
+	var joint=torso_skins[2]
 	root=g.node(self)
 	chest=shell_mesh([[-.15,.02,.028],[-.11,.134,.11],[.043,.157,.131],[.25,.13,.117],[.32,.135,.115],[.60,.18,.128],[.85,.217,.127],[.96,.211,.126],[1.08,.163,.099],[1.16,.082,.073],[1.17,0.,0.]],shell)
 	links.append([chest,0,1])
@@ -64,25 +83,23 @@ func build(i):
 	for side in 2:
 		var k=2+side*6
 		socket(k,.091,core)
-		socket(k+1,.067,joint)
-		var palm=socket(k+2,.068,core)
-		arms.append([link(k,k+1,.081,.070,shell),link(k+1,k+2,.067,.049,shell),palm])
+		var a=limb_skins[side]
+		socket(k+1,.067,a[2])
+		var palm=socket(k+2,.068,a[1])
+		arms.append([link(k,k+1,.081,.070,a[0]),link(k+1,k+2,.067,.049,a[0]),palm])
+		var l=limb_skins[2+side]
 		socket(k+3,.094,core)
-		socket(k+4,.079,joint)
-		socket(k+5,.066,joint)
-		socket(15+side,.054,core)
-		legs.append([link(k+3,k+4,.097,.078,shell),link(k+4,k+5,.078,.051,shell),link(k+5,15+side,.060,.052,core)])
+		socket(k+4,.079,l[2])
+		socket(k+5,.066,l[2])
+		socket(15+side,.054,l[1])
+		legs.append([link(k+3,k+4,.097,.078,l[0]),link(k+4,k+5,.078,.051,l[0]),link(k+5,15+side,.060,.052,l[1])])
 	blade=g.sword(self)
-	# The compatibility renderer needs a material for the short fade from
-	# eye level to a view of the body during a fall. Never fade the hands.
+	# Thin out the torso between eye level and an outside view of the body
+	# during a fall. Never fade the hands.
 	for item in sockets:
 		if item[1] in [2,8]:
 			torso.append(item[0])
-	for part in torso+[head]:
-		var solid=part.material_override
-		var fade=solid.duplicate()
-		fade.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-		close_parts.append([part,solid,fade])
+	close_parts=torso+[head]
 
 func animate(s,first,offset):
 	var p=s.p[who]
@@ -97,30 +114,38 @@ func animate(s,first,offset):
 		g.align(item[0],x[item[1]],x[item[2]])
 	for item in sockets:
 		item[0].position=x[item[1]]
-	# Keep a disabled limb distinguishable even after the contact cue
-	# fades. Re-derive the materials on seek to restore the healthy pose.
-	for side in 2:
-		var arm_out=(int(p.impaired)&(1<<(2+side)))!=0
-		var leg_out=(int(p.impaired)&(1<<(4+side)))!=0
-		for k in 3:
-			var healthy=core if k==2 else shell
-			arms[side][k].material_override=impaired_material if arm_out else healthy
-			legs[side][k].material_override=impaired_material if leg_out else healthy
+	# Show how much strength each limb has left. Derived from the displayed
+	# tick, so seeking back restores the healthy colour.
+	for k in 4:
+		for m in limb_skins[k]:
+			m.set_shader_parameter("drain",1.-p["function"][2+k]/100.)
 	chest.basis=basis3.scaled_local(Vector3(1.,x[0].distance_to(x[1]),1.))
 	var head_up=x[1].direction_to(x[14])
 	var right=forward.cross(head_up).normalized()
 	head.basis=Basis(right,head_up,right.cross(head_up)).scaled_local(Vector3.ONE*.224)
 	head.position=x[14]
 	var alpha=smoothstep(.29,.54,offset) if first else 1.
-	for entry in close_parts:
-		var part=entry[0]
+	for part in close_parts:
 		part.visible=alpha>0.
-		if alpha>0. and alpha<1.:
-			entry[2].albedo_color.a=alpha
-			part.material_override=entry[2]
-		elif part.material_override!=entry[1]:
-			part.material_override=entry[1]
+	for m in torso_skins:
+		m.set_shader_parameter("fade",alpha)
 	var axis=x[17].direction_to(x[18])
 	var y_axis=(x[19]-x[20]).cross(axis).normalized()
 	blade.basis=Basis(axis.cross(y_axis),y_axis,-axis).scaled_local(Vector3(1.,1.,x[17].distance_to(x[18])/1.265))
 	blade.position=x[17].lerp(x[18],.135/1.265)
+
+# Open the given channels through every part of the figure. Each is
+# [entry, end, radius] in world space.
+func open_wounds(list):
+	var from=PackedVector4Array()
+	var to=PackedVector4Array()
+	for item in list.slice(maxi(0,list.size()-16)):
+		from.append(Vector4(item[0].x,item[0].y,item[0].z,item[2]))
+		to.append(Vector4(item[1].x,item[1].y,item[1].z,item[2]))
+	var n=from.size()
+	from.resize(16)
+	to.resize(16)
+	for m in skins:
+		m.set_shader_parameter("holes",n)
+		m.set_shader_parameter("hole_from",from)
+		m.set_shader_parameter("hole_to",to)
