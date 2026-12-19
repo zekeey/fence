@@ -286,8 +286,9 @@ static void obstruction(){
    travel=max(travel,planar((rod[Tip]+rod[Butt])*.5-mid).len());
    peak=max(peak,max(d.knee_flex[0],d.knee_flex[1]));
   }
-  // A sole may stand on the object itself, which is 28 mm thick.
-  assert(peak>.8&&gap<.034&&travel>.02);
+  // A sole may stand on the object itself, which is 28 mm thick. The foot
+  // either shoves it along or stands on it.
+  assert(peak>.8&&gap<.034&&(travel>.02||gap>.005));
  }
  puts("PASS both slots step over loose objects at three distances with a sole on the floor or the object");
  State s(blank(5.85));
@@ -317,7 +318,8 @@ static void hands(){
    if(t==1&&mode==1)row.key(slot,Forward);
    if(t==300&&mode==1)row.key(slot,Forward,0);
    if(t==1&&mode==2)row.aim(slot,.6,-.2);
-   if(t==1&&mode==3)row.aim(slot,-.9,-.8);
+   // Out at reach, short of where the aim turns a player round.
+   if(t==1&&mode==3)row.aim(slot,-.78,-.8);
    if(mode==4&&(t==90||t==300))row.key(slot,Release);
    int prev=d.holding;
    double before=(x[10]-mix(x[Butt],x[Tip],palm_at(0.,1))).len();

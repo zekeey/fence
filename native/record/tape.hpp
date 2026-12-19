@@ -4,6 +4,10 @@ namespace misura {
 struct Mark{
  int tick,round,kind;Impact hit;V anchor;double face;V chest_point,chest_normal,chest_heading,chest_flat;
  Opening opened;
+ // Which way was down at the hit, in the frame of the link that was hit.
+ // Blood that runs from the wound keeps to that line as the body moves.
+ // For the view only.
+ V fall;
 };
 struct Tape {
  static constexpr int version=1;
@@ -25,6 +29,13 @@ struct Tape {
    auto local=[&](V d){return V{d.dot(v.rig.across),d.dot(v.rig.top),-d.dot(v.rig.forward)};};
    marks.push_back({state.tick,round,int(state.score.verdict.reason),h,v.pos,v.face,
                     local(h.point-v.rig.joints[0]),local(h.local.unit()),local(h.heading),local(h.flat)});
+   V down{0,-1,0};
+   if(h.bone==0)marks.back().fall=local(down);
+   else{
+    auto seg=shape(v.rig.joints,h.bone);
+    V axis=(seg.a-seg.b).unit(),side=axis.cross(std::abs(axis.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
+    marks.back().fall=axis.sq()<.1?down:V{down.dot(side),down.dot(axis),down.dot(side.cross(axis))};
+   }
    if(contacts.empty()||contacts.back()!=state.tick)contacts.push_back(state.tick);
   }
   // Withdrawal is a change to an existing wound, not a second impact.

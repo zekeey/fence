@@ -1,4 +1,4 @@
-Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
 
 PASS trial 1 slot 0 idle attempt and retry
 PASS trial 2 slot 0 idle attempt and retry
@@ -43,7 +43,7 @@ PASS lesson 7 continues in place until the partner bleeds out
 PASS defeated character falls and releases the grip
 PASS final lesson tracks the duel result at input tick 324
 PASS lesson 8 loss and retry in slot 0
-PASS final lesson tracks the duel result at input tick 292
+PASS final lesson tracks the duel result at input tick 288
 PASS lesson 8 win in slot 0
 PASS reverse seek
 PASS practice takeover
@@ -90,7 +90,7 @@ PASS lesson 7 continues in place until the partner bleeds out
 PASS defeated character falls and releases the grip
 PASS final lesson tracks the duel result at input tick 324
 PASS lesson 8 loss and retry in slot 1
-PASS final lesson tracks the duel result at input tick 292
+PASS final lesson tracks the duel result at input tick 288
 PASS lesson 8 win in slot 1
 PASS reverse seek
 PASS practice takeover

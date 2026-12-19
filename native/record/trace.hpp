@@ -42,6 +42,9 @@ inline const char* load_trace(const char* text, Tape& destination) {
 
     cfg.seed = static_cast<unsigned>(seed);
     cfg.continuous = continuous != 0;
+    // The computer's moves are in the recording, but whether it turned
+    // to face the other of its own accord is not.
+    for (int i : {0, 1}) cfg.faces[i] = cfg.levels[i] > 0;
     cfg.levels[0] = cfg.levels[1] = 0;
     Tape replay(cfg);
     int tick = 1;

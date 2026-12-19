@@ -70,7 +70,7 @@ static void entry(){
 static void footwork(){
  // Walking, strafing, steering gently and two fighters closing on each other
  // must never wound anyone. Only an attack may.
- int runs=0;
+ int runs=0,rushed=0;
  for(int slot:{0,1})for(int mode=0;mode<4;mode++)for(double gap=1.9;gap<4.;gap+=.3)
  for(double ax:{-.2,0.,.098,.25})for(double ay:{-.3,-.127,.1}){
   State s(blank(gap));runs++;
@@ -84,10 +84,17 @@ static void footwork(){
     if(mode==3)row.key(slot,Left);
    }
    auto frame=step(s,row.cmds);
-   assert(frame.hits.empty()&&!s.players[slot].engaged()&&!s.players[1-slot].engaged());
+   // With nothing holding them apart, two fighters walking into each
+   // other may meet a point fast enough to be run through by it, as
+   // someone running onto a blade is. Nothing else may wound.
+   bool onto=mode==2;
+   for(auto& h:frame.hits)assert(onto&&h.kind==Injury::Point&&h.speed>=tune.rush_speed);
+   if(!frame.hits.empty()){rushed++;break;}
+   assert(onto||(!s.players[slot].engaged()&&!s.players[1-slot].engaged()));
+   if(s.players[slot].engaged()||s.players[1-slot].engaged())break;
   }
  }
- printf("PASS %d walks into a fighter without an attack, no marks\n",runs);
+ printf("PASS %d walks into a fighter without an attack: no marks, except %d where both walked onto a point\n",runs,rushed);
 }
 
 static void tissue(){
@@ -241,7 +248,8 @@ static void release(){
 static void recorded(){
  // Independent accounting over whole duels, then seek, save and branch.
  int held=0,opened=0,through=0,several=0;
- for(unsigned seed:{34001u,34007u,34012u}){
+ // One of them (34013) has a blade in two parts at once, through an arm into the chest.
+ for(unsigned seed:{34001u,34007u,34013u}){
   auto cfg=blank(5.85);cfg.seed=seed;cfg.levels[0]=cfg.levels[1]=2;
   Session original,loaded;original.tape=Tape(cfg);
   auto& tape=original.tape;auto& s=tape.state;

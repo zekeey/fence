@@ -1,0 +1,10 @@
+1 trunks opened in the duels searched, 1 bellies, 0 chests
+PASS a hard cut opens a belly
+seed 90000: belly opened at tick 978, a loop of 28 links six seconds later, longest link 4.6 cm
+PASS the bowel comes out
+PASS its links keep their length
+PASS it lies on the floor, not in it
+PASS a seek and a replay give the same bowel
+duel played at 54879 ticks a second; the bowel takes 3.21 microseconds a tick
+PASS it costs next to nothing
+Checks failed 0

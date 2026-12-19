@@ -183,7 +183,10 @@ static void friction(){
             -physics::Patch::mix_at(f[1].dynamics.velocity,surfaces[steel],g.v);
   slip=(relative-g.n*relative.dot(g.n)).len();
   if(t==1)assert(slip>.30&&slip<.42);
-  if(t>15)assert(slip<.002);
+  // Steel on steel slides a while under light pressure before friction
+  // stops it; from profile 21 it is not stopped dead.
+  if(t==15)assert(slip>.05);
+  if(t>40)assert(slip<.002);
  }
  printf("PASS live friction under sustained pressure, slip 0.42 to %.6f m/s in %d ticks\n",slip,s.tick);
 }

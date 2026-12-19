@@ -2,6 +2,7 @@ extends Node3D
 var geom=preload("res://view/mesh.gd").new()
 var injuries=preload("res://view/wounds.gd").new()
 var court=preload("res://view/court.gd").new()
+var spill=preload("res://view/blood.gd").new()
 var fighters=[]
 var camera=Camera3D.new()
 var overlay=[]
@@ -19,6 +20,7 @@ var mode=0
 func _ready():
 	add_child(court)
 	add_child(injuries)
+	add_child(spill)
 	for i in 2:
 		var actor=preload("res://view/figure.gd").new()
 		add_child(actor)
@@ -83,6 +85,12 @@ func view(s,cam,slot,markers=false):
 			aim=mid+u*1.22
 			if focus==1:
 				aim=geom.vec(p.hand)
+			if focus==3:
+				aim=geom.vec(p.rig[14])
+			if focus==4:
+				aim=geom.vec(p.rig[0])
+			if focus==5:
+				aim=geom.vec(p.rig[0]).lerp(geom.vec(p.rig[1]),.8)
 			if focus==2:
 				if s.touch>=0 and (not s.marks or s.touch>s.marks[-1].t):
 					aim=geom.vec(s.touch_point)
@@ -124,6 +132,9 @@ func view(s,cam,slot,markers=false):
 		var offset=camera.position.distance_to(geom.vec(p.rig[14])) if first else 0.
 		fighters[i].animate(s,first,offset)
 	injuries.show_events(s,fighters,blood)
+	for actor in fighters:
+		actor.viscera(s,blood!=2)
+	spill.show_state(s,court,fighters,blood)
 	for fighter in fighters:
 		fighter.parted.paint(blood!=2)
 	for i in 3:

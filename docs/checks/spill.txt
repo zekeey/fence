@@ -1,0 +1,14 @@
+example duel 6947 ticks
+played through in 0.21 s, worst step 0.67 ms at tick 4000
+shed by wounds 2011 ml: floor 2000 ml, in the air 9 ml, on the swords 1.0 ml, 184 drops
+PASS the wounds of the example lose a good deal of blood
+PASS most of it reaches the floor
+wet cells 3552 (3.47 m2), 303 of them in the engraving
+in the channels 792 ml, in the joints and hollows 1098 ml over 2384 cells (2.33 m2), film 100 ml, 7662 splatter marks
+a minute later: in the channels 1286 ml, elsewhere 714 ml
+PASS left alone, most of the liquid runs into the channels
+PASS blood finds the engraved channels
+PASS a seek gives the same floor as playing through
+PASS the live floor matches the replayed floor
+floor image build/spill.ppm
+Checks failed 0

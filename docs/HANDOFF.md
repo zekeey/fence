@@ -1,27 +1,135 @@
-# Misura 0.10.0 handoff
+# Misura 0.16.0 handoff
 
-[Play and build](../README.md) covers controls, export and installation. The Git bundle contains the full source on `main`, tagged `v0.10.0-alpha.1`. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
+[Play and build](../README.md) covers controls, export and installation. 0.14.0 holds a lodged blade to its wound. 0.13 added blood to 0.12.0, which is built on 0.10.0. 0.11.0 is kept as the tag `v0.11.0-alpha.1` and is not part of this line. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
 
 ## Watch the example
 
-Choose **Watch example** on a fresh profile. The [recording](../game/training/exchange.misura) uses two Rival controllers and seed 34086. The [event log](checks/trace.txt) has every tick at 240 Hz.
+Choose **Watch example** on a fresh profile. The [recording](../game/training/exchange.misura) uses two Rival controllers and seed 34194. The [event log](checks/trace.txt) has every tick at 240 Hz. Luca is player 0 (blue), Matteo player 1.
 
 | Tick | Elapsed | Look for |
 | ---: | ---: | --- |
-| 2277 | 9.49 s | Matteo runs Luca through the right lung. Luca hunches over that side. |
-| 2759 | 11.50 s | Luca reaches the liver, and Matteo sinks to his knees. |
-| 2866 | 11.94 s | Luca puts both hands to the sword and drives. |
-| 2989 | 12.45 s | Matteo twists free. Luca is thrown and loses his sword. |
-| 3463 | 14.43 s | Luca kneels for his sword and takes it up again. |
-| 3761 | 15.67 s | Matteo is back on his feet before him. |
-| 5497 | 22.90 s | Matteo runs Luca through the belly and a leg. |
-| 6629 | 27.62 s | Luca sinks to his knees. The next thrust reaches his heart. |
-| 7135 | 29.73 s | Blood loss ends the duel. |
+| 1222 | 5.09 s | Matteo runs Luca through the right lung and the liver. Luca goes down. The blade stays on the line of the wound. |
+| 1347 | 5.61 s | Matteo puts both hands to the sword and drives. |
+| 1705 | 7.10 s | Luca twists free. Matteo falls and loses his sword. |
+| 1963 | 8.18 s | The blade comes out of Luca, right through. |
+| 2107 | 8.78 s | Luca cuts Matteo's arm. |
+| 2241 | 9.34 s | Luca is on his feet first. |
+| 2927 | 12.20 s | Luca runs Matteo through the liver and the right lung, and drives. |
+| 6792 | 28.30 s | Matteo, down, takes his sword up again. |
+| 9186 | 38.28 s | Matteo passes out. |
+| 9637 | 40.15 s | Blood loss ends the duel. Luca wins. |
+
+`tests/make_trace.cpp` makes the recording: it searches seeds from 34086 for the first duel that shows every moment the injuries scenario checks, and writes where each happens and to whom to `game/training/exchange.ticks`, which `verification.gd` reads. A change to the duel only needs the recording made again.
 
 The pictures below are from 0.6.1. Wounds look the same.
 
 ![A blade through the upper arm](visual/wound-through.png)
 ![Weakened limbs, with the loss of colour](visual/wound-weakened.png)
+
+## What changed in 0.16.0
+
+A strong cut, asked for by the user for the deliberate (trackpad) controls, so that a player can open a trunk.
+
+- **In the duel.** A flick made while the sword is drawn back and ready (the same draw as a prepared thrust: `Pull`, then `tune.ready` ticks) is a strong cut, a `Swipe` with `Fighter::hew`. Before, such a flick did nothing. While it is on its way the arm drives the blade 1.3 times as fast and 1.8 times as hard (`tune.hew_rate`, `hew_drive` in `physics/body.hpp`), the arm reaches 22 cm into it instead of 4.5 (`hew_reach`), and it costs 12 stamina more (`hew_cost`) on top of the draw. The last of a fast strong cut bites, as a sabre's does (`world.hpp`). A strong cut opens a trunk from grade 0.35 instead of 0.5 (`viscera::open`). `tests/hew.cpp`: a strong cut's point reaches 13.8 m/s against 10.5, costs 20 stamina against 8, and opens a belly at grade 0.42 where an ordinary cut does not.
+- **Trackpad controls.** Letting go of the strike with Shift held plans a strong cut instead of a thrust (`strike.gd`): a stroke 1.7 long from out on the sword's side, falling at about 27 degrees across the aim and on past it. The scheme draws the sword back as soon as it may, carries it out to the start, and flicks once the draw is ready; a draw left 200 ticks is given up. A drag still never plans a cut. The help line says so, and `deliberate.gd` checks it with Space and with the click in both slots.
+- **Classic controls.** Draw back (Q), then flick once it is ready.
+- Against someone standing in guard a strong cut usually meets the hands, forearms or shoulders first (at 5 to 7.5 m/s in practice); the belly opens when the guard is out of the way.
+- **Profile 20**, since a flick out of a ready draw now cuts.
+
+## What changed in 0.15.0
+
+Organs, as the user asked: a forceful cut to the trunk with a big enough blade opens it, and what is inside shows. For the eye only for now, but the user wants fighters to pick organs up later and even hold on to someone by the bowel, so it lives in the duel's state with the bodies (`State::viscera`, `native/rules/viscera.hpp`). Nothing in it pushes on a fighter, so duels, recordings and the example are unchanged and the profile stays 19.
+
+- **When.** A cut (not a thrust) to the trunk or the hips, from a sword at least a metre long, of grade 0.5 or more at 1.5 m/s or more, across the front or the side above the pelvis (`viscera::open`). Below 0.20 m above the pelvis it opens the belly; to 0.30 m the upper belly; above that the chest, which needs grade 0.75 through the ribs. At most three a fighter. It is rare between computer fighters: two in 263 Master duels opened anything, both bellies, and no chest in 2000. A fighter cutting with the classic controls can do it.
+- **The bowel** is a loop of 28 links 4.5 cm long, both ends held in the wound (`Gut`). It slides out quickly at first, then as its own weight draws it, swings with the body, stays out of the trunk it came from, and lies on the floor with a little grip. Verlet links, twelve passes a tick: about 3 microseconds a tick. A hand can later hold any link, and pulling the loop would pull the man.
+- **Drawn.** The gash is a wide opening cut through the trunk's shell along the line of the cut (`wounds.gd`), the inside of the body is dark flesh, and behind it `figure.gd` shows what the gash reaches: coils of bowel behind a belly wound, the stomach and liver higher up, the ribs with the lungs and heart behind them in the chest. Organs sit where `organs.hpp` has them. The lungs swell with each breath and the heart beats, both faster as the fighter weakens and not at all once he is dead. The bowel is drawn as a tube of links and swellings.
+- `tests/viscera.cpp` finds a duel that opens a belly and checks that the bowel comes out, keeps its link lengths, rests on the floor, is the same after a seek and in a replay, and its cost. `verification.gd` can pretend a gash of any kind in a captured frame (`GASH`), and the free camera can follow a fighter's pelvis or chest (`FOCUS=4`, `5`).
+
+## What changed in 0.14.1
+
+- **Smooth drops.** The blood is worked out every eighth tick (30 times a second) and the game draws 60 or more frames a second, so drops in the air stood still and then jumped about 15 cm. `Spills::json` now carries each drop on along its path, under gravity, to the tick on screen: a falling drop moves 18 to 19 mm every tick. Nothing in the blood itself changes.
+- **Pulling a lodged sword.** The hold from 0.14.0 resisted the sideways part of a pull, so a pull took about 1.6 s instead of 0.86. While pulling, the hold is now at 30% (`tune.seat_pull`) and a pull takes 0.7 to 0.85 s. This changes duels slightly, so the example is again a new one (seed 34194, above), and the profile is 19 so that a recording from 0.14.0 is refused rather than replayed wrongly.
+
+## What changed in 0.14.0
+
+From the user's play: a lodged sword rotated, pivoted and moved in ways the wound could not allow, and seemed to cut new wounds from inside. Over 100 Master duels on 0.13.5 (`lodge.cpp` in the scratch tools, measured in the frame of the torso) a lodged blade turned a median 17 degrees in the body, 61 degrees for the worst tenth and 147 at worst.
+
+- **The wound holds the blade to its line.** Brought back from 0.11.0 (`Hold`, `Seat` and `Channel::settle` / `seated` in `physics/world.hpp`). When a blade is more than 12 mm in, the wound records its line in the frame of the part it is in (`Engagement::seat`). The blade gets about a millimetre of play and bends a little outside the wound, then the flesh holds it there, harder against the flat than against the edge (`tune.seat_*`): levering the hilt turns the whole wounded part, which keeps momentum and spin, instead of turning the blade inside it. A lever strong enough to beat that tears the channel wider and the blade stays where it got to. The flat turns with the body. Now: median 13 degrees, worst tenth 34, worst 69. A curved blade, which cannot follow a straight line in, is not held this way.
+- **No spinning.** 0.11.0 spun impaled fighters because each kept turning to face the other while the hold tied them together. A fighter with a blade held in him now does not turn to face its owner, except under a two-handed drive, which turns him square to it as it goes in. The holder still turns normally, as a drive needs. Over the same 100 duels no impalement turns either body more than half a turn.
+- **Pulling it out.** While a fighter pulls a lodged blade out he works it along the wound, so the hold is at 30% (`tune.seat_pull`) and a pull clears it about as quickly as before.
+- **No new wounds from a blade swung round inside.** From inside a wound the point goes on into the next part only when it moves along its own line (no more sideways than half its forward speed), so a blade levered or pivoted in a wound does not open new ones. Every new entry from inside in those duels is a thrust carrying on into the next part, such as through an arm into the chest; none re-enters the part it is in.
+- **Driving.** Both hands rock a straight blade along the line the wound holds it to, so a committed drive meets about half the resistance (as in 0.11.0). The eight drives in `clinch.cpp` still go right through.
+- **Left alone, a blade takes longer to work loose**: a lunge about 5.8 s instead of 3.3 s. A pull still clears it in about a third of a second.
+- **Profile 18.** Every duel after its first lodged blade plays differently, so recordings need 0.14.0; `last-match-v18.misura`. The example is a new duel, seed 34194 (above). `verification.gd` checks the example's moments where `exchange.ticks` says they are. `regression.cpp` gives the first wound 50 s instead of 40 to end a duel, and `withdrawal.cpp` allows 8% of the time a blade takes to work loose by itself between the two slots. The skill-gap figures below are from profile 17 and have not been measured again.
+
+## What changed in 0.13.5
+
+From the user's play of 0.13.4: blood seemed to avoid the channels until enough had built up to spill over them. Blood landing in a channel cell went straight to the bottom of the groove, and its splatter mark was skipped because the groove already held liquid.
+
+- **Blood lies on top of a channel first.** `pour` puts blood that lands on a channel cell into `perch`, a layer at the level of the stone, which sinks into the groove at about 2% a step plus a little, so most of it is in within a second and a half and all of it within three or four. A stream onto a channel builds a pool across it, which shrinks as the channel fills and runs. Only tiles with something lying on them are visited.
+- **Splatter on channels always shows.** Only a drop into a pool on open stone leaves no mark.
+- **Drawn.** The floor texture's third channel, the old stain, now carries `perch`, and the paving shader shows it as fresh red liquid across the groove with a wandering edge.
+
+## What changed in 0.13.4
+
+From the user's own duel (seed 6302474, Matteo run through the chest and across the shoulders into the neck cord): as he fell, his head flickered.
+
+- **Trunk wounds no longer open the head.** `opens` in `figure.gd` gave a wound in the chest, hips or shoulders to every part whose joints are all in the trunk, and the head (joint 14) counted. As the head swung across the line of the blade, the slot cut pieces out of it from frame to frame. Only a wound in the neck itself now reaches the head.
+- **Runs stay where they flowed.** A run was drawn straight down in the world from the wound, so it slid across a moving part and stood on the head of a fighter lying with his head below the wound. Each mark now records which way was down at the hit, in the frame of the link that was hit (`Mark::fall`, view only), and the session gives it back turned with that link. `body.gdshader` draws the run along it. The head never takes a run from a wound below it.
+- `verification.gd` can capture any recording (`TRACE`), from either side (`SLOT`), and the free camera can follow a fighter's head (`FOCUS=3`).
+
+## What changed in 0.13.3
+
+From the user's play of 0.13.2: blood spread too fast, looked dark the moment it landed, and a stream that landed on a channel filled it at once, like a line being traced.
+
+- **Thick layers flow, thin ones creep.** In `flow_floor` the flow out of a cell is scaled by the cube of its depth, as in a viscous film, up to full speed at 1.9 mm on open stone and 0.9 mm in a channel (`Ground::ease`). Fresh blood stays thick and red, moves, and slows almost to a stop as it thins. In a channel it also needs 0.05 mm of head to move, so it travels as a body with a front, at about 15 cm a second, instead of a thin trace racing ahead.
+- **A drop lands as a splash.** `splash` spreads a landing drop over a disc up to 12 cm across, wider the bigger and faster it is, so a stream makes a pool on the stone around where it strikes, and that pool shrinks over a few seconds as it drains into a channel close by.
+- **Colour follows thickness.** On the floor a thin layer is a dark stain the stone shows through, and it turns red as it thickens past half a millimetre. Fresh splatter marks are a brighter red.
+- **The joints** hold in the water model what a 9 mm joint holds, not what a whole 3 cm cell would at 2.4 mm. They are still drawn at full depth.
+- In the example, 61% of the blood is in the channels at the end and the rest in the joints, the hollows and the film it leaves; a minute later about 80% has drained into the channels and two minutes later 85%, the rest staying as thin layers under 0.4 mm.
+
+## What changed in 0.13.2
+
+The user asked for blood on the floor to act like water: a splatter where it lands, then running to the lowest point and into the engraving once there is enough of it, leaving only small puddles.
+
+- **Water.** `flow_floor` is the same height-field model, run four times a step, but blood now wets the stone with a film of 0.035 mm (0.01 in a channel) and needs only 0.05 mm of head to move (0.005 in a channel). A pool on open stone runs off downhill into the joints and channels instead of staying as a sheet. The court drains outwards at 8 mm a metre, the joints are 2.4 mm deep, and the stones lean more and sit less unevenly, so few hold water. In the example, about half the blood ends in the channels and the rest in the joints and small hollows (`tests/spill.cpp` reports where).
+- **Splatter.** Each drop that lands leaves a mark (`Splat`): a body stretched the way it was going, with spines and smaller drops thrown ahead, drawn by `splat.gdshader` on flat quads just above the stone. A drop into a pool leaves none, and a drop on a mark already there only adds to it. Each mark carries a hash of all the marks before it, so the core sends the view only the new ones, or all of them again after a seek back. At most 8000 are kept; the example reaches that near the end.
+- **What the floor shows.** Only liquid that actually stands above the stone, compared with a smoother version of its surface so a small puddle reads as one piece. Stone that blood has run over stays a little darker.
+
+## What changed in 0.13.1
+
+From the user's play of 0.13.0.
+
+- **Holes no longer cut other parts.** A wound is a slot along the blade's line, cut out in the body shader. In 0.13.0 every part of the figure got every wound, so an arm, a shoulder ball, a thigh or the groin that passed through a slot lost a piece. `figure.gd` now records the joints each part's material spans, and `opens` gives a wound only to the parts around its link: a trunk wound opens the chest, hips, neck and the balls of the shoulders and hips; a limb wound opens that limb and the joints at its ends. Runs of blood follow the same rule.
+- **Wounds on the drawn skin.** The simulation places a wound on its capsule, which can be a few centimetres outside or inside the drawn shell, most of all on the trunk, which is drawn as an oval. `skin_point` in `figure.gd`, and `Spill::skin` natively, walk along the blade's line to where it meets the drawn shape and put the wound mark, its blood and the drops there. The runs also used the blade's direction as the outward one, so they ran down the far side; that is fixed.
+- **Blood in the channels.** The floor no longer paints a film or a stain over whole 3 cm cells. Blood shows wherever the stone is below the liquid's level, within 0.4 mm, so a channel holds a clean ribbon between its walls. The cells are blended with a cubic B-spline over the nearest 16, which rounds the edges of pools. Only pools on open stone wander a little at the edge.
+- **Drops** are rounder, stretched by at most three and a half times along their path.
+
+## What changed in 0.13.0
+
+Blood, for the eye only. Nothing in it is read by the duel, so recordings, replays, profile 17 and the opponents are unchanged.
+
+- **Where it is worked out.** `native/view/spill.hpp`, every eighth tick, from the displayed state and the marks alone. `Spills` in `session.hpp` keeps a copy every 960 ticks. A seek starts from the copy before it and plays the duel forward with the blood alongside, so the same tick always shows the same blood however it was reached. `tests/spill.cpp` checks this, that the blood is all accounted for, and that it finds the channels. The whole example takes about a quarter of a second.
+- **Wounds.** Each fighter's real loss per second (`score.bleed`) is shared among their open wounds by how bad each is, at 20 ml a vitality point. The heart, aorta, carotids and a deep cut to a limb spurt in time with a pulse that weakens as the fighter does. The vena cava, liver, spleen, kidneys and the head pour. These two kinds lose at least 38 and 12 ml a second on screen, more than the vitality they cost suggests. Other wounds run down the skin and drip. While a blade is still in, it holds most of it back and the rest runs onto the steel. Pulling it out lets it go at once. A stump spurts. After death the flow dies away.
+- **Swords.** Red from the point back as far as each went in, or the last 30 cm for a cut. Fresh blood is glossy and dries brown over about a minute and a half (`blade.gdshader`). A quick stroke throws it off as drops. Otherwise it runs to the lowest end and drips.
+- **Drops** fly under gravity and air drag and land on the floor. A fast one throws smaller ones ahead of it. They are drawn as one MultiMesh, stretched along their path.
+- **The floor** is a 384 by 384 grid of 3.125 cm cells over the middle 12 m. Each cell knows the lowest point of the stone in it: the court is crowned and drains outwards, every paving stone sits a little proud or sunk and leans, the joints are 1.6 mm deep, and a rose is carved into it. The rose has five rings and twelve meandering spokes from the second ring to the edge, with twelve more from the fourth ring, all getting deeper outwards. Blood moves to lower neighbours. On rough stone it keeps a 0.28 mm film and needs 0.3 mm of head to move, so it pools. In the smooth channels it needs far less, so it runs along them like a stream. The paving shader carves the same rose and shows blood wherever the stone is below the liquid's level, so a pool keeps to the joints and channels at full resolution.
+- **Bodies.** `body.gdshader` draws up to twelve runs straight down from bleeding wounds, longer as each loses more, glossy while it still flows.
+- **Getting it to the view.** Each reply from the core carries the drops, the swords, the wounds and only the floor tiles that changed, as half floats. `main.send` passes every reply's tiles to `view/blood.gd`, even a reply that is never shown. Tests that compare whole replies leave the tiles out.
+
+## What changed in 0.12.0
+
+The user found 0.11.0 broken in play: V-shaped wedges all over the body, a buggy greatsword, impaled fighters spinning, and planned cuts in the trackpad controls that did not work. 0.12.0 goes back to 0.10.0 and keeps only what came after it that worked.
+
+- **Thrusts only with the trackpad controls.** `move` in `strike.gd` no longer turns a drag into a planned cut. A drag while holding aims like any other movement, and letting go thrusts. The classic controls still cut with a flick. The scheme sends ordinary commands, so the simulation is unchanged.
+- **Longsword only.** `WEAPON` in `interface.gd` lists one sword and the menu hides the choice. The scimitar is still in the simulation and in the tests. A profile from 0.11.0 that names another weapon is clamped on loading.
+- **A wider skill gap.** In `opponent.hpp` the Master keeps just out of reach while measuring, strikes as soon as he is in range instead of waiting there, meets someone who walks into reach, holds a stroke he is too far away to land, and goes in when the other is recovering, winding up a thrust or reeling (`master`). The Apprentice sees 96 ticks late instead of 84 and aims more loosely. The Rival is bit for bit what he was, so the example is unchanged. Over 800 duels a pairing on macOS, Master beat Apprentice in 76% (61% before) and Rival in 61% (55%). Rival beat Apprentice in 63% (56%). `tests/skill.cpp` measures this.
+- **Profile 17.** Duels against Master or Apprentice replay differently, so recordings from 0.10 need 0.10.0. 16 belonged to 0.11.0.
+- **Tests on a Mac.** The tests ran on Linux before. `deliberate.gd` and `player.gd` loaded the player's saved preferences, so on a Mac where the game had been played they fought with other weapons and failed. `tools/native.sh` replaces the library instead of overwriting it, which macOS punishes by killing Godot. The late checks of the example in `verification.gd` follow the macOS timeline.
+
+### Why impaled fighters spun in 0.11.0
+
+Measured over 100 duels between Rivals with rapiers, 27 of 320 impalements turned a body more than half a turn, and one turned it 19 times. 0.10.0 never went past 64 degrees. The cause is `Channel::seated` together with the automatic turn towards the other fighter in `step_with`. The hold made the blade and the body one stiff piece, so each fighter turning to face the other dragged the pair round, which made them turn again. With the turn stopped while a blade joins them, no impalement turned a body more than 116 degrees and the hold could stay at full strength. Weakening the hold to a tenth also stopped it, but the blade then swivels in the body as it did in 0.10.0.
 
 ## What changed in 0.10.0
 
@@ -113,10 +221,12 @@ A dropped or limp sword is still free. `grip()` in `tests/dynamics.cpp` covers s
 
 ## Next
 
-Agreed with the user, in this order unless he says otherwise.
+Agreed with the user, in this order unless the user says otherwise.
 
-- **A wider skill gap.** Master beats Apprentice in 115 of 200 duels and Rival in 98. The aim is about nine in ten against the Apprentice.
+- **Organs to hold.** A hand closing on a link of an opened bowel, carrying it, and pulling on the man it hangs from; then other organs. See 0.15.0.
+- **The rapier**, from 0.11.0, without the greatsword, the chops or the wedges. The hold it relies on is in (0.14.0); the rapier's springy blade bent more in 0.11.0 (`flat`).
+- **A wider skill gap.** Master beats Apprentice in 76% of duels. The aim is about nine in ten. In the duels he still loses he usually wounds first, then takes one deep cut later. He does not yet defend.
 - **Bones** that stop or turn a blade.
 - **Getting up like a person.** Kneeling exists now, so start from there. Roll to the front or side, push up on a hand or elbow, bring a knee under, plant the other foot, then rise and step. Use target poses for the existing muscles, and move on only once the hand, knee or foot carries load. `vigor` and limb strength should decide how hard each stage is. At present a fallen figure rises evenly through its legs at about 0.3 m/s.
 
-Recordings use input format 1, tuning profile 14 and `last-match-v14.misura`. Older versions remain as Git tags.
+Recordings use input format 1, tuning profile 20 and `last-match-v20.misura`. Older versions remain as Git tags.

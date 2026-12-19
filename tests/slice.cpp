@@ -56,7 +56,9 @@ static void everywhere(){
   for(int i:{0,1})assert(s.players[i].arm?s.pieces[i].empty():true);
  }
  printf("%d duels between Rivals with one of each: %d parts came off, %d right arms and %d left\n",duels,pieces,arms[0],arms[1]);
- assert(made[0]==0&&made[1]>=20&&seen.size()==4&&most>=2&&arms[0]&&arms[1]);
+ // From profile 21 a blade touching the guard is no longer held back, so a
+ // swing can take an arm as well.
+ assert(made[0]==0&&made[1]>=20&&seen.size()>=4&&most>=2&&arms[0]&&arms[1]);
  printf("PASS every part can come off, up to %d in one swing, and the longsword takes off nothing\n",most);
 }
 static void modest(){

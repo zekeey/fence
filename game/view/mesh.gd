@@ -122,9 +122,7 @@ func sabre_mesh():
 
 func scimitar(parent):
 	var n=node(parent)
-	var steel=mat("dbe1e6",.16,.6).duplicate()
-	steel.cull_mode=BaseMaterial3D.CULL_DISABLED
-	steel.disable_receive_shadows=true
+	var steel=bloodied("dbe1e6",.16,.6,-.808)
 	var hilt=mat("c39a52",.34,.65)
 	mesh(n,sabre_mesh(),Vector3.ZERO,Vector3.ONE,steel)
 	capsule(n,Vector3(-.067,0,-.074),Vector3(.067,0,-.074),.0075,hilt)
@@ -135,12 +133,19 @@ func scimitar(parent):
 	capsule(n,Vector3(.004,0,.070),Vector3(.024,0,.092),.0135,hilt)
 	return n
 
+# Steel of one sword, which the blood on it is drawn into.
+func bloodied(color,rough,metal,point):
+	var m=ShaderMaterial.new()
+	m.shader=preload("res://art/blade.gdshader")
+	m.set_shader_parameter("steel",Color(color))
+	m.set_shader_parameter("rough",rough)
+	m.set_shader_parameter("metal",metal)
+	m.set_shader_parameter("point",point)
+	return m
+
 func sword(parent):
 	var n = node(parent)
-	var steel = mat("d4dce0",.20,.55).duplicate()
-	steel.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# Too thin to shadow itself without stripes.
-	steel.disable_receive_shadows = true
+	var steel = bloodied("d4dce0",.20,.55,-1.137)
 	var hilt = mat("ae8851",.38,.6)
 	mesh(n,blade_mesh(),Vector3.ZERO,Vector3.ONE,steel)
 	capsule(n,Vector3(-.135,0,-.104),Vector3(.135,0,-.104),.0085,hilt)

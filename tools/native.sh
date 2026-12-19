@@ -8,6 +8,9 @@ case "$(uname -s)" in
  *) echo 'Use Linux x86_64 or macOS'; exit 1;;
 esac
 ${CXX:-c++} -std=c++17 -O3 -ffp-contract=off -fno-exceptions -fvisibility=hidden $flags native/bridge/extension.cpp -o "build/libmisura.$ext"
+# Replace rather than overwrite: macOS kills a process that loads a signed
+# library rewritten in place.
+rm -f "game/bin/libmisura.$ext"
 cp "build/libmisura.$ext" "game/bin/libmisura.$ext"
 # Load the extension at startup, before the first editor filesystem scan.
 # Once Godot has created its own list, leave that list under editor control.

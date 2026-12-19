@@ -1,6 +1,7 @@
 #pragma once
 #include "../record/trace.hpp"
 #include "../combat/forecast.hpp"
+#include "../view/spill.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -15,6 +16,12 @@ struct Json {
 };
 struct Session{
  Tape tape;
+ Spills spills;
+ // The state as the view sees it, with the blood that goes with it.
+ std::string show(const State& s,const Spill& p){
+  std::string v=view(s);v.pop_back();
+  return v+",\"blood\":"+spills.json(p,s.tick/240.)+"}";
+ }
  std::string view(const State&s)const{
   Json j;const auto&sc=s.score;
   j.add("{\"t\":%d,\"end\":%d,\"age\":%d,\"round\":%d,\"pause\":%d,\"finish\":%d,\"reason\":%d,\"winner\":%d,\"bind\":%d,\"cues\":%d,\"last\":%d,\"slide\":%.7g,\"gap\":%.8g,\"stalls\":%d,\"cross\":",
@@ -61,6 +68,23 @@ struct Session{
     j.add("],\"x\":[");for(int k=0;k<q.n;k++){if(k)j.add(",");j.v(q.x[k]);}
     j.add("]}");comma2=true;
    }
+   j.add("]");
+   // An opened trunk: each gash in the world, and the bowel that hangs out.
+   auto& vis=s.viscera[i];auto& rig=f.rig;
+   j.add(",\"gashes\":[");
+   for(size_t k=0;k<vis.gashes.size();k++){
+    auto& g=vis.gashes[k];
+    j.add("%s{\"at\":",k?",":"");j.v(rig.joints[0]+viscera::world(rig,g.at));
+    j.add(",\"n\":");j.v(viscera::world(rig,g.normal));
+    j.add(",\"along\":");j.v(viscera::world(rig,g.along));
+    j.add(",\"length\":%.4g,\"kind\":%d,\"t\":%d}",g.length,g.kind,g.tick);
+   }
+   j.add("],\"guts\":[");
+   for(size_t k=0;k<vis.guts.size();k++){
+    auto& u=vis.guts[k];j.add("%s[",k?",":"");
+    for(int n=0;n<u.out;n++){if(n)j.add(",");j.v(u.x[n]);}
+    j.add("]");
+   }
    j.add("]}");
   }
   j.add("],\"marks\":[");bool comma=false;
@@ -99,6 +123,10 @@ struct Session{
    j.add(R"(,"heading":)");j.v(entry);
    V edge=axis.sq()<.1?h.flat:side*h.boneFlat.x+axis*h.boneFlat.y+side.cross(axis)*h.boneFlat.z;
    j.add(R"(,"flat":)");j.v(edge);
+   // The way blood runs from it now, fixed to the link as it moves.
+   V fall=h.bone==0?V{}:axis.sq()<.1?m.fall:side*m.fall.x+axis*m.fall.y+side.cross(axis)*m.fall.z;
+   if(h.bone==0){auto& r=holder.rig;fall=r.across*m.fall.x+r.top*m.fall.y-r.forward*m.fall.z;}
+   j.add(R"(,"fall":)");j.v(fall);
    j.add(R"(,"surface":)");j.v(s.tick==m.tick?h.point:mix(seg.a,seg.b,clamp(along,0.,1.))+normal*seg.r);
    j.add(",\"local\":");j.v(h.local);j.add(",\"velocity\":");j.v(h.velocity);j.add("}");comma=true;
   }
@@ -114,9 +142,9 @@ struct Session{
    case 'N':{
     Settings cfg;cfg.levels[0]=number();cfg.levels[1]=number();cfg.gap=clamp(number(),1.4,8.);
     cfg.target=clamp(int(number()),1,9);cfg.continuous=number();cfg.seed=number();cfg.scenario=clamp(int(number()),0,2);
-    cfg.armour=number();cfg.style=number();cfg.arms=clamp(int(number()),0,3);tape=Tape(cfg);break;
+    cfg.armour=number();cfg.style=number();cfg.arms=clamp(int(number()),0,3);tape=Tape(cfg);spills.reset();spills.forget();break;
    }
-   case 'S':return view(tape.restore(int(number())));
+   case 'S':{const State& s=spills.at(tape,int(number()));return show(s,spills.shown);}
    case 'P':{
     // Preview a stroke for one player. Nothing is recorded or advanced.
     int who=clamp(int(number()),0,1);double v[5];for(double& n:v)n=number();
@@ -128,7 +156,7 @@ struct Session{
     out.add("],\"root\":[");for(auto& p:plan.root){if(&p!=&plan.root[0])out.add(",");out.v(p);}
     out.add("]}");return out.buf;
    }
-   case 'B':tape.branch(int(number()));break;
+   case 'B':{int t=int(number());tape.branch(t);spills.branch(tape,tape.state.tick);break;}
    case 'A':{
     int n=clamp(int(number()),1,240);int count=clamp(int(number()),0,4096);
     std::vector<Commands> batch(n);
@@ -136,10 +164,11 @@ struct Session{
      int o=clamp(int(number()),0,n-1);
      Command c;c.tick=tape.state.tick+o+1;c.slot=number();c.order=i;c.seq=number();c.key=number();c.x=number();c.y=number();c.device=number();batch[o].push_back(c);
     }
-    for(auto&b:batch)tape.advance(b);
+    for(auto&b:batch){tape.advance(b);spills.advanced(tape);}
     break;
    }
    case 'L':{
+    spills.reset();spills.forget();
     if(const char*error=load_trace(cur,tape)){
      return std::string(R"({"error":")")+error+R"("})";
     }
@@ -150,12 +179,14 @@ struct Session{
    }
    case 'T':{
     Json out;auto&cfg=tape.state.cfg;
-    out.add("MISURA %d %d %u %d %.17g %d %d %d %d %d %d %d %d\n",Tape::version,tune.version,cfg.seed,tape.duration(),cfg.gap,cfg.levels[0],cfg.levels[1],cfg.target,cfg.continuous?1:0,cfg.scenario,cfg.armour,cfg.style,cfg.arms);
+    // A loaded recording keeps which side the computer played.
+    int lv[2];for(int i:{0,1})lv[i]=cfg.levels[i]?cfg.levels[i]:cfg.faces[i]?2:0;
+    out.add("MISURA %d %d %u %d %.17g %d %d %d %d %d %d %d %d\n",Tape::version,tune.version,cfg.seed,tape.duration(),cfg.gap,lv[0],lv[1],cfg.target,cfg.continuous?1:0,cfg.scenario,cfg.armour,cfg.style,cfg.arms);
     for(auto&cs:tape.all)for(auto&c:cs)out.add("%d %d %d %d %d %.17g %.17g %d\n",c.tick,c.slot,c.order,c.seq,c.key,c.x,c.y,c.device);
     return out.buf;
    }
   }
-  return view(tape.state);
+  return show(tape.state,spills.live);
  }
 };
 }

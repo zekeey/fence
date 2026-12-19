@@ -17,7 +17,8 @@ const ATTACK=["Guard","Swipe","Quick thrust","Lunge","Prepared thrust"]
 const INJURY=["Cut","Scratch","Pierced","Severed"]
 const ORGAN=["Brain","Upper spine","Heart","Neck cord","Aorta","Right carotid","Left carotid","Vena cava","Spinal cord","Windpipe","Right lung","Left lung","Liver","Spleen","Right kidney","Left kidney","Stomach","Lower back nerves","Bowel"]
 const coral=Color("f59b7d")
-const WEAPON=["Longsword","Scimitar"]
+# The scimitar is kept in the simulation but no longer offered.
+const WEAPON=["Longsword"]
 const SCHEME=["Classic","Deliberate (preview)"]
 const LIMB=["R arm","L arm","R leg","L leg"]
 const PART=["Torso","Head","Right arm","Left arm","Right leg","Left leg"]
@@ -125,7 +126,9 @@ func setup(practice):
 		rows=[["partner","Partner",LEVEL[app.partner]],["distance","Opening distance","%.2f m" % app.distance],["markers","Contact markers","On" if app.inspect else "Off"]]
 	else:
 		rows=[["skill","Opponent",LEVEL[app.skill]],["armour","Protection","Reinforced" if app.armour else "Standard"],["style","Handling","Weighted" if app.style else "Light"]]
-	rows+=[["weapon","Your weapon",WEAPON[app.weapon]],["rival","Partner’s weapon" if practice else "Opponent’s weapon",WEAPON[app.rival]],["scheme","Controls",SCHEME[int(app.adapter.deliberate)]],["camera","Camera",CAMS[app.cam]],["side","Your side",NAMES[app.slot]]]
+	if WEAPON.size()>1:
+		rows+=[["weapon","Your weapon",WEAPON[app.weapon]],["rival","Partner’s weapon" if practice else "Opponent’s weapon",WEAPON[app.rival]]]
+	rows+=[["scheme","Controls",SCHEME[int(app.adapter.deliberate)]],["camera","Camera",CAMS[app.cam]],["side","Your side",NAMES[app.slot]]]
 	for i in rows.size():
 		option(rows[i][0],x,y+164+i*46,514,rows[i][1],rows[i][2])
 	var a="Hits can knock you down. Only death ends the duel."
@@ -150,8 +153,8 @@ func options():
 	for i in prefs.size():
 		var row=prefs[i]
 		option(row[0],x,y+158+i*51,389,row[1],row[2])
-	txt(x,y+604,"Aim, then hold %s: drag and release" % app.adapter.strike_label() if app.adapter.deliberate else "Mouse movement steers continuously.",18,faded)
-	txt(x,y+632,"to cut, or just release to thrust." if app.adapter.deliberate else "Wheel up / down duplicates %s / %s." % [app.adapter.label(7 if app.adapter.flip else 6),app.adapter.label(6 if app.adapter.flip else 7)],18,faded)
+	txt(x,y+604,"Aim, then press and release %s" % app.adapter.strike_label() if app.adapter.deliberate else "Mouse movement steers; at its edge you turn.",18,faded)
+	txt(x,y+632,"to thrust, with Shift held for a strong cut." if app.adapter.deliberate else "Wheel up / down duplicates %s / %s. Draw, then flick: strong cut." % [app.adapter.label(7 if app.adapter.flip else 6),app.adapter.label(6 if app.adapter.flip else 7)],18,faded)
 	txt(x,y+660,"The tutorial uses classic controls." if app.adapter.deliberate else "Use the keys for wheel-free play.",18,faded)
 	button("defaults",x,y+706,170,50,"Restore defaults",2)
 	button("back",x+184,y+706,205,50,"Done",1)
@@ -393,7 +396,7 @@ func plan(s):
 
 func strike_help():
 	var a=app.adapter
-	return "Move   Aim      Hold %s   Plan: drag to cut, or release to thrust      %s   Cancel      %s   Lunge" % [a.strike_label(),a.label(7),a.label(8)]
+	return "Move   Aim      Hold %s   Release to thrust   With Shift: strong cut      %s   Cancel      %s   Lunge" % [a.strike_label(),a.label(7),a.label(8)]
 
 # What the moment allows, for the one standing and the one below.
 func clinch_hint(s):

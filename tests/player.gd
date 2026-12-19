@@ -65,9 +65,10 @@ func finish_lesson(id,phase,seed_value,action_tick):
 
 func begin():
 	app=load("res://main.tscn").instantiate()
+	# Before it enters the tree, so a player's saved preferences stay out of it.
+	app.test=self
 	root.add_child(app)
 	app.set_process(false)
-	app.test=self
 	app.adapter.codes[5]=KEY_F1
 	app.adapter.codes[6]=KEY_J
 	app.adapter.codes[7]=KEY_K
@@ -250,7 +251,9 @@ func begin():
 			app.seek(0)
 			app.seek(event.t)
 			var mark=app.stage.injuries.active[event.id].patch
-			check(mark.global_position.distance_to(app.stage.geom.vec(event.pos))<.0001,"impact marker after reverse seek")
+			# The marker sits where the blade's line meets the drawn skin, a few
+			# centimetres at most from the simulation's capsule.
+			check(mark.global_position.distance_to(app.stage.geom.vec(event.pos))<.06,"impact marker after reverse seek")
 			app.back()
 			run_ticks(196)
 			check(app.lesson.phase==1 and app.state.t>390 and app.state.p[1-slot].hp<100,"damage persists through recovery")
@@ -283,7 +286,7 @@ func begin():
 		var lost=not finish_lesson(7,0,1300,324) and app.state.winner==1-slot
 		app.live_action(10)
 		check(lost and not app.lesson.done and app.state.t==0 and app.state.finish<0 and app.game_seed==1300,"lesson 8 loss and retry in slot %d" % slot)
-		var win=finish_lesson(7,0,1300,292)
+		var win=finish_lesson(7,0,1300,288)
 		check(win,"lesson 8 win in slot %d" % slot)
 		app.start("practice")
 		run_ticks(297)

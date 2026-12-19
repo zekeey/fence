@@ -69,7 +69,8 @@ func ingest(e):
 					strike.press()
 			else:
 				needs_release.erase(5)
-				strike.release()
+				# Shift held as it is let go makes a strong cut instead.
+				strike.release(e is InputEventWithModifiers and e.shift_pressed)
 			return -1
 		# Drawing back while a cut is planned calls it off.
 		if action(e)==7 and e.pressed and strike.cancel():

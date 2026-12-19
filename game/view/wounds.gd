@@ -41,6 +41,11 @@ func show_events(s,fighters,level):
 	last_mode=level
 	var keep={}
 	var channels=[[],[]]
+	var bleeds=[[],[]]
+	var losing={}
+	if s.has("blood"):
+		for w in s.blood.wounds:
+			losing[int(w[0])]=w
 	for m in s.marks:
 		var age=(s.t-m.t)/240.
 		var deep=m.deep>.004
@@ -53,6 +58,17 @@ func show_events(s,fighters,level):
 		var row=active[m.id]
 		var victim=1-int(m.who)
 		var spot=place(m,fighters[victim])
+		# The simulation's surface is a simple capsule. Put the wound where
+		# the line of the blade meets the skin that is drawn.
+		spot[0]=fighters[victim].skin_point(int(m.bone),spot[0],spot[1].normalized())
+		if losing.has(int(m.id)):
+			# The run grows with what the wound has lost, and stays glossy
+			# while it is still flowing.
+			var w=losing[int(m.id)]
+			var fall=g.vec(m.fall) if m.has("fall") else Vector3.DOWN
+			if fall.length_squared()<.25:
+				fall=Vector3.DOWN
+			bleeds[victim].append([spot[0],-spot[1],minf(.42,.03+float(w[2])*.0035),clampf(float(w[1])/2.,.12,1.),int(m.bone),fall.normalized()])
 		row.patch.position=spot[0]
 		row.patch.material_override=g.mat("f8e8bc" if m.injury==1 else "a3261c",.4)
 		# A brief glint at the contact. The wound itself is cut into the skin.
@@ -73,7 +89,7 @@ func show_events(s,fighters,level):
 			var slack=0. if held else smoothstep(0.,.30,(s.t-maxf(m.opened,m.t))/240.)
 			var wide=lerpf(.0145,.0105,slack)
 			var thin=lerpf(.0034,.0015,slack)
-			channels[victim].append([start,end,edge,wide,thin,1.])
+			channels[victim].append([start,end,edge,wide,thin,1.,int(m.bone)])
 			# Flesh just under the skin hides the parts that overlap inside.
 			# A hole right through is left open so light passes.
 			if not row.has("lining"):
@@ -83,7 +99,17 @@ func show_events(s,fighters,level):
 			var centre=spot[0]+out*(.020+length*.5)
 			row.lining.transform=Transform3D(Basis(edge,out,edge.cross(out)).scaled_local(Vector3(wide*1.5,length,thin*3.)),centre)
 		elif cut:
-			channels[victim].append([spot[0]-out*.020,spot[0]+out*.012,edge,.024,.0009,.85])
+			channels[victim].append([spot[0]-out*.020,spot[0]+out*.012,edge,.024,.0009,.85,int(m.bone)])
+	# A trunk opened by a hard cut gapes along the line of the cut.
+	if level!=2:
+		for i in 2:
+			for gash in s.p[i].get("gashes",[]):
+				var at=g.vec(gash.at)
+				var n=g.vec(gash.n).normalized()
+				var along=g.vec(gash.along)
+				along=(along-n*along.dot(n)).normalized()
+				var open=smoothstep(0.,.35,(s.t-float(gash.t))/240.)
+				channels[i].append([at+n*.035,at-n*.05,along,float(gash.length)*.5,.004+.028*open,1.,0])
 	for k in active.keys():
 		if not keep.has(k):
 			for part in active[k].values():
@@ -91,3 +117,4 @@ func show_events(s,fighters,level):
 			active.erase(k)
 	for i in 2:
 		fighters[i].open_wounds(channels[i])
+		fighters[i].bleed(bleeds[i])

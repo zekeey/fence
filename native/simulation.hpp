@@ -4,9 +4,14 @@
 #include "rules/clinch.hpp"
 #include "rules/sever.hpp"
 #include "rules/fetch.hpp"
+#include "rules/viscera.hpp"
 namespace misura {
 struct Settings{
  int levels[2]={0,2},target=1,scenario=0,armour=0,style=0,arms=0;
+ // Which fighters a computer controls, and so turn to face the other of
+ // their own accord. Kept apart from the levels, which a recording sets to
+ // nought because the computer's moves are in it already.
+ bool faces[2]={false,false};
  unsigned seed=921;double gap=5.85;bool continuous=true,contest=true;
 };
 struct State{
@@ -15,6 +20,8 @@ struct State{
  Opening opening[2];
  Reached reached[2];
  std::vector<Piece> pieces[2];
+ // An opened trunk and what has come out of it. Look only, for now.
+ Viscera viscera[2];
  int tick=0,age=0,round=1,pause=0,finish=-1,bind_age=0,cues=0,stalls=0,last=0,seq=0;
  int touch_tick=-1000,touch_slot=-1,touch_region=-1,touch_count=0;
  V touch_point;
@@ -22,6 +29,7 @@ struct State{
  bool onset=false,separation=false;
  explicit State(Settings s={}):cfg(s){
   cfg.continuous=true;cfg.target=1;
+  for(int i:{0,1})cfg.faces[i]=cfg.faces[i]||cfg.levels[i]>0;
   if(cfg.scenario)score.hp[cfg.scenario-1]=40;
   for(int i:{0,1}){
    auto&f=players[i];f.pos.z=(i?-1.:1.)*cfg.gap*.5;f.face=i?pi:0;
@@ -76,6 +84,7 @@ template<class Policy> inline void decide(State&s,Frame&fr,Policy&policy){
   // Ignore momentary separation and recollision within one manual sweep.
   attacker.manual_wait=24;
   attacker.scratched=h.kind==Injury::Scratch;
+  if(h.kind==Injury::Cut)viscera::open(s.viscera[v],victim,attacker,h,s.tick);
   if(h.kind==Injury::Scratch)continue;
   if(h.kind==Injury::Point)engage(attacker,h,s.tick);
   else if(h.kind==Injury::Cut&&attacker.weapon().bite>0.)slash(h,attacker,victim,s.score,v,s.reached[v]);
@@ -132,6 +141,18 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
    }
    double angle=std::remainder(std::atan2(look.x,-look.z)-x.face,2*pi);
    double rate=clamp(angle*18.,-5.28,5.28);
+   // Only a computer fighter chooses to face the other. A player turns by
+   // carrying the aim out to one side, and the feet follow it round. Both
+   // hands on a sword driving it in, the body squares up behind it.
+   if(!s.cfg.faces[i]&&!(x.fetching&&x.stoop>.05)&&!x.dynamics.paired){
+    double out=clamp((std::abs(x.x)-tune.turn_from)/(1.-tune.turn_from),0.,1.);
+    rate=(x.x<0?-1.:1.)*tune.turn_rate*out;
+   }
+   // A man with a blade held in him does not turn to face its owner. The
+   // wound holds the blade and the blade holds him, so turning would only
+   // spin them both round it. Under a two-handed drive he is turned square
+   // to it as it goes in.
+   if(f[1-i].lodged()&&!f[1-i].dynamics.paired&&!f[1-i].weapon().sabre)rate=0;
    d.turn_speed=move_to(d.turn_speed,rate,dt*39.);
    x.face+=d.turn_speed*dt;
   }else d.turn_speed=0;
@@ -170,13 +191,9 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   // Step back from the edge and from an occupied stance, using traction.
   double gap=planar(f[1-i].pos-x.pos).len();
   double into=d.wish.dot(dir);
-  // Walking slows before the points are past the body. A lunge, or
-  // following a blade that is already in, can still close the distance.
-  bool closing=x.act==Lunge||x.lodged();
-  double limit=x.brace>.5?clamp((.86-.4*x.weapon().closer-gap)/.16,0.,1.):closing?clamp((1.62-.6*x.weapon().closer-gap)/.42,0.,1.):clamp((2.02-x.weapon().closer-gap)/.40,0.,1.);
-  if(into>0)d.wish=d.wish-dir*(into*limit);
-  double least=1.21-.6*max(f[0].weapon().closer,f[1].weapon().closer);
-  if(gap<least&&x.brace<=0.&&f[1-i].brace<=0.)d.wish=d.wish-dir*min(1.25,(least-gap)*6.);
+  // Nothing slows a fighter walking in or pushes the two apart: bodies
+  // meet as bodies do.
+  (void)gap;(void)into;
   // After a short struggle the fighter pulling the blade shoves the other
   // off it. Without this, one with a wall behind has no room to pull.
   if(f[1-i].working>150&&f[1-i].ready_hand())d.wish=d.wish-dir*(max(0.,d.wish.dot(dir))+.95);
@@ -227,6 +244,7 @@ template<class Policy> inline Frame step_with(State&s,const Commands&input,Polic
   }
  }
  for(auto& list:s.pieces)for(auto& p:list)p.step();
+ for(int i:{0,1})viscera::step(s.viscera[i],s.players[i],s.tick);
  if(live)for(auto& c:report.sliced){
   // Several parts can go in one swing. Each is its own event.
   if(fr.hits.size()>=4)break;

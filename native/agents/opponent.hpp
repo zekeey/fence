@@ -3,23 +3,43 @@
 namespace misura {
 struct Sight{
  double gap=10,reach=.4,tip=0,height=1.4;bool contact=false,pressed=false;double commit=0,chest=1.35;
+ // A stroke on its way out, the arm coming back from one, a thrust being
+ // made ready, and someone still catching his balance after a blow.
+ bool attacking=false,spent=false,winding=false,reeling=false;
 };
 inline Sight observe(const Fighter&self,const Fighter&other,bool bind){
  V tip=other.actual.at({0,0,1.13});
- return {(other.pos-self.pos).len(),(other.actual.p-other.pos).dot(other.front()),(tip-self.pos).dot(self.side()),tip.y,bind,self.in_body,other.commit,other.rig.joints[1].y};
+ return {(other.pos-self.pos).len(),(other.actual.p-other.pos).dot(other.front()),(tip-self.pos).dot(self.side()),tip.y,bind,self.in_body,other.commit,other.rig.joints[1].y,
+  other.act!=Idle&&other.return_tick<0,other.act!=Idle&&other.return_tick>=0,other.preparing(),other.dynamics.shaken>.25};
 }
 // One snapshot every 12 ticks. No access to the other slot's command stream.
 struct Agent {
  Sight history[9]; int at=0,decision=0,release=-1,cycle=0,until=0,mode=0,habits=0;
  double aimx=0,aimy=0;int f=0,s=0,crowded=0,escapes=0;int stuck=0,hew=-1,again=0,grim=-1,turn_at=0,give_up=0,reply=0;bool shove_in=false;bool fine=true;unsigned seed=13;
+ int pounce=0;
  double random(){seed=1664525u*seed+1013904223u;return (seed>>8)/16777216.;}
+ // A master keeps just out of reach until there is something to take. He
+ // goes in when the other is busy getting his sword back, making a thrust
+ // ready or catching his balance, and meets someone who walks into reach.
+ // In reach, he strikes at once rather than wait there.
+ void master(int age,double g,const Fighter&self,const Sight&view,bool sabre){
+  if(mode==1){double bias=self.vel.dot(self.front())*.19;f=g-bias>2.62?1:(g-bias<2.36?-1:0);}
+  bool ready=self.act==Idle&&!self.preparing()&&!self.lodged()&&self.available()>24;
+  bool open=view.spent||view.winding||view.reeling;
+  bool met=mode==1&&g<2.2&&!view.attacking;
+  if(ready&&release<0&&mode!=4&&mode!=5&&age>=pounce&&((open&&g<2.45)||met)){
+   mode=3;release=age;until=age+120;pounce=age+90;aimx=.105;aimy=-.12;
+  }
+  if(ready&&mode==3&&release>age&&g<2.1&&!sabre)release=age;
+ }
  Commands drive(int tick,int age,int i,int level,const Fighter&self,Sight now,bool contest=true){
   Commands out;
   auto key=[&](int k,double x=1,double y=0){out.push_back({i,tick,int(out.size()),tick*32+int(out.size()),k,x,y});};
   auto pulse=[&](int k){key(k);key(k,0);};
   if(level==0)return out;
   if(age%12==0){history[at]=now;at=(at+1)%9;}
-  int lag=level==1?7:level==2?5:3;
+  // An apprentice is slow to see what happens.
+  int lag=level==1?8:level==2?5:3;
   Sight view=history[(at+8-lag)%9];
   // On his feet with the blade in a man who has gone down. Some press on,
   // the better ones nearly always, with pushes and pauses that are hard to
@@ -96,7 +116,7 @@ struct Agent {
      // Avoid repeatedly backing into the boundary under sustained pressure.
      if(planar(self.pos).len()>3.8)s=self.pos.dot(self.side())>0?-1:1;
     }
-    double error=(4-level)*.065;
+    double error=level==1?.30:(4-level)*.065;
     if(view.reach<.265)habits=min(24,habits+1);else habits=max(0,habits-1);
     if(age>=until){
      ++cycle;fine=true;
@@ -145,6 +165,7 @@ struct Agent {
      }
      else if(release>0&&release-age<=26){aimx=.10+error*(random()-.5);aimy=-.112+error*(random()-.5);}
     }
+    if(level==3)master(age,g,self,view,sabre);
     // A short reach can persist after a fall or a change of hands.
     // Once clear, let the normal approach resume even if it persists.
     if(habits>=5&&level>1&&mode!=3&&g<retreat_gap){f=-1;aimx=.05;aimy=-.12;}
@@ -164,6 +185,8 @@ struct Agent {
   }
   // Strike down at someone on the floor.
   if(revenge&&release>=0)aimy=-.12-.62*clamp((1.15-view.chest)/.65,0.,1.);
+  // Out of reach, a master keeps the stroke and closes first.
+  if(level==3&&age>=release&&release>=0&&view.gap>2.2&&age<until&&!self.lodged()&&!revenge){release=age+12;f=1;}
   if(age>=release&&release>=0){
    release=-1;
    if(self.lodged()){}

@@ -81,6 +81,9 @@ func _ready():
 	layer.add_child(ui)
 	if "--qa" not in OS.get_cmdline_user_args():
 		prefs(false)
+	# A profile from another version can name a weapon this one does not offer.
+	weapon=clampi(weapon,0,ui.WEAPON.size()-1)
+	rival=clampi(rival,0,ui.WEAPON.size()-1)
 	go_home()
 	active=true
 	if "--qa" in OS.get_cmdline_user_args():
@@ -89,7 +92,11 @@ func _ready():
 		test.begin(self)
 
 func send(msg):
-	return JSON.parse_string(core.call("run",msg))
+	var reply=JSON.parse_string(core.call("run",msg))
+	# Floor tiles come only once, so take them from every reply.
+	if reply is Dictionary and reply.has("blood"):
+		stage.spill.receive(reply.blood)
+	return reply
 
 func swap_page(dest):
 	page=dest
@@ -269,8 +276,8 @@ func click(k):
 		"markers": inspect=not inspect
 		"armour": armour=not armour
 		"style": style=not style
-		"weapon": weapon=1-weapon
-		"rival": rival=1-rival
+		"weapon": weapon=(weapon+1)%ui.WEAPON.size()
+		"rival": rival=(rival+1)%ui.WEAPON.size()
 		"resume": swap_page("live")
 		"review": open_review()
 		"watch": watch()

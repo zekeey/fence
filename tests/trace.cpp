@@ -69,7 +69,7 @@ int main() {
     auto before = session.run("T");
     std::string header = "LMISURA 1 15 123 40 3.92 0 0 3 0 0 0 0\n";
     for (auto& bad : std::vector<std::string>{
-        "L", "Lother", "LMISURA 1 9 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 8 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 7 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 6 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 5 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 4 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 3 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 2 3 1 4 5.0 0 0 3 0 0 0 0", "LMISURA 1 20 1 4 5.0 0 0 3 0 0 0 0",
+        "L", "Lother", "LMISURA 1 9 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 8 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 7 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 6 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 5 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 4 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 1 3 123 40 3.92 0 0 3 0 0 0 0", "LMISURA 2 3 1 4 5.0 0 0 3 0 0 0 0", "LMISURA 1 99 1 4 5.0 0 0 3 0 0 0 0",
         "LMISURA 1 15 1 99999999 5.0 0 0 3 0 0 0 0", "LMISURA 1 15 1 4 nan 0 0 3 0 0 0 0",
         "LMISURA 1 15 1 4 5.0 0 0 3 0 4 0 0", header + "3 0 0",
         header + "1 2 0 1 1 1 0 0", header + "1 0 0 1 11 1 0 0",

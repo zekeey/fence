@@ -1,20 +1,20 @@
 PASS 6601 starting distances, both slots, all soles grounded, clear contact volumes
 PASS both slots, four directions, acceleration, braking distance, reversal and settling
-PASS footwork, release at 1.278 m/s, coast 20.2 cm, reverse after 279 ms and 10.6 cm
+PASS footwork, release at 1.281 m/s, coast 20.2 cm, reverse after 279 ms and 10.6 cm
 PASS steering reversal preserves momentum, weighted handling accelerates more slowly
-Seed 34034 from tick 2250, slot 1 at 2400, sole gap 0.000 mm, sole load 685.9 N, vertical speed -0.022 m/s
-Seed 34034 from tick 2250, slot 0 at 2400, sole gap 0.000 mm, sole load 685.9 N, vertical speed -0.022 m/s
+Seed 34034 from tick 2250, slot 1 at 2400, sole gap 0.000 mm, sole load 658.9 N, vertical speed -0.130 m/s
+Seed 34034 from tick 2250, slot 0 at 2400, sole gap 0.000 mm, sole load 658.7 N, vertical speed -0.130 m/s
 PASS original pressure pose and exchanged slots, continued loading without a lift
 PASS both fighters falling in contact, gravity and combined momentum over 85 ticks in all four loadouts
 PASS a high torso alone cannot clear a knockdown during free flight
-PASS unloading during a step, seed 34040, peak upright sole gap 0.091 mm
-PASS unloading during a step, seed 34533, peak upright sole gap 0.088 mm
-PASS 3 knee-supported get-ups, clearance 0.000 mm, peak rising speed 0.404 m/s
+PASS unloading during a step, seed 34040, peak upright sole gap 0.033 mm
+PASS unloading during a step, seed 34533, peak upright sole gap 0.090 mm
+PASS 3 knee-supported get-ups, clearance 0.056 mm, peak rising speed 0.543 m/s
 PASS both slots step over loose objects at three distances with a sole on the floor or the object
 PASS a sideways shin contact leaves gait alone, underfoot reactions fade and supply no traction
-PASS handovers at rest, in motion, at reach and interrupted, maximum latch error 0.384 mm
-violent swirls and flicks: wrist 70.3, edge off by 75.5 in flight and 10.5 once held (degrees)
+PASS handovers at rest, in motion, at reach and interrupted, maximum latch error 0.422 mm
+violent swirls and flicks: wrist 70.2, edge off by 74.2 in flight and 10.1 once held (degrees)
 PASS the sword stays in the hand
-PASS wounded slot 1 down at 2615, upright 3454 with 798.0 N and +0.197 m/s, vitality 84.64
-PASS wounded slot 0 down at 5320, upright 5994 with 721.7 N and +0.272 m/s, vitality 28.13
-PASS wounded slot 1 down at 4090, upright 4408 with 754.0 N and +0.295 m/s, vitality 76.80
+PASS wounded slot 1 down at 2568, upright 4572 with 539.6 N and +0.089 m/s, vitality 49.52
+PASS wounded slot 1 down at 2027, upright 2447 with 1190.4 N and +0.266 m/s, vitality 66.68
+PASS wounded slot 1 down at 6108, upright 6636 with 517.2 N and +0.217 m/s, vitality 50.46

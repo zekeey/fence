@@ -11,7 +11,7 @@ func begin(root):
 	call_deferred("run")
 
 func shot(id):
-	if kind in ["duel-frames","wound-frames","injuries","pull","pull-frames"]:
+	if kind in ["duel-frames","wound-frames","blood-frames","injuries","pull","pull-frames"]:
 		# A background window may never send frame_post_draw. Capture the
 		# requested simulation tick even when the window is covered.
 		await get_tree().process_frame
@@ -34,8 +34,10 @@ func run():
 	if kind=="injuries":
 		await check_injuries()
 		return
-	if kind in ["duel-frames","wound-frames"]:
+	if kind in ["duel-frames","wound-frames","blood-frames"]:
 		var trace=FileAccess.get_file_as_string("res://training/exchange.misura")
+		if OS.get_environment("TRACE")!="":
+			trace=FileAccess.get_file_as_string(OS.get_environment("TRACE"))
 		var meta=app.send("L"+trace)
 		if not meta.has("duration"):
 			return fail_replay("Bundled duel")
@@ -46,10 +48,35 @@ func run():
 		app.hud=true
 		app.stage.blood=1
 		var ticks=range(2120,2360) if kind=="wound-frames" else range(0,int(meta.duration),10)
+		if kind=="blood-frames":
+			# Chosen ticks and camera, for looking at the blood.
+			ticks=Array(OS.get_environment("TICKS").split(",")).map(func(x): return int(x))
+			app.cam=int(OS.get_environment("CAM")) if OS.get_environment("CAM")!="" else 1
+			app.stage.blood=0
+			app.hud=OS.get_environment("HUD")!="0"
+			# The free camera, for a close look: focus 2 is the latest wound.
+			for k in ["orbit","elevation","radius"]:
+				if OS.get_environment(k.to_upper())!="":
+					app.stage.set(k,float(OS.get_environment(k.to_upper())))
+			if OS.get_environment("FOCUS")!="":
+				app.stage.focus=int(OS.get_environment("FOCUS"))
+			if OS.get_environment("SLOT")!="":
+				app.playback.slot=int(OS.get_environment("SLOT"))
 		for n in ticks.size():
 			app.state=app.send("S %d" % ticks[n])
+			# For looking only: pretend a gash of the given kind across the
+			# trunk of the fighter in SLOT, to see what it shows.
+			if kind=="blood-frames" and OS.get_environment("GASH")!="":
+				var who=int(OS.get_environment("SLOT")) if OS.get_environment("SLOT")!="" else 0
+				var p=app.state.p[who]
+				var pelvis=app.stage.geom.vec(p.rig[0])
+				var top=pelvis.direction_to(app.stage.geom.vec(p.rig[1]))
+				var front=top.cross(app.stage.geom.vec(p.rig[2])-app.stage.geom.vec(p.rig[8])).normalized()
+				var high=[.12,.25,.37][int(OS.get_environment("GASH"))]
+				var at=pelvis+top*high+front*.13
+				p.gashes=[{"at":[at.x,at.y,at.z],"n":[front.x,front.y,front.z],"along":[top.x,top.y,top.z],"length":.22,"kind":int(OS.get_environment("GASH")),"t":ticks[n]-120}]
 			app.show_world()
-			await shot("motion%04d" % n)
+			await shot("motion%04d" % n if kind!="blood-frames" else "blood%d-%d" % [app.cam,ticks[n]])
 		get_tree().quit()
 		return
 	if kind=="figures":
@@ -380,6 +407,9 @@ func check_hands():
 		# The ankle and toe can both be clear while the shell between
 		# them intersects the paving. Include the final settling interval.
 		for item in meshes:
+			# Parts not shown, such as organs in a trunk not opened, do not count.
+			if not item[0].is_visible_in_tree():
+				continue
 			var xf=item[0].global_transform
 			if (xf*item[0].get_aabb()).position.y>=paving-.0001:
 				continue
@@ -436,6 +466,19 @@ func check_injuries():
 	var meta=app.send("L"+trace)
 	if not meta.has("duration"):
 		return fail_replay("Injury example")
+	# Where each moment of the example happens and who it happens to, as
+	# tests/make_trace.cpp found them when it made the recording.
+	var at={}
+	var who={}
+	for line in FileAccess.get_file_as_string("res://training/exchange.ticks").split("\n",false):
+		var f=line.split(" ")
+		at[f[0]]=int(f[1])
+		if f.size()>2:
+			who[f[0]]=int(f[2])
+	for k in ["before","lodged","opened","drive","freed","scratch","reach","picked","first_up","recovered","kneel","out","finish"]:
+		if not at.has(k):
+			return fail_replay("Example moments")
+	var lung="Right lung" if at.organ==10 else "Left lung"
 	app.swap_page("live")
 	app.kind="official"
 	app.playback={"slot":0,"example":true}
@@ -443,64 +486,84 @@ func check_injuries():
 	app.hud=true
 	app.stage.blood=0
 	var held_snapshot=""
-	for t in [0,2200,2310,2513,2514,2950,2990,3037,3400,3480,3800,6000,6700,7000,7135,7700,2310,2200]:
+	var order=[0,at.before,at.lodged,at.opened-1,at.opened,at.drive,at.freed,at.scratch,at.reach,at.picked,at.first_up,at.recovered,at.kneel,at.out,at.finish,at.lodged,at.before]
+	for t in order:
 		app.state=app.send("S %d" % t)
 		app.show_world()
 		var s=app.state
 		var label=app.ui.damage_label(s,false)
-		var luca=s.p[0]
-		var matteo=s.p[1]
-		var skin=app.stage.fighters[0].torso_skins[0]
-		var hurt=app.stage.fighters[0].limb_skins[3][0]
-		if t==2200 and (label!="" or hurt.get_shader_parameter("drain")>0. or skin.get_shader_parameter("holes")!=0):
+		# Each part has its own material and only the parts around a wound open.
+		var holes=[0,0]
+		var drained=[0.,0.]
+		for i in 2:
+			for m in app.stage.fighters[i].torso_skins:
+				holes[i]=maxi(holes[i],m.get_shader_parameter("holes"))
+			for limb in app.stage.fighters[i].limb_skins:
+				drained[i]=maxf(drained[i],limb[0].get_shader_parameter("drain"))
+		if t==at.before and (label!="" or drained.max()>0. or holes.max()!=0):
 			return fail_replay("Marks before the first wound")
-		if t==2310:
-			if not label.contains("Right lung") or not (label.contains("Lodged") or label.contains("Run through")) or not luca.embedded or s.marks[0].opened!=-1 or luca.depth<=0:
+		if t==at.lodged:
+			var v=s.p[who.lodged]
+			if not label.contains(lung) or not (label.contains("Lodged") or label.contains("Run through")) or not v.embedded or s.marks[0].opened!=-1 or v.depth<=0:
 				return fail_replay("Lodged state")
-			if held_snapshot and JSON.stringify(s)!=held_snapshot:
+			# Floor tiles are sent only when they change, so leave them out.
+			var same=s.duplicate(true)
+			if same.has("blood"):
+				same.blood.erase("tiles")
+				same.blood.erase("clear")
+			if held_snapshot and JSON.stringify(same)!=held_snapshot:
 				return fail_replay("Rewound wound")
-			held_snapshot=JSON.stringify(s)
-		if t==2514:
-			if not label.contains("Right lung") or not label.contains("Hole right through") or luca.embedded or luca.increase<=0 or luca.opened!=t or not s.events.has(float(t)):
+			held_snapshot=JSON.stringify(same)
+		if t==at.opened:
+			var v=s.p[who.opened]
+			if not label.contains(lung) or not label.contains("Hole right through") or v.embedded or v.increase<=0 or v.opened!=t or not s.events.has(float(t)):
 				return fail_replay("Opening feedback or timeline")
-			if skin.get_shader_parameter("holes")<1:
+			if holes[who.opened]<1:
 				return fail_replay("Missing hole")
-		if t==2950:
-			if luca.brace<.9 or not luca.paired or not matteo.driven or matteo.kneel<.9 or matteo.rig[1][1]>1.05 or matteo.rig[1][1]<.6:
+		if t==at.drive:
+			var d=s.p[who.drive]
+			var k=s.p[1-who.drive]
+			if d.brace<.9 or not d.paired or not k.driven or k.kneel<.9 or k.rig[1][1]>1.05 or k.rig[1][1]<.6:
 				return fail_replay("Both hands on the sword, the other on his knees")
-			var blade=app.stage.fighters[0].blade
+			var blade=app.stage.fighters[who.drive].blade
 			for hand in [4,10]:
-				var at=blade.to_local(app.stage.geom.vec(luca.rig[hand]))
-				if Vector2(at.x,at.y).length()>.01 or at.z<-.104 or at.z>.135:
+				var p=blade.to_local(app.stage.geom.vec(d.rig[hand]))
+				if Vector2(p.x,p.y).length()>.01 or p.z<-.104 or p.z>.135:
 					return fail_replay("A hand is off the grip")
-		if t==2990 and (luca.attached or not luca.down or matteo.freed!=2989 or matteo.vigor<.5):
-			return fail_replay("Broken free")
-		if t==3037 and (not label.contains("Scratch") or s.marks[-1].bleed!=0):
+		if t==at.freed:
+			var l=s.p[who.freed]
+			var o=s.p[1-who.freed]
+			if l.attached or not l.down or o.freed!=t-1 or o.vigor<.5:
+				return fail_replay("Broken free")
+		if t==at.scratch and (not label.contains("Scratch") or s.marks[-1].bleed!=0):
 			return fail_replay("Scratch indication")
-		if t==3800 and (matteo.down or not luca.down):
+		if t==at.first_up and (s.p[1-who.first_up].down or not s.p[who.first_up].down):
 			return fail_replay("Back on his feet first")
-		if t==3400 and (luca.attached or not luca.near_sword or not luca.fetching):
+		if t==at.reach and (s.p[who.reach].attached or not s.p[who.reach].near_sword or not s.p[who.reach].fetching):
 			return fail_replay("Reaching for the sword")
-		if t==3480 and (not luca.attached or not luca.ready_hand or not luca.down):
+		if t==at.picked and (not s.p[who.picked].attached or not s.p[who.picked].ready_hand or not s.p[who.picked].down):
 			return fail_replay("Sword picked up")
-		if t==6000 and (luca.down or matteo.down or luca["function"][5]>=75. or hurt.get_shader_parameter("drain")<.25):
-			return fail_replay("Recovery and gradual weakness")
-		if t==6700 and (luca.kneel<.9 or luca.out):
-			return fail_replay("On his knees in turn")
-		if t==7000 and (not luca.out or not luca.limp or s.finish>=0):
+		if t==at.recovered:
+			var r=who.recovered
+			var hurt=app.stage.fighters[r].limb_skins[at.limb-2][0]
+			if s.p[0].down or s.p[1].down or s.p[r]["function"][at.limb]>=75. or hurt.get_shader_parameter("drain")<.25:
+				return fail_replay("Recovery and gradual weakness")
+		if t==at.kneel and (s.p[who.kneel].kneel<.9 or s.p[who.kneel].out):
+			return fail_replay("On his knees")
+		if t==at.out and (not s.p[who.out].out or not s.p[who.out].limp or s.finish>=0):
 			return fail_replay("Unconscious before death")
-		if t==7135 and (s.finish!=t or not label.contains("Blood loss") or int(s.winner)!=1):
+		if t==at.finish and (s.finish!=t or not label.contains("Blood loss") or int(s.winner)!=who.finish):
 			return fail_replay("Final result")
 		if out:
 			await shot("wound-%04d" % t)
 	app.open_review()
 	app.playing=false
-	app.seek(2514)
+	app.seek(at.opened)
 	if out:
 		await shot("wound-review")
-	app.seek(2513)
+	app.seek(at.opened-1)
 	app.click("next")
-	if app.state.t!=2514:
+	if app.state.t!=at.opened:
 		return fail_replay("Next wound change")
 	print("PASS scratch, lodged blade, open hole, two-handed drive on a kneeling man, breaking free, a sword picked up again, recovery, gradual weakness, unconsciousness, final result, reverse seek and timeline")
 	get_tree().quit()

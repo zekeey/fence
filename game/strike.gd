@@ -1,9 +1,11 @@
 extends RefCounted
 # The deliberate control scheme, a preview. Moving the mouse or a finger on the
-# trackpad only aims. Hold the strike key to plan: the target freezes, a drag
-# draws a cut through it and the sword winds up. Releasing makes that one cut.
-# Releasing without a drag thrusts. It only sends ordinary commands, so the
-# simulation, the opponent and replays know nothing about it.
+# trackpad only aims. Holding the strike key and letting go thrusts at the
+# target. Letting go with Shift held makes a strong cut through the target
+# instead: the sword is drawn back and carried out to its own side, then
+# falls across the target and on past it. A drag never plans a cut; that proved
+# unreliable, because the same drag also aims. It only sends ordinary
+# commands, so the simulation, the opponent and replays know nothing about it.
 const GAIN=.80       # Aim per unit of ordinary mouse movement.
 const DRAG=1.7       # A short drag on a small trackpad is a full stroke.
 const MINIMUM=.10    # Drag before a cut replaces the thrust.
@@ -41,6 +43,11 @@ var caught=false
 var clinch=false      # Driving a blade home, or fighting one off.
 var gripping=false
 var grip_sent=false
+var strong=false      # The planned cut is a strong one, out of a drawn-back sword.
+var hewn=Vector2.ZERO # Its stroke: from out on the sword's side, falling across the target.
+var drawn_at=-1       # Tick the sword was drawn back for it.
+const READY=86        # Ticks a drawn-back sword takes to be ready, and a little.
+const LAPSE=200       # Ticks after which a drawn-back sword is let go again.
 
 # Called when the command stream is cleared, such as after a pause.
 func reset():
@@ -52,6 +59,8 @@ func reset():
 	steady=false
 	gripping=false
 	grip_sent=false
+	strong=false
+	drawn_at=-1
 
 func observe(p,t):
 	hand=Vector2(p.x,p.y)
@@ -90,6 +99,8 @@ func settle():
 func stroke():
 	if drag.length()<MINIMUM:
 		return Vector2.ZERO
+	if strong:
+		return hewn
 	var s=(drawn if drawn.length()>.01 else drag).normalized()*clampf(drawn.length()*DRAG,SHORTEST,LONGEST)
 	# The game needs a little sideways motion in every cut.
 	if absf(s.x)<.12:
@@ -105,7 +116,7 @@ func remaining():
 	return maxi(0,ready_at-tick)
 
 func tired():
-	return stamina<(8. if stroke()!=Vector2.ZERO else 10.)
+	return stamina<(30. if strong else 8. if stroke()!=Vector2.ZERO else 10.)
 
 func wound():
 	# How much of the wind-up the hand has made, from 0 to 1.
@@ -121,11 +132,9 @@ func cocked(at):
 	return at.distance_to(ends()[0])<.06 and drawn.distance_to(drag)<.02
 
 func move(d):
-	if holding:
-		drag+=d
-		drag=drag.limit_length(LONGEST/DRAG)
-	else:
-		finger=(finger+d*GAIN).clamp(Vector2(-.95,-.9),Vector2(.95,.9))
+	# A drag while holding aims like any other movement; it never plans a
+	# cut. Shift on release does that.
+	finger=(finger+d*GAIN).clamp(Vector2(-.95,-.9),Vector2(.95,.9))
 
 func press():
 	if clinch:
@@ -144,16 +153,28 @@ func cancel():
 	holding=false
 	waiting=-1
 	drag=Vector2.ZERO
+	strong=false
+	drawn_at=-1
 	return was
 
-func release():
+func release(strong=false):
 	gripping=false
 	if not holding:
 		return
 	holding=false
+	self.strong=strong
+	drawn_at=-1
+	if strong:
+		# From well out on the sword's side and a little above, falling across
+		# the target and on past it, so the blade gathers speed first.
+		var side=1. if hand.x>=aim.x else -1.
+		hewn=Vector2(-side,-.5).normalized()*1.7
+		drag=hewn/DRAG
+		drawn=drag
 	# Too early is simply too early. A release just short of ready waits.
 	if remaining()>EARLY or not able or tired():
 		drag=Vector2.ZERO
+		drawn=Vector2.ZERO
 		return
 	waiting=tick
 
@@ -172,9 +193,25 @@ func commands(n):
 	if waiting>=0 and tick-waiting>300:
 		waiting=-1
 		drag=Vector2.ZERO
+		strong=false
 	for i in n:
 		settle()
-		if waiting>=0 and tick+i+1>=ready_at and not acting and (stroke()==Vector2.ZERO or cocked(h)):
+		var now=tick+i+1
+		if waiting>=0 and strong:
+			# Draw the sword back as soon as it may, then cut once it is ready.
+			if drawn_at<0 and now>=ready_at and not acting:
+				out.append([i,7,1.,0.])
+				out.append([i,7,0.,0.])
+				drawn_at=now
+			elif drawn_at>=0 and now-drawn_at>LAPSE:
+				waiting=-1
+				drag=Vector2.ZERO
+				strong=false
+				drawn_at=-1
+		var cue=waiting>=0 and now>=ready_at and not acting and (stroke()==Vector2.ZERO or cocked(h))
+		if strong:
+			cue=waiting>=0 and drawn_at>=0 and now-drawn_at>=READY and cocked(h)
+		if cue:
 			waiting=-1
 			if stroke()==Vector2.ZERO:
 				out.append([i,6,1.,0.])
@@ -192,6 +229,8 @@ func commands(n):
 				h+=d
 				swung=tick+i+1
 			drag=Vector2.ZERO
+			strong=false
+			drawn_at=-1
 			continue
 		var want=aim
 		var pace=FOLLOW

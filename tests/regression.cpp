@@ -189,7 +189,9 @@ static void return_after_pressure(){
  State s(cfg);
  double furthest=0.;
  // The first wound may already be the last. Otherwise he has to come back.
- for(int t=1;t<=9600&&s.seq<2&&s.finish<0;t++){
+ // From profile 18 a blade held in the wound may stay longer, so the first
+ // wound can take a little more than 40 seconds to end it.
+ for(int t=1;t<=12000&&s.seq<2&&s.finish<0;t++){
   step(s);
   if(s.seq)furthest=max(furthest,(s.players[0].pos-s.players[1].pos).len());
  }

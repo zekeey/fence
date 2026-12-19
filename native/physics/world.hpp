@@ -1,5 +1,6 @@
 #pragma once
 #include "body.hpp"
+#include "pieces.hpp"
 namespace misura::physics {
 // A blade that has gone through a link, or out of it again half way.
 struct Through{int slot=0,link=0;double along=0,speed=0;V point,motion,axis;bool clean=false;};
@@ -35,7 +36,7 @@ inline bool grip_pair(int a,int b){
 struct Patch{
  BodyState *p,*q;
  int a,b;
- bool struck=false;
+ bool struck=false,rubbed=false;
  Gap at;
 
  static V mix_at(const Points&j,Surface s,double t){return mix(j[s.a],j[s.b],t);}
@@ -80,7 +81,10 @@ struct Patch{
   // other fighter running onto it. Once in, it may go on into the next part.
   bool thrust=(f.act==Quick||f.act==Lunge||f.act==Prepared)&&f.return_tick<0;
   bool rushed=forward>=tune.rush_speed&&-limb.dot(axis)>=tune.rush_share;
-  bool driven=inside?forward>=tune.pierce_speed*.35:(thrust&&forward>=tune.pierce_speed*f.weapon().skin)||rushed;
+  // From inside a wound the point goes on into the next part only when it
+  // is driven straight along its own line. A blade levered or swung round
+  // in the wound does not open new ones from within.
+  bool driven=inside?forward>=tune.pierce_speed*.35&&across<=forward*.5:(thrust&&forward>=tune.pierce_speed*f.weapon().skin)||rushed;
   bool enters=endpoint&&slot_free&&f.ready_hand()&&!u.d.limp&&!f.pulling&&!f.closed[part]&&
    driven&&across<=forward*tune.pierce_slope&&axis.dot(g.n)<=-tune.pierce_angle;
   if(!enters&&(out.hit[slot].amount>0||f.contact_spent||inside||!f.ready_hand()||u.d.limp))return false;
@@ -108,8 +112,9 @@ struct Patch{
    keen=clamp((u.old[GuardR]-u.old[GuardL]).unit().dot(lead.unit())*1.15,0.,1.);
    grade=min(1.,grade*1.25)*keen;
   }
-  // It also cuts with the last of the blade, if less deeply.
-  bool tipped=endpoint&&f.weapon().sabre&&speed>3.2&&keen>.5;
+  // A sabre also cuts with the last of the blade, if less deeply.
+  // So does a strong cut with any sword: the last of a fast blade bites.
+  bool tipped=endpoint&&(f.weapon().sabre||f.hew)&&speed>3.2&&keen>.5;
   if(tipped&&!enters)grade*=.70;
   bool graze=!enters&&((endpoint&&!tipped)||keen<.25||closing<.25||approach<.20||speed<threshold*(manual?1.5:1.));
   // A grazing touch earlier in the substep may be on a different link.
@@ -194,10 +199,14 @@ struct Patch{
    if(a>=steel)out.press[p-both]+=depth;
    if(b>=steel)out.press[q-both]+=depth;
   }
-  double friction=a>=steel&&b>=steel?.73:.42;
+  // Steel slides on steel; skin and cloth grip a little more. On steel,
+  // friction acts once on each contact in a step, against the slip over it.
+  double friction=a>=steel&&b>=steel?tune.steel_friction:tune.body_friction;
   V tangent=slip-g.n*slip.dot(g.n);
   V correction=g.n*depth;
-  if(pass!=Polish)correction=correction-tangent.limited(friction*depth);
+  // Body on body keeps its grip in every pass, as before.
+  bool steel_in=a>=steel||b>=steel;
+  if(pass!=Polish&&(!steel_in||!rubbed)){correction=correction-tangent.limited(friction*depth);rubbed=true;}
   V delta=correction/(weight(*p,sa,g.u)+weight(*q,sb,g.v));
   if(p!=q){
    p->load_foot(sa,g.u,g.n.y,delta.y);
@@ -208,10 +217,11 @@ struct Patch{
   return true;
  }
  // Pushing overlapping surfaces apart must not leave them flying apart.
- // Steel on steel and steel on a body end up moving together. The equal
- // and opposite change conserves momentum.
+ // Steel on a body ends up moving with it. Steel on steel keeps whatever
+ // the collision left it, so a blade can glance off another. The equal and
+ // opposite change conserves momentum.
  void settle(){
-  if(!struck||p==q||(a<steel&&b<steel))return;
+  if(!struck||p==q||(a<steel&&b<steel)||(a>=steel&&b>=steel))return;
   auto sa=surfaces[a],sb=surfaces[b];
   double apart=(mix_at(p->v,sa,at.u)-mix_at(q->v,sb,at.v)).dot(at.n)-.02;
   if(apart<=0.)return;
@@ -223,6 +233,48 @@ struct Patch{
   push(*p,sa,at.u,change);push(*q,sb,at.v,change*(-1.));
  }
 };
+// The part of a body that holds a blade, moved as one solid piece. Pushing on
+// it anywhere keeps both momentum and spin.
+struct Hold{
+ BodyState* b=nullptr;
+ std::array<int,6> at{};int n=0;
+ double m=0;V c;double i[6]{}; // Inverse inertia: xx yy zz xy xz yz.
+ Hold(BodyState& body,int part,int link):b(&body){
+  auto put=[&](int a){at[n++]=a;};
+  if(part==0){for(int a:{0,1,2,8,5,11})put(a);}
+  else if(part==1){put(Head);put(1);}
+  else{put(surfaces[link].a);if(surfaces[link].b!=surfaces[link].a)put(surfaces[link].b);else put(surfaces[link].a-1);}
+  for(int k=0;k<n;k++){double w=1./b->inv[at[k]];m+=w;c=c+b->x[at[k]]*w;}
+  c=c/m;
+  double xx=m*.0036,yy=xx,zz=xx,xy=0,xz=0,yz=0;
+  for(int k=0;k<n;k++){
+   double w=1./b->inv[at[k]];V r=b->x[at[k]]-c;
+   xx+=w*(r.y*r.y+r.z*r.z);yy+=w*(r.x*r.x+r.z*r.z);zz+=w*(r.x*r.x+r.y*r.y);
+   xy-=w*r.x*r.y;xz-=w*r.x*r.z;yz-=w*r.y*r.z;
+  }
+  double A=yy*zz-yz*yz,B=xz*yz-xy*zz,C=xy*yz-xz*yy,det=xx*A+xy*B+xz*C;
+  i[0]=A/det;i[1]=(xx*zz-xz*xz)/det;i[2]=(xx*yy-xy*xy)/det;i[3]=B/det;i[4]=C/det;i[5]=(xy*xz-xx*yz)/det;
+ }
+ V spin(V t)const{return {i[0]*t.x+i[3]*t.y+i[4]*t.z,i[3]*t.x+i[1]*t.y+i[5]*t.z,i[4]*t.x+i[5]*t.y+i[2]*t.z};}
+ double weight(V p,V d)const{V r=p-c;return 1./m+spin(r.cross(d)).cross(r).dot(d);}
+ void push(V p,V j){
+  V turn=spin((p-c).cross(j)),go=j/m;
+  for(int k=0;k<n;k++)b->x[at[k]]=b->x[at[k]]+go+turn.cross(b->x[at[k]]-c);
+  c=c+go;
+ }
+};
+// The same axes every tick, whichever way the body lies. A limb has no front
+// of its own, so there the blade itself marks one.
+struct Seat{V o;Frame3 f;
+ V in(V p)const{return f.in(p-o);}
+ V out(V p)const{return o+f.out(p);}
+};
+inline Seat seat(const Points& x,int part,int link,V blade){
+ if(part==0)return {x[0],frame3(x[1]-x[0],x[2]-x[8])};
+ if(part==1)return {x[Head],frame3(x[Head]-x[1],x[2]-x[8])};
+ int a=surfaces[link].a,b=surfaces[link].b;if(a==b)b=a-1;
+ return {x[a],frame3(x[b]-x[a],blade)};
+}
 // Soft tissue around a blade. It grips firmly across the blade at both
 // ends of the passage and drags along it, more on the way out. All of it
 // only removes relative motion within a fixed force budget, so it can
@@ -232,10 +284,12 @@ struct Channel{
  Surface link{};
  V axis{};
  End ends[2];
+ // Where the wound runs, and how hard it holds the blade to that line.
+ Engagement* bed=nullptr;double hold[2]={},station[2]={},stiff=1,pushed[2]={};V keen;
  double across=0,fill=0,in_left=0,out_left=0,drawn=0,h=0;
  int passes=1;
- void prepare(BodyState& holder,BodyState& other,const Engagement& e,double step,int count){
-  in_left=out_left=drawn=0;link={};
+ void prepare(BodyState& holder,BodyState& other,Engagement& e,double step,int count){
+  in_left=out_left=drawn=0;link={};bed=nullptr;
   if(!e.active())return;
   Span s=passage(holder.old,other.old,e.part);
   if(s.link<0)return;
@@ -247,6 +301,9 @@ struct Channel{
    V p=mix(holder.old[Butt],holder.old[Tip],u);
    return bone.sq()>1e-9?clamp((p-other.old[link.a]).dot(bone)/bone.sq(),0.,1.):0.;
   };
+  // A curved blade cannot follow a straight line in, so a wound does not
+  // hold it to one.
+  if(!holder.f.weapon().sabre)settle(holder,other,e,s);
   double grip=tune.across_force*h*h*clamp(s.deepest*2.,.15,1.)*.5;
   ends[0]={s.from,where(s.from),grip};ends[1]={s.to,where(s.to),grip};
   across=1.-std::exp(-h*tune.across_rate/passes);
@@ -258,6 +315,9 @@ struct Channel{
   bool fresh=e.depth>=e.peak-.004;
   double push=fresh&&e.peak<tune.skin_depth?tune.skin_force*holder.f.weapon().skin:
    (tune.enter_force*fill+tune.enter_grip*min(s.size(),.40))*(fresh?1.:.45);
+  // Both hands rock a straight blade on its way along the line the wound
+  // holds it to. A steady shove would only tip him over.
+  if(!holder.f.weapon().sabre)push*=1.-.48*holder.f.commit;
   // A hand on the blade holds it back, as far as the arm still can.
   if(other.f.resist>0.)push+=tune.resist_force*other.f.resist*other.f.seize_strength();
   in_left=push*h*h;out_left=tune.leave_force*fill*h*h;
@@ -271,12 +331,84 @@ struct Channel{
    for(auto& e:ends)e.left*=.2;
   }
  }
+ // The wound has a line in the body it is in. The blade gets a couple of
+ // degrees of play along it, then the flesh holds it there: levering the
+ // hilt turns the body with it instead of the blade turning in the wound. A
+ // lever strong enough to beat that tears the channel wider, and the blade
+ // stays where it got to.
+ void settle(BodyState& holder,BodyState& other,Engagement& e,const Span& s){
+  auto& x=holder.old;
+  Seat body=seat(other.old,e.part,s.link,axis);
+  keen=(x[GuardR]-x[GuardL]).unit();
+  double inside=s.size();
+  if(inside<.012){e.seat=-1;return;}
+  int key=e.part<2?e.part:100+s.link;
+  if(e.seat!=key){
+   e.seat=key;e.seat_p=body.in(mix(x[Butt],x[Tip],(s.from+s.to)*.5));e.seat_d=body.f.in(axis);e.seat_e=body.f.in(keen);
+  }
+  // Two places along the passage. Near the skin there is little to hold it.
+  double span=holder.f.weapon().length,half=max(.022,inside*.5)/span,mid=(s.from+s.to)*.5;
+  station[0]=mid-half;station[1]=min(mid+half,1.);
+  double firm=smooth((inside-.012)/.10)*(e.part==0?1.:e.part==1?1.1:.55);
+  // Pulling it out, he works it along the wound, which gives far more.
+  if(holder.f.pulling)firm*=tune.seat_pull;
+  V p=body.out(e.seat_p),d=body.f.out(e.seat_d),moved[2];bool cut=false;
+  double most=tune.seat_play+tune.seat_bend*half*span;
+  stiff=1./(tune.seat_bend*half*span);
+  for(int k:{0,1}){
+   V at=mix(x[Butt],x[Tip],station[k]),on=p+d*(at-p).dot(d),off=at-on;
+   double side=off.sq()>1e-14?std::abs(off.unit().dot(keen)):0.;
+   hold[k]=firm*(tune.seat_flat+(tune.seat_edge-tune.seat_flat)*side*side);
+   moved[k]=on;
+   if(off.len()>most){V more=off-off.limited(most);moved[k]=on+more;e.torn+=more.len()*.5;cut=true;}
+  }
+  if(cut&&(moved[1]-moved[0]).len()>.01){
+   e.seat_p=body.in((moved[0]+moved[1])*.5);e.seat_d=body.f.in((moved[1]-moved[0]).unit());
+  }
+  // The flat of the blade turns with the body as well.
+  V want=body.f.out(e.seat_e);want=(want-axis*want.dot(axis)).unit();
+  V now=holder.x[GuardR]-holder.x[GuardL],line=(holder.x[Tip]-holder.x[Butt]).unit();now=(now-line*now.dot(line)).unit();
+  want=(want-line*want.dot(line)).unit();
+  if(want.sq()>.5&&now.sq()>.5){
+   double angle=std::atan2(now.cross(want).dot(line),now.dot(want)),turn=clamp(angle*.5,-20.*h,20.*h)*firm;
+   V middle=(holder.x[GuardR]+holder.x[GuardL])*.5,sideways=now*std::cos(turn)+line.cross(now)*std::sin(turn);
+   double c=holder.f.weapon().cross;holder.x[GuardR]=middle+sideways*c;holder.x[GuardL]=middle-sideways*c;
+   if(std::abs(angle)>.10){V back=now*std::cos(angle*.3)+line.cross(now)*std::sin(angle*.3);e.seat_e=body.f.in(back);}
+  }
+  bed=&e;
+ }
+ void seated(BodyState& holder,BodyState& other){
+  if(!bed)return;
+  V line=(holder.x[Tip]-holder.x[Butt]).unit();
+  Seat body=seat(other.x,bed->part,bed->seat>=100?bed->seat-100:0,line);
+  V p=body.out(bed->seat_p),d=body.f.out(bed->seat_d);
+  Hold flesh(other,bed->part,bed->seat>=100?bed->seat-100:0);
+  for(int k:{0,1}){
+   V at=mix(holder.x[Butt],holder.x[Tip],station[k]),on=p+d*(at-p).dot(d),off=at-on;
+   double far=off.len();if(far<=tune.seat_play||hold[k]<=0.)continue;
+   V n=off/far;
+   double w=Patch::weight(holder,surfaces[steel],station[k])+flesh.weight(at,n);
+   double soft=1./(stiff*hold[k]*h*h);
+   double& lambda=pushed[k];
+   double add=clamp((far-tune.seat_play-soft*lambda)/(w+soft),0.,max(0.,hold[k]*h*h-lambda));
+   lambda+=add;
+   // Flesh cannot hang a body on a blade, nor throw it up. It bears at
+   // most the weight of the part it is in, and once nothing of him is on
+   // the floor it gives rather than lift him any further.
+   V j=n*add;
+   double most=other.d.support==0?0.:flesh.m*9.81*h*h;
+   if(j.y>most)j.y=most;
+   Patch::shift(holder,surfaces[steel],station[k],j*(-1.));
+   flesh.push(at,j);
+  }
+ }
  void shift(BodyState& holder,BodyState& other,double u,double t,V value){
   Patch::shift(holder,surfaces[steel],u,value*(-1.));
   Patch::shift(other,link,t,value);
  }
  void solve(BodyState& holder,BodyState& other){
   if(in_left<=0.&&out_left<=0.)return;
+  seated(holder,other);
   auto motion=[&](double u,double t){
    return Patch::mix_at(holder.x,surfaces[steel],u)-Patch::mix_at(holder.old,surfaces[steel],u)
          -(Patch::mix_at(other.x,link,t)-Patch::mix_at(other.old,link,t));

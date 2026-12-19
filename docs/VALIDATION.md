@@ -1,6 +1,21 @@
-# Misura 0.10.0 validation
+# Misura 0.14.0 validation
 
-These tests measure the rules of the game. They provide no evidence about human injury. All simulation and engine checks ran on Linux arm64 with GCC 11.4 and Godot 4.8 stable. The Mac app was cross-compiled with Zig 0.14.1 from the same source. Other platforms can differ in the last digits, which changes long duels.
+These tests measure the rules of the game. They provide no evidence about human injury. From 0.12.0 the checks in `docs/checks` were run on macOS 27 on Apple silicon with Apple clang 21 and Godot 4.8 stable. The sections below from earlier versions describe runs on Linux arm64 with GCC 11.4. The two maths libraries differ in the last digits, which changes long duels: the example recording is the same up to tick 3761 and ends at 9111 on macOS instead of 7135.
+
+
+## 0.14.0
+
+Profile 18: a lodged blade is held to the line of its wound. Over 100 Master duels (seeds 70000 to 70099), measured in the frame of the torso, a lodged blade turned a median 13 degrees (17 in 0.13.5), 34 for the worst tenth (61) and 69 at worst (147). No impalement turned either body more than half a turn. 22% of thrust entries came from a blade already in the body, all of them during a thrust, none into the part already pierced. `clinch.cpp`: eight drives right through within 1.5 s, palms within 2.7 mm of the grip, and the scimitar drives. `withdrawal.cpp`: a lunge left alone clears in 5.8 s (3.25 s before), a pull in 0.33 s. The example is a new duel, seed 34194. A tapped pull frees a driven blade in 0.7 to 0.85 s (0.86 s before).
+
+## 0.13.0
+
+Blood is drawn only and changes no result. The native tests, the Godot scenarios, the lessons, the effects check and the deliberate controls give the same results as 0.12.0. `tests/spill.cpp` plays the example: 2981 ml shed, 2971 ml on the floor, 13 ml in the air, 3.4 m² wet, 842 cells of it in the carved channels. A seek gives the same floor as playing through, and the live floor matches the replay. The tests that compare whole replies leave out the floor tiles, which each core sends only when they change.
+
+## 0.12.0
+
+- **Skill gap.** 800 duels a pairing, seeds 50000 to 50399, each from both sides, with `tests/skill.cpp`. Master beat Apprentice in 611 (76%, 486 before), Master beat Rival in 485 (61%, 443), Rival beat Apprentice in 506 (63%, 447). The Master wounded first in 671 of his duels with the Apprentice.
+- **Deliberate controls.** A drag while holding aims and then thrusts, in both slots, with Space and with the button. The preview test covers the aims it always used. A drag no longer widens them, because a wide thrust past a guard is turned aside by the other sword where the preview shows a clear path.
+- **Impaled fighters in 0.11.0.** Not part of this version; see the handoff for the measurements behind the spin.
 
 ## Clean cuts, new in 0.10.0
 

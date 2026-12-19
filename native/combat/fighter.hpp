@@ -60,6 +60,10 @@ struct Engagement{
  std::array<double,organ_count> cuts{};
  double held=0;
  int organ=-1;
+ // The line of the wound in the body it is in, so the blade can be held to
+ // it: which part it is seated in, a point and direction along it, and the
+ // way the flat lay. How far levering it has torn the channel wider.
+ int seat=-1;V seat_p,seat_d,seat_e;double torn=0;
  bool active()const{return part>=0;}
  bool lodged()const{return active()&&depth>.0001;}
 };
@@ -180,6 +184,8 @@ struct Fighter{
  int begin=-1000,launch=-1000,unlock=0,rest=0,return_tick=-1,denied=-1000,transfer=-1;
  int feint=-1000,retract=-1000,checked=-1000,serial=0,blocked=-1000;
  bool spent=false,stopped=false,armour=false,heavy=false;
+ // A cut swung out of a drawn-back sword: faster and harder, and dearer.
+ bool hew=false;
  Action act=Idle;
  Filter filter;
  Pose actual,request;
@@ -202,7 +208,7 @@ struct Fighter{
   if(!ready_hand()||(lodged()&&a!=Quick)||(a==Lunge&&leg_loss())||(act!=Idle&&!running)||preparing()||tick<unlock||available()+1e-8<tune.costs[a]){denied=tick;return false;}
   pulling=false;
   if(running)charge=launch+tune.plant;
-  act=last_move=a;launch=tick;peak=0;return_tick=-1;stopped=spent=false;++serial;
+  act=last_move=a;launch=tick;peak=0;return_tick=-1;stopped=spent=hew=false;++serial;
   exert(tick,tune.costs[a]);unlock=tick+max(rearm(),timed(tune.out[a])+timed(tune.back[a]));
   if(a==Lunge){
    step_dir=(front()+side()*((filter.held[Right]-filter.held[Left])*.34)).unit()*(filter.held[Back]?.65:1.);
@@ -228,8 +234,16 @@ struct Fighter{
    steering=steering+V{x-px,y-py,0};
    if(std::abs(x-px)+std::abs(y-py)>1e-7)swept=t;
    double m=0;
-   if(filter.flick(t,c.x,c.y,m)&&!preparing()&&start(t,Swipe)){
-    slope=m;stroke_x=filter.stroke_x;stroke_y=filter.stroke_y;
+   if(filter.flick(t,c.x,c.y,m)){
+    // Out of a drawn-back sword, a flick is a strong cut. Drawn back but
+    // not yet ready, it is nothing, as before.
+    bool loaded=preparing()&&t-begin>=tune.ready&&stamina>=tune.reserve+tune.hew_cost;
+    if(loaded)begin=-1000;
+    if(!preparing()&&start(t,Swipe)){
+     slope=m;stroke_x=filter.stroke_x;stroke_y=filter.stroke_y;
+     hew=loaded;
+     if(hew)exert(t,tune.hew_cost);
+    }
    }
    if(filter.held[Fine])fine_arc+=std::hypot(x-px,y-py);
    if(act==Idle&&(filter.held[Fine]||filter.speed<tune.swipe_rate))
@@ -289,7 +303,8 @@ struct Fighter{
   if(act!=Idle){
    // Once the point is in, follow through before drawing back.
    if(age>=timed(tune.out[act])+(lodged()?tune.follow:0)&&return_tick<0)retract_now(t);
-   if(return_tick<0)extension=weapon().stretch[act]*tune.extension[act]*smooth((age+1.)/timed(tune.out[act]));
+   // A strong cut reaches into what it cuts.
+   if(return_tick<0)extension=weapon().stretch[act]*(hew?tune.hew_reach:tune.extension[act])*smooth((age+1.)/timed(tune.out[act]));
    else{
     // Slow the arm, never the clock. On release, resume from the actual
     // return phase, so the arm cannot jump straight back to guard.

@@ -123,10 +123,11 @@ struct BodyState{
   double gait=d.down||!d.support?0.:clamp(max(speed/1.24,min(.85,1.1*d.shaken)*min(1.,d.pace.len()*3.)),0.,1.);
   d.gait=move_to(d.gait,gait,dt*(d.support?6.:12.));
   d.phase+=(4.8+min(2.65,speed)*3.45)*dt*min(1.,d.gait*5.);
-  // Under pressure, or with the blade caught, the aim cannot wind up far
-  // ahead of the real sword. Once free it catches up over a few tenths of
-  // a second instead of being flung there by the stored error.
-  bool loaded=f.resting||f.lodged();
+  // With the blade caught in a body, the aim cannot wind up far ahead of
+  // the real sword. Once free it catches up over a few tenths of a second
+  // instead of being flung there by the stored error. A blade only touching
+  // another blade, or a body, is not held back: physics alone decides.
+  bool loaded=f.lodged();
   f.strain=move_to(f.strain,loaded?1.:0.,loaded?.09:.011);
   f.request=f.desired();
   if(f.strain>0.&&d.attached){
@@ -186,6 +187,8 @@ struct BodyState{
     // Braced arms work slowly with all their strength.
     double backed=d.paired?1.+.85*f.brace:1.;
     if(driving)rate*=(1.-(1.-tune.attack_rate)*f.effort_blend)*f.weapon().pace;
+    bool hewing=driving&&f.hew&&f.act==Swipe&&f.return_tick<0;
+    if(hewing)rate*=tune.hew_rate;
     if(f.heavy&&held)rate*=.84;
     V error=goal[a]-x[a]-offset;
     if(shoe){
@@ -221,6 +224,7 @@ struct BodyState{
     double limit=shoe?340.:held?118./(f.heavy?1.45:1.):wrist?150.:180.;
     if(arm)limit*=.08+.92*power;
     if(driving)limit*=(d.paired?backed:1.-(1.-tune.attack_drive)*f.effort_blend)*f.weapon().drive;
+    if(hewing)limit*=tune.hew_drive;
     accel[a]=drive.limited(limit)*effort;
     sum=sum+accel[a]*mass[a];
    }
