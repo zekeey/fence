@@ -19,7 +19,8 @@ const ORGAN=["Brain","Upper spine","Heart","Neck cord","Aorta","Right carotid","
 const coral=Color("f59b7d")
 # The scimitar is kept in the simulation but no longer offered.
 const WEAPON=["Longsword"]
-const SCHEME=["Classic","Deliberate (preview)"]
+const SCHEME=["Classic","Deliberate","Point in hand"]
+const TRAIL=60        # Ticks of the trail behind the point.
 const LIMB=["R arm","L arm","R leg","L leg"]
 const PART=["Torso","Head","Right arm","Left arm","Right leg","Left leg"]
 var app
@@ -32,6 +33,7 @@ var w=1440.
 var h=900.
 var scrub=Rect2()
 var hovered=Vector2.ZERO
+var trail=[]          # Where the sword's point has been: [tick, position].
 
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -128,7 +130,7 @@ func setup(practice):
 		rows=[["skill","Opponent",LEVEL[app.skill]],["armour","Protection","Reinforced" if app.armour else "Standard"],["style","Handling","Weighted" if app.style else "Light"]]
 	if WEAPON.size()>1:
 		rows+=[["weapon","Your weapon",WEAPON[app.weapon]],["rival","Partner’s weapon" if practice else "Opponent’s weapon",WEAPON[app.rival]]]
-	rows+=[["scheme","Controls",SCHEME[int(app.adapter.deliberate)]],["camera","Camera",CAMS[app.cam]],["side","Your side",NAMES[app.slot]]]
+	rows+=[["scheme","Controls",SCHEME[app.adapter.scheme]],["camera","Camera",CAMS[app.cam]],["side","Your side",NAMES[app.slot]]]
 	for i in rows.size():
 		option(rows[i][0],x,y+164+i*46,514,rows[i][1],rows[i][2])
 	var a="Hits can knock you down. Only death ends the duel."
@@ -149,13 +151,16 @@ func options():
 		var yy=y+158+((i-1)%11)*51
 		option("key"+str(i),xx,yy,369,app.adapter.LABELS[i],"Press a key" if app.rebind==i else app.adapter.label(i))
 	x+=842
-	var prefs=[["sens","Sensitivity","%.2f" % app.adapter.sensitivity],["flip","Wheel","Reversed" if app.adapter.flip else "Normal"],["contrast","High contrast",on(app.contrast)],["audio","Audio","%d%%" % roundi(app.sounds.volume*100)],["reduced","Reduced motion",on(app.stage.reduced)],["blood","Hit markers",["Persistent","Brief","Off"][app.stage.blood]],["camera","Camera",CAMS[app.cam]],["scheme","Controls",SCHEME[int(app.adapter.deliberate)]]]
+	var a=app.adapter
+	var prefs=[["sens","Sensitivity","%.2f" % a.sensitivity],["flip","Wheel","Reversed" if a.flip else "Normal"],["contrast","High contrast",on(app.contrast)],["audio","Audio","%d%%" % roundi(app.sounds.volume*100)],["reduced","Reduced motion",on(app.stage.reduced)],["blood","Hit markers",["Persistent","Brief","Off"][app.stage.blood]],["camera","Camera",CAMS[app.cam]],["scheme","Controls",SCHEME[a.scheme]],["travel","Point travel","%.1f×" % a.travel]]
 	for i in prefs.size():
 		var row=prefs[i]
-		option(row[0],x,y+158+i*51,389,row[1],row[2])
-	txt(x,y+604,"Aim, then press and release %s" % app.adapter.strike_label() if app.adapter.deliberate else "Mouse movement steers; at its edge you turn.",18,faded)
-	txt(x,y+632,"to thrust; with Shift, a strong cut, low across the belly." if app.adapter.deliberate else "Wheel up / down duplicates %s / %s. Draw, then flick: strong cut." % [app.adapter.label(7 if app.adapter.flip else 6),app.adapter.label(6 if app.adapter.flip else 7)],18,faded)
-	txt(x,y+660,"The tutorial uses classic controls." if app.adapter.deliberate else "Use the keys for wheel-free play.",18,faded)
+		option(row[0],x,y+158+i*46,389,row[1],row[2])
+	var about=[["Mouse movement steers; at its edge you turn.","Wheel up / down duplicates %s / %s. Draw, then flick: strong cut." % [a.label(7 if a.flip else 6),a.label(6 if a.flip else 7)],"Use the keys for wheel-free play."],
+		["Aim, then press and release %s" % a.strike_label(),"to thrust; with Shift, a strong cut, low across the belly.","The tutorial uses classic controls."],
+		["The marker is your point: slowly, it guards;","fast, it cuts. %s thrusts at it. Carry it" % a.strike_label(),"past your reach to turn. Tutorials: classic."]][a.scheme]
+	for i in 3:
+		txt(x,y+604+i*28,about[i],18,faded)
 	button("defaults",x,y+706,170,50,"Restore defaults",2)
 	button("back",x+184,y+706,205,50,"Done",1)
 
@@ -394,8 +399,81 @@ func plan(s):
 			rect(at.x-11,at.y-22,span+22,32,panels)
 			txt(at.x,at.y,note,18,color,bold)
 
+# The point in your hand. The marker is where the point is held, and a thin
+# line runs on to where a thrust would reach, coloured by what it would meet.
+# A short trail shows the line the point has just cut, and a faint arc at its
+# height how far it can go before the feet turn to follow it.
+func point_plan(s):
+	var a=app.adapter.strike
+	var camera=app.stage.camera
+	var geom=app.stage.geom
+	var p=s.p[app.slot]
+	if trail and trail[-1][0]>int(s.t):
+		trail.clear()
+	if not trail or trail[-1][0]<int(s.t):
+		trail.append([int(s.t),geom.vec(p.tip)])
+	while trail and int(s.t)-trail[0][0]>TRAIL:
+		trail.pop_front()
+	for k in range(1,trail.size()):
+		var from=trail[k-1][1]
+		var to=trail[k][1]
+		if camera.is_position_behind(from) or camera.is_position_behind(to):
+			continue
+		var fade=1.-float(int(s.t)-trail[k][0])/TRAIL
+		draw_line(camera.unproject_position(from)/factor,camera.unproject_position(to)/factor,Color(amber,.7*fade),1.+2.6*fade,true)
+	var f=app.forecast
+	if f==null or (p.brace>0. or p.driven):
+		return
+	var r=app.reach
+	if r!=null:
+		var arc=PackedVector2Array()
+		for q in r.tip:
+			var v=geom.vec(q)
+			if camera.is_position_behind(v):
+				arc.clear()
+				break
+			arc.append(camera.unproject_position(v)/factor)
+		if arc.size()>1:
+			draw_polyline(arc,Color(paper,.14),1.4,true)
+			# Past either end the feet come round. Lit while they do.
+			var out=a.marker().x/a.TURN_FROM
+			for end in [[arc[0],out<=-1.],[arc[-1],out>=1.]]:
+				outlined(end[0]+Vector2(0,-10),end[0]+Vector2(0,10),Color(amber,.95) if end[1] else Color(paper,.4),2.)
+	var grey=a.refusal()
+	var color=faded if grey else Color("9fd8ff") if f.blocked else Color("ff8a66") if f.hit>=0 else paper
+	var at=geom.vec(f.tip[0])
+	var end=geom.vec(f.tip[int(f.hit) if f.hit>=0 else f.tip.size()-1])
+	var spot=camera.unproject_position(at)/factor
+	if camera.is_position_behind(at) or not Rect2(0,0,w,h).grow(-8).has_point(spot):
+		# Out of sight: an arrow at the edge of the screen points to it.
+		var local=camera.global_transform.affine_inverse()*at
+		var toward=Vector2(local.x,-local.y).normalized()
+		if toward==Vector2.ZERO:
+			toward=Vector2.DOWN
+		var half=Vector2(w,h)*.5-Vector2(46,46)
+		var tip=Vector2(w,h)*.5+toward*minf(half.x/maxf(absf(toward.x),.001),half.y/maxf(absf(toward.y),.001))
+		draw_colored_polygon(PackedVector2Array([tip+toward*14.,tip+toward.rotated(2.5)*11.,tip+toward.rotated(-2.5)*11.]),Color(color,.9))
+		return
+	# Where a thrust would reach, while one could start now.
+	if not grey and a.remaining()<=0 and not a.tired() and a.able and not camera.is_position_behind(end):
+		var reach_=camera.unproject_position(end)/factor
+		draw_line(spot,reach_,Color(color,.4),1.5,true)
+		draw_circle(reach_,2.6,Color(color,.75))
+	ring_at(spot,9.,0.,TAU,Color(color,.95),2.4)
+	draw_circle(spot,2.3,Color(color,.95))
+	if grey:
+		var note=a.why
+		if note=="Recovering" and a.remaining()>0:
+			note="Recovering   %.1f s" % (a.remaining()/240.)
+		var place=spot+Vector2(24,-26)
+		var span=bold.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+		rect(place.x-11,place.y-22,span+22,32,panels)
+		txt(place.x,place.y,note,18,faded,bold)
+
 func strike_help():
 	var a=app.adapter
+	if a.strike.point:
+		return "Move   The point: slowly to guard, fast to cut      %s   Thrust      %s   Draw back      %s   Lunge      %s %s   Lean" % [a.strike_label(),a.label(7),a.label(8),a.label(21),a.label(22)]
 	return "Move   Aim      Hold %s   Release to thrust   With Shift: strong cut, aimed low: across the belly      %s   Cancel      %s   Lunge      %s %s   Lean" % [a.strike_label(),a.label(7),a.label(8),a.label(21),a.label(22)]
 
 # What the moment allows, for the one standing and the one below.
@@ -435,7 +513,9 @@ func live(s):
 		if hint:
 			report=(report+"   ·   " if report else "")+hint
 	touch_cue(s)
-	if not (s.p[app.slot].brace>0. or s.p[app.slot].driven):
+	if a.planning and a.strike.point:
+		point_plan(s)
+	elif not (s.p[app.slot].brace>0. or s.p[app.slot].driven):
 		plan(s)
 	if moment:
 		pass

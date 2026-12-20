@@ -47,6 +47,7 @@ var active=false
 var test=null
 var reset_token=0
 var forecast=null
+var reach=null
 
 func _exit_tree():
 	if replay.worker:
@@ -59,15 +60,29 @@ func prefs(write):
 	if not write:
 		if config.load("user://misura.cfg")!=OK:
 			return
-	var links=[[self,["skill","slot","cam","progress","contrast","weapon","rival"]],[adapter,["codes","sensitivity","flip","deliberate"]],[sounds,["volume"]],[stage,["blood","reduced"]]]
-	for pair in links:
-		for name_ in pair[1]:
-			if write:
-				config.set_value("v1",name_,pair[0].get(name_))
-			else:
-				pair[0].set(name_,config.get_value("v1",name_,pair[0].get(name_)))
 	if write:
+		for pair in links():
+			for name_ in pair[1]:
+				config.set_value("v1",name_,pair[0].get(name_))
 		config.save("user://misura.cfg")
+	else:
+		restore(config)
+
+func links():
+	return [[self,["skill","slot","cam","progress","contrast","weapon","rival"]],[adapter,["codes","sensitivity","flip","scheme","travel"]],[sounds,["volume"]],[stage,["blood","reduced"]]]
+
+# Settings from a saved profile. A profile from before the point in your hand
+# has only the old on and off switch for the deliberate scheme. The user asked
+# for the new scheme, so such a profile moves to it, once: the next save
+# records the choice, and from then on it is kept.
+func restore(config):
+	for pair in links():
+		for name_ in pair[1]:
+			pair[0].set(name_,config.get_value("v1",name_,pair[0].get(name_)))
+	if not config.has_section_key("v1","scheme"):
+		adapter.scheme=adapter.POINT
+	adapter.scheme=clampi(int(adapter.scheme),adapter.CLASSIC,adapter.POINT)
+	adapter.travel=clampf(float(adapter.travel),.6,1.6)
 
 func _ready():
 	Input.use_accumulated_input=false
@@ -82,6 +97,9 @@ func _ready():
 	if "--qa" not in OS.get_cmdline_user_args():
 		prefs(false)
 		adapter.upgrade()
+	else:
+		# The scripted checks send raw commands, as the classic scheme does.
+		adapter.scheme=adapter.CLASSIC
 	# A profile from another version can name a weapon this one does not offer.
 	weapon=clampi(weapon,0,ui.WEAPON.size()-1)
 	rival=clampi(rival,0,ui.WEAPON.size()-1)
@@ -102,7 +120,7 @@ func send(msg):
 func swap_page(dest):
 	page=dest
 	elapsed=0
-	adapter.planning=adapter.deliberate and kind!="tutorial"
+	adapter.choose(kind=="tutorial")
 	adapter.flush()
 	if not test:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if page=="live" else Input.MOUSE_MODE_VISIBLE
@@ -160,10 +178,14 @@ func show_world():
 	stage.view(state,6 if page=="review" else cam,view_slot(),(kind=="tutorial" or (kind=="practice" and inspect)) and hud and page=="live")
 	# Ask where the planned stroke would go, from the same pose code the arm uses.
 	forecast=null
+	reach=null
 	if page=="live" and adapter.planning and hud and state.finish<0 and not state.p[slot].limp and state.p[slot].ready_hand:
 		var a=adapter.strike
-		var ends=a.ends() if a.stroke()!=Vector2.ZERO else [a.aim,a.aim]
+		var ends=a.ends() if a.stroke()!=Vector2.ZERO else [a.marker(),a.marker()]
 		forecast=send("P %d %.6f %.6f %.6f %.6f %.3f" % [slot,ends[0].x,ends[0].y,ends[1].x,ends[1].y,.045 if a.stroke()!=Vector2.ZERO else .30])
+		if a.point:
+			# The point swept across the reach in which the feet stay put.
+			reach=send("P %d %.6f %.6f %.6f %.6f 0" % [slot,-a.TURN_FROM,ends[0].y,a.TURN_FROM,ends[0].y])
 	ui.queue_redraw()
 
 func open_review():
@@ -311,7 +333,8 @@ func click(k):
 		"save": trace()
 		"sens": adapter.sensitivity=adapter.sensitivity+.25 if adapter.sensitivity<2.5 else .25
 		"flip": adapter.flip=not adapter.flip
-		"scheme": adapter.deliberate=not adapter.deliberate
+		"scheme": adapter.scheme=(adapter.scheme+1)%3
+		"travel": adapter.travel=roundf(adapter.travel*10.+2.)/10. if adapter.travel<1.55 else .6
 		"audio": sounds.volume=roundf(sounds.volume*4+1)/4 if sounds.volume<1 else 0.
 		"blood": stage.blood=(stage.blood+1)%3
 		"contrast": contrast=not contrast

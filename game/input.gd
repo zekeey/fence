@@ -8,8 +8,15 @@ const LEAN=21
 var queue=[]
 var sensitivity=1.0
 var flip=false
-# Off, the controls are the original ones. Tutorials always use those.
-var deliberate=false
+# Classic sends the mouse to the simulation as it comes. Deliberate and Point
+# go through `strike.gd`. Tutorials always use the classic controls.
+const CLASSIC=0
+const DELIBERATE=1
+const POINT=2
+var scheme=POINT
+# How far the point travels for a movement of the mouse or finger, so that a
+# small trackpad can still make a full stroke.
+var travel=1.0
 var planning=false
 var strike=Strike.new()
 var seq=0
@@ -30,6 +37,11 @@ func upgrade():
 			codes[[6,7,10,16][k]]=now[k]
 	for i in range(codes.size(),DEFAULTS.size()):
 		codes.append(DEFAULTS[i] if codes.find(DEFAULTS[i])<0 else KEY_NONE)
+
+# The scheme in force for a page. Tutorials teach the classic controls.
+func choose(tutorial):
+	planning=scheme!=CLASSIC and not tutorial
+	strike.use(planning and scheme==POINT)
 
 func label(i):
 	if codes[i]==0:
@@ -77,7 +89,7 @@ func ingest(e):
 		if e is InputEventKey and e.echo:
 			return -1
 		if e is InputEventMouseMotion:
-			strike.move(Vector2(e.screen_relative.x,-e.screen_relative.y)*.004*sensitivity)
+			strike.move(Vector2(e.screen_relative.x,-e.screen_relative.y)*.004*sensitivity*(travel if strike.point else 1.))
 			return -1
 		if is_strike(e):
 			if e.pressed:
@@ -85,7 +97,8 @@ func ingest(e):
 					strike.press()
 			else:
 				needs_release.erase(5)
-				# Shift held as it is let go makes a strong cut instead.
+				# Shift held as it is let go makes a strong cut instead, in
+				# the deliberate scheme.
 				strike.release(e is InputEventWithModifiers and e.shift_pressed)
 			return -1
 		# Drawing back while a cut is planned calls it off.

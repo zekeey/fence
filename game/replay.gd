@@ -6,7 +6,7 @@ const MAX_TICKS = 30 * 60 * 240
 const DAMAGED = "Replay is incomplete or damaged."
 const WRITE_FAILED = "Could not save. Check available disk space."
 
-var path = "user://last-match-v21.misura"
+var path = "user://last-match-v22.misura"
 var worker: Thread
 
 func has_save() -> bool:

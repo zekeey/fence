@@ -42,7 +42,7 @@ func me():
 	return app.state.p[app.slot]
 
 func fresh(gap=6.25,on=true,partner=0):
-	app.adapter.deliberate=on
+	app.adapter.scheme=app.adapter.DELIBERATE if on else app.adapter.CLASSIC
 	app.distance=gap
 	app.partner=partner
 	app.game_seed=4711
@@ -419,13 +419,13 @@ func settled(text):
 	return JSON.stringify(d)
 
 func pages():
-	app.adapter.deliberate=true
+	app.adapter.scheme=app.adapter.DELIBERATE
 	app.lesson.lesson=0
 	app.start("tutorial",0,false)
 	check(not app.adapter.planning,"the tutorial keeps the classic controls")
 	app.start("practice")
 	check(app.adapter.planning,"practice uses the new ones")
-	app.adapter.deliberate=false
+	app.adapter.scheme=app.adapter.CLASSIC
 	app.start("official")
 	check(not app.adapter.planning and app.forecast==null,"classic is unchanged when the option is off")
 
@@ -442,7 +442,7 @@ func fetch():
 		app.game_seed=90000+seed_
 		app.partner=2
 		app.distance=5.75
-		app.adapter.deliberate=true
+		app.adapter.scheme=app.adapter.DELIBERATE
 		app.start("practice",0,false,true)
 		var keys={KEY_W:false,KEY_S:false,KEY_A:false,KEY_D:false,KEY_SPACE:false}
 		var lost=-1

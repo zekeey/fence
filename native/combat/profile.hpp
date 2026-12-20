@@ -1,7 +1,7 @@
 #pragma once
 namespace misura {
 struct Profile{
- int version=21,hz=240; // 20 was 0.16.0, 19 was 0.14.1 and 0.15.0, 18 was 0.14.0, 17 was 0.12.0 to 0.13.5, 16 was 0.11.0.
+ int version=22,hz=240; // 21 was 0.17.0, 20 was 0.16.0, 19 was 0.14.1 and 0.15.0, 18 was 0.14.0, 17 was 0.12.0 to 0.13.5, 16 was 0.11.0.
  int ready=84, expire=216, rearm=72, heavy_rearm=132, rest=144;
  int wheel_quiet=38, swipe_history=8, plant=74;
  double speeds[3]={1.80,1.45,1.25},regen=18,pressure=6;
@@ -10,6 +10,16 @@ struct Profile{
  int cap[5]={0,13,11,16,20},out[5]={0,28,40,74,51},back[5]={0,38,43,81,92};
  double extension[5]={0,.045,.30,.315,.345},minimum[5]={0,1.22,.72,.72,.72};
  double friction=.48, slide_speed=1.05, close_speed=.085, skin=.00012;
+ // Ticks a stroke made by hand still counts after the aim stops moving.
+ int carry=48;
+ // The wrist turns the edge into a stroke once the hand moves the point
+ // this fast, in aim units a second, and a straight blade's at most this
+ // far from rest, in radians.
+ double edge_flow=1.5,roll=1.92;
+ // Stamina a second for the square of the point's speed above the slide
+ // speed, in a stroke made by hand, and the speed from which the arm works
+ // too hard for him to get his breath back.
+ double arm_cost=.7,arm_rest=3.;
  // Coulomb friction between steel and steel, and steel or a body on a body.
  double steel_friction=.35,body_friction=.42;
  // A player turns by carrying the aim out to the side: from this far out,

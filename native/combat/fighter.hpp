@@ -132,8 +132,10 @@ struct Fighter{
  int fetching=0,reach_hand=0;double stoop=0;bool near_sword=false,fetched=false;
  int arm=0; // Index into `armoury`.
  const Weapon& weapon()const{return armoury[arm];}
- // The curved edge leads the stroke. Angle in the plane across the blade.
- double edge=-1.65;int charge=-1000;
+ // How far the wrist has turned the edge from where it rests, in the plane
+ // across the blade, and how the hand is moving the point, low-passed, in
+ // aim units a second.
+ double edge=0;V flow;int led=1000,charge=-1000;
  Dynamics dynamics;
  Vitals vitals;
  std::array<Engagement,4> passages{};
@@ -182,6 +184,10 @@ struct Fighter{
  int early=-1000,full=-1000,swept=-1000,released=-1000;
  bool in_body=false;
  V steering;
+ // Ticks since the hand last moved the aim. A stroke the hand makes goes on
+ // after the aim stops, while the blade it set moving is still on its way.
+ int moved=1000;
+ bool stroking()const{return act==Idle&&moved<=tune.carry;}
 
  V pos,vel,step_dir; double face=0,x=0,y=0,stamina=100,extension=0,draw=0;
  double lean=0,slope=0,pressure=0,grip=1,stride=0,brake=0,return_from=0;
@@ -240,7 +246,7 @@ struct Fighter{
    double px=x,py=y;
    x=clamp(x+gain*c.x,-1.,1.);y=clamp(y+gain*c.y,-1.,1.);
    steering=steering+V{x-px,y-py,0};
-   if(std::abs(x-px)+std::abs(y-py)>1e-7)swept=t;
+   if(std::abs(x-px)+std::abs(y-py)>1e-7){swept=t;moved=0;}
    double m=0;
    if(filter.flick(t,c.x,c.y,m)){
     // Out of a drawn-back sword, a flick is a strong cut. Drawn back but
@@ -288,6 +294,7 @@ struct Fighter{
  }
  void before(int tick){
   steering={};
+  if(moved<1000)++moved;
   if(manual_wait>0)--manual_wait;
   for(int& n:closed)if(n>0)--n;
   caught=lodged()?caught+1:0;
@@ -322,15 +329,37 @@ struct Fighter{
    }
    peak=max(peak,extension);rest=t+tune.rest;
   }else if(preparing())rest=t+tune.rest;else if(t>=rest)stamina=stamina+tune.regen*vitals.air*dt;
+  // The arm pays for the speed it gives the point, the more the faster.
+  // Aiming costs next to nothing, and only a real stroke keeps him from
+  // getting his breath back. Turning the whole body is the legs' work.
+  if(stroking()&&dynamics.attached&&!dynamics.limp&&!engaged()){
+   auto& v=dynamics.velocity;V r=rig.joints[Tip]-rig.joints[Chest];
+   double pace=(v[Tip]-v[Chest]-V{0,-dynamics.turn_speed,0}.cross(r)).len(),over=max(0.,pace-tune.slide_speed);
+   double cost=tune.arm_cost*over*over*dt;
+   if(pace>tune.arm_rest)exert(t,cost);else stamina=max(0.,stamina-cost);
+  }
   // Failing lungs leave less breath to spend.
   stamina=min(stamina,100.*vitals.air);
-  if(weapon().sabre){
-   // The edge hangs down and forward and stays there while the hand aims.
-   // Only a stroke turns it, to lead, and then it comes back.
-   bool stroke=act==Swipe&&return_tick<0;
-   double want=stroke?std::atan2(stroke_y,stroke_x):act==Swipe?edge:-1.65;
-   double most=stroke?.24:.045;
-   edge+=clamp(std::remainder(want-edge,2*pi),-most,most);
+  {
+   // The wrist turns an edge to lead the stroke and brings it back after.
+   // A flick leads along its stroke, a stroke made by hand along the way
+   // the hand moves the point, and it keeps leading while the blade is
+   // still on its way, which is well after the hand has stopped. Slow
+   // aiming leaves the edge where it is.
+   flow=flow*.8+steering*(tune.hz*.2);
+   bool stroke=act==Swipe&&return_tick<0,moving=!stroke&&flow.len()>tune.edge_flow;
+   led=moving?0:min(led+1,1000);
+   double want=stroke?std::atan2(stroke_y,stroke_x)-weapon().hang:moving?std::atan2(flow.y,flow.x)-weapon().hang:act==Swipe||led<=tune.carry?edge:0.;
+   double most=stroke||moving?.24:.045;
+   if(weapon().sabre)edge+=clamp(std::remainder(want-edge,2*pi),-most,most);
+   else{
+    // A straight blade has two edges. Lead with the nearer, but never
+    // turn the forearm further over than it goes.
+    double other=std::remainder(want+pi,2*pi);want=std::remainder(want,2*pi);
+    bool nearer=std::abs(other-edge)<std::abs(want-edge);
+    if((nearer&&std::abs(other)<=tune.roll)||std::abs(want)>tune.roll)want=other;
+    edge+=clamp(want-edge,-most,most);
+   }
   }
   turn=move_to(turn,clamp(x*.18,-.12,.12),.008);
   // Over to one side in about a quarter of a second, and back.

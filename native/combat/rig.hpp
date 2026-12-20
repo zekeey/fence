@@ -140,9 +140,9 @@ inline Points targets(const Fighter&f){
  const Weapon& w=f.weapon();
  j[Butt]=f.request.at({0,0,-w.tail});
  j[Tip]=f.request.at({0,0,w.point});
- // The edge is held about 25 degrees off vertical, as in a relaxed grip.
- double across_=w.cross*.4226,up_=w.cross*.9063;
- if(w.sabre){across_=w.cross*std::cos(f.edge);up_=w.cross*std::sin(f.edge);}
+ // A straight edge rests about 25 degrees off vertical, as in a relaxed
+ // grip, a curved one down and forward. The wrist turns it into a stroke.
+ double e=w.hang+f.edge,across_=w.cross*std::cos(e),up_=w.cross*std::sin(e);
  j[GuardR]=f.request.at({across_,up_,w.guard});
  j[GuardL]=f.request.at({-across_,-up_,w.guard});
  return j;

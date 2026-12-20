@@ -65,7 +65,7 @@ struct Patch{
   // A hard swing with the edge in front does not stop at the skin.
   if(f.weapon().slice>0.&&!inside&&f.ready_hand()&&!u.d.limp&&u.d.attached&&w.f.vitals.clot>0.){
    V lead=relative-axis*forward;double pace=lead.len();
-   bool swung=f.act==Swipe||(f.act==Idle&&f.steering.sq()>1e-10);
+   bool swung=f.act==Swipe||f.stroking();
    // Aiming alone only does it when the blade is really whipped round.
    double need=f.weapon().slice*(f.act==Swipe?1.:3.2)*(k==0||k>=12&&k<=13?1.55:k==14||k==1?1.12:1.);
    double edge_=(u.old[GuardR]-u.old[GuardL]).unit().dot(lead.unit());
@@ -89,8 +89,11 @@ struct Patch{
    driven&&across<=forward*tune.pierce_slope&&axis.dot(g.n)<=-tune.pierce_angle;
   if(!enters&&(out.hit[slot].amount>0||f.contact_spent||inside||!f.ready_hand()||u.d.limp))return false;
   // Judge everything else by the motion of the arm. Footwork alone can
-  // press a blade against someone but never marks them.
-  bool manual=f.act==Idle&&f.steering.sq()>1e-10;
+  // press a blade against someone but never marks them. A stroke counts
+  // while the blade the hand set moving is still travelling, not only on
+  // the ticks the aim itself moves, or a quick stroke would be over before
+  // the blade arrived.
+  bool manual=f.stroking();
   V swing=velocity-u.d.velocity_cm;
   double closing=-relative.dot(g.n);
   double approach=-swing.dot(g.n);
@@ -112,9 +115,10 @@ struct Patch{
    keen=clamp((u.old[GuardR]-u.old[GuardL]).unit().dot(lead.unit())*1.15,0.,1.);
    grade=min(1.,grade*1.25)*keen;
   }
-  // A sabre also cuts with the last of the blade, if less deeply.
-  // So does a strong cut with any sword: the last of a fast blade bites.
-  bool tipped=endpoint&&(f.weapon().sabre||f.hew)&&speed>3.2&&keen>.5;
+  // The last of any blade bites when it moves fast with an edge in front,
+  // if less deeply. With the flat in front it only scratches.
+  double edge_on=f.weapon().sabre?keen:std::abs((u.old[GuardR]-u.old[GuardL]).unit().dot((relative-axis*forward).unit()));
+  bool tipped=endpoint&&speed>3.2&&edge_on>.5;
   if(tipped&&!enters)grade*=.70;
   bool graze=!enters&&((endpoint&&!tipped)||keen<.25||closing<.25||approach<.20||speed<threshold*(manual?1.5:1.));
   // A grazing touch earlier in the substep may be on a different link.
