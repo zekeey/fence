@@ -81,6 +81,7 @@ func _ready():
 	layer.add_child(ui)
 	if "--qa" not in OS.get_cmdline_user_args():
 		prefs(false)
+		adapter.upgrade()
 	# A profile from another version can name a weapon this one does not offer.
 	weapon=clampi(weapon,0,ui.WEAPON.size()-1)
 	rival=clampi(rival,0,ui.WEAPON.size()-1)
@@ -395,7 +396,7 @@ func _input(e):
 		if kind=="tutorial" and lesson.done and e is InputEventKey and e.pressed and e.keycode==KEY_ENTER:
 			change_lesson(1)
 			return
-		if kind=="tutorial" and lesson.demo and action<=8:
+		if kind=="tutorial" and lesson.demo and (action<=8 or action>=adapter.LEAN):
 			return
 		if kind=="practice" and e is InputEventKey and e.pressed and e.keycode==KEY_G and action<0:
 			adapter.release_body(slot if e.shift_pressed else 1-slot)

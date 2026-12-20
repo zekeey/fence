@@ -1,23 +1,25 @@
-# Misura 0.16.0 handoff
+# Misura 0.17.0 handoff
 
 [Play and build](../README.md) covers controls, export and installation. 0.14.0 holds a lodged blade to its wound. 0.13 added blood to 0.12.0, which is built on 0.10.0. 0.11.0 is kept as the tag `v0.11.0-alpha.1` and is not part of this line. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
 
 ## Watch the example
 
-Choose **Watch example** on a fresh profile. The [recording](../game/training/exchange.misura) uses two Rival controllers and seed 34194. The [event log](checks/trace.txt) has every tick at 240 Hz. Luca is player 0 (blue), Matteo player 1.
+Choose **Watch example** on a fresh profile. The [recording](../game/training/exchange.misura) uses two Rival controllers and seed 35477. The [event log](checks/trace.txt) has every tick at 240 Hz. Luca is player 0 (blue), Matteo player 1.
 
 | Tick | Elapsed | Look for |
 | ---: | ---: | --- |
-| 1222 | 5.09 s | Matteo runs Luca through the right lung and the liver. Luca goes down. The blade stays on the line of the wound. |
-| 1347 | 5.61 s | Matteo puts both hands to the sword and drives. |
-| 1705 | 7.10 s | Luca twists free. Matteo falls and loses his sword. |
-| 1963 | 8.18 s | The blade comes out of Luca, right through. |
-| 2107 | 8.78 s | Luca cuts Matteo's arm. |
-| 2241 | 9.34 s | Luca is on his feet first. |
-| 2927 | 12.20 s | Luca runs Matteo through the liver and the right lung, and drives. |
-| 6792 | 28.30 s | Matteo, down, takes his sword up again. |
-| 9186 | 38.28 s | Matteo passes out. |
-| 9637 | 40.15 s | Blood loss ends the duel. Luca wins. |
+| 1580 | 6.58 s | Matteo runs Luca through the left lung. |
+| 1759 | 7.33 s | He pulls it out, right through. |
+| 1801 | 7.50 s | Luca cuts Matteo's sword arm. |
+| 2107 | 8.78 s | Matteo runs Luca through the right lung, and Luca goes down. |
+| 2224 | 9.27 s | Matteo puts both hands to the sword and drives. |
+| 2683 | 11.18 s | Luca twists free. Matteo falls and loses his sword. |
+| 3032 | 12.63 s | Matteo is on his feet first. |
+| 3613 | 15.05 s | Matteo, down again, takes his sword up. |
+| 3791 | 15.80 s | Luca cuts Matteo across the trunk. |
+| 5503 | 22.93 s | Matteo cuts Luca's head. |
+| 6487 | 27.03 s | Luca passes out. |
+| 7800 | 32.50 s | Blood loss ends the duel. Matteo wins. |
 
 `tests/make_trace.cpp` makes the recording: it searches seeds from 34086 for the first duel that shows every moment the injuries scenario checks, and writes where each happens and to whom to `game/training/exchange.ticks`, which `verification.gd` reads. A change to the duel only needs the recording made again.
 
@@ -25,6 +27,27 @@ The pictures below are from 0.6.1. Wounds look the same.
 
 ![A blade through the upper arm](visual/wound-through.png)
 ![Weakened limbs, with the loss of colour](visual/wound-weakened.png)
+
+## What changed in 0.17.0
+
+The user found the trackpad controls not to their liking, blades sticky "like a magnet", and asked for physics to decide everything, with nothing helping a player block. The classic controls are the default again (the trackpad scheme stays in the settings, off). Profile 21.
+
+What made blades stick, and what changed:
+
+- **The contact leash is gone.** Any steel contact set `resting` on both fighters, and while resting a fighter's aim could not run more than 5.5 cm or 0.15 rad ahead of the real sword and the sword moved towards it at no more than 1.9 m/s, for about 0.4 s after contact ended. That held a sword to the other's blade or body, and it was also the main block aid: a light touch stopped a cut. It now applies only to a blade lodged in a body (`body.hpp`).
+- **Steel glances off steel.** `Patch::settle` cancelled any separating speed after a contact, so blades never bounced or slid away. It now does so only for steel on a body.
+- **Real friction, once.** Steel on steel was 0.73 and was applied in each of up to ten solver passes a step. It is now 0.35 (`tune.steel_friction`), once per contact per step; steel on a body is 0.42, also once. Body on body keeps its grip in every pass. Under light steady pressure two blades now slide for about 40 ticks before coming to rest, instead of under 15.
+- **No automatic spacing.** Walking in was slowed near the other fighter and the two were pushed apart below about 1.2 m. Both are gone; bodies meet as bodies. Two fighters walking straight at each other can now be run through by a point, by the existing rule for running onto a blade.
+- **Turning.** Each fighter used to turn to face the other. Now only a computer fighter does, by its own choice (`Settings::faces`, kept in recordings even though their levels are set to nought). A player turns by carrying the aim past 0.8 of its range, up to 3.2 rad/s at the edge (`tune.turn_from`, `turn_rate`). Under a two-handed drive the driver's body squares up behind the blade as before.
+- **A blade cannot hang a body.** The 0.14 hold now bears at most the weight of the part it is in, and once nothing of the wounded man is on the floor it lifts him no further. A hand on a blade holds back up to 500 N (`resist_force`, was 170).
+
+**Leaning, keys, camera and the belly cut.** Q and E lean the body to the left and right while held (commands 11 and 12, `Fighter::leaning` and `tilt`, up to 0.2 of roll in `targets`), about 16 cm at the chest, over in a quarter of a second. To free them, thrust moved to F, draw and pull free to R, reset to Backspace and inspect to I; `Adapter.upgrade` moves a saved profile that still has the old defaults. The shoulder and first-person cameras look where the player faces instead of along the line to the other man, so looking away no longer swings the view round and draws it back. In the deliberate scheme a strong cut aimed low (below -0.35) runs level from the left across the belly instead of the diagonal, which lands on the chest. It seldom opens the belly by itself: from a clean start it opened none of 48 against a man standing still, because his sword hand and free arm guard it. The higher figures first measured for it came from the wind-up cutting his sword arm before the stroke, and the deliberate test that a low strong cut opens the belly passes the same way.
+
+**A wound follows the blade in it.** A lodged blade levered hard tears its channel wider (`Engagement::torn`, since 0.14), and in the example it moves 6 cm through the chest, but the hole stayed where the point first went in. Each passage now also keeps, for drawing only, where the blade crossed the skin when it went in and the furthest it has been worked from there, front and back, in the frame of the link it struck (`follow` and `link_frame` in `wounds.hpp`; kept in `Opening` once it is out). While the blade is in, the hole is drawn where it crosses the skin now; the tear between is drawn as a slit and stays after the blade comes out. It changes nothing in the simulation: a torn wound does not yet bleed more.
+
+Measured over 40 Rival and 40 Master duels: binds last a median of 0.40 s and 0.22 s (0.53 and 0.28 before), the longest 5.3 s (8.0); about as many hits land between Rivals and 11% more between Masters. In the tutorial, turning a prepared thrust aside now takes a firmer move into it, and the lessons say so; the scripted final duel in `player.gd` turns towards its opponent by aim, since nothing does it for it now.
+
+Tests that had locked in the old stickiness were changed to say what is true now: `live_contacts.cpp` (steel slides a while under pressure), `slice.cpp` (a swing can take an arm), `dynamics.cpp` (a foot may stand on a sword rather than shove it; a handover at reach short of the turning zone), `wounds.cpp` (walking onto a point, and a duel with a blade in two parts), `clinch.cpp` (a thrust already in to the guard, and a second hand trailing by up to 8 mm in a harder drive). `tools/test.sh` now checks the blood after the example is made.
 
 ## What changed in 0.16.0
 
@@ -223,10 +246,12 @@ A dropped or limp sword is still free. `grip()` in `tests/dynamics.cpp` covers s
 
 Agreed with the user, in this order unless the user says otherwise.
 
+- **Edge leads the swing** (agreed): the wrist turns the edge into the direction of each movement, with a wider wrist range, for every sword.
+- **Low-poly hands and fingers** that grip the handle and follow the wrist and the edge (agreed).
 - **Organs to hold.** A hand closing on a link of an opened bowel, carrying it, and pulling on the man it hangs from; then other organs. See 0.15.0.
 - **The rapier**, from 0.11.0, without the greatsword, the chops or the wedges. The hold it relies on is in (0.14.0); the rapier's springy blade bent more in 0.11.0 (`flat`).
 - **A wider skill gap.** Master beats Apprentice in 76% of duels. The aim is about nine in ten. In the duels he still loses he usually wounds first, then takes one deep cut later. He does not yet defend.
 - **Bones** that stop or turn a blade.
 - **Getting up like a person.** Kneeling exists now, so start from there. Roll to the front or side, push up on a hand or elbow, bring a knee under, plant the other foot, then rise and step. Use target poses for the existing muscles, and move on only once the hand, knee or foot carries load. `vigor` and limb strength should decide how hard each stage is. At present a fallen figure rises evenly through its legs at about 0.3 m/s.
 
-Recordings use input format 1, tuning profile 20 and `last-match-v20.misura`. Older versions remain as Git tags.
+Recordings use input format 1, tuning profile 21 and `last-match-v21.misura`. Older versions remain as Git tags.

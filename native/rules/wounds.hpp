@@ -52,14 +52,57 @@ struct Opening{
  double increase=0,depth=0,chord=0;
  bool through=false;
  int organ=-1;
+ // How far the blade had worked the wound open, as in Engagement.
+ bool exits=false;std::array<V,4> tear{};
 };
+// A frame fixed to one link, the one the marks on it follow.
+struct LinkFrame{
+ V o,x,y,z;
+ V in(V p)const{p=p-o;return {p.dot(x),p.dot(y),p.dot(z)};}
+ V out(V p)const{return o+x*p.x+y*p.y+z*p.z;}
+};
+inline LinkFrame link_frame(const Rig& r,int bone){
+ if(bone==0)return {r.joints[0],r.across,r.top,r.forward*(-1.)};
+ if(bone==1){
+  V y=(r.joints[Head]-r.joints[Chest]).unit(),x=(r.across-y*r.across.dot(y)).unit();
+  return {r.joints[Head],x,y,x.cross(y)};
+ }
+ auto seg=shape(r.joints,bone);V axis=(seg.a-seg.b).unit();
+ if(axis.sq()<.1)return {seg.a,{1,0,0},{0,1,0},{0,0,1}};
+ V side=axis.cross(std::abs(axis.z)<.95?V{0,0,-1}:V{1,0,0}).unit();
+ return {seg.b,side,axis,side.cross(axis)};
+}
+// Where a blade goes into one region and where it comes out, as fractions
+// of its length, whichever of the region's overlapping links it crosses.
+inline bool crossing(const Points& blade_owner,const Points& body,int part,double& from,double& to){
+ Shape blade=shape(blade_owner,steel);from=2;to=-1;
+ for(int k=0;k<steel;k++)if(region(k)==part){
+  Span s=inside(blade,shape(body,k),k);
+  if(s.link>=0){from=min(from,s.from);to=max(to,s.to);}
+ }
+ return from<=1.;
+}
+// Follow where the blade crosses the skin while it is in.
+inline void follow(Engagement& e,const Fighter& holder,const Fighter& other){
+ double from,to;
+ if(e.bone<0||!crossing(holder.rig.joints,other.rig.joints,e.part,from,to))return;
+ LinkFrame lf=link_frame(other.rig,e.bone);
+ Shape blade=shape(holder.rig.joints,steel);
+ V in=lf.in(mix(blade.a,blade.b,from)),back=lf.in(mix(blade.a,blade.b,to));
+ bool out=to<1.-1e-6;
+ if(!e.marked){e.marked=true;e.tear={in,in,back,back};e.exits=out;return;}
+ if((in-e.tear[0]).sq()>(e.tear[1]-e.tear[0]).sq())e.tear[1]=in;
+ if(!out)return;
+ if(!e.exits){e.exits=true;e.tear[2]=e.tear[3]=back;}
+ else if((back-e.tear[2]).sq()>(e.tear[3]-e.tear[2]).sq())e.tear[3]=back;
+}
 // Loss an organ added this tick, for the player's own opponent.
 struct Reached{double loss=0;int organ=-1;};
 
 // The solver has already let the point in. Attach the scored event.
 inline void engage(Fighter& f,const Impact& hit,int tick){
  for(auto& e:f.passages)if(e.part==hit.region&&!e.id){
-  e.id=hit.id;e.start=tick;e.extra=hit.extra;
+  e.id=hit.id;e.start=tick;e.extra=hit.extra;e.bone=hit.bone;
  }
 }
 
@@ -146,6 +189,7 @@ inline void separation(Fighter& holder,Fighter& other,Opening& last,Reached& org
    e.peak+=gain;
    e.through=e.through||s.through();
    e.chord=max(e.chord,s.size());
+   follow(e,holder,other);
    if(live&&gain>0.){
     double full=2.*surfaces[s.link].r;
     double harm=e.part==1?40.:e.part>=2?44.:20.;
@@ -166,6 +210,7 @@ inline void separation(Fighter& holder,Fighter& other,Opening& last,Reached& org
    double more=e.extra*(.30+.70*min(1.,e.peak/full))+e.held;
    score.bleed[i]+=more;
    last={tick,e.id,e.part,tick-e.start,more,e.peak,e.chord,e.through,e.organ};
+   last.exits=e.exits;last.tear=e.tear;
    reported=true;
   }
   holder.closed[e.part]=36;

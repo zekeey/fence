@@ -49,10 +49,18 @@ func view(s,cam,slot,markers=false):
 	var f=a.direction_to(b)
 	if f.length_squared()<.5:
 		f=Vector3.FORWARD
-	var r=f.cross(Vector3.UP)
 	var u=Vector3.UP
 	var mid=(a+b)*.5
 	var gap=a.distance_to(b)
+	# The cameras over the shoulder and through the eyes look where the
+	# player faces, not at the other man. Nothing turns him to face the
+	# other now, so a camera on the line between them swung round and drew
+	# back whenever he looked away.
+	if cam in [0,4,5] and s.finish<0:
+		var face=float(p.face)
+		f=Vector3(sin(face),0,-cos(face))
+		mid=a+f*clampf(gap*.5,.6,2.)
+	var r=f.cross(Vector3.UP)
 	var aim=mid+u*1.12
 	var lens=39.
 	var eye=a-f*(1.47+.45*low)+r*1.42+u*1.94

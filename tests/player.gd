@@ -58,6 +58,20 @@ func finish_lesson(id,phase,seed_value,action_tick):
 			tap(7)
 		if int(app.state.age)%300==action_tick:
 			tap(6)
+		# Nothing turns a player to face the other now. Carry the aim out to
+		# the side he has gone, under fine steering so it is never a flick,
+		# and back once facing him again.
+		if int(app.state.age)%4==0 and app.state.age>1:
+			var me=app.state.p[app.slot]
+			var o=app.state.p[1-app.slot]
+			var want=atan2(o.pos[0]-me.pos[0],-(o.pos[2]-me.pos[2]))
+			var diff=wrapf(want-float(me.face),-PI,PI)
+			var target=.11 if absf(diff)<.12 else signf(diff)*.95
+			var dx=target-float(me.x)
+			if absf(dx)>.01:
+				key(5)
+				steer(dx/.4,0)
+				key(5,false)
 		app.advance(1)
 	key(1,false)
 	check(app.state.finish>=0 and app.lesson.done==(app.state.winner==app.slot),"final lesson tracks the duel result at input tick %d" % action_tick)
@@ -143,8 +157,10 @@ func begin():
 		tap(7)
 		run_ticks(7)
 		check(app.lesson.phase==3,"wheel-free early release, full release and feint")
+		# With nothing holding blades together, a parry has to move into the
+		# thrust firmly enough to turn it aside.
 		key(5)
-		steer(-.2625,0)
+		steer(-.35,0)
 		key(5,false)
 		run_ticks(430)
 		check(app.lesson.done,"intercept prepared attempt")
@@ -286,7 +302,7 @@ func begin():
 		var lost=not finish_lesson(7,0,1300,324) and app.state.winner==1-slot
 		app.live_action(10)
 		check(lost and not app.lesson.done and app.state.t==0 and app.state.finish<0 and app.game_seed==1300,"lesson 8 loss and retry in slot %d" % slot)
-		var win=finish_lesson(7,0,1300,288)
+		var win=finish_lesson(7,0,1300,120)
 		check(win,"lesson 8 win in slot %d" % slot)
 		app.start("practice")
 		run_ticks(297)

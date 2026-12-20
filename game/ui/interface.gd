@@ -144,9 +144,9 @@ func options():
 	var y=h*.5-410
 	txt(x,y+74,"Controls & settings",58,paper,serif)
 	txt(x,y+120,"Select an action, then press a key or mouse button. Assigning a used key swaps the two actions.",19,faded)
-	for i in range(1,21):
-		var xx=x+(0 if i<=10 else 415)
-		var yy=y+158+((i-1)%10)*51
+	for i in range(1,app.adapter.LABELS.size()):
+		var xx=x+(0 if i<=11 else 415)
+		var yy=y+158+((i-1)%11)*51
 		option("key"+str(i),xx,yy,369,app.adapter.LABELS[i],"Press a key" if app.rebind==i else app.adapter.label(i))
 	x+=842
 	var prefs=[["sens","Sensitivity","%.2f" % app.adapter.sensitivity],["flip","Wheel","Reversed" if app.adapter.flip else "Normal"],["contrast","High contrast",on(app.contrast)],["audio","Audio","%d%%" % roundi(app.sounds.volume*100)],["reduced","Reduced motion",on(app.stage.reduced)],["blood","Hit markers",["Persistent","Brief","Off"][app.stage.blood]],["camera","Camera",CAMS[app.cam]],["scheme","Controls",SCHEME[int(app.adapter.deliberate)]]]
@@ -154,7 +154,7 @@ func options():
 		var row=prefs[i]
 		option(row[0],x,y+158+i*51,389,row[1],row[2])
 	txt(x,y+604,"Aim, then press and release %s" % app.adapter.strike_label() if app.adapter.deliberate else "Mouse movement steers; at its edge you turn.",18,faded)
-	txt(x,y+632,"to thrust, with Shift held for a strong cut." if app.adapter.deliberate else "Wheel up / down duplicates %s / %s. Draw, then flick: strong cut." % [app.adapter.label(7 if app.adapter.flip else 6),app.adapter.label(6 if app.adapter.flip else 7)],18,faded)
+	txt(x,y+632,"to thrust; with Shift, a strong cut, low across the belly." if app.adapter.deliberate else "Wheel up / down duplicates %s / %s. Draw, then flick: strong cut." % [app.adapter.label(7 if app.adapter.flip else 6),app.adapter.label(6 if app.adapter.flip else 7)],18,faded)
 	txt(x,y+660,"The tutorial uses classic controls." if app.adapter.deliberate else "Use the keys for wheel-free play.",18,faded)
 	button("defaults",x,y+706,170,50,"Restore defaults",2)
 	button("back",x+184,y+706,205,50,"Done",1)
@@ -396,7 +396,7 @@ func plan(s):
 
 func strike_help():
 	var a=app.adapter
-	return "Move   Aim      Hold %s   Release to thrust   With Shift: strong cut      %s   Cancel      %s   Lunge" % [a.strike_label(),a.label(7),a.label(8)]
+	return "Move   Aim      Hold %s   Release to thrust   With Shift: strong cut, aimed low: across the belly      %s   Cancel      %s   Lunge      %s %s   Lean" % [a.strike_label(),a.label(7),a.label(8),a.label(21),a.label(22)]
 
 # What the moment allows, for the one standing and the one below.
 func clinch_hint(s):
@@ -479,7 +479,7 @@ func live(s):
 		mid(w*.5,h-51,"G   %s partner     Shift + G   Self     %s   Reset     %s   %s     %s   Tick     %s   Markers     %s   Review     %s   Camera" % ["Restore" if o.limp else "Drop",a.label(10),a.label(11),app.rate_label(),a.label(12),a.label(16),a.label(13),a.label(9)],17,amber)
 	elif s.age<780 and s.finish<0:
 		rect(w*.5-502,h-80,1004,51,panels)
-		mid(w*.5,h-47,strike_help() if a.planning else "Mouse   Steer / flick      %s   Fine      %s   Thrust      %s   Draw      %s   Lunge      %s   Camera      %s   Pause" % [a.label(5),a.label(6),a.label(7),a.label(8),a.label(9),a.label(15)],18,paper)
+		mid(w*.5,h-47,strike_help() if a.planning else "Mouse   Steer / flick      %s   Fine      %s   Thrust      %s   Draw      %s   Lunge      %s %s   Lean      %s   Camera      %s   Pause" % [a.label(5),a.label(6),a.label(7),a.label(8),a.label(21),a.label(22),a.label(9),a.label(15)],18,paper)
 	if app.frozen and app.kind!="official":
 		mid(w*.5,205,"Single tick     /     %s to resume" % a.label(11),19,amber,bold)
 

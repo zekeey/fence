@@ -89,7 +89,38 @@ func show_events(s,fighters,level):
 			var slack=0. if held else smoothstep(0.,.30,(s.t-maxf(m.opened,m.t))/240.)
 			var wide=lerpf(.0145,.0105,slack)
 			var thin=lerpf(.0034,.0015,slack)
-			channels[victim].append([start,end,edge,wide,thin,1.,int(m.bone)])
+			var into=out
+			var line=m.get("line",[])
+			if held and line.size()==3:
+				# While the blade is in, the hole is where the blade is, which
+				# need not be where it went in: levered hard, it tears through.
+				into=g.vec(line[1]).normalized()
+				var keen=g.vec(line[2])
+				keen-=into*keen.dot(into)
+				var flat=keen.normalized() if keen.length_squared()>.01 else edge
+				var at=fighters[victim].skin_point(int(m.bone),g.vec(line[0]),into)
+				var reach=g.vec(line[0])+into*(float(m.get("inside",depth))+(.034 if m.through else 0.))
+				channels[victim].append([at-into*.036,reach,flat,wide,thin,1.,int(m.bone)])
+			else:
+				channels[victim].append([start,end,edge,wide,thin,1.,int(m.bone)])
+			# What the blade tore open between where it went in and the
+			# furthest it has been worked from there, at the front and, if
+			# it came through, at the back.
+			var tear=m.get("tear",[])
+			for k in range(0,tear.size()-1,2):
+				var a=g.vec(tear[k])
+				var b=g.vec(tear[k+1])
+				if a.distance_to(b)<.008:
+					continue
+				var way=into if k==0 else -into
+				a=fighters[victim].skin_point(int(m.bone),a,way)
+				b=fighters[victim].skin_point(int(m.bone),b,way)
+				var across=b-a
+				across-=way*across.dot(way)
+				if across.length()<.006:
+					continue
+				var mid=(a+b)*.5
+				channels[victim].append([mid-way*.03,mid+way*.07,across.normalized(),across.length()*.5+wide,thin*1.8,1.,int(m.bone)])
 			# Flesh just under the skin hides the parts that overlap inside.
 			# A hole right through is left open so light passes.
 			if not row.has("lining"):

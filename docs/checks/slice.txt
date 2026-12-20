@@ -4,5 +4,5 @@ PASS without a leg he cannot stand but still wields the sword, without the left 
 PASS 16 of 16 dropped swords picked up again, in 0.7 s at best and back on his feet within 2.4 s
 PASS cuts and pieces replay exactly, and seeking back puts him together again
 128 swings took off: torso 24, head 28, right arm 4, left arm 8, right leg 12, left leg 26
-40 duels between Rivals with one of each: 65 parts came off, 11 right arms and 23 left
+40 duels between Rivals with one of each: 62 parts came off, 12 right arms and 25 left
 PASS every part can come off, up to 3 in one swing, and the longsword takes off nothing

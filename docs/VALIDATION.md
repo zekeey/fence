@@ -1,7 +1,11 @@
-# Misura 0.14.0 validation
+# Misura 0.17.0 validation
 
 These tests measure the rules of the game. They provide no evidence about human injury. From 0.12.0 the checks in `docs/checks` were run on macOS 27 on Apple silicon with Apple clang 21 and Godot 4.8 stable. The sections below from earlier versions describe runs on Linux arm64 with GCC 11.4. The two maths libraries differ in the last digits, which changes long duels: the example recording is the same up to tick 3761 and ends at 9111 on macOS instead of 7135.
 
+
+## 0.17.0
+
+Profile 21: no contact leash, steel glances off steel, steel friction 0.35 once a step, no automatic spacing, players turn by aim. Over 40 duels a level (seeds 60000 to 60039): Rival binds last a median of 97 ticks (126 with the old mechanics), the worst tenth 289 (327), the longest 1278 (1915), with 358 hits (365); Master binds 53 (66), 222 (246), 965 (1096), with 417 hits (374). Bodies came no closer than 0.70 m and every duel ended. Over 100 Master duels a lodged blade turned a median 13 degrees in the torso, 43 for the worst tenth, 80 at worst, and no impalement turned a body more than half a turn.
 
 ## 0.14.0
 

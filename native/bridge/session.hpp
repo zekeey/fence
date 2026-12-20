@@ -128,6 +128,25 @@ struct Session{
    if(h.bone==0){auto& r=holder.rig;fall=r.across*m.fall.x+r.top*m.fall.y-r.forward*m.fall.z;}
    j.add(R"(,"fall":)");j.v(fall);
    j.add(R"(,"surface":)");j.v(s.tick==m.tick?h.point:mix(seg.a,seg.b,clamp(along,0.,1.))+normal*seg.r);
+   // Where the blade has worked the wound open, and while it is in, where
+   // it crosses the skin now and which way it runs.
+   {
+    const Engagement* in=nullptr;
+    if(!opened)for(auto& e:s.players[h.attacker].passages)if(e.id==h.id&&e.lodged()&&e.marked)in=&e;
+    const std::array<V,4>* tear=in?&in->tear:opened&&m.opened.tear[0].sq()+m.opened.tear[1].sq()>0.?&m.opened.tear:nullptr;
+    if(tear){
+     LinkFrame lf=link_frame(holder.rig,h.bone);
+     bool exits=in?in->exits:m.opened.exits;
+     j.add(",\"tear\":[");for(int k=0;k<(exits?4:2);k++){if(k)j.add(",");j.v(lf.out((*tear)[k]));}j.add("]");
+    }
+    double from,to;auto& a=s.players[h.attacker].rig.joints;
+    if(in&&crossing(a,holder.rig.joints,in->part,from,to)){
+     Shape blade=shape(a,steel);
+     j.add(",\"line\":[");j.v(mix(blade.a,blade.b,from));j.add(",");j.v((blade.b-blade.a).unit());
+     j.add(",");j.v((a[GuardR]-a[GuardL]).unit());j.add("]");
+     j.add(",\"inside\":%.5g",(to-from)*(blade.b-blade.a).len());
+    }
+   }
    j.add(",\"local\":");j.v(h.local);j.add(",\"velocity\":");j.v(h.velocity);j.add("}");comma=true;
   }
   j.add("],\"events\":[");

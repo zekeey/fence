@@ -78,8 +78,8 @@ func hint(input):
 		["Keep the mouse still. Let the partner approach and hold the X for 2 seconds.","Once the blades cross, hold %s until they separate." % retreat],
 		["When the blades cross, tap %s to move the X sideways." % sidestep,"Stop walking. Hold %s and move the mouse a little." % fine],
 		["Tap %s and let the arm reach full extension." % a,"Tap %s then %s immediately to pull back early." % [a,b],"Tap %s and let the step finish." % l,"Tap %s then %s before the step finishes." % [l,retreat]],
-		["Tap %s then %s before the bar fills." % [b,a],"Tap %s. When the bar fills, tap %s." % [b,a],"Tap %s twice to cancel the draw." % b,"Hold %s and move slightly left to catch the incoming attack." % fine],
-		["Hold %s and move slightly left to catch the approach." % fine,"Adjust the mouse, then tap %s to answer." % a,"Catch the next approach. Hold %s and adjust left." % fine],
+		["Tap %s then %s before the bar fills." % [b,a],"Tap %s. When the bar fills, tap %s." % [b,a],"Tap %s twice to cancel the draw." % b,"Hold %s and move left, firmly, to turn the incoming attack aside." % fine],
+		["Hold %s and move left, firmly, to turn the approach aside." % fine,"Adjust the mouse, then tap %s to answer." % a,"Turn the next approach aside. Hold %s and move left." % fine],
 		["Run the still partner through. Aim the point and try %s." % l,"Pull free with %s and keep fighting until the partner bleeds out." % b],
 		["Win a continuous duel against the Rival."]]
 	return tasks[lesson][mini(phase,COUNTS[lesson]-1)]

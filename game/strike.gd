@@ -3,7 +3,8 @@ extends RefCounted
 # trackpad only aims. Holding the strike key and letting go thrusts at the
 # target. Letting go with Shift held makes a strong cut through the target
 # instead: the sword is drawn back and carried out to its own side, then
-# falls across the target and on past it. A drag never plans a cut; that proved
+# falls across the target and on past it. Aimed low, it is a level cut across
+# the belly. A drag never plans a cut; that proved
 # unreliable, because the same drag also aims. It only sends ordinary
 # commands, so the simulation, the opponent and replays know nothing about it.
 const GAIN=.80       # Aim per unit of ordinary mouse movement.
@@ -48,6 +49,7 @@ var hewn=Vector2.ZERO # Its stroke: from out on the sword's side, falling across
 var drawn_at=-1       # Tick the sword was drawn back for it.
 const READY=86        # Ticks a drawn-back sword takes to be ready, and a little.
 const LAPSE=200       # Ticks after which a drawn-back sword is let go again.
+const LOW=-.35        # Aimed below this, a strong cut goes level across the belly.
 
 # Called when the command stream is cleared, such as after a pause.
 func reset():
@@ -169,6 +171,11 @@ func release(strong=false):
 		# the target and on past it, so the blade gathers speed first.
 		var side=1. if hand.x>=aim.x else -1.
 		hewn=Vector2(-side,-.5).normalized()*1.7
+		if aim.y<LOW:
+			# Aimed low, it runs level and a little downward, from the left
+			# across to the right, through the belly and out. Falling, it
+			# lands on the chest; from the right, his own arm is in the way.
+			hewn=Vector2(1.,-.1).normalized()*1.7
 		drag=hewn/DRAG
 		drawn=drag
 	# Too early is simply too early. A release just short of ready waits.

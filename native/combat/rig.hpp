@@ -46,7 +46,10 @@ inline Points targets(const Fighter&f){
  // Put the shoulders over the sword.
  if(!d.down)lean+=f.brace*(.05+.13*f.commit);
  // However much adds up, the spine only bends so far.
- lean=clamp(lean,-.20,.34);roll=clamp(roll,-.19,.19);
+ // Leaning out of the line, at the player's own wish.
+ roll+=.20*f.tilt;
+ double over=.19+.04*std::abs(f.tilt);
+ lean=clamp(lean,-.20,.34);roll=clamp(roll,-over,over);
  if(f.stoop>0.){
   // Bend right down, towards the sword.
   V to=planar(pivot(f.rig.joints)-f.rig.joints[0]),way=(to+z*.15).limited(1.)*smooth(to.len()/.25);

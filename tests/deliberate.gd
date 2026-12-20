@@ -63,6 +63,8 @@ func begin():
 		strokes(slot)
 		discipline(slot)
 		honest(slot)
+		lean(slot)
+		belly(slot)
 	sabre()
 	clinch()
 	replays()
@@ -70,6 +72,41 @@ func begin():
 	pages()
 	print("Checks ",count," failed ",failed)
 	quit(int(failed>0))
+
+# Q and E lean the body over to either side, and back when let go.
+func lean(slot):
+	fresh()
+	var side=func(): return (app.stage.geom.vec(me().rig[1])-app.stage.geom.vec(me().rig[0])).dot(Vector3(cos(me().face),0,sin(me().face)))
+	var still=side.call()
+	key(app.adapter.codes[21])
+	run_ticks(120)
+	var left=side.call()-still
+	key(app.adapter.codes[21],false)
+	run_ticks(120)
+	var back=side.call()-still
+	key(app.adapter.codes[22])
+	run_ticks(120)
+	var right=side.call()-still
+	key(app.adapter.codes[22],false)
+	check(left<-.10 and right>.10 and absf(back)<.03,"slot %d, %s leans %.0f cm left, %s %.0f cm right, and letting go comes back to %.1f cm" % [slot,app.adapter.label(21),-left*100,app.adapter.label(22),right*100,back*100])
+
+# A strong cut aimed low goes level across the belly of a man standing in reach.
+func belly(slot):
+	app.weapon=0
+	app.rival=0
+	fresh(1.4)
+	slide(0,-.55,40)
+	run_ticks(60)
+	click()
+	run_ticks(4)
+	var e=InputEventMouseButton.new()
+	e.button_index=MOUSE_BUTTON_LEFT
+	e.pressed=false
+	e.shift_pressed=true
+	app.adapter.ingest(e)
+	run_ticks(500)
+	var other=app.state.p[1-app.slot]
+	check(other.gashes.size()>0 and other.gashes[0].kind<2,"slot %d, a strong cut aimed low opens the belly" % slot)
 
 func reposition(slot):
 	# The same quick slides, with each scheme.
@@ -164,8 +201,8 @@ func discipline(slot):
 	fresh()
 	key(KEY_SPACE)
 	slide(.5,0,24)
-	key(KEY_Q)
-	key(KEY_Q,false)
+	key(app.adapter.codes[7])
+	key(app.adapter.codes[7],false)
 	key(KEY_SPACE,false)
 	run_ticks(200)
 	check(me().serial==0 and me().start<0 and me().st>=100.,"slot %d, a cancelled plan costs nothing" % slot)
@@ -319,10 +356,11 @@ func clinch():
 			key(KEY_SPACE,false)
 			run_ticks(120)
 			check(hint.contains("Both hands") and joined and offered.contains("Drive it in") and gained>.08 and me().serial==before and me().brace==0.,"slot %d, holding Space takes both hands, W drives %.0f cm deeper, letting go ends it" % [slot,gained*100.])
-			key(KEY_Q)
-			key(KEY_Q,false)
-			run_ticks(400)
-			check(not app.state.p[1-slot].embedded,"slot %d, and Q pulls the sword free" % slot)
+			key(app.adapter.codes[7])
+			key(app.adapter.codes[7],false)
+			# Driven deeper than before, it takes a little longer to pull out.
+			run_ticks(600)
+			check(not app.state.p[1-slot].embedded,"slot %d, and the draw key pulls the sword free" % slot)
 			done=true
 			break
 		check(done,"slot %d, a lunge brought the partner to his knees" % slot)
@@ -376,8 +414,8 @@ func replays():
 func settled(text):
 	var d=JSON.parse_string(text)
 	if d.has("blood"):
-		d.blood.erase("tiles")
-		d.blood.erase("clear")
+		for k in ["tiles","clear","splats","splat_from"]:
+			d.blood.erase(k)
 	return JSON.stringify(d)
 
 func pages():
@@ -397,7 +435,8 @@ func fetch():
 	var asked=false
 	var hint=""
 	var got=0.
-	for seed_ in range(1,80):
+	# The computer presses a disarmed man hard; look until one lives to reach his sword.
+	for seed_ in range(1,160):
 		app.weapon=0
 		app.rival=1
 		app.game_seed=90000+seed_

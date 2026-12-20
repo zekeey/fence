@@ -1,42 +1,28 @@
-tick 1412 event 1 recipient 1 pierced part 0 loss 13.00 VP rate +0.160/s
-tick 1420 recipient 1 right lung, vigour 0.96
-tick 1585 event 1 withdrawn, right through, after 173 ticks, rate +0.938/s, total 1.361/s
-tick 1860 event 2 recipient 0 scratch part 0 loss 2.00 VP rate +0.000/s
-tick 1933 event 3 recipient 1 scratch part 0 loss 2.00 VP rate +0.000/s
-tick 2200 event 4 recipient 1 scratch part 3 loss 2.00 VP rate +0.000/s
-tick 2434 event 5 recipient 1 scratch part 3 loss 2.00 VP rate +0.000/s
-tick 2435 event 6 recipient 1 pierced part 0 loss 6.00 VP rate +0.160/s
-tick 2435 event 7 recipient 1 pierced part 3 loss 4.00 VP rate +0.070/s
-tick 2447 recipient 1 left lung, vigour 0.66
-tick 2451 event 8 recipient 0 pierced part 0 loss 6.00 VP rate +0.160/s
-tick 2454 player 1 down, sole load 775.6 N, vertical speed +0.080 m/s
-tick 2550 event 8 withdrawn after 99 ticks, rate +0.177/s, total 0.337/s
-tick 2573 event 7 withdrawn, right through, after 138 ticks, rate +0.186/s, total 2.029/s
-tick 2589 event 6 withdrawn, right through, after 154 ticks, rate +0.977/s, total 3.006/s
-tick 2625 event 9 recipient 1 pierced part 0 loss 7.00 VP rate +0.160/s
-tick 2801 player 0 puts both hands to the sword
-tick 3179 player 0 lets go with one hand
-tick 3179 player 1 breaks free, the other loses the sword
-tick 3179 player 0 down, sole load 280.0 N, vertical speed -0.071 m/s
-tick 3303 event 10 recipient 0 scratch part 5 loss 2.00 VP rate +0.000/s
-tick 3306 event 11 recipient 0 pierced part 0 loss 6.00 VP rate +0.160/s
-tick 3359 event 9 withdrawn, right through, after 734 ticks, rate +0.560/s, total 3.726/s
-tick 3392 event 11 withdrawn after 86 ticks, rate +0.182/s, total 0.678/s
-tick 3693 player 0 upright, sole load 706.1 N, vertical speed +0.314 m/s
-tick 3709 player 1 upright, sole load 737.9 N, vertical speed +0.287 m/s
-tick 3876 player 0 down, sole load 881.8 N, vertical speed -0.519 m/s
-tick 3991 player 0 picks the sword up again
-tick 3997 event 12 recipient 0 scratch part 0 loss 2.00 VP rate +0.000/s
-tick 4060 event 13 recipient 0 pierced part 0 loss 6.00 VP rate +0.160/s
-tick 4171 event 13 withdrawn after 111 ticks, rate +0.193/s, total 1.031/s
-tick 4452 player 0 upright, sole load 712.9 N, vertical speed +0.310 m/s
-tick 4610 event 14 recipient 1 pierced part 3 loss 11.00 VP rate +0.070/s
-tick 4611 event 15 recipient 1 pierced part 0 loss 16.00 VP rate +0.160/s
-tick 4773 event 15 withdrawn, right through, after 162 ticks, rate +0.526/s, total 4.482/s
-tick 4774 event 14 withdrawn, right through, after 164 ticks, rate +0.290/s, total 4.772/s
-tick 4836 player 1 down, sole load 923.6 N, vertical speed -0.374 m/s
-tick 4992 event 16 recipient 1 scratch part 0 loss 2.00 VP rate +0.000/s
-tick 5186 player 1 upright, sole load 861.5 N, vertical speed +0.231 m/s
-tick 5873 player 1 down, sole load 768.6 N, vertical speed -0.190 m/s
-First crossing 369. Player 1 recovered at 3709. Death 6107. End 6947.
-Seed 35751. before 1352(1) drive 2883(0) finish 6107(0) first_up 3693(1) freed 3180(0) kneel 2521(1) limb 3 lodged 1436(1) opened 1585(1) organ 10 out 5980(1) picked 3991(0) reach 3779(0) recovered 4452(1) scratch 1860(0)
+tick 1580 event 1 recipient 0 pierced part 0 loss 12.00 VP rate +0.160/s
+tick 1585 recipient 0 left lung, vigour 0.99
+tick 1759 event 1 withdrawn, right through, after 179 ticks, rate +0.967/s, total 1.379/s
+tick 1801 event 2 recipient 1 cut part 2 loss 9.00 VP rate +0.118/s
+tick 2107 event 3 recipient 0 pierced part 0 loss 12.00 VP rate +0.160/s
+tick 2113 recipient 0 right lung, vigour 0.58
+tick 2118 player 0 down, sole load 406.9 N, vertical speed +0.173 m/s
+tick 2224 player 1 puts both hands to the sword
+tick 2683 player 0 breaks free, the other loses the sword
+tick 2683 player 1 lets go with one hand
+tick 2683 player 1 down, sole load 1314.8 N, vertical speed +0.148 m/s
+tick 2820 event 4 recipient 1 scratch part 4 loss 2.00 VP rate +0.000/s
+tick 3024 event 3 withdrawn, right through, after 917 ticks, rate +1.028/s, total 2.829/s
+tick 3032 player 1 upright, sole load 709.6 N, vertical speed -0.027 m/s
+tick 3217 event 5 recipient 1 pierced part 0 loss 7.00 VP rate +0.160/s
+tick 3237 player 0 upright, sole load 769.2 N, vertical speed +0.291 m/s
+tick 3343 event 5 withdrawn, right through, after 126 ticks, rate +0.383/s, total 0.661/s
+tick 3546 player 1 down, sole load 581.3 N, vertical speed -0.273 m/s
+tick 3613 player 1 picks the sword up again
+tick 3791 event 6 recipient 1 cut part 0 loss 8.00 VP rate +0.178/s
+tick 3997 event 7 recipient 0 scratch part 0 loss 2.00 VP rate +0.000/s
+tick 4047 player 1 upright, sole load 787.6 N, vertical speed +0.297 m/s
+tick 4979 event 8 recipient 0 pierced part 3 loss 6.00 VP rate +0.070/s
+tick 5085 event 8 withdrawn, right through, after 106 ticks, rate +0.290/s, total 3.189/s
+tick 5377 player 0 down, sole load 624.9 N, vertical speed +0.257 m/s
+tick 5503 event 9 recipient 0 cut part 1 loss 15.00 VP rate +0.360/s
+First crossing 366. Player 0 recovered at 3237. Death 7800. End 8640.
+Seed 35477. before 1520(0) drive 2305(1) finish 7800(1) first_up 3032(0) freed 2684(1) kneel 2401(0) limb 2 lodged 1604(0) opened 1759(0) organ 11 out 6487(0) picked 3613(1) reach 3431(1) recovered 4047(0) scratch 2820(1)

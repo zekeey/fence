@@ -581,7 +581,7 @@ func check_pull():
 	var ticks=[]
 	for mode in (1 if kind=="pull-frames" else 3):
 		a.flush()
-		a.codes[7]=KEY_K if mode==1 else KEY_Q
+		a.codes[7]=KEY_K if mode==1 else KEY_R
 		a.flip=mode==2
 		app.state=app.send("N 0 0 1.90 1 1 921 0 0 0")
 		for slot in [1,0]:

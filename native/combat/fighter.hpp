@@ -64,6 +64,10 @@ struct Engagement{
  // it: which part it is seated in, a point and direction along it, and the
  // way the flat lay. How far levering it has torn the channel wider.
  int seat=-1;V seat_p,seat_d,seat_e;double torn=0;
+ // Only for drawing: where the blade crossed the skin, in the frame of the
+ // link it struck, when it went in and as far from there as it has since
+ // worked, and the same where it comes out the other side.
+ int bone=-1;bool marked=false,exits=false;std::array<V,4> tear{};
  bool active()const{return part>=0;}
  bool lodged()const{return active()&&depth>.0001;}
 };
@@ -186,6 +190,8 @@ struct Fighter{
  bool spent=false,stopped=false,armour=false,heavy=false;
  // A cut swung out of a drawn-back sword: faster and harder, and dearer.
  bool hew=false;
+ // Leaning to one side or the other, held on a key, and how far over he is.
+ bool leaning[2]={};double tilt=0;
  Action act=Idle;
  Filter filter;
  Pose actual,request;
@@ -221,6 +227,8 @@ struct Fighter{
  bool wants_brace(int t)const{return filter.held[Push]&&pressed>=0&&t-pressed>=tune.hold_press;}
  void input(Command c){
   int t=c.tick;
+  if(c.key==Clear)leaning[0]=leaning[1]=false;
+  if(c.key==LeanLeft||c.key==LeanRight){leaning[c.key-LeanLeft]=c.x>0;return;}
   if(c.key==Push&&c.x<=0&&c.device==0&&filter.held[Push]&&pressed>=0){
    bool tap=t-pressed<tune.hold_press;
    pressed=-1000;filter.held[Push]=false;
@@ -325,6 +333,8 @@ struct Fighter{
    edge+=clamp(std::remainder(want-edge,2*pi),-most,most);
   }
   turn=move_to(turn,clamp(x*.18,-.12,.12),.008);
+  // Over to one side in about a quarter of a second, and back.
+  tilt=move_to(tilt,dynamics.down?0.:double(leaning[1]-leaning[0]),dt/.26);
   // Someone holding himself together takes short steps.
   mobility*=1.-.42*vitals.ailing();
   int f=filter.held[Forward]-filter.held[Back],s=filter.held[Right]-filter.held[Left];

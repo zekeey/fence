@@ -83,7 +83,13 @@ func parts():
 							check(item[0].visible,"whole body")
 					for made in body.parted.pieces.values():
 						for item in made.links:
-							check(item[0].transform.origin.is_finite() and item[0].position.y>-.05,"piece in place")
+							# A cut link is drawn whole and ended by the plane of the cut,
+							# so its middle may be in the part that is not drawn. Judge it
+							# by the end that is.
+							var y=item[0].position.y
+							if item[0] in made.cut:
+								y=maxf(y,(item[0].transform*Vector3(0,.5,0)).y)
+							check(item[0].transform.origin.is_finite() and y>-.05,"piece in place")
 		if tested>40 and kinds.size()>3:
 			break
 	check(tested>20 and kinds.size()>3,"too few cuts to judge")
