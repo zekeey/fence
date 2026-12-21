@@ -1,7 +1,0 @@
-Misura 0.10.0    exported on Linux arm64    Godot 4.8.stable    Zig 0.14.1
-e8a6dfbcf18fbccb99529f31c196d518a5e947ec30689caac7b02adbf9341ee8  Misura-macOS.zip
-MacOS/Misura arm64 ad hoc CodeDirectory. Verified 34098 page hashes.
-MacOS/Misura x86_64 ad hoc CodeDirectory. Verified 37834 page hashes.
-Frameworks/libmisura.dylib x86_64 ad hoc CodeDirectory. Verified 378 page hashes.
-Frameworks/libmisura.dylib arm64 ad hoc CodeDirectory. Verified 390 page hashes.
-ZIP integrity, PCK header, executable bit and sealed file hashes verified.

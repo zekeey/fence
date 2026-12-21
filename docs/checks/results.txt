@@ -1,1 +1,0 @@
-PASS nonlethal hits continue, simultaneous damage, lethal priority and draw thresholds

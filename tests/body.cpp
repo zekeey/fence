@@ -1,0 +1,140 @@
+// The controlled body: standing, holding against pushes, leaning, and the
+// parts of stage 1 not working yet (recorded as TODO, not hidden).
+// Writes contact sheets to docs/visual/ for a look by eye.
+#include <cstring>
+
+#include "check.hpp"
+#include "control.hpp"
+#include "sketch.hpp"
+
+using namespace misura;
+
+struct Rig {
+    World w;
+    Human h;
+    Controller c;
+    Intent in;
+    bool fell = false;
+    int max_steps = 0;
+    Rig() {
+        h = Human::spawn(w, make_body_plan(), {0, 0, 0}, 0, 0);
+        h.pose(standing_guard(), {0, 0, 0}, 0);
+        c.reset(h);
+    }
+    void tick() {
+        c.update(h, in, w.params.dt);
+        w.step();
+        h.update_muscles(w.params.dt);
+        if (c.mode == Mode::Fall || c.mode == Mode::Down) fell = true;
+    }
+};
+
+static void quiet_standing() {
+    Rig r;
+    V3 f0 = r.c.sole(r.h, 0), f1 = r.c.sole(r.h, 1);
+    double sway = 0;
+    for (int t = 0; t < 240 * 10; ++t) {
+        r.tick();
+        if (t > 240) sway = max2(sway, len(flat(r.c.com - (f0 + f1) * 0.5) - V3{0, 0, 0}));
+    }
+    double slide = max2(len(r.c.sole(r.h, 0) - f0), len(r.c.sole(r.h, 1) - f1));
+    check::that(!r.fell && r.c.steps == 0, "stands for 10 s without stepping or falling", "%.0f steps", r.c.steps);
+    check::that(slide < 0.005, "the feet do not creep on the floor", "%.4f m", slide);
+    check::that(sway < 0.06, "the centre of mass stays over the feet", "%.3f m from their middle", sway);
+    check::that(r.h.b(Pelvis).x.y > 0.88, "at standing height", "pelvis %.3f m", r.h.b(Pelvis).x.y);
+}
+
+static bool push(V3 dir, double newtons, int& steps, sketch::Sheet* sheet = nullptr) {
+    Rig r;
+    int k = 0;
+    for (int t = 0; t < 240 * 5; ++t) {
+        r.w.bodies[r.h.first_body + Thorax].force = (t >= 240 && t < 264) ? dir * newtons : V3{};
+        r.tick();
+        if (sheet && t >= 228 && (t - 228) % 12 == 0 && k < sheet->cols) sheet->panel(k++, r.w, flat(r.c.com));
+    }
+    steps = r.c.steps;
+    return !r.fell && r.c.mode == Mode::Stand;
+}
+
+static void pushes() {
+    const V3 dirs[4] = {{0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}};
+    const char* names[4] = {"forward", "backward", "to the right", "to the left"};
+    for (int i = 0; i < 4; ++i) {
+        int steps = 0;
+        char what[120];
+        std::snprintf(what, sizeof what, "a 100 N push for 0.1 s %s at the chest is held", names[i]);
+        bool ok = push(dirs[i], 100, steps);
+        // Held in place, or with a step. To the left it is not yet: after a
+        // step he does not settle (see the status).
+        if (i == 3) check::todo(ok, what, "%.0f steps", steps);
+        else check::that(ok, what, "%.0f steps", steps);
+    }
+    for (int i = 0; i < 4; ++i) {
+        int steps = 0;
+        char what[120];
+        std::snprintf(what, sizeof what, "a 300 N push %s is caught with a step or two", names[i]);
+        check::todo(push(dirs[i], 300, steps), what, "%.0f steps", steps);
+    }
+    int steps = 0;
+    check::that(!push({0, 0, -1}, 1200, steps), "a 1200 N shove forward knocks him down");
+    sketch::Sheet sh(16, 1, 150, 220, 90);
+    push({0, 0, -1}, 200, steps, &sh);
+    sketch::write_png(sh.im, "docs/visual/push-forward-200N.png");
+}
+
+static void leaning() {
+    Rig r;
+    double lowest_tilt = 0;
+    for (int t = 0; t < 240 * 6; ++t) {
+        r.in.lean = t > 240 && t < 240 * 3 ? 1 : (t >= 240 * 3 && t < 240 * 5 ? -1 : 0);
+        r.tick();
+        if (t == 240 * 3 - 1 || t == 240 * 5 - 1) {
+            V3 head = r.h.b(Head).x - r.h.b(Pelvis).x;
+            lowest_tilt = t < 240 * 4 ? head.x : (lowest_tilt > 0 && head.x < 0 ? min2(lowest_tilt, -head.x) : 0);
+        }
+    }
+    check::that(!r.fell && r.c.steps == 0, "Q and E lean the trunk both ways without a step", "%.0f steps", r.c.steps);
+    check::that(lowest_tilt > 0.08, "and the head really goes out to each side", "%.3f m", lowest_tilt);
+}
+
+static void not_yet(const char* what, void (*set)(Intent&, int)) {
+    Rig r;
+    for (int t = 0; t < 240 * 8; ++t) {
+        set(r.in, t);
+        r.tick();
+    }
+    check::todo(!r.fell, what, "%.0f steps", r.c.steps);
+}
+
+static uint64_t controlled_digest() {
+    Rig r;
+    for (int t = 0; t < 240 * 3; ++t) {
+        r.w.bodies[r.h.first_body + Thorax].force = (t >= 240 && t < 264) ? V3{80, 0, -60} : V3{};
+        r.tick();
+    }
+    return r.w.hash();
+}
+
+int main() {
+    quiet_standing();
+    pushes();
+    leaning();
+    not_yet("walks forward at 0.6 m/s for 4 s and stops", [](Intent& in, int t) {
+        in.move = t > 240 && t < 240 * 5 ? V3{0, 0, -0.6} : V3{};
+    });
+    not_yet("turns to face 90 degrees left by stepping round", [](Intent& in, int t) { in.face = t > 240 ? 1.5 : 0; });
+    not_yet("crouches and stands again", [](Intent& in, int t) { in.crouch = t > 240 && t < 240 * 4 ? 1 : 0; });
+    not_yet("goes down on one knee and gets up", [](Intent& in, int t) { in.kneel = t > 240 && t < 240 * 4; });
+    check::that(controlled_digest() == controlled_digest(), "a controlled run is deterministic, bit for bit");
+    {
+        Rig r;
+        sketch::Sheet sh(12, 1, 150, 220, 90);
+        for (int t = 0; t < 240 * 6; ++t) {
+            r.in.lean = t > 240 && t < 240 * 3 ? 1 : (t >= 240 * 3 && t < 240 * 5 ? -1 : 0);
+            r.tick();
+            if (t % 120 == 0) sh.panel(t / 120, r.w, flat(r.c.com));
+        }
+        sketch::write_png(sh.im, "docs/visual/lean.png");
+    }
+    return check::done();
+}
