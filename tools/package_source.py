@@ -31,7 +31,7 @@ def package(output):
         with ZipFile(source, "a") as export:
             export.write(bundle, bundle.name, compress_type=ZIP_STORED)
             export.writestr("START-HERE.md",
-                "# Misura 0.17.0\n\n"
+                "# Misura 0.18.0\n\n"
                 "See [the handoff](Misura/docs/HANDOFF.md) for the new wounds, "
                 "balance, loss of strength and replay times. [Validation](Misura/docs/VALIDATION.md) "
                 "lists results and remaining limits.\n\n"

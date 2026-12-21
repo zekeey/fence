@@ -1,8 +1,10 @@
-# Misura 0.17.0 handoff
+# Misura 0.18.0 handoff
 
 [Play and build](../README.md) covers controls, export and installation. 0.14.0 holds a lodged blade to its wound. 0.13 added blood to 0.12.0, which is built on 0.10.0. 0.11.0 is kept as the tag `v0.11.0-alpha.1` and is not part of this line. The [design brief](BRIEF.md) describes the intended duel and the [validation report](VALIDATION.md) lists results and limits.
 
 ## Watch the example
+
+The table below is the 0.17.0 example. For 0.18.0 the recording was made again on Linux, where the duel differs from the Mac's; make it again on the Mac with `tools/test.sh` before release and update the table from `game/training/exchange.ticks`.
 
 Choose **Watch example** on a fresh profile. The [recording](../game/training/exchange.misura) uses two Rival controllers and seed 35477. The [event log](checks/trace.txt) has every tick at 240 Hz. Luca is player 0 (blue), Matteo player 1.
 
@@ -27,6 +29,29 @@ The pictures below are from 0.6.1. Wounds look the same.
 
 ![A blade through the upper arm](visual/wound-through.png)
 ![Weakened limbs, with the loss of colour](visual/wound-weakened.png)
+
+## What changed in 0.18.0
+
+The user wanted the screen not to move when they turn, controls as intuitive as the deliberate cursor on a 2D plane but with real swings, and cuts at the belly, even a flick with the tip, to be common, as real techniques are. Four control schemes were designed and judged against the code; the user chose the point in your hand with a still camera. Profile 22; recordings from 0.17.0 do not play.
+
+**The point in your hand** (`strike.gd`, `point`; `Adapter.scheme`, now `CLASSIC`, `DELIBERATE` or `POINT`). The marker is the sword's point, kept as a bearing in the world and a height, not as an aim on the body, so turning never moves it. A finger moving slower than 1.5 aim/s is smoothed as in the deliberate scheme; faster passes straight through, so a fast swing is a fast swing. Every tick the scheme sends the plain `Motion` that puts the arm's aim where the point is held, with Fine steering, so the simulation, the opponent and replays know nothing of it. The strike key taps a thrust at once; if the simulation refuses it (`deny`), the marker greys for 84 ticks with the reason. Carried past the sword's reach, the point clamps there and the aim goes past `turn_from`, so the feet come round; that is the only way to turn. A trail shows the last 60 ticks of the point, a faint arc at its height shows the reach before the feet turn, and the forecast line shows where a thrust would go. **Point travel** (0.6× to 1.6×) scales the finger for small trackpads. It is the default; a profile saved before it, with only the old `deliberate` switch, moves to it once (`main.gd`, `restore`). The tutorial keeps the classic controls, and the scripted checks (`--qa`) use them.
+
+**Physics, with no aid that steers the sword:**
+
+- **A stroke made by hand lasts as long as the blade it set moving.** A cut by moving the aim counted only on ticks the aim itself moved, so a quick flick was over before the blade arrived and scored nothing (0 of 540 fast flicks at the belly). It now counts for `tune.carry` (48) ticks after the aim stops (`Fighter::moved`, `stroking`). Walking a still blade into him still never marks him.
+- **The edge leads the stroke, for every sword.** The wrist turns the edge towards the way the hand is moving the point once that is faster than `edge_flow` (1.5 aim/s), and towards a flick's stroke; slow aiming leaves it, and it comes back to rest after. `Weapon::hang` is where each sword's edge rests (the longsword 25 degrees off vertical, the scimitar down and forward, as before) and `Fighter::edge` is the turn from there. A straight blade leads with the nearer of its two edges, changing only when the other is nearer by 0.6 rad (`swap`), and no sword's edge turns more than 1.92 rad from rest (`roll`): the forearm goes no further. A stroke by hand turns it at most 0.12 rad a tick (`wrist_turn`, about 29 rad/s), as fast as a longsword with its long cross follows in the hand; a scimitar's flick, set before it starts, turns at 0.24 as before. Built first at 0.24 for everything, the longsword lagged its own edge by up to 113 degrees and the grip test failed.
+- **The last of any blade cuts when it moves fast with the edge in front** (`world.hpp`, `tipped`), if less deeply; with the flat in front it scratches. Before, only the scimitar and a strong cut did, a strong cut whichever way the edge faced.
+- **Speed costs stamina.** In a stroke by hand the arm pays `arm_cost` (0.7) a second for the square of the point's speed above the slide speed, and above 3 m/s (`arm_rest`) he does not get his breath back. Five seconds of circles at two turns a second leave him below 30; slow guard moves cost next to nothing.
+
+`tests/techniques.cpp` makes cuts from the fencing books the way the point does, from clean starts (nothing is cut on the way to the start of the stroke, the flaw behind the 0.17.0 belly figures). Against a man standing still, 54 placements: the riverso ridoppio opens the belly 20 times at 6 aim/s and 20 at 20 (9 and 0 in 0.17.0), the stramazzone 9 and 10 (2 and 0); most stramazzoni that miss meet his sword arm first, and none opens the ribs. Level cuts (mandritto and riverso tondo) mostly meet his free arm or sword hand. Against the computer, 30 seeds a level, the stramazzone opens it 5 to 9 times against Apprentice and Rival and 1 to 5 against Master, the ridoppio up to 14 against Apprentice and none against Master. Short flicks across the belly from out of line, 180 each: ordinary ones open 18 (none in 0.17.0), strong ones 21 (24, when a strong cut's tip bit whichever way the edge faced). The design had hoped for 11 stramazzoni in 54 and kept the 24; the checks now hold 8 and 20.
+
+**The camera** (`stage.gd`, `follow`). The views over the shoulder and through the eyes keep their own heading. Turning, cutting and leaning never move it, and it reads nothing of the player's own facing. Only when the other man's chest is more than 20 degrees from the middle does it ease toward him, at most 1 rad/s, stopping about 8 degrees short. While he fences it no longer draws back to fit the hands; the eye view is six degrees wider instead. On the ground or without his sword it still does (`frame_hands`, eased in and out over 0.4 s), as the brief asks of a fall: built without it, the hands scenario found an empty hand hanging below the eye view in the example. `tests/camera.gd`.
+
+Tests changed to say what is true now: `scimitar.cpp` (aiming slower than the edge turns leaves it still; fast circles keep it within the forearm's reach), `dynamics.cpp` (the hold is judged once the hand has stopped turning the edge, since in fast swirls it never stops), `clinch.cpp` (his guard comes up over 100 ticks: put there in one tick it is a stroke at 1.45 m whose tip now cuts the scimitar man, and the scimitar drive is given 700 ticks, since from the squarer stance that leaves it takes longer; 0.17.0 does the same from there). `player.gd` (the second interception parries the partner's thrust when it comes: before, it passed only because the blades still lay crossed from the first, and the edge turning into the parry and back now slides them apart; the final lesson's scripted win thrusts 60 ticks into each cycle, where 120 now lost in slot 1). `effects.gd` judged a cut link by the end at its own +y, but the trunk is drawn turned over, so a waist cut in the new seed 90024 read 27 cm below the floor while the drawn end was 14 cm above it. `deliberate.gd` sets the scheme. `tools/test.sh` runs `techniques full`, `point.gd` and `camera.gd`.
+
+**Open question: the wrist in a bind.** After a quick move the wrist brings the edge back to rest of its own accord (0.045 rad a tick), and in a bind that roll slides one blade off the other within about 70 ticks. Freezing the edge while steel touches kept the bind, but it also stopped a longsword cutting in `scimitar.cpp` (0 of 12, from 6), so it is not in. A bind that holds better, without an aid, is still to be found.
+
+Still to come from the design: the strong cut in the point scheme as a real move (draw back with R, then cut fast; the Shift sequence is the deliberate scheme's), and a decision on the free hand, which stays across the chest, so belly cuts are earned by going under the hands or by timing; on the hip, as in sabre and rapier guards, they would be far more common but every opponent would change.
 
 ## What changed in 0.17.0
 
@@ -254,4 +279,4 @@ Agreed with the user, in this order unless the user says otherwise.
 - **Bones** that stop or turn a blade.
 - **Getting up like a person.** Kneeling exists now, so start from there. Roll to the front or side, push up on a hand or elbow, bring a knee under, plant the other foot, then rise and step. Use target poses for the existing muscles, and move on only once the hand, knee or foot carries load. `vigor` and limb strength should decide how hard each stage is. At present a fallen figure rises evenly through its legs at about 0.3 m/s.
 
-Recordings use input format 1, tuning profile 21 and `last-match-v21.misura`. Older versions remain as Git tags.
+Recordings use input format 1, tuning profile 22 and `last-match-v22.misura`. Older versions remain as Git tags.

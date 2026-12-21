@@ -1,0 +1,164 @@
+Techniques, cut with Fine steering held and the aim carried at a steady rate. Clean starts. Profile 22.
+
+A man standing still, 54 placements a row: 1.25 to 1.75 m, three heights, three offsets.
+riverso ridoppio  2.6/s    still  opened 12/54  first: trunk 22 above  0 sword arm 10 free arm  6 legs 14 nothing  2  reached-unscored  0/52  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 20
+riverso ridoppio  6/s      still  opened 20/54  first: trunk 23 above  0 sword arm  9 free arm  6 legs 14 nothing  2  reached-unscored  0/52  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 20
+riverso ridoppio  12/s     still  opened 20/54  first: trunk 25 above  0 sword arm  7 free arm  7 legs 14 nothing  1  reached-unscored  0/53  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 20
+riverso ridoppio  20/s     still  opened 20/54  first: trunk 24 above  0 sword arm  6 free arm  7 legs 15 nothing  2  reached-unscored  0/52  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 22
+riverso ridoppio  24/s     still  opened 19/54  first: trunk 23 above  0 sword arm  6 free arm  7 legs 16 nothing  2  reached-unscored  0/52  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 22
+riverso ridoppio  instant  still  opened 17/54  first: trunk 25 above  0 sword arm  7 free arm  7 legs 13 nothing  2  reached-unscored  0/52  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 22
+stramazzone       2.6/s    still  opened  6/54  first: trunk 13 above  0 sword arm 26 free arm  0 legs  0 nothing 15  reached-unscored  0/33  cuts-before 0  he-first  0  turn   0  edge at cut 0.97  tip cuts 5
+stramazzone       6/s      still  opened  9/54  first: trunk 13 above  0 sword arm 27 free arm  0 legs  0 nothing 14  reached-unscored  0/37  cuts-before 0  he-first  0  turn   0  edge at cut 0.88  tip cuts 7
+stramazzone       12/s     still  opened  8/54  first: trunk 14 above  0 sword arm 27 free arm  0 legs  0 nothing 13  reached-unscored  0/36  cuts-before 0  he-first  0  turn   0  edge at cut 0.88  tip cuts 8
+stramazzone       20/s     still  opened 10/54  first: trunk 15 above  0 sword arm 26 free arm  0 legs  0 nothing 13  reached-unscored  0/38  cuts-before 0  he-first  0  turn   0  edge at cut 0.87  tip cuts 9
+stramazzone       24/s     still  opened  8/54  first: trunk 15 above  0 sword arm 26 free arm  0 legs  0 nothing 13  reached-unscored  0/38  cuts-before 0  he-first  0  turn   0  edge at cut 0.87  tip cuts 9
+stramazzone       instant  still  opened 10/54  first: trunk 15 above  0 sword arm 26 free arm  0 legs  0 nothing 13  reached-unscored  0/37  cuts-before 0  he-first  0  turn   0  edge at cut 0.85  tip cuts 8
+mandritto tondo   2.6/s    still  opened  2/54  first: trunk  0 above  0 sword arm  0 free arm 51 legs  0 nothing  3  reached-unscored  0/51  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 17
+mandritto tondo   6/s      still  opened  0/54  first: trunk  0 above  0 sword arm  1 free arm 50 legs  0 nothing  3  reached-unscored  0/51  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 12
+mandritto tondo   12/s     still  opened  0/54  first: trunk  0 above  0 sword arm  0 free arm 49 legs  0 nothing  5  reached-unscored  0/49  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 9
+mandritto tondo   20/s     still  opened  0/54  first: trunk  0 above  0 sword arm  0 free arm 49 legs  0 nothing  5  reached-unscored  0/49  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 7
+mandritto tondo   24/s     still  opened  0/54  first: trunk  0 above  0 sword arm  0 free arm 49 legs  0 nothing  5  reached-unscored  0/49  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 7
+mandritto tondo   instant  still  opened  0/54  first: trunk  0 above  0 sword arm  1 free arm 49 legs  0 nothing  4  reached-unscored  0/49  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 6
+riverso tondo     2.6/s    still  opened 15/54  first: trunk  0 above  0 sword arm 54 free arm  0 legs  0 nothing  0  reached-unscored  0/48  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 18
+riverso tondo     6/s      still  opened  2/54  first: trunk  0 above  0 sword arm 54 free arm  0 legs  0 nothing  0  reached-unscored  0/54  cuts-before 0  he-first  0  turn   0  edge at cut 0.98  tip cuts 7
+riverso tondo     12/s     still  opened  2/54  first: trunk  0 above  0 sword arm 52 free arm  0 legs  0 nothing  2  reached-unscored  0/52  cuts-before 0  he-first  0  turn   0  edge at cut 0.97  tip cuts 7
+riverso tondo     20/s     still  opened  2/54  first: trunk  0 above  0 sword arm 52 free arm  0 legs  0 nothing  2  reached-unscored  0/52  cuts-before 0  he-first  0  turn   0  edge at cut 0.95  tip cuts 7
+riverso tondo     24/s     still  opened  2/54  first: trunk  0 above  0 sword arm 51 free arm  0 legs  0 nothing  3  reached-unscored  0/51  cuts-before 0  he-first  0  turn   0  edge at cut 0.94  tip cuts 5
+riverso tondo     instant  still  opened  0/54  first: trunk  0 above  0 sword arm 51 free arm  0 legs  0 nothing  3  reached-unscored  0/51  cuts-before 0  he-first  0  turn   0  edge at cut 0.91  tip cuts 5
+fendente          2.6/s    still  opened  0/54  first: trunk  6 above 36 sword arm  0 free arm  0 legs  2 nothing 10  reached-unscored  0/44  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 6
+fendente          6/s      still  opened  7/54  first: trunk  6 above 36 sword arm  0 free arm  0 legs  2 nothing 10  reached-unscored  0/44  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 26
+fendente          12/s     still  opened  4/54  first: trunk  4 above 35 sword arm  0 free arm  0 legs  3 nothing 12  reached-unscored  0/42  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 24
+fendente          20/s     still  opened  4/54  first: trunk  5 above 34 sword arm  0 free arm  0 legs  3 nothing 12  reached-unscored  0/42  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 24
+fendente          24/s     still  opened  4/54  first: trunk  6 above 33 sword arm  0 free arm  0 legs  3 nothing 12  reached-unscored  0/42  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 25
+fendente          instant  still  opened  1/54  first: trunk  9 above 29 sword arm  0 free arm  1 legs  3 nothing 12  reached-unscored  0/42  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 22
+
+Riverso ridoppio opens 20/54 at 6 aim/s and 20/54 at 20; stramazzone 9/54 at 6 and 10/54 at 20.
+PASS clean starts: nothing is cut before the stroke
+A blade arriving at cutting speed scored nothing in 0 of 1394 strokes that reached him.
+PASS within reach, every stroke at every rate scores
+PASS the riverso ridoppio opens the belly of a man standing still in at least 19 of 54, at 6 and at 20 aim/s
+PASS the stramazzone opens it in at least 8 of 54
+in the air: riverso ridoppio  6/s    point up to  7.6 m/s, edge leading 1.00, costs  5.2 stamina
+in the air: riverso ridoppio  12/s   point up to 11.3 m/s, edge leading 1.00, costs  7.9 stamina
+in the air: riverso ridoppio  24/s   point up to 11.5 m/s, edge leading 1.00, costs  8.0 stamina
+in the air: stramazzone       6/s    point up to  5.3 m/s, edge leading 0.98, costs  0.6 stamina
+in the air: stramazzone       12/s   point up to  5.4 m/s, edge leading 0.98, costs  0.7 stamina
+in the air: stramazzone       24/s   point up to  5.5 m/s, edge leading 0.98, costs  0.7 stamina
+in the air: mandritto tondo   6/s    point up to  7.9 m/s, edge leading 1.00, costs  5.8 stamina
+in the air: mandritto tondo   12/s   point up to 11.4 m/s, edge leading 1.00, costs  8.8 stamina
+in the air: mandritto tondo   24/s   point up to 11.7 m/s, edge leading 1.00, costs  9.0 stamina
+in the air: riverso tondo     6/s    point up to  7.8 m/s, edge leading 1.00, costs  5.7 stamina
+in the air: riverso tondo     12/s   point up to 11.5 m/s, edge leading 1.00, costs  8.7 stamina
+in the air: riverso tondo     24/s   point up to 11.7 m/s, edge leading 0.99, costs  8.8 stamina
+in the air: fendente          6/s    point up to  7.3 m/s, edge leading 1.00, costs  4.1 stamina
+in the air: fendente          12/s   point up to 10.9 m/s, edge leading 1.00, costs  6.6 stamina
+in the air: fendente          24/s   point up to 11.1 m/s, edge leading 1.00, costs  6.6 stamina
+PASS in every stroke the edge leads, by at least 0.9 weighted by speed
+A classic flick cut costs 8.0. A riverso ridoppio costs 5.2 at 6 aim/s, 7.9 at 12 and 8.0 at 24.
+PASS a riverso ridoppio at 12 aim/s costs about what a flick cut does
+Five seconds of circles of the point, radius 0.25:  3 aim/s, point 3.3 m/s, stamina 82  4 aim/s, point 4.8 m/s, stamina 49  5 aim/s, point 4.0 m/s, stamina 68  6 aim/s, point 3.3 m/s, stamina 81  8 aim/s, point 2.5 m/s, stamina 100
+Five seconds of circles of the point, radius 0.40:  3 aim/s, point 3.5 m/s, stamina 79  4 aim/s, point 4.5 m/s, stamina 58  5 aim/s, point 7.1 m/s, stamina 0  6 aim/s, point 5.8 m/s, stamina 20  8 aim/s, point 4.2 m/s, stamina 63
+Five seconds of circles of the point, radius 0.60:  3 aim/s, point 3.5 m/s, stamina 79  4 aim/s, point 4.5 m/s, stamina 56  5 aim/s, point 5.6 m/s, stamina 26  6 aim/s, point 7.2 m/s, stamina 0  8 aim/s, point 6.9 m/s, stamina 0
+PASS five seconds of circles at two turns a second leave him tired, below 30
+Two seconds from half stamina: standing still ends at 86.0, guard moves at 1 aim/s at 86.0, at 1.5 aim/s at 85.5.
+PASS slow guard moves cost next to nothing and do not stop him getting his breath back
+Walking a still blade into him from ten guards: 0 marks, 0 when the aim had only just come to rest.
+PASS walking a blade that is not being swung into him never marks him
+Turning in place with the blade out, from 57 or 92 degrees away, through where he stands: 20 of 48 cut him.
+
+Short flicks left to right across the belly from out of line, 180 each: ordinary 18 opened, strong 21.
+PASS short cuts open the belly, strong at least 20 times in 180 and ordinary 15
+
+Against each opponent, 30 seeds a level, the stroke made 0.6 s after starting 1.45 m apart.
+riverso ridoppio  2.6/s    L1     opened  0/30  first: trunk  6 above  0 sword arm  0 free arm  0 legs 24 nothing  0  reached-unscored  0/9   cuts-before 0  he-first  6  turn   0  edge at cut 1.00  tip cuts 0
+riverso ridoppio  2.6/s    L2     opened 12/30  first: trunk 10 above  0 sword arm 12 free arm  0 legs  8 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  2  turn   0  edge at cut 1.00  tip cuts 1
+riverso ridoppio  2.6/s    L3     opened  0/30  first: trunk  0 above  0 sword arm 12 free arm  3 legs  2 nothing 13  reached-unscored  1/18  cuts-before 0  he-first 13  turn   0  edge at cut 0.98  tip cuts 1
+riverso ridoppio  6/s      L1     opened  2/30  first: trunk  4 above  0 sword arm  0 free arm  0 legs 26 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  6  turn   0  edge at cut 1.00  tip cuts 0
+riverso ridoppio  6/s      L2     opened  1/30  first: trunk  7 above  0 sword arm 15 free arm  0 legs  8 nothing  0  reached-unscored  0/27  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 1
+riverso ridoppio  6/s      L3     opened  0/30  first: trunk  0 above  0 sword arm 16 free arm  1 legs 13 nothing  0  reached-unscored  0/29  cuts-before 0  he-first  7  turn   0  edge at cut 0.95  tip cuts 11
+riverso ridoppio  12/s     L1     opened  3/30  first: trunk  3 above  0 sword arm  0 free arm  0 legs 27 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  6  turn   0  edge at cut 1.00  tip cuts 0
+riverso ridoppio  12/s     L2     opened  3/30  first: trunk  5 above  0 sword arm 10 free arm  0 legs 14 nothing  1  reached-unscored  0/27  cuts-before 0  he-first  5  turn   0  edge at cut 0.99  tip cuts 1
+riverso ridoppio  12/s     L3     opened  0/30  first: trunk  0 above  0 sword arm 12 free arm  1 legs 13 nothing  4  reached-unscored  1/25  cuts-before 0  he-first  6  turn   0  edge at cut 0.98  tip cuts 5
+riverso ridoppio  20/s     L1     opened  8/30  first: trunk 10 above  0 sword arm  0 free arm  0 legs 20 nothing  0  reached-unscored  0/23  cuts-before 0  he-first  6  turn   0  edge at cut 0.99  tip cuts 0
+riverso ridoppio  20/s     L2     opened  3/30  first: trunk  6 above  0 sword arm  8 free arm  0 legs 14 nothing  2  reached-unscored  0/27  cuts-before 0  he-first  2  turn   0  edge at cut 1.00  tip cuts 0
+riverso ridoppio  20/s     L3     opened  0/30  first: trunk  0 above  0 sword arm 12 free arm  4 legs 10 nothing  4  reached-unscored  0/25  cuts-before 0  he-first  4  turn   0  edge at cut 0.98  tip cuts 5
+riverso ridoppio  24/s     L1     opened 14/30  first: trunk  9 above  0 sword arm  0 free arm  0 legs 21 nothing  0  reached-unscored  0/28  cuts-before 0  he-first  6  turn   0  edge at cut 0.99  tip cuts 0
+riverso ridoppio  24/s     L2     opened  4/30  first: trunk  6 above  0 sword arm  7 free arm  0 legs 14 nothing  3  reached-unscored  0/25  cuts-before 0  he-first  3  turn   0  edge at cut 1.00  tip cuts 0
+riverso ridoppio  24/s     L3     opened  0/30  first: trunk  0 above  0 sword arm 12 free arm  5 legs  9 nothing  4  reached-unscored  0/24  cuts-before 0  he-first  5  turn   0  edge at cut 0.98  tip cuts 7
+riverso ridoppio  instant  L1     opened  8/30  first: trunk  9 above  0 sword arm  0 free arm  0 legs 21 nothing  0  reached-unscored  0/24  cuts-before 0  he-first  6  turn   0  edge at cut 0.99  tip cuts 0
+riverso ridoppio  instant  L2     opened  3/30  first: trunk  7 above  0 sword arm  7 free arm  0 legs 14 nothing  2  reached-unscored  0/27  cuts-before 0  he-first  2  turn   0  edge at cut 1.00  tip cuts 0
+riverso ridoppio  instant  L3     opened  0/30  first: trunk  0 above  0 sword arm 12 free arm  9 legs  5 nothing  4  reached-unscored  0/25  cuts-before 0  he-first  8  turn   0  edge at cut 0.98  tip cuts 12
+stramazzone       2.6/s    L1     opened  7/30  first: trunk  7 above  0 sword arm  8 free arm  0 legs  0 nothing 15  reached-unscored  0/11  cuts-before 0  he-first  8  turn   0  edge at cut 0.97  tip cuts 0
+stramazzone       2.6/s    L2     opened  7/30  first: trunk  3 above  0 sword arm 25 free arm  0 legs  0 nothing  2  reached-unscored  0/15  cuts-before 0  he-first  1  turn   0  edge at cut 0.97  tip cuts 10
+stramazzone       2.6/s    L3     opened  0/30  first: trunk  6 above  0 sword arm 17 free arm  1 legs  0 nothing  6  reached-unscored  0/18  cuts-before 0  he-first  9  turn   0  edge at cut 0.96  tip cuts 3
+stramazzone       6/s      L1     opened  6/30  first: trunk  7 above  0 sword arm 11 free arm  0 legs  0 nothing 12  reached-unscored  0/11  cuts-before 0  he-first  8  turn   0  edge at cut 0.98  tip cuts 0
+stramazzone       6/s      L2     opened  5/30  first: trunk  5 above  0 sword arm 23 free arm  0 legs  0 nothing  2  reached-unscored  0/19  cuts-before 0  he-first  1  turn   0  edge at cut 0.92  tip cuts 0
+stramazzone       6/s      L3     opened  1/30  first: trunk  7 above  0 sword arm 22 free arm  0 legs  0 nothing  1  reached-unscored  0/23  cuts-before 0  he-first  2  turn   0  edge at cut 0.99  tip cuts 8
+stramazzone       12/s     L1     opened  6/30  first: trunk  7 above  0 sword arm 11 free arm  0 legs  0 nothing 12  reached-unscored  0/11  cuts-before 0  he-first  8  turn   0  edge at cut 0.98  tip cuts 0
+stramazzone       12/s     L2     opened  9/30  first: trunk  9 above  0 sword arm 19 free arm  0 legs  0 nothing  2  reached-unscored  0/18  cuts-before 0  he-first  1  turn   0  edge at cut 0.91  tip cuts 1
+stramazzone       12/s     L3     opened  3/30  first: trunk  7 above  0 sword arm 20 free arm  0 legs  0 nothing  3  reached-unscored  0/23  cuts-before 0  he-first  2  turn   0  edge at cut 1.00  tip cuts 7
+stramazzone       20/s     L1     opened  6/30  first: trunk  7 above  0 sword arm  9 free arm  0 legs  0 nothing 14  reached-unscored  0/11  cuts-before 0  he-first  8  turn   0  edge at cut 0.98  tip cuts 0
+stramazzone       20/s     L2     opened  6/30  first: trunk  7 above  0 sword arm 21 free arm  0 legs  0 nothing  2  reached-unscored  0/18  cuts-before 0  he-first  1  turn   0  edge at cut 0.91  tip cuts 1
+stramazzone       20/s     L3     opened  4/30  first: trunk  7 above  0 sword arm 20 free arm  0 legs  0 nothing  3  reached-unscored  0/23  cuts-before 0  he-first  2  turn   0  edge at cut 1.00  tip cuts 7
+stramazzone       24/s     L1     opened  5/30  first: trunk  5 above  0 sword arm  9 free arm  0 legs  2 nothing 14  reached-unscored  0/11  cuts-before 0  he-first  8  turn   0  edge at cut 0.98  tip cuts 0
+stramazzone       24/s     L2     opened  6/30  first: trunk  7 above  0 sword arm 21 free arm  0 legs  0 nothing  2  reached-unscored  0/18  cuts-before 0  he-first  1  turn   0  edge at cut 0.90  tip cuts 1
+stramazzone       24/s     L3     opened  4/30  first: trunk  7 above  0 sword arm 20 free arm  0 legs  0 nothing  3  reached-unscored  0/23  cuts-before 0  he-first  2  turn   0  edge at cut 1.00  tip cuts 7
+stramazzone       instant  L1     opened  5/30  first: trunk  6 above  0 sword arm  7 free arm  0 legs  1 nothing 16  reached-unscored  0/11  cuts-before 0  he-first  8  turn   0  edge at cut 0.98  tip cuts 0
+stramazzone       instant  L2     opened  5/30  first: trunk  4 above  0 sword arm 24 free arm  0 legs  0 nothing  2  reached-unscored  0/18  cuts-before 0  he-first  1  turn   0  edge at cut 0.88  tip cuts 0
+stramazzone       instant  L3     opened  5/30  first: trunk  7 above  0 sword arm 20 free arm  0 legs  0 nothing  3  reached-unscored  0/23  cuts-before 0  he-first  2  turn   0  edge at cut 1.00  tip cuts 7
+mandritto tondo   2.6/s    L1     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 29 legs  0 nothing  1  reached-unscored  0/9   cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   2.6/s    L2     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 30 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   2.6/s    L3     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 25 legs  0 nothing  5  reached-unscored  0/22  cuts-before 0  he-first  6  turn   0  edge at cut 0.98  tip cuts 16
+mandritto tondo   6/s      L1     opened  0/30  first: trunk  1 above  0 sword arm  0 free arm 29 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   6/s      L2     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 30 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   6/s      L3     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 30 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  4  turn   0  edge at cut 0.97  tip cuts 8
+mandritto tondo   12/s     L1     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 29 legs  1 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   12/s     L2     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 30 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   12/s     L3     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 30 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  1  turn   0  edge at cut 0.98  tip cuts 2
+mandritto tondo   20/s     L1     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 29 legs  1 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   20/s     L2     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 30 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   20/s     L3     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 30 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  1  turn   0  edge at cut 0.98  tip cuts 2
+mandritto tondo   24/s     L1     opened  0/30  first: trunk  1 above  0 sword arm  0 free arm 29 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   24/s     L2     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 30 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   24/s     L3     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 30 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  1  turn   0  edge at cut 0.98  tip cuts 2
+mandritto tondo   instant  L1     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 29 legs  0 nothing  1  reached-unscored  1/30  cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   instant  L2     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 30 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  0  turn   0  edge at cut 1.00  tip cuts 0
+mandritto tondo   instant  L3     opened  0/30  first: trunk  0 above  0 sword arm  0 free arm 30 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first  1  turn   0  edge at cut 0.98  tip cuts 0
+riverso tondo     2.6/s    L1     opened  3/30  first: trunk  0 above  0 sword arm 26 free arm  0 legs  0 nothing  4  reached-unscored  0/10  cuts-before 0  he-first  6  turn   0  edge at cut 0.66  tip cuts 0
+riverso tondo     2.6/s    L2     opened  0/30  first: trunk  0 above  0 sword arm 29 free arm  0 legs  0 nothing  1  reached-unscored  0/19  cuts-before 0  he-first  1  turn   0  edge at cut 1.00  tip cuts 0
+riverso tondo     2.6/s    L3     opened  0/30  first: trunk  0 above  0 sword arm 25 free arm  2 legs  0 nothing  3  reached-unscored  0/22  cuts-before 0  he-first 12  turn   0  edge at cut 0.94  tip cuts 2
+riverso tondo     6/s      L1     opened  1/30  first: trunk  0 above  0 sword arm 28 free arm  0 legs  0 nothing  2  reached-unscored  0/10  cuts-before 0  he-first  7  turn   0  edge at cut 0.89  tip cuts 0
+riverso tondo     6/s      L2     opened  0/30  first: trunk  0 above  0 sword arm 30 free arm  0 legs  0 nothing  0  reached-unscored  0/29  cuts-before 0  he-first  0  turn   0  edge at cut 0.99  tip cuts 0
+riverso tondo     6/s      L3     opened  1/30  first: trunk  0 above  0 sword arm 24 free arm  2 legs  0 nothing  4  reached-unscored  1/27  cuts-before 0  he-first  8  turn   0  edge at cut 0.90  tip cuts 1
+riverso tondo     12/s     L1     opened  0/30  first: trunk  0 above  0 sword arm 25 free arm  0 legs  0 nothing  5  reached-unscored  0/9   cuts-before 0  he-first  6  turn   0  edge at cut 0.91  tip cuts 0
+riverso tondo     12/s     L2     opened  0/30  first: trunk  0 above  0 sword arm 29 free arm  0 legs  0 nothing  1  reached-unscored  0/28  cuts-before 0  he-first  1  turn   0  edge at cut 0.99  tip cuts 0
+riverso tondo     12/s     L3     opened  0/30  first: trunk  0 above  0 sword arm 22 free arm  0 legs  0 nothing  8  reached-unscored  0/22  cuts-before 0  he-first  7  turn   0  edge at cut 0.88  tip cuts 2
+riverso tondo     20/s     L1     opened  0/30  first: trunk  0 above  1 sword arm 23 free arm  0 legs  0 nothing  6  reached-unscored  1/11  cuts-before 0  he-first  6  turn   0  edge at cut 0.99  tip cuts 0
+riverso tondo     20/s     L2     opened  0/30  first: trunk  0 above  0 sword arm 27 free arm  0 legs  0 nothing  3  reached-unscored  0/27  cuts-before 0  he-first  2  turn   0  edge at cut 1.00  tip cuts 0
+riverso tondo     20/s     L3     opened  0/30  first: trunk  0 above  0 sword arm 21 free arm  0 legs  0 nothing  9  reached-unscored  0/21  cuts-before 0  he-first  8  turn   0  edge at cut 0.87  tip cuts 2
+riverso tondo     24/s     L1     opened  0/30  first: trunk  0 above  1 sword arm 21 free arm  0 legs  0 nothing  8  reached-unscored  1/11  cuts-before 0  he-first  6  turn   0  edge at cut 0.99  tip cuts 0
+riverso tondo     24/s     L2     opened  0/30  first: trunk  0 above  0 sword arm 27 free arm  0 legs  0 nothing  3  reached-unscored  0/27  cuts-before 0  he-first  2  turn   0  edge at cut 1.00  tip cuts 0
+riverso tondo     24/s     L3     opened  0/30  first: trunk  0 above  0 sword arm 21 free arm  0 legs  0 nothing  9  reached-unscored  0/20  cuts-before 0  he-first  7  turn   0  edge at cut 0.87  tip cuts 2
+riverso tondo     instant  L1     opened  0/30  first: trunk  0 above  1 sword arm 13 free arm  0 legs  0 nothing 16  reached-unscored  1/12  cuts-before 0  he-first  7  turn   0  edge at cut 0.99  tip cuts 0
+riverso tondo     instant  L2     opened  0/30  first: trunk  0 above  0 sword arm 27 free arm  0 legs  0 nothing  3  reached-unscored  0/27  cuts-before 0  he-first  2  turn   0  edge at cut 0.99  tip cuts 0
+riverso tondo     instant  L3     opened  0/30  first: trunk  0 above  0 sword arm 20 free arm  0 legs  0 nothing 10  reached-unscored  0/20  cuts-before 0  he-first  7  turn   0  edge at cut 0.86  tip cuts 2
+fendente          2.6/s    L1     opened  0/30  first: trunk  1 above 22 sword arm  0 free arm  6 legs  0 nothing  1  reached-unscored  0/26  cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+fendente          2.6/s    L2     opened  0/30  first: trunk  0 above 24 sword arm  3 free arm  3 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first 11  turn   0  edge at cut 1.00  tip cuts 9
+fendente          2.6/s    L3     opened  0/30  first: trunk  0 above  0 sword arm 13 free arm  6 legs  0 nothing 11  reached-unscored  1/18  cuts-before 0  he-first 14  turn   0  edge at cut 0.90  tip cuts 0
+fendente          6/s      L1     opened  1/30  first: trunk  0 above 23 sword arm  0 free arm  6 legs  0 nothing  1  reached-unscored  0/29  cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+fendente          6/s      L2     opened  2/30  first: trunk  0 above 30 sword arm  0 free arm  0 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first 11  turn   0  edge at cut 1.00  tip cuts 3
+fendente          6/s      L3     opened  0/30  first: trunk  0 above  0 sword arm 14 free arm 11 legs  0 nothing  5  reached-unscored  0/25  cuts-before 0  he-first 14  turn   0  edge at cut 1.00  tip cuts 0
+fendente          12/s     L1     opened  0/30  first: trunk  0 above 21 sword arm  0 free arm  8 legs  0 nothing  1  reached-unscored  0/29  cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+fendente          12/s     L2     opened  2/30  first: trunk  2 above 28 sword arm  0 free arm  0 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first 11  turn   0  edge at cut 1.00  tip cuts 2
+fendente          12/s     L3     opened  0/30  first: trunk  0 above  0 sword arm 14 free arm 11 legs  0 nothing  5  reached-unscored  0/24  cuts-before 0  he-first 12  turn   0  edge at cut 1.00  tip cuts 2
+fendente          20/s     L1     opened  0/30  first: trunk  0 above 21 sword arm  0 free arm  8 legs  0 nothing  1  reached-unscored  0/29  cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+fendente          20/s     L2     opened  2/30  first: trunk  2 above 25 sword arm  0 free arm  3 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first 11  turn   0  edge at cut 1.00  tip cuts 2
+fendente          20/s     L3     opened  0/30  first: trunk  0 above  0 sword arm 12 free arm 11 legs  0 nothing  7  reached-unscored  0/23  cuts-before 0  he-first 12  turn   0  edge at cut 0.99  tip cuts 2
+fendente          24/s     L1     opened  0/30  first: trunk  0 above 21 sword arm  0 free arm  8 legs  0 nothing  1  reached-unscored  0/29  cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+fendente          24/s     L2     opened  2/30  first: trunk  2 above 25 sword arm  0 free arm  3 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first 11  turn   0  edge at cut 1.00  tip cuts 1
+fendente          24/s     L3     opened  0/30  first: trunk  0 above  0 sword arm 13 free arm 11 legs  0 nothing  6  reached-unscored  0/23  cuts-before 0  he-first 12  turn   0  edge at cut 0.99  tip cuts 2
+fendente          instant  L1     opened  0/30  first: trunk  0 above 21 sword arm  0 free arm  8 legs  0 nothing  1  reached-unscored  0/29  cuts-before 0  he-first  4  turn   0  edge at cut 1.00  tip cuts 0
+fendente          instant  L2     opened  1/30  first: trunk  1 above 26 sword arm  0 free arm  3 legs  0 nothing  0  reached-unscored  0/30  cuts-before 0  he-first 11  turn   0  edge at cut 1.00  tip cuts 0
+fendente          instant  L3     opened  0/30  first: trunk  0 above  0 sword arm 12 free arm 11 legs  0 nothing  7  reached-unscored  0/23  cuts-before 0  he-first 11  turn   0  edge at cut 0.99  tip cuts 2
+PASS no cut with the last of the blade ever opens the ribs
+Checks failed 0

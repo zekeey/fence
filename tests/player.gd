@@ -191,11 +191,18 @@ func begin():
 		long_frame(1)
 		run_ticks(254)
 		check(app.lesson.phase==2 and app.state.p[slot].launch>first_catch,"manual answer before partner repeats")
+		# From profile 22 the wrist turns the edge into a quick move and back,
+		# which slides a blade off one it lies on. So parry his next thrust
+		# when it comes, rather than leave the blade on his from before.
+		var waited=0
+		while app.state.p[1-slot].act!=3 and waited<600:
+			run_ticks(1)
+			waited+=1
 		key(5)
 		steer(-.1625,0)
 		key(5,false)
 		long_frame(1)
-		run_ticks(649)
+		run_ticks(maxi(649-waited,300))
 		check(app.lesson.done and app.state.p[1-slot].intercepted>first_catch and app.state.p[slot].hp==100,"two separate interceptions without being hit")
 		trial(0,1)
 		steer(-.42,0)
@@ -302,7 +309,9 @@ func begin():
 		var lost=not finish_lesson(7,0,1300,324) and app.state.winner==1-slot
 		app.live_action(10)
 		check(lost and not app.lesson.done and app.state.t==0 and app.state.finish<0 and app.game_seed==1300,"lesson 8 loss and retry in slot %d" % slot)
-		var win=finish_lesson(7,0,1300,120)
+		# Thrusting 60 ticks into each cycle wins from either side. From profile
+		# 22, 120 lost in slot 1.
+		var win=finish_lesson(7,0,1300,60)
 		check(win,"lesson 8 win in slot %d" % slot)
 		app.start("practice")
 		run_ticks(297)

@@ -13,9 +13,10 @@ struct Profile{
  // Ticks a stroke made by hand still counts after the aim stops moving.
  int carry=48;
  // The wrist turns the edge into a stroke once the hand moves the point
- // this fast, in aim units a second, and a straight blade's at most this
- // far from rest, in radians.
- double edge_flow=1.5,roll=1.92;
+ // this fast, in aim units a second, and at most this far from rest, in
+ // radians, either way. It changes edges only when the other is nearer by
+ // this much, and in a stroke made by hand turns at most this far a tick.
+ double edge_flow=1.5,roll=1.92,swap=.6,wrist_turn=.12;
  // Stamina a second for the square of the point's speed above the slide
  // speed, in a stroke made by hand, and the speed from which the arm works
  // too hard for him to get his breath back.

@@ -1,4 +1,4 @@
 PASS 60 dual-input runs of 4000 ticks, seeds 3000-3059
-Maxima: opposing overlap 0.000999 mm, self overlap 0.000999 mm, grip error 1.492 mm, unsupported 1 ticks, speed 17.37 m/s
-Longest unsupported interval ends at seed 3014 slot 1 tick 3767
-Longest unsupported interval while upright with control above 82 percent, 1 ticks
+Maxima: opposing overlap 0.000999 mm, self overlap 0.001000 mm, grip error 1.500 mm, unsupported 3 ticks, speed 16.34 m/s
+Longest unsupported interval ends at seed 3013 slot 0 tick 3563
+Longest unsupported interval while upright with control above 82 percent, 3 ticks

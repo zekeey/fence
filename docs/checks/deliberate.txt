@@ -1,4 +1,4 @@
-Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS slot 0, 12 quick slides of the finger, 12 unwanted swings before and 0 now
 PASS slot 0, the sword settles on the aim

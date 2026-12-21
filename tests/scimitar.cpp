@@ -35,9 +35,12 @@ static void speed(){
  puts("PASS the scimitar is faster, sooner and ready earlier, with the edge in front both ways");
 }
 
-// The blade does not roll in the hand while it is only being aimed.
+// The blade does not roll in the hand while it is only being aimed. From
+// profile 22 the wrist turns the edge to lead a stroke made by hand, so the
+// aiming here is slow, below `tune.edge_flow`, and fast circles only have to
+// keep the edge within the forearm's reach.
 static void steady(){
- double most=0,back=0;
+ double most=0,back=0,fast=0;
  for(int slot:{0,1}){
   auto g=blank(7.);g.arms=1<<slot;State s(g);auto& f=s.players[slot];auto& x=f.rig.joints;
   auto roll=[&]{V a=(x[Tip]-x[Butt]).unit(),r=a.cross(up).unit(),e=(x[GuardR]-x[GuardL]).unit();return std::atan2(e.dot(a.cross(r)),e.dot(r));};
@@ -45,16 +48,18 @@ static void steady(){
   for(int t=1;t<=2600;t++){
    Trace r{t};if(t==1)r.key(slot,Fine);
    // Round, across, up and down, and quick changes of direction.
-   if(t>300&&t<1500&&t%2==0)r.key(slot,Motion,.045*std::sin(t*.021),.045*std::cos(t*.017));
+   if(t>300&&t<1500&&t%2==0)r.key(slot,Motion,.008*std::sin(t*.021),.008*std::cos(t*.017));
+   if(t>1800&&t<2100)r.key(slot,Motion,.05*std::cos(t*.05),.05*std::sin(t*.05));
    if(t==1700){r.key(slot,Fine,0);r.key(slot,Motion,.9,.1);r.key(slot,Fine);}
    step(s,r.cmds);
    if(t==300)rest=roll();
    if(t>300&&t<1690)most=max(most,std::abs(std::remainder(roll()-rest,2*pi)));
-   if(t>2200)back=max(back,std::abs(std::remainder(roll()-rest,2*pi)));
+   if(t>1800&&t<2100)fast=max(fast,std::abs(std::remainder(roll()-rest,2*pi)));
+   if(t>2400)back=max(back,std::abs(std::remainder(roll()-rest,2*pi)));
   }
  }
- printf("Aiming rolls the edge %.0f degrees at most. After a stroke it is back within %.0f\n",most*180/pi,back*180/pi);
- assert(most<.35&&back<.2);
+ printf("Aiming rolls the edge %.0f degrees at most. Fast circles turn it %.0f, the forearm reaches %.0f. After a stroke it is back within %.0f\n",most*180/pi,fast*180/pi,tune.roll*180/pi,back*180/pi);
+ assert(most<.35&&fast<tune.roll+.35&&back<.2);
  puts("PASS the edge stays where it is while the hand aims, and returns after a stroke");
 }
 

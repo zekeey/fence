@@ -369,7 +369,7 @@ static void grip(){
  double bend=0,twist=0,settled=0;
  for(int slot:{0,1})for(int heavy:{0,1})for(int mode:{0,1,2}){
   auto cfg=blank(mode==2?2.3:6.);cfg.style=heavy;State s(cfg);
-  auto& f=s.players[slot];auto& x=f.rig.joints;
+  auto& f=s.players[slot];auto& x=f.rig.joints;double last=0;int still=0;
   for(int t=1;t<=2400;t++){
    Trace row{t};
    if(mode==0)row.key(slot,Motion,std::cos(t*.05)*.05,std::sin(t*.05)*.05);
@@ -381,10 +381,13 @@ static void grip(){
    V held=carry((want[GuardR]-want[GuardL]).unit(),(want[Tip]-want[Butt]).unit(),axis);
    bend=max(bend,std::acos(clamp((x[hand]-x[hand-1]).unit().dot(axis),-1.,1.)));
    // A flick moves the aim at once, the sword a moment later: judge the
-   // peak on the way and, a fifth of a second after it, the hold itself.
+   // peak on the way and, a fifth of a second after the hand has stopped
+   // turning the edge, the hold itself. From profile 22 the wrist turns
+   // the edge to lead a fast stroke, so in the swirls it never stops.
    double off=std::acos(clamp(edge.dot(held),-1.,1.));
    twist=max(twist,off);
-   if(mode==0||t%70>=48)settled=max(settled,off);
+   still=std::abs(f.edge-last)<1e-9?still+1:0;last=f.edge;
+   if(still>=48)settled=max(settled,off);
   }
  }
  printf("violent swirls and flicks: wrist %.1f, edge off by %.1f in flight and %.1f once held (degrees)\n",bend*180./pi,twist*180./pi,settled*180./pi);fflush(stdout);

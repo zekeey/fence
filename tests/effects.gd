@@ -88,7 +88,10 @@ func parts():
 							# by the end that is.
 							var y=item[0].position.y
 							if item[0] in made.cut:
-								y=maxf(y,(item[0].transform*Vector3(0,.5,0)).y)
+								# The trunk is drawn turned over (parted.gd, pose),
+								# so its drawn end is the lower one in its own frame.
+								var end=-.5 if item[1]==0 and item[2]==1 else .5
+								y=maxf(y,(item[0].transform*Vector3(0,end,0)).y)
 							check(item[0].transform.origin.is_finite() and y>-.05,"piece in place")
 		if tested>40 and kinds.size()>3:
 			break

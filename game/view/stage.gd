@@ -29,6 +29,9 @@ var seen=-1
 var seen_cam=-1
 var seen_slot=-1
 var head_at=Vector3.ZERO
+# How far a fall or a lost sword has the close views drawn back to keep the
+# hands, eased in and out so that it never snaps the view.
+var fallen=0.
 
 func _ready():
 	add_child(court)
@@ -117,8 +120,8 @@ func view(s,cam,slot,markers=false):
 			aim=eye+f*2.1-u*((.85 if cam==4 else .92)-.64*crouch+.24*other_low)
 			eye+=(-f*.99+u*.69+r*.74)*low
 			# Six degrees wider than before, for hands that now stay where
-			# the body puts them when it turns under the view. The view no
-			# longer draws back to fit them.
+			# the body puts them when it turns under the view. Standing, the
+			# view no longer draws back to fit them.
 			lens=82. if cam==4 else 75.
 		6:
 			aim=mid+u*1.22
@@ -159,6 +162,19 @@ func view(s,cam,slot,markers=false):
 	camera.position=eye
 	camera.fov=lens
 	camera.look_at(aim)
+	# On the ground or without a sword, and only then, the close views draw
+	# back as a hand nears the edge, as the brief asks of a fall: empty hands
+	# hang below the view. Fencing, nothing the hands do moves the screen.
+	if cam in [0,4,5] and s.finish<0:
+		var down=1. if p.down or not p.attached else 0.
+		fallen=down if dt<0. else move_toward(fallen,down,dt/.4)
+		if fallen>0.:
+			var room=frame_hands(p,fallen)
+			if cam!=0 and room>0.:
+				# Stay over the near shoulder when a hand drops close to the body.
+				camera.position+=r*minf(.58,room*1.6)
+				camera.look_at(aim)
+				frame_hands(p,fallen)
 	for i in 2:
 		var first=i==slot and cam in [4,5] and s.finish<0
 		var offset=camera.position.distance_to(geom.vec(p.rig[14])) if first else 0.
@@ -174,6 +190,24 @@ func view(s,cam,slot,markers=false):
 	overlay[0].position=geom.vec(p.want)
 	overlay[1].position=geom.vec(p.tip)
 	overlay[2].position=geom.vec(s.cross)
+
+# Pull back along the view ray as a palm approaches an edge, by `weight`
+# of what it needs. The soft margin keeps the transition continuous without
+# relying on previous frames.
+func frame_hands(p,weight):
+	var aspect=get_viewport().get_visible_rect().size.aspect()
+	var spread=tan(deg_to_rad(camera.fov)*.5)
+	var padding=.075
+	var needed=-INF
+	for k in [4,10]:
+		var v=camera.to_local(geom.vec(p.rig[k]))
+		var size=maxf(absf(v.y)+padding,(absf(v.x)+padding)/aspect)
+		needed=maxf(needed,v.z+size/spread)
+	if needed>-padding:
+		var offset=(needed if needed>padding else pow(needed+padding,2.)/(4.*padding))*weight
+		camera.position+=camera.basis.z*minf(.48,offset)
+		return minf(.48,offset)
+	return 0.
 
 # Turn the heading toward the other man's chest only once it leaves the
 # middle of the screen, 20 degrees either side. Then ease toward him, never

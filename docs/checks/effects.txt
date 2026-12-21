@@ -1,7 +1,7 @@
-Godot Engine v4.8.stable.steam.6b1d9928d - https://godotengine.org
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
-mode 0 first impact 1318.0 snapshot batches 47
-mode 1 first impact 1318.0 snapshot batches 47
-mode 2 first impact 1318.0 snapshot batches 47
-parts drawn and put back 41 kinds 6
+mode 0 first impact 1317.0 snapshot batches 45
+mode 1 first impact 1317.0 snapshot batches 45
+mode 2 first impact 1317.0 snapshot batches 45
+parts drawn and put back 36 kinds 6
 Effects, seek and reuse errors 0

@@ -350,16 +350,25 @@ struct Fighter{
    bool stroke=act==Swipe&&return_tick<0,moving=!stroke&&flow.len()>tune.edge_flow;
    led=moving?0:min(led+1,1000);
    double want=stroke?std::atan2(stroke_y,stroke_x)-weapon().hang:moving?std::atan2(flow.y,flow.x)-weapon().hang:act==Swipe||led<=tune.carry?edge:0.;
-   double most=stroke||moving?.24:.045;
-   if(weapon().sabre)edge+=clamp(std::remainder(want-edge,2*pi),-most,most);
-   else{
+   // The forearm turns the edge at about 30 radians a second, as fast as
+   // a longsword with its long cross can follow. A sabre's flick is set
+   // before it starts and the light blade turns twice as fast.
+   double most=stroke&&weapon().sabre?.24:stroke||moving?tune.wrist_turn:.045;
+   want=std::remainder(want,2*pi);
+   if(weapon().sabre){
+    // One edge, and the forearm turns only so far. A stroke it cannot
+    // lead stays at the limit on the side the edge is already turned to.
+    if(std::abs(want)>tune.roll)want=edge<0?-tune.roll:tune.roll;
+   }else{
     // A straight blade has two edges. Lead with the nearer, but never
-    // turn the forearm further over than it goes.
-    double other=std::remainder(want+pi,2*pi);want=std::remainder(want,2*pi);
-    bool nearer=std::abs(other-edge)<std::abs(want-edge);
+    // turn the forearm further over than it goes. Change edges only when
+    // the other is clearly nearer, or the hand would flick between them
+    // when a stroke runs across the blade.
+    double other=std::remainder(want+pi,2*pi);
+    bool nearer=std::abs(other-edge)+tune.swap<std::abs(want-edge);
     if((nearer&&std::abs(other)<=tune.roll)||std::abs(want)>tune.roll)want=other;
-    edge+=clamp(want-edge,-most,most);
    }
+   edge+=clamp(want-edge,-most,most);
   }
   turn=move_to(turn,clamp(x*.18,-.12,.12),.008);
   // Over to one side in about a quarter of a second, and back.

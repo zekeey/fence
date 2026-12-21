@@ -1,7 +1,15 @@
-# Misura 0.17.0 validation
+# Misura 0.18.0 validation
 
 These tests measure the rules of the game. They provide no evidence about human injury. From 0.12.0 the checks in `docs/checks` were run on macOS 27 on Apple silicon with Apple clang 21 and Godot 4.8 stable. The sections below from earlier versions describe runs on Linux arm64 with GCC 11.4. The two maths libraries differ in the last digits, which changes long duels: the example recording is the same up to tick 3761 and ends at 9111 on macOS instead of 7135.
 
+
+## 0.18.0
+
+These checks were run on Linux x86_64 with GCC 13.3 and Godot 4.8 stable, not on the Mac, so the example recording, `docs/checks/trace.txt` and the duel statistics differ from what the Mac gives; remake them there with `tools/test.sh` before release.
+
+Profile 22: a stroke made by hand counts for 48 ticks after the aim stops, the wrist turns the edge to lead a fast stroke (at most 1.92 rad from rest, 0.12 rad a tick, 0.24 for a scimitar's flick), the last of any blade cuts when it moves fast with the edge in front, and fast strokes cost stamina. [`techniques.txt`](checks/techniques.txt), from clean starts against a man standing still in 54 placements: the riverso ridoppio opens the belly 20 times at 6 aim/s and 20 at 20 (9 and 0 in 0.17.0), the stramazzone 9 and 10 (2 and 0), the mandritto tondo at most 2, the fendente at most 7, the riverso tondo 15 at the slowest rate and at most 2 faster. Against the computer, 30 seeds a level: the stramazzone 5 to 9 against Apprentice and Rival, 1 to 5 against Master; the ridoppio up to 14 against Apprentice at the fastest rate, none against Master. Short flicks across the belly from out of line, 180 each: ordinary 18 (0), strong 21 (24). No cut with the last of the blade opened the ribs. Of 1394 strokes that reached him at cutting speed, none scored nothing. Walking a still blade into him from ten guards marked him never. Five seconds of circles of radius 0.4 at two turns a second leave no stamina, though tiny fast circles that the blade cannot follow cost little; slow guard moves cost under one point in two seconds. The edge leads every stroke in the air by 0.98 or more. `dynamics.cpp`: in violent swirls the longsword's edge trails its target by up to 76 degrees in flight and 4 once the hand stops turning it. `scimitar.cpp`: slow aiming leaves the edge still; fast circles turn it 111 degrees, against a reach of 110.
+
+[`point.txt`](checks/point.txt) drives the point scheme through the events a mouse or trackpad sends and [`camera.txt`](checks/camera.txt) the still camera: turning 97 degrees either way, cutting and leaning turn the view by nothing; it turns only when he leaves the middle, at most 1 rad/s, and rests 8 degrees short of him.
 
 ## 0.17.0
 

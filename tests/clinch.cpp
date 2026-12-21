@@ -23,8 +23,12 @@ struct Scene{
  void press(int i,int key,bool on=true){Trace r{s.tick+1};r.key(i,key,on);go(r);}
  // Run him through and bring him to his knees.
  bool open(double vigor=.40){
-  Trace r{1};r.aim(1-who,.74,.57);r.aim(who,.098,-.2);go(r);
-  wait(152);Trace q{s.tick+1};q.tap(who,arm?Push:Leap);go(q);
+  // His guard comes up over the first 100 ticks. Put there in one tick it
+  // would be a stroke at 1.45 m, and from profile 22 the last of a fast
+  // blade cuts.
+  Trace r{1};r.aim(1-who,.0074,.0057);r.aim(who,.098,-.2);go(r);
+  for(int k=1;k<100;k++){Trace g{s.tick+1};g.aim(1-who,.0074,.0057);go(g);}
+  wait(53);Trace q{s.tick+1};q.tap(who,arm?Push:Leap);go(q);
   for(int k=0;k<160&&!top().lodged();k++)wait(1);
   if(!top().lodged())return false;
   wait(30);
@@ -91,7 +95,9 @@ static void sabre(){
   c.wait(120);bool ok=c.brace();
   // Distance from the guard to the nearest part of him.
   auto room=[&]{double g=9;for(int k=0;k<steel;k++)g=min(g,distance(shape(c.top().rig.joints,steel+1),shape(c.low().rig.joints,k)).d);return g;};
-  double start=room();c.press(who,Forward);c.wait(440);
+  // From profile 22 his guard comes up slowly and he stands squarer, so
+  // the drive takes longer than the 440 ticks it took before.
+  double start=room();c.press(who,Forward);c.wait(700);
   printf("slot %d scimitar, hands joined, guard from %.0f to %.0f cm away from him\n",who,start*100,room()*100);
   assert(ok&&c.top().dynamics.paired&&start>.15&&room()<.06);
  }
