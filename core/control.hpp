@@ -48,12 +48,20 @@ struct Controller {
     double phase_t = 0, step_T = 0.38;
     bool recovery = false;
     V3 swing_start, swing_target; // Sole centres on the floor.
+    V3 swing_pos, swing_vel;      // The swinging sole's commanded path over the floor, and its speed.
+    double step_T0 = 0.38;        // Duration the step was begun with (it may be shortened).
+    bool settle_step = false;     // A step to tidy the stance, to a set place beside the other foot.
+    bool crossover = false;       // A crossover step: the swinging foot lands past the stance foot.
+    int pending = -1;             // A foot about to step once the weight is off it.
+    double pend_t = 0;
+    bool pend_walk = false;
     double swing_yaw_start = 0, swing_yaw = 0;
     // Kneeling and rising.
     int stage = 0;
     double kneel_depth = 0;       // 0 standing .. 1 knee down.
     // Diagnostics, from the last update.
     V3 xi, com, com_vel, target_point;
+    V3 cop_des;                   // Centre of pressure asked of the feet.
     double margin = 0;            // Signed distance of xi from the support polygon (+ outside).
     double omega0 = 3.2;
     int steps = 0;

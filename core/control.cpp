@@ -4,6 +4,10 @@ namespace misura {
 namespace {
 
 constexpr double gravity = 9.81;
+// The part of the sole that can carry the centre of pressure, from the sole
+// centre: the rails under the foot run from the heel to the ball; the toes
+// beyond, on a weak joint, add only a little.
+constexpr double foot_heel = 0.09, foot_toe = -0.11;
 
 V3 mirror_angles(V3 a, int side) { return side ? V3{a.x, -a.y, -a.z} : a; }
 
@@ -152,6 +156,9 @@ void Controller::reset(const Human& h) {
     swing = -1;
     stage = 0;
     kneel_depth = 0;
+    pending = -1;
+    settle_step = false;
+    crossover = false;
 }
 
 void Controller::update(Human& h, const Intent& in, double dt) {
@@ -172,6 +179,16 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     for (int i = 0; i < ns; ++i)
         for (int s = 0; s < 2; ++s)
             if (sp[i].seg == foot(s) || sp[i].seg == toes(s)) bearing[s] = true;
+    // Standing, a foot that is down counts though it carries nothing for a
+    // moment or rocks a little off the floor: it is there to be pushed on.
+    if (mode == Mode::Stand)
+        for (int s = 0; s < 2; ++s) {
+            double low = 1e9;
+            for (int sg : {foot(s), toes(s)})
+                for (const auto& c : h.b(sg).shapes)
+                    for (const V3* e : {&c.a, &c.b}) low = min2(low, h.b(sg).point(*e).y - c.r);
+            if (low < 0.03) bearing[s] = true;
+        }
     V3 pts[128], hull[128];
     int n = 0;
     for (int s = 0; s < 2; ++s) {
@@ -179,7 +196,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         Q fq = yaw_q(foot_yaw(h, s));
         V3 c = sole(h, s);
         const double sx = s ? -1 : 1;
-        const V3 corners[4] = {{-0.03 * sx, 0, 0.10}, {0.03 * sx, 0, 0.10}, {-0.04 * sx, 0, -0.13}, {0.04 * sx, 0, -0.13}};
+        const V3 corners[4] = {{-0.03 * sx, 0, foot_heel}, {0.03 * sx, 0, foot_heel}, {-0.04 * sx, 0, foot_toe}, {0.04 * sx, 0, foot_toe}};
         for (const V3& k : corners) pts[n++] = c + rotate(fq, k);
     }
     {
@@ -251,9 +268,15 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         drive_rel(h, foot(side), conj(L.shin) * foot_q, stiff, 0.03, ff);
         drive_angles(h, toes(side), {0, 0, 0}, 0.5);
     };
+    // Where a foot's ankle is when that foot is flat on the floor where it
+    // stands.
+    auto floor_ankle = [&](int side) {
+        Q fq = yaw_q(foot_yaw(h, side));
+        return sole(h, side) + rotate(fq, ankle_from_sole(h.plan, side));
+    };
     auto stance_leg = [&](int side, V3 pelvis_at, const Q& pelvis_q, double stiff) {
         Q fq = yaw_q(foot_yaw(h, side));
-        leg_to(side, pelvis_at, pelvis_q, h.joint_world(foot(side)), fq, stiff);
+        leg_to(side, pelvis_at, pelvis_q, floor_ankle(side), fq, stiff);
     };
     // Stance legs push on the pelvis with a wanted force and torque (a
     // "virtual" wrench), turned into hip, knee and ankle torques through the
@@ -262,15 +285,40 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     auto clear_ff = [&]() {
         for (int i = 1; i < seg_count; ++i) h.j(i).drive.torque_ff = {};
     };
-    auto stance_push = [&](int side, V3 F, V3 T) {
-        V3 P = pel.x;
-        for (int seg : {thigh(side), shin(side), foot(side)}) {
-            V3 pj = h.joint_world(seg);
-            h.j(seg).drive.torque_ff = (cross(P - pj, F) + T) * -1.0;
+    // The floor's push on a stance foot, F acting at its centre of pressure
+    // p, is passed up the leg: each joint holds the moment of that push and
+    // of the weight of the leg below it (a static Jacobian transpose from
+    // the floor). A turning moment about the vertical is held by the sole's
+    // grip and passes up as it is.
+    auto stance_push = [&](int side, V3 p, V3 F, double yaw_moment) {
+        const int chain[4] = {thigh(side), shin(side), foot(side), toes(side)};
+        for (int k = 0; k < 3; ++k) {
+            V3 pj = h.joint_world(chain[k]);
+            V3 mo = cross(p - pj, F) + up * yaw_moment;
+            for (int d = k; d < 4; ++d) {
+                const Body& bd = h.b(chain[d]);
+                mo += cross(bd.x - pj, V3{0, -gravity * bd.mass(), 0});
+            }
+            h.j(chain[k]).drive.torque_ff = mo * -1.0;
         }
     };
-    auto legs_mass = [&](int side) {
-        return h.b(thigh(side)).mass() + h.b(shin(side)).mass() + h.b(foot(side)).mass() + h.b(toes(side)).mass();
+    // The whole push of the floor wanted under a centre of pressure p: up,
+    // to hold the pelvis's height; out from p through the centre of mass
+    // (the linear inverted pendulum); and a little sideways to turn the body
+    // upright about its centre of mass (the hip strategy), since a moment
+    // asked of a foot directly would only roll it onto an edge.
+    auto floor_push = [&](V3 p, double height, double& yaw_moment) {
+        double ay = (height - pel.x.y) * 80 - pel.v.y * 14;
+        double fv = h.mass() * max2(gravity + ay, 0.0);
+        double z = max2(com.y - p.y, 0.4);
+        V3 fh = flat(com - p) * (fv / z);
+        V3 e = qlog(Qy * conj(pel.q));
+        V3 T = e * 500 - pel.w * 40;
+        fh += V3{T.z / z, 0, -T.x / z};
+        double lim = 0.7 * fv;
+        if (len(fh) > lim) fh = fh * (lim / len(fh));
+        yaw_moment = T.y;
+        return fh + up * fv;
     };
     // The wrench the stance must put on the pelvis: hold its height and
     // uprightness, and move the centre of mass horizontally toward aim.
@@ -283,21 +331,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         Q fq = yaw_q(foot_yaw(h, side));
         V3 c = sole(h, side);
         const double sx = side ? -1 : 1;
-        const V3 corners[4] = {{-0.03 * sx, 0, 0.10}, {0.03 * sx, 0, 0.10}, {-0.04 * sx, 0, -0.13}, {0.04 * sx, 0, -0.13}};
+        const V3 corners[4] = {{-0.03 * sx, 0, foot_heel}, {0.03 * sx, 0, foot_heel}, {-0.04 * sx, 0, foot_toe}, {0.04 * sx, 0, foot_toe}};
         for (int i = 0; i < 4; ++i) out[i] = c + rotate(fq, corners[i]);
-    };
-    auto pelvis_wrench = [&](V3 aim, double k, const V3* poly, int np, double height, double carried, V3& F, V3& T) {
-        V3 p = flat(xi) + flat(xi - aim) * k;
-        V3 near;
-        if (np > 0 && polygon_distance(poly, np, p, &near) > -0.01) p = flat(near) + flat(aim - near) * (0.01 / max2(len(flat(aim - near)), 0.01));
-        double ay = (height - pel.x.y) * 80 - pel.v.y * 14;
-        double fv = carried * (gravity + ay);
-        V3 fh = flat(com - p) * (h.mass() * gravity / max2(com.y, 0.4));
-        double lim = 0.6 * max2(fv, 0.0);
-        if (len(fh) > lim) fh = fh * (lim / len(fh));
-        F = fh + up * fv;
-        V3 e = qlog(Qy * conj(pel.q));
-        T = e * 500 - pel.w * 40;
     };
     auto pelvis_goal = [&](V3 aim_xi, double gain, double height, bool lateral_only = false) {
         V3 e = flat(aim_xi - xi);
@@ -311,13 +346,42 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         recovery = rec;
         phase_t = 0;
         step_T = T;
+        step_T0 = T;
         swing_start = sole(h, side);
         swing_target = swing_start;
+        swing_pos = swing_start;
+        swing_vel = {};
         swing_yaw_start = foot_yaw(h, side);
         swing_yaw = yaw;
         set_mode(Mode::Step);
     };
-
+    // A foot's outline drawn in by a margin: where its centre of pressure
+    // can be put without the foot rolling onto an edge.
+    auto foot_core = [&](int side, double side_in, double ends_in, V3* out) {
+        Q fq = yaw_q(foot_yaw(h, side));
+        V3 c = sole(h, side);
+        const double sx = side ? -1 : 1;
+        double hx = max2(0.03 - side_in, 0.004), tx = max2(0.04 - side_in, 0.004);
+        double hz = foot_heel - ends_in, tz = foot_toe + ends_in;
+        const V3 k[4] = {{-hx * sx, 0, hz}, {hx * sx, 0, hz}, {-tx * sx, 0, tz}, {tx * sx, 0, tz}};
+        V3 o[4];
+        for (int i = 0; i < 4; ++i) o[i] = c + rotate(fq, k[i]);
+        return hull_2d(o, 4, out);
+    };
+    auto inside = [&](const V3* poly, int np, V3 p) {
+        V3 near;
+        if (np > 0 && polygon_distance(poly, np, p, &near) > 0) return flat(near);
+        return flat(p);
+    };
+    // How high the pelvis can be with a foot's ankle at a point: the leg
+    // straight but not locked.
+    auto reach_height = [&](int side, V3 ankle) {
+        V3 hip = h.joint_world(thigh(side));
+        double L = 0.97 * (h.plan.thigh_len + h.plan.shin_len);
+        double d = len(flat(hip - ankle));
+        double up_ = d < L ? dsqrt(L * L - d * d) : 0;
+        return ankle.y + up_ + (pel.x.y - hip.y);
+    };
     // ---- Modes. ---------------------------------------------------------------
     clear_ff();
     switch (mode) {
@@ -333,56 +397,100 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         V3 mv = flat(in.move);
         double speed = len(mv);
         double align = max2(absd(wrap_angle(foot_yaw(h, 0) - yaw)), absd(wrap_angle(foot_yaw(h, 1) - yaw)));
-        bool settle = time_in_mode > 0.08 || margin > 0.08;
-        if (margin > 0.015 && (loaded[0] || loaded[1]) && settle) {
-            // Recovery: the foot farther from the capture point steps; the
-            // nearer one stays to push against.
-            // Out past a foot's side: that foot steps out under it (the other
-            // would have to cross). Otherwise the foot farther from the
-            // capture point steps; the nearer one stays to push against.
-            double lx = dot(flat(xi), right), l0 = dot(sole(h, 0), right), l1 = dot(sole(h, 1), right);
-            int side = len(xi - sole(h, 0)) > len(xi - sole(h, 1)) ? 0 : 1;
-            if (lx > l0 + 0.02) side = 0;
-            else if (lx < l1 - 0.02) side = 1;
-            else if (!loaded[1 - side]) side = 1 - side;
-            begin_step(side, true, 0.3);
+        double share0 = h.foot_load(0) / max2(h.foot_load(0) + h.foot_load(1), 1.0);
+        // Step when the capture point reaches the edge of the support: the
+        // centre of pressure can no longer get past it to bring it back.
+        if (margin > -0.01 && (loaded[0] || loaded[1]) && time_in_mode > 0.02) {
+            // Which foot: the one whose stepping leaves the capture point
+            // least far outside the other foot (that is how fast it will run
+            // away while the step is made), not across the stance foot unless
+            // that is much the better step (then it is a crossover), and the
+            // lighter foot when it makes little difference.
+            double best = 1e9;
+            int side = 0;
+            bool crossing = false;
+            for (int s = 0; s < 2; ++s) {
+                V3 core[8];
+                int nc = foot_core(1 - s, 0.012, 0.03, core);
+                V3 p = inside(core, nc, xi);
+                double d = len(flat(xi) - p);
+                V3 xT = p + flat(xi - p) * dexp(omega0 * 0.3);
+                double sgs = s == 0 ? 1 : -1;
+                double lat = dot(xT - sole(h, 1 - s), right) * sgs;
+                double share = s ? 1 - share0 : share0;
+                double c = d + 0.05 * share + 0.6 * max2(0, 0.1 - lat);
+                double cc = d + 0.05 * share + 0.06;  // As a crossover.
+                bool cr = lat < 0.0 && cc < c;
+                if (cr) c = cc;
+                if (c < best) { best = c; side = s; crossing = cr; }
+            }
+            pending = -1;
+            begin_step(side, true, 0.34);
+            settle_step = false;
+            crossover = crossing;
             break;
         }
-        if (speed > 0.1 && time_in_mode > 0.05) {
+        // Steps that are not urgent (to start walking, to tidy the stance)
+        // wait for the weight to come off the foot: the capture point is
+        // brought over the other foot first, and only then is it lifted.
+        if (pending < 0 && speed > 0.1 && time_in_mode > 0.04) {
             int side = 1 - last_swing;
             // Start with the foot on the side we are going, if sideways.
             if (steps == 0 || time_in_mode > 0.5) {
                 double lat = dot(mv, right);
                 if (absd(lat) > 0.5 * speed) side = lat > 0 ? 0 : 1;
+                else side = share0 < 0.5 ? 0 : 1;
             }
-            begin_step(side, false, 0.4);
-            break;
+            pending = side;
+            pend_t = 0;
+            pend_walk = true;
         }
-        // Tidying: a foot left behind without weight (after a recovery step)
-        // is brought back under the body; feet turned away from the heading
-        // are turned. Always the foot with less weight on it.
-        double share0 = h.foot_load(0) / max2(h.foot_load(0) + h.foot_load(1), 1.0);
-        for (int s = 0; s < 2; ++s) {
-            double sh = s ? 1 - share0 : share0;
-            idle[s] = sh < 0.12 ? idle[s] + dt : 0;
+        // Tidying: after recovery steps a stance that is too wide, too long
+        // or turned away from the heading is put right, one foot at a time,
+        // the lighter first.
+        {
+            V3 d = sole(h, 0) - sole(h, 1);
+            double wide = dot(d, right), longi = absd(dot(d, fwd));
+            bool odd = wide > 0.34 || wide < 0.1 || longi > 0.28 || align > 0.5;
+            idle[0] = odd ? idle[0] + dt : 0;
+            bool slow = len(flat(com_vel)) < 0.2;
+            if (pending < 0 && speed <= 0.1 && slow && idle[0] > 0.4) {
+                idle[0] = 0;
+                pending = share0 < 0.5 ? 0 : 1;
+                pend_t = 0;
+                pend_walk = false;
+            }
         }
-        int light = share0 < 0.5 ? 0 : 1;
-        bool slow = len(flat(com_vel)) < 0.3;
-        if (slow && time_in_mode > 0.15 && (idle[light] > 0.25 || (align > 0.6 && time_in_mode > 0.3))) {
-            idle[0] = idle[1] = 0;
-            begin_step(light, false, 0.4);
-            break;
+        if (pending >= 0) {
+            pend_t += dt;
+            int ps = 1 - pending;
+            V3 core[8];
+            int nc = foot_core(ps, 0.01, 0.03, core);
+            double off = polygon_distance(core, nc, xi);
+            double share = pending ? 1 - share0 : share0;
+            bool ready = share < 0.1 && (pend_walk || off < 0.02);
+            if (ready) {
+                int side = pending;
+                bool walk_step = pend_walk;
+                pending = -1;
+                begin_step(side, false, 0.4);
+                settle_step = !walk_step;
+                crossover = false;
+                break;
+            }
+            if (pend_t > (pend_walk ? 0.5 : 0.8) || (pend_walk && speed <= 0.1)) pending = -1;
         }
-        // Aim the capture point at the middle of the stance, but only part
-        // way: after a long step the body settles where it is instead of
-        // being hauled back between the feet.
-        V3 mid = loaded[0] && loaded[1] ? (sole(h, 0) + sole(h, 1)) * 0.5 : (loaded[0] ? sole(h, 0) : sole(h, 1));
-        if (!loaded[0] && !loaded[1]) mid = hull_centre;
-        V3 aim = mid;
+        // Aim the capture point at the middle of the stance.
+        // Both feet count while they are on the floor, loaded or not: aiming
+        // at the loaded one alone flips the aim each time the light foot
+        // drops below a threshold, and the weight rocks from foot to foot.
+        V3 mid = bearing[0] && bearing[1] ? (sole(h, 0) + sole(h, 1)) * 0.5 : (bearing[0] ? sole(h, 0) : sole(h, 1));
+        if (!bearing[0] && !bearing[1]) mid = hull_centre;
+        V3 aim = pending >= 0 ? sole(h, 1 - pending) : mid;
         // Integral action: a steady load (a guard held forward, a lean)
         // needs a steady ankle torque, which a pure proportional law would
         // pay for with a steady error.
-        lean_bias = clamp_len(lean_bias + flat(aim - xi) * (0.8 * dt), 0.08);
+        if (pending < 0) lean_bias = clamp_len(lean_bias + flat(aim - xi) * (0.8 * dt), 0.08);
         target_point = aim;
         {
             // Each leg pushes along the line from its own centre of pressure
@@ -392,6 +500,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             V3 pd = flat(xi) + flat(xi - (aim + lean_bias)) * 1.5;
             V3 near;
             if (m && polygon_distance(hull, m, pd, &near) > -0.005) pd = flat(near);
+            cop_des = pd;
             V3 p_i[2];
             for (int s = 0; s < 2; ++s) {
                 V3 o[4], hs[4];
@@ -402,16 +511,14 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             }
             V3 d = p_i[1] - p_i[0];
             double w1 = clamp(dot(pd - p_i[0], d) / max2(dot(d, d), 1e-6), 0, 1);
-            double carried = h.mass() - legs_mass(0) - legs_mass(1);
-            double ay = (stand_h - pel.x.y) * 80 - pel.v.y * 14;
-            double fv = carried * (gravity + ay);
-            V3 e = qlog(Qy * conj(pel.q));
-            V3 T = e * 500 - pel.w * 40;
+            double H = stand_h;
+            for (int s = 0; s < 2; ++s) H = min2(H, reach_height(s, floor_ankle(s)));
             for (int s = 0; s < 2; ++s) {
                 double w = s ? w1 : 1 - w1;
-                V3 dir = flat(com - p_i[s]) / max2(com.y, 0.4) + up;
-                stance_leg(s, pel.x, Qy, 0.12);
-                stance_push(s, dir * (fv * w), T * w);
+                double ym;
+                V3 F = floor_push(p_i[s], H, ym);
+                stance_leg(s, pel.x, pel.q, 0.12);
+                stance_push(s, p_i[s], F * w, ym * w);
             }
         }
         trunk(0.06, 0.9);
@@ -453,57 +560,121 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             break;
         }
         // ---- A step. -------------------------------------------------------
+        // The divergent component of motion (the capture point) runs away
+        // from the stance foot's centre of pressure, xi' = omega (xi - p), so
+        // where it will be when the swinging foot lands is known in closed
+        // form. Each tick the landing spot and the time left are chosen from
+        // that (Englsberger et al.; Khadiv et al., step timing adaptation):
+        // the foot goes where the capture point will be, a little past it so
+        // the new stance can bring it back, or, when walking, short of it by
+        // the offset that keeps a steady gait. If that spot is out of reach,
+        // the step is made sooner, when the capture point has gone less far.
         phase_t += dt;
-        double ph = phase_t / step_T;
         int st = 1 - swing;
-        double side_sign = swing == 0 ? 1 : -1;
+        double sg = swing == 0 ? 1 : -1;
         V3 s_c = sole(h, st);
         bool fixed = mode == Mode::Kneel;
-        if (!fixed && ph < 0.85) {
-            // Where the capture point will be when the foot is down (a
-            // little after the nominal end: the foot settles), and past it,
-            // so the new stance can push it back.
-            double Trem = max2(step_T - phase_t, 0.06) + 0.05;
-            V3 xi_land = s_c + (xi - s_c) * dexp(omega0 * Trem);
-            V3 tgt = xi_land;
-            if (recovery) {
-                tgt += normalize(flat(xi_land - s_c), fwd) * 0.08;
+        V3 core[8];
+        int nc = foot_core(st, 0.012, 0.03, core);
+        V3 p_st = inside(core, nc, xi);
+        cop_des = p_st;
+        V3 mv = flat(in.move);
+        bool walking = len(mv) > 0.1 && !recovery;
+        const Q Qs = yaw_q(foot_yaw(h, st));
+        const V3 s_right = rotate(Qs, {1, 0, 0}), s_fwd = rotate(Qs, {0, 0, -1});
+        auto plan_at = [&](double Tr, double& cost) {
+            V3 xT = p_st + flat(xi - p_st) * dexp(omega0 * Tr);
+            V3 u;
+            if (settle_step && len(flat(xT - p_st)) < 0.1) {
+                // Tidying, while the capture point stays over the stance:
+                // beside the other foot, square to the heading.
+                u = s_c + right * (sg * 0.19);
+            } else if (walking) {
+                double Tn = 0.4, E = dexp(omega0 * Tn);
+                u = xT - mv * (Tn / (E - 1)) + right * (sg * 0.18 / (1 + E));
             } else {
-                tgt -= flat(in.move) * (step_T / (dexp(omega0 * step_T) - 1));
-                tgt += right * (side_sign * 0.04);
+                V3 out = flat(xT - p_st);
+                u = xT + normalize(out, right * sg) * min2(0.06, 0.25 * len(out));
             }
-            V3 rel = flat(tgt - s_c);
-            double lat = clamp(dot(rel, right) * side_sign, 0.15, 0.5);
-            double fw = clamp(dot(rel, fwd), -0.55, 0.65);
-            swing_target = s_c + right * (side_sign * lat) + fwd * fw;
+            V3 rel = u - s_c;
+            double lat = dot(rel, s_right) * sg, fw = dot(rel, s_fwd);
+            double latc = clamp(lat, 0.14, 0.55), fwc = clamp(fw, -0.42, 0.62);
+            if (crossover) {
+                // Past the stance foot, in front of it or behind it, clear of it.
+                latc = clamp(lat, -0.3, -0.02);
+                fwc = fw >= -0.05 ? clamp(fw, 0.17, 0.55) : clamp(fw, -0.4, -0.2);
+            }
+            double r = dsqrt(latc * latc + fwc * fwc);
+            if (r > 0.68) { latc *= 0.68 / r; fwc *= 0.68 / r; }
+            V3 uc = s_c + s_right * (sg * latc) + s_fwd * fwc;
+            double travel = len(uc - swing_pos) - (3.2 * Tr + 0.04);
+            cost = len(u - uc) + max2(0, travel);
+            return uc;
+        };
+        if (!fixed && phase_t < step_T - 0.04) {
+            double Tmin = max2(0.22 - phase_t, 0.04);
+            double Tr0 = max2(step_T - phase_t, Tmin);
+            double best_c;
+            V3 best_u = plan_at(Tr0, best_c);
+            double best_T = Tr0;
+            if (best_c > 0.01 && Tr0 > Tmin) {
+                for (int i = 1; i <= 10; ++i) {
+                    double Tr = Tr0 + (Tmin - Tr0) * i / 10.0, c;
+                    V3 u = plan_at(Tr, c);
+                    if (c < best_c - 0.005) { best_c = c; best_u = u; best_T = Tr; }
+                }
+            }
+            step_T = phase_t + best_T;
+            swing_target = best_u;
             swing_yaw = yaw;
         }
-        double sm = smoothstep(min2(1, ph * 1.15));
-        V3 at = swing_start + (swing_target - swing_start) * sm;
-        double fy = swing_yaw_start + wrap_angle(swing_yaw - swing_yaw_start) * sm;
+        double ph = phase_t / step_T;
+        // The sole's path over the floor: lift first, then travel so as to
+        // arrive with the time left (a time-to-go law that is re-aimed each
+        // tick as the target moves).
+        {
+            double tau = step_T - phase_t;
+            V3 acc{};
+            if (ph > 0.08) {
+                if (tau > 0.03) acc = (swing_target - swing_pos) * (6 / (tau * tau)) - swing_vel * (4 / tau);
+                else acc = (swing_target - swing_pos) * 900 - swing_vel * 60;
+            } else {
+                acc = swing_vel * -30;
+            }
+            acc = clamp_len(flat(acc), 70);
+            swing_vel += acc * dt;
+            swing_pos += swing_vel * dt;
+            swing_pos.y = 0;
+        }
+        double fy = swing_yaw_start + wrap_angle(swing_yaw - swing_yaw_start) * smoothstep(min2(1, ph * 1.2));
         // Up quickly, along, and down softly: the foot is set down, not
         // driven into the floor.
-        double lift = ph < 0.9 ? 0.09 * dsin(pi * dsqrt(min2(ph / 0.9, 1))) : -0.025 * min2(1, (ph - 0.9) / 0.2);
+        double lift = ph < 0.88 ? 0.075 * dsin(pi * dsqrt(min2(ph / 0.88, 1))) : -0.05 * min2(1, (ph - 0.88) / 0.15);
+        // Kept clear of the floor until it is nearly over its spot: a foot
+        // set down short of it is a step wasted.
+        double to_go = len(swing_target - sole(h, swing));
+        if (ph > 0.1 && ph < 1.0) lift = max2(lift, min2(0.07, 0.5 * (to_go - 0.02)));
         Q fq = yaw_q(fy);
-        V3 ankle = at + rotate(fq, ankle_from_sole(h.plan, swing)) + up * lift;
+        V3 ankle = swing_pos + rotate(fq, ankle_from_sole(h.plan, swing)) + up * lift;
         target_point = swing_target;
         {
-            V3 F, T;
-            V3 outline[4], hs[4];
-            foot_outline(st, outline);
-            int nh = hull_2d(outline, 4, hs);
-            pelvis_wrench(recovery ? s_c : flat(xi), recovery ? 1.0 : 0.0, hs, nh, stand_h, h.mass() - legs_mass(st), F, T);
-            stance_leg(st, pel.x, Qy, 0.12);
-            stance_push(st, F, T);
+            V3 a_t = swing_target + rotate(fq, ankle_from_sole(h.plan, swing));
+            double H = min2(stand_h, min2(reach_height(swing, a_t), reach_height(st, floor_ankle(st))));
+            H = max2(H, stand_h - 0.16);
+            double ym;
+            V3 F = floor_push(p_st, H, ym);
+            stance_leg(st, pel.x, pel.q, 0.12);
+            stance_push(st, p_st, F, ym);
         }
         // The swinging leg aims from where the pelvis really is, so the foot
         // goes to its place on the floor however the trunk is tipped.
         leg_to(swing, pel.x, pel.q, ankle, fq, ph < 0.8 ? 0.85 : 0.45, dt);
         trunk(0.06, 0.9);
         arms(in.arm_stiffness);
-        bool near = len(sole(h, swing) - swing_target) < 0.08;
-        bool landed = (ph > 0.75 || (ph > 0.4 && near)) && h.foot_load(swing) > 0.12 * weight;
-        if (landed || ph > 1.6) {
+        double fl = h.foot_load(swing);
+        bool near = to_go < 0.06;
+        bool landed = (ph > 0.5 && near && fl > 0.12 * weight) || (ph > 0.9 && fl > 0.15 * weight);
+        if (landed || phase_t > step_T + 0.25) {
             last_swing = swing;
             swing = -1;
             ++steps;
