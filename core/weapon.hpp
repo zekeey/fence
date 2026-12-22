@@ -76,8 +76,10 @@ enum class Cut { Down, RightDown, LeftDown, RightLevel, LeftLevel, Rising, Thrus
 constexpr int cut_count = 7;
 const char* cut_name(Cut c);
 Stroke cut_stroke(Cut c, Sword s);
-// The thrust of a lunge: straight out, and held there while his weight follows.
+// The thrust of a lunge: straight out, and held there while his weight follows
+// (found by search, for each sword).
 Stroke lunge_thrust(Sword s);
+double lunge_lead(Sword s);  // How long after the foot leaves the floor it starts, s.
 // From where the sword is into the way of that stroke, coming from a man of
 // one's own height at striking distance.
 Stroke parry_stroke(Cut against, const SwordPose& from);

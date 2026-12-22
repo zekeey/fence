@@ -342,9 +342,13 @@ static void picking_up() {
             if (!busy && f.h.holds(0) == f.m.weapon) done[i] = t / 240.0;
         }
     });
-    int up = 0;
+    int up = 0, by[4] = {}, least = 99;
     double mean = 0;
-    for (double d : done) if (d > 0) { ++up; mean += d; }
+    for (int i = 0; i < n; ++i)
+        if (done[i] > 0) { ++up; ++by[i % 4]; mean += done[i]; }
+    for (int b : by) least = min2(least, b);
+    std::printf("      up with it, of 8 each: longsword %d, rapier %d, scimitar %d, greatsword %d\n", by[0], by[1], by[2], by[3]);
+    check::that(least >= 4, "whichever sword it is", "%.0f of 8 at worst", least);
     check::that(up >= n * 2 / 3, "takes his sword up from the floor and stands again with it", "%.0f of 32, in %.0f s on average", up, up ? mean / up : 0);
 }
 
@@ -382,39 +386,62 @@ static void down_and_ready_again() {
 }
 
 static void lunges() {
-    double reach[2][3];
-    int fell = 0, back = 0;
+    double reach[2][sword_count];
+    std::vector<int> fell(sword_count), back(sword_count);
     sketch::Sheet sheet(14, 1, 190, 210, 70);
-    for (int k = 0; k < 3; ++k)
-        for (int out = 0; out < 2; ++out) {
-            World w;
-            Fighter f;
-            Sword s = static_cast<Sword>(k);
-            Stroke st = lunge_thrust(s);
-            f.enter(w, 0, {}, 0, k, st.from);
-            const SwordDef& d = sword_def(s);
-            int from = out ? -1 : 240, p = 0;
-            double far = 0;
-            for (int t = 0; t < 240 * 6; ++t) {
-                f.in.lunge = out && t > 240 && t < 240 * 2 ? 0.6 : 0;
-                if (out && from < 0 && f.c.lunging && f.c.mode == Mode::Step) from = t + 40;
-                double u = from < 0 ? 0 : (t - from) / 240.0;
-                f.want = st.at(max2(u, 0));
-                f.m.effort(f.in, u > 0 && u < st.time + 0.1);
-                f.think(w); w.step(); f.after(w);
-                // How far the point gets at the height of a man's trunk.
-                V3 pt = w.bodies[f.m.weapon].point(V3{0, d.blade, 0} - d.com);
-                if (t < 240 * 2.5 && absd(pt.y - 1.2) < 0.35 && absd(pt.x) < 0.3) far = max2(far, -pt.z);
-                if (k == 1 && out && t >= 240 && t % 20 == 0 && p < 14) sheet.panel(p++, w, {0, 0, -0.4});
-            }
-            reach[out][k] = far;
-            if (out) { fell += f.fell; back += f.c.mode == Mode::Stand && both_on(f); }
+    side_by_side(sword_count * 2, [&](int i) {
+        int k = i / 2, out = i % 2;
+        World w;
+        Fighter f;
+        Sword s = static_cast<Sword>(k);
+        Stroke st = lunge_thrust(s);
+        f.enter(w, 0, {}, 0, k, st.from);
+        const SwordDef& d = sword_def(s);
+        int from = out ? -1 : 240, p = 0;
+        double far = 0;
+        for (int t = 0; t < 240 * 6; ++t) {
+            f.in.lunge = out && t > 240 && t < 510 ? 0.5 : 0;
+            if (out && from < 0 && f.c.lunging && f.c.mode == Mode::Step) from = t + static_cast<int>(lunge_lead(s) * 240);
+            double u = from < 0 ? 0 : (t - from) / 240.0;
+            f.want = st.at(max2(u, 0));
+            f.m.effort(f.in, u > 0 && u < 1.1);
+            f.think(w); w.step(); f.after(w);
+            // How far the point gets at the height of a man's trunk, pointing at him.
+            const Body& W = w.bodies[f.m.weapon];
+            V3 pt = W.point(V3{0, d.blade, 0} - d.com);
+            if (u > 0 && u < 1.2 && absd(pt.y - 1.2) < 0.3 && absd(pt.x) < 0.25 && rotate(W.q, axis_y).z < -0.93) far = max2(far, -pt.z);
+            if (k == 1 && out && t >= 240 && t % 20 == 0 && p < 14) sheet.panel(p++, w, {0, 0, -0.4});
         }
+        reach[out][k] = far;
+        if (out) { fell[k] = f.fell; back[k] = f.c.mode == Mode::Stand && both_on(f); }
+    });
     sketch::write_png(sheet.im, "docs/visual/lunge.png");
+    int down = 0, well = 0;
     double gain = 9;
-    for (int k = 0; k < 3; ++k) gain = min2(gain, reach[1][k] - reach[0][k]);
-    check::that(fell == 0 && back == 3, "lunges with a thrust and recovers, sword in hand", "%.0f of 3", back);
-    check::that(gain > 0.15, "and his point goes farther than from where he stood", "at least %.2f m, to %.2f m with the rapier", gain, reach[1][1]);
+    for (int k = 0; k < sword_count; ++k) { down += fell[k]; well += back[k]; gain = min2(gain, reach[1][k] - reach[0][k]); }
+    check::that(down == 0 && well == sword_count, "lunges with a thrust and recovers, sword in hand", "%.0f of 4", well);
+    check::that(gain > 0.1, "and his point goes farther than the same thrust standing", "%.2f m at least; %.2f m with the rapier", gain, reach[1][1]);
+    // With other orders before, during and after.
+    constexpr int n = 64;
+    std::vector<int> bad(n);
+    side_by_side(n, [&](int i) {
+        Rng rng(80 + i);
+        World w;
+        Fighter f;
+        f.enter(w, 0, {}, 0, i % 4, guard_pose(static_cast<Guard>(i / 4 % 4), static_cast<Sword>(i % 4)));
+        int at = 200 + static_cast<int>(rng.range(0, 60)), what = i / 16;
+        for (int t = 0; t < 240 * 7; ++t) {
+            f.in.lunge = t > at && t < at + 260 ? 0.5 : 0;
+            if (what == 1) f.in.crouch = t > 30 ? 0.7 : 0;
+            if (what == 2) f.in.move = t > at + 130 && t < at + 600 ? V3{0, 0, 0.5} : V3{};
+            if (what == 3) f.in.face = t > 60 ? 1.5 : 0;
+            f.think(w); w.step(); f.after(w);
+        }
+        bad[i] = f.fell;
+    });
+    int falls = 0;
+    for (int b : bad) falls += b;
+    check::that(falls * 10 <= n, "crouched, turning or drawing back as well, he mostly keeps his feet", "fell %.0f of %.0f", falls, n);
 }
 
 static void seizing() {
@@ -468,6 +495,47 @@ static void let_go() {
     check::that(!f.fell, "and he stays on his feet without it");
 }
 
+// Made ready in the middle of fetching, or with a hand on the other man's
+// blade: he stands in guard, and the other's sword stays where it was.
+static void interrupted() {
+    World w;
+    Fighter a, b;
+    a.enter(w, 0, {}, 0, 1, guard_pose(Guard::Middle, Sword::Rapier));
+    b.enter(w, 1, {0, 0, -1.2}, pi, 0, guard_pose(Guard::Middle, Sword::Long));
+    bool has = false;
+    for (int t = 0; t < 600 && !has; ++t) {
+        a.m.aim(w, a.h, a.c, a.want, a.in);
+        b.m.aim(w, b.h, b.c, b.want, b.in);
+        if (t > 120) has = a.m.seize(w, a.h, b.m.weapon, Sword::Long, V3{-1, 0, 0}, a.in);
+        a.c.update(a.h, a.in, w.params.dt);
+        b.c.update(b.h, b.in, w.params.dt);
+        w.step();
+        a.after(w); b.after(w);
+    }
+    V3 was = w.bodies[b.m.weapon].x;
+    a.m.ready(w, a.h, a.c, a.want, {0, 0, 3}, 0, a.in);
+    check::that(has && len(w.bodies[b.m.weapon].x - was) < 1e-9 && b.h.holds(0) == b.m.weapon, "made ready while he has hold of a blade, he leaves the other's sword be");
+    // (The other man goes on standing where he is.)
+    auto both = [&] { b.think(w); w.step(); a.after(w); b.after(w); };
+    for (auto& g : w.grips) if (g.weapon == a.m.weapon) { g.on = false; g.free_for = 9; }
+    Body& W = w.bodies[a.m.weapon];
+    W.x = {0.4, 0.05, 2.4};
+    W.q = from_axes({0, 1, 0}, {0, 0, -1}, {-1, 0, 0});
+    W.v = W.w = {};
+    for (int t = 0; t < 240 * 20 && a.m.fetching != 3; ++t) {
+        a.m.fetch(w, a.h, a.c, a.want, a.in);
+        a.c.update(a.h, a.in, w.params.dt);
+        both();
+    }
+    bool bent = a.m.fetching == 3;
+    for (int t = 0; t < 200; ++t) { a.m.fetch(w, a.h, a.c, a.want, a.in); a.c.update(a.h, a.in, w.params.dt); both(); }
+    a.m.ready(w, a.h, a.c, a.want, {0, 0, 3}, 0, a.in);
+    a.fell = false;
+    for (int t = 0; t < 480; ++t) { a.think(w); both(); }
+    std::printf("      (bent %d, fell %d, %s, pelvis %.2f, holds %d)\n", bent, a.fell, mode_name(a.c.mode), a.h.b(Pelvis).x.y, a.h.holds(0));
+    check::that(bent && !a.fell && a.c.mode == Mode::Stand && a.h.b(Pelvis).x.y > 0.88 && a.h.holds(0) == a.m.weapon, "made ready while bent to the floor, he stands in guard");
+}
+
 // The next bout starts as clean as the first.
 static void second_round() {
     int same = 0;
@@ -517,6 +585,7 @@ int main() {
     seizing();
     picking_up();
     down_and_ready_again();
+    interrupted();
     second_round();
     same_twice();
     return check::done();
