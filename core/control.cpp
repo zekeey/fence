@@ -17,7 +17,8 @@ constexpr double track_width = 0.137;   // Between the lines of the two feet, m;
                                         // swinging leg turns the body less.
 constexpr double least_width = 0.086;   // The feet never closer than this side to side, m.
 constexpr double walk_accel = 0.352;      // Gathering and losing walking speed, m/s^2.
-constexpr double walk_brake = 2.19;      // Slowing or reversing, m/s^2.
+constexpr double walk_start = 1;        // And this much more per m/s below half a metre a second, 1/s.
+constexpr double walk_brake = 1.5;      // Slowing or reversing, m/s^2.
 constexpr double armed_ease = 0.4;     // An arm with a sword in it, not striking, seeks its place this much less briskly.
 constexpr double lunge_time = 0.5, lunge_most = 0.5;  // The step of a lunge, s, and how far out it goes, m.
 constexpr double lunge_carry = 0.6;    // How far along it his weight has got when the foot lands.
@@ -621,7 +622,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     {
         // He pulls up faster than he sets off.
         V3 change = flat(in.move) - walk_v;
-        walk_v += clamp_len(change, (dot(change, walk_v) < 0 ? walk_brake : walk_accel) * dt);
+        walk_v += clamp_len(change, (dot(change, walk_v) < 0 ? walk_brake : walk_accel + walk_start * max2(0, 0.5 - len(walk_v))) * dt);
     }
     if (mode == Mode::Stand && pending < 0 && len(flat(in.move)) < 0.1) walk_v = {};
     const V3 mv = walk_v;

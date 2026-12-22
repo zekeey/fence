@@ -635,7 +635,7 @@ void Swordsman::let_blade_go(World& w, Human& h) {
 void Swordsman::leave_off(Intent& in) {
     fetching = 0;
     fetch_t = drawing_t = settled_for = straight_for = 0;
-    facing = known = false;
+    facing = known = arrived = false;
     in.kneel = false;
     in.bow = in.lean = 0;
     in.move = {};
@@ -723,15 +723,17 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
         straight_for = c.bow_now > 0.03 ? 0 : straight_for + dt;
         in.kneel = c.mode == Mode::Kneel && straight_for < 1.0;  // Never up while still bent over.
         if (in.kneel) { in.face = c.yaw; settled_for = 0; return true; }
+        // Where he would come to rest, going as he goes.
+        const V3 at = mid + c.walk_v * 0.5;
         V3 to = stand;
-        double ahead = dot(mid - G, b), off = dot(mid - G, side);
-        // Not over the sword, but round it.
-        if (ahead > -0.45 && len(stand - mid) > 0.35) {
+        const double ahead = dot(mid - G, b), off = dot(mid - G, side);
+        // From the far side, not over the sword but round behind the pommel.
+        if (off > -0.15 && ahead > -d.grip_len - 0.4) {
             double s = off < 0 ? -1 : 1;
-            to = absd(off) < 0.7 ? mid + side * (s * 0.6) : flat(G) - b * 0.8 + side * (s * 0.8);
+            to = absd(off) < 0.45 && ahead > -d.grip_len - 0.15 ? mid + side * (s * 0.6) : flat(G) - b * (d.grip_len + 0.7) + side * (s * 0.45);
         }
-        V3 way = to - mid;
-        double far = len(way);
+        const V3 way = to - at;
+        const double far = len(way);
         // Standing over it, he steps clear before he turns or goes anywhere:
         // a blade underfoot trips him.
         const V3 s0 = flat(W.point(V3{0, -d.grip_len - 0.05, 0} - d.com)), s1 = flat(W.point(V3{0, d.blade, 0} - d.com));
@@ -744,15 +746,15 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
             settled_for = 0;
             return true;
         }
-        // First he turns, on the spot, to face as he will kneel; then he goes
-        // there without turning. Both at once is how he falls.
-        double turned = absd(wrap_angle(heading(h.b(Pelvis).q) - face));
-        in.face = face;
-        facing = turned < (facing ? 0.5 : 0.2);
-        in.move = facing && far > 0.03 ? way * (min2(0.42, 1.8 * far) / far) : V3{};
-        bool there = len(stand - mid) < 0.08 && turned < 0.15;
-        settled_for = there || (len(stand - mid) < 0.12 && turned < 0.25 && c.mode == Mode::Stand) ? settled_for + dt : 0;
-        if (settled_for > (there ? 0.6 : 1.2) && c.mode == Mode::Stand) go(2);
+        // A long way he walks facing where he goes; near it, as he will kneel.
+        const double turned = absd(wrap_angle(heading(h.b(Pelvis).q) - face)), left = len(to - mid);
+        facing = left < (facing ? 1.0 : 0.8);
+        in.face = facing ? face : datan2(-(to - mid).x, -(to - mid).z);
+        // Near enough, he stops, and does not shuffle about for the last inch.
+        arrived = len(stand - mid) < (arrived ? 0.12 : 0.07);
+        in.move = !arrived && far > 0.03 ? way * (min2(0.7, max2(1.6 * far, 0.12)) / far) : V3{};
+        settled_for = arrived && turned < 0.25 && c.mode == Mode::Stand ? settled_for + dt : 0;
+        if (settled_for > 0.4) go(2);
         return true;
     }
     if (len(stand - mid) > 0.4) { go(1); return true; }  // It is not where it was.

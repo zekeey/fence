@@ -9,23 +9,23 @@ PASS  push right 200 N               mode stand, fell 0, steps 0, com (-0.01, -0
 PASS  push left 200 N                mode stand, fell 0, steps 0, com (0.01, -0.06)
 PASS  push forward 300 N             mode stand, fell 0, steps 2, com (-0.13, -0.33)
 PASS  push backward 300 N            mode stand, fell 0, steps 6, com (0.29, 0.43)
-PASS  push right 300 N               mode stand, fell 0, steps 3, com (0.07, 0.17)
+PASS  push right 300 N               mode stand, fell 0, steps 3, com (0.06, 0.17)
 PASS  push left 300 N                mode stand, fell 0, steps 5, com (-0.23, -0.10)
-PASS  push forward 400 N             mode stand, fell 0, steps 2, com (-0.15, -0.51)
-PASS  push backward 400 N            mode stand, fell 0, steps 7, com (0.08, 0.08)
+PASS  push forward 400 N             mode stand, fell 0, steps 2, com (-0.15, -0.52)
+PASS  push backward 400 N            mode stand, fell 0, steps 7, com (0.12, 0.04)
 PASS  push right 400 N               mode stand, fell 0, steps 3, com (0.10, 0.19)
-PASS  push left 400 N                mode stand, fell 0, steps 3, com (-0.10, 0.16)
-PASS  walk forward 0.6 m/s           mode stand, fell 0, steps 12, com (0.03, -1.97), went 1.97 m
-fail  walk forward 1.2 m/s           mode rise, fell 1, steps 12, com (1.63, -2.12), went 2.12 m
-fail  walk backward 0.4 m/s          mode stand, fell 0, steps 11, com (0.02, 0.86), went 0.86 m
-PASS  walk right 0.4 m/s             mode stand, fell 0, steps 13, com (1.20, -0.12), went 1.20 m
-PASS  walk left 0.4 m/s              mode stand, fell 0, steps 12, com (-1.06, -0.10), went 1.06 m
-PASS  turn left 90 deg               mode stand, fell 0, steps 3, com (0.04, -0.08), trunk off 4 deg, feet off 3 deg
-PASS  turn right 90 deg              mode stand, fell 0, steps 3, com (-0.04, -0.07), trunk off 4 deg, feet off 1 deg
-PASS  turn round 180 deg             mode stand, fell 0, steps 5, com (-0.03, -0.15), trunk off 4 deg, feet off 16 deg
+PASS  push left 400 N                mode stand, fell 0, steps 4, com (-0.15, 0.18)
+PASS  walk forward 0.6 m/s           mode stand, fell 0, steps 15, com (0.01, -2.07), went 2.07 m
+PASS  walk forward 1.2 m/s           mode stand, fell 0, steps 16, com (-0.02, -3.08), went 3.08 m
+PASS  walk backward 0.4 m/s          mode stand, fell 0, steps 16, com (-0.00, 1.22), went 1.22 m
+PASS  walk right 0.4 m/s             mode stand, fell 0, steps 16, com (1.45, -0.12), went 1.45 m
+PASS  walk left 0.4 m/s              mode stand, fell 0, steps 17, com (-1.40, -0.13), went 1.40 m
+PASS  turn left 90 deg               mode stand, fell 0, steps 4, com (-0.05, -0.10), trunk off 1 deg, feet off 2 deg
+PASS  turn right 90 deg              mode stand, fell 0, steps 4, com (0.05, -0.09), trunk off 1 deg, feet off 1 deg
+PASS  turn round 180 deg             mode stand, fell 0, steps 6, com (-0.06, -0.18), trunk off 2 deg, feet off 1 deg
 PASS  crouch and stand               mode stand, fell 0, steps 0, com (0.00, -0.06)
-PASS  walk while turning             mode stand, fell 0, steps 12, com (-1.28, 0.41)
-PASS  kneel on one knee, then rise   mode stand, fell 0, steps 2, com (0.05, -0.06)
+PASS  walk while turning             mode stand, fell 0, steps 15, com (-1.26, 0.51)
+PASS  kneel on one knee, then rise   mode stand, fell 0, steps 2, com (0.02, -0.09)
 PASS  kneel and hold 3 s             mode kneel, pelvis 0.460330
-PASS  get up after a fall            mode stand, pelvis 0.93
-SCORE 28 / 30   (0.194 ms per tick for one body)
+PASS  get up after a fall            mode stand, pelvis 0.94
+SCORE 30 / 30   (0.203 ms per tick for one body)
