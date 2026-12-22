@@ -7,8 +7,8 @@ there for reference measurements only.
 ## Where it stands
 
 Stage 1 of 9 (the articulated human body) is **mostly built**: he stands, takes
-pushes, steps, walks slowly, turns, leans, crouches, and kneels on one knee and
-rises; he cannot yet walk fast or get up from the floor. Nothing from stages
+pushes, steps, walks slowly, turns, leans, crouches, kneels on one knee and
+rises, and gets up from the floor after a fall; he cannot yet walk fast. Nothing from stages
 2-9 (swords, damage, blood, organs, controls, AI, game) exists yet, and there
 is no playable game or Godot project on this branch.
 
@@ -21,7 +21,7 @@ is no playable game or Godot project on this branch.
 | XPBD rigid-body solver at 240 Hz, 8 substeps, 2 passes: ball joints with swing-twist limits, muscle drives with torque caps, force–velocity, feed-forward torque, floor contact with persistent static-friction anchors and dynamic friction | `core/physics.*` | pendulum period within 0.5 %; a body rests on the floor and carries its weight; sliding stops where μ says; elbow stops at its range; a muscle too weak to hold a forearm lets it fall; a limp body falls and settles; bit-identical reruns |
 | Human in the world: spawn, pose, centre of mass, floor loads, support points, fatigue and strength scaling | `core/human.*` | `tests/solver.cpp`, `tests/body.cpp` |
 | Whole-body coordination: from the wanted motion of every segment and the chosen centre of pressure, the joint torques that go with them (inverse dynamics of a floating body). The feet's grip bounds what is asked; twist beyond it is taken up by the upper body | `core/wholebody.*` | through everything below |
-| Balance and gait: capture-point standing, recovery steps planned each tick, walking, turning, crouching, leaning, kneeling | `core/control.*` | `tests/body.cpp` (hard checks), `tests/score.cpp`, `tests/robust.cpp` |
+| Balance and gait: capture-point standing, recovery steps planned each tick, walking, turning, crouching, leaning, kneeling, getting up | `core/control.*` | `tests/body.cpp` (hard checks), `tests/score.cpp`, `tests/robust.cpp` |
 | Software renderer for checks (capsules to PNG contact sheets) | `tests/sketch.hpp` | `docs/visual/*.png` |
 
 Performance: one body costs about 0.18 ms a tick on an M6 (two fighters: about
@@ -51,9 +51,9 @@ it was not tuned on, so expect somewhat less in new situations.
 | A new facing every 1.5 s for 9 s | 21 / 24 |
 | Both at once, each second | 16 / 24 |
 | Reverse from 0.6 m/s | 12 / 16 |
-| Get up after a fall | 0 / 16 |
+| Get up after a fall: any direction, 1100 to 2000 N, facing anywhere | 24 / 24 |
 
-The scorecard (`tests/score.cpp`, each scenario once) stands at 26 of 30.
+The scorecard (`tests/score.cpp`, each scenario once) stands at 27 of 30. One body now costs about 0.2 ms a tick.
 
 ### Not working yet
 
@@ -63,8 +63,9 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 26 of 30.
 - **Changing direction and facing together**, and hard reversals, fall in about
   a quarter to a third of trials.
 - **Kneeling is slow**: about 3 s to the knee. Quicker versions fell.
-- **Getting up from the floor** (roll, hands and knees, kneel, rise): old code,
-  never completes. The kneel it ends in now works.
+- **Getting up is slow**: about 9 s from going down to standing still, where a
+  fit man takes 3 or 4. Hurrying the postures made him fall; they would have to
+  be searched again for speed.
 
 ### What was learned about the body
 
@@ -75,6 +76,24 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 26 of 30.
   more, the planted foot spins; most falls while walking began so.
 - An upright trunk drives the ankles to their stop when crouching or lowering
   on one leg; the trunk has to come forward.
+
+### How he gets up
+
+Six postures lead him from flat on the floor to a foot planted in front with
+the hands still down: gather and roll over (two), prop on the forearms, hands
+and knees, lean and tuck a leg, set its foot down. The balance controller then takes
+over, straightens the trunk over foot and knee, and he rises as from a kneel.
+
+The postures were found by a search that dropped him 40 different ways and
+scored how far each candidate got him. Only the targets were searched; the
+muscles, with their real limits, and the floor decide what comes of them. The
+24 falls in the table are not among the 40. Thrown back down on the way, he
+starts again. Limbs still pass through each other, so an arm caught under the
+body does not hinder him as it would a real man; that will need another look
+when bodies collide.
+
+Kneeling became steadier on the way: his weight now rests inside the triangle
+of foot, knee and toes instead of on the line between his feet.
 
 ### What the review found
 

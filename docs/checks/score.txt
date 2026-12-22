@@ -16,7 +16,7 @@ PASS  push backward 400 N            mode stand, fell 0, steps 8, com (0.10, 0.0
 PASS  push right 400 N               mode stand, fell 0, steps 3, com (0.11, 0.19)
 PASS  push left 400 N                mode stand, fell 0, steps 3, com (-0.10, 0.15)
 PASS  walk forward 0.6 m/s           mode stand, fell 0, steps 12, com (0.03, -1.97), went 1.97 m
-fail  walk forward 1.2 m/s           mode rise, fell 1, steps 12, com (1.93, -2.40), went 2.40 m
+fail  walk forward 1.2 m/s           mode rise, fell 1, steps 12, com (1.43, -1.92), went 1.92 m
 fail  walk backward 0.4 m/s          mode stand, fell 0, steps 11, com (0.01, 0.86), went 0.86 m
 PASS  walk right 0.4 m/s             mode stand, fell 0, steps 13, com (1.30, -0.07), went 1.30 m
 PASS  walk left 0.4 m/s              mode stand, fell 0, steps 13, com (-1.23, -0.09), went 1.23 m
@@ -25,7 +25,7 @@ PASS  turn right 90 deg              mode stand, fell 0, steps 6, com (-0.01, -0
 PASS  turn round 180 deg             mode stand, fell 0, steps 5, com (-0.04, -0.14), trunk off 4 deg, feet off 20 deg
 PASS  crouch and stand               mode stand, fell 0, steps 0, com (0.00, -0.06)
 PASS  walk while turning             mode stand, fell 0, steps 12, com (-1.28, 0.41)
-PASS  kneel on one knee, then rise   mode stand, fell 0, steps 6, com (0.04, 0.01)
-fail  kneel and hold 3 s             mode kneel, pelvis 0.498232
-fail  get up after a fall            mode rise, pelvis 0.09
-SCORE 26 / 30   (0.196 ms per tick for one body)
+PASS  kneel on one knee, then rise   mode stand, fell 0, steps 2, com (0.07, -0.10)
+fail  kneel and hold 3 s             mode kneel, pelvis 0.492667
+PASS  get up after a fall            mode stand, pelvis 0.94
+SCORE 27 / 30   (0.223 ms per tick for one body)

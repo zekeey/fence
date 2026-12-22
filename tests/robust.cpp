@@ -109,14 +109,18 @@ int main(int argc, char** argv) {
                            in.move = t < 240 || t > 1700 ? V3{} : (t < 960 + 23 * k ? d : -d);
                        }, ok});
     }
-    for (int d = 0; d < 16; ++d) {
-        double a = d * two_pi / 16;
-        V3 f = V3{dsin(a), 0, -dcos(a)} * 1300;
-        all.push_back({"get up after a fall", name("shoved to %.0f deg", a / deg, 0, 0), 16,
-                       [f](World& w, Human& h, Intent&, int t) {
+    // Shoved down from any side, at any strength, facing anywhere.
+    for (int k = 0; k < 24; ++k) {
+        Rng rng(9000 + k);
+        double a = rng.range(-pi, pi), F = rng.range(1100, 2000), face = rng.range(-pi, pi);
+        V3 f = V3{dsin(a), 0, -dcos(a)} * F;
+        all.push_back({"get up after a fall", name("shoved to %.0f deg with %.0f N, facing %.0f", a / deg, F, face / deg), 18,
+                       [f, face](World& w, Human& h, Intent& in, int t) {
+                           if (t == 0) h.pose(standing_guard(), {}, face);
+                           in.face = face;
                            w.bodies[h.first_body + Thorax].force = t >= 240 && t < 264 ? f : V3{};
                        },
-                       ok, true});
+                       [](Human& h, Controller&) { return h.b(Pelvis).x.y > 0.85; }, true});
     }
 
     std::vector<int> result(all.size(), -1);
@@ -135,6 +139,7 @@ int main(int argc, char** argv) {
             int n = static_cast<int>(T.seconds * 240);
             for (int t = 0; t < n && (T.may_fall || !fell); ++t) {
                 T.drive(w, h, in, t);
+                if (t == 0) c.reset(h);  // It may have placed him.
                 c.update(h, in, w.params.dt);
                 w.step();
                 h.update_muscles(w.params.dt);

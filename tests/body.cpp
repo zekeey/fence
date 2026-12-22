@@ -79,6 +79,26 @@ static void pushes() {
     sketch::write_png(sh.im, "docs/visual/push-forward-200N.png");
 }
 
+static void getting_up() {
+    for (int k = 0; k < 3; ++k) {
+        Rig r;
+        V3 f = k == 0 ? V3{0, 0, -1300} : (k == 1 ? V3{0, 0, 1300} : V3{1300, 0, 0});
+        const char* what[3] = {"shoved over forward, he gets up again", "shoved over backward, he gets up again",
+                               "shoved over sideways, he gets up again"};
+        sketch::Sheet sh(24, 1, 130, 200, 70);
+        int down = -1, up_at = -1, p = 0;
+        for (int t = 0; t < 240 * 18 && up_at < 0; ++t) {
+            r.w.bodies[r.h.first_body + Thorax].force = t >= 240 && t < 264 ? f : V3{};
+            r.tick();
+            if (down < 0 && r.c.mode == Mode::Down) down = t;
+            if (down >= 0 && t % 96 == 0 && p < 24) sh.panel(p++, r.w, flat(r.c.com), heading(r.h.b(Pelvis).q));
+            if (down >= 0 && r.c.mode == Mode::Stand && r.h.b(Pelvis).x.y > 0.88 && len(r.c.com_vel) < 0.1) up_at = t;
+        }
+        check::that(down >= 0 && up_at > 0, what[k], "%.1f s after going down", (up_at - down) / 240.0);
+        if (k == 0) sketch::write_png(sh.im, "docs/visual/getting-up.png");
+    }
+}
+
 static void leaning() {
     Rig r;
     double lowest_tilt = 0;
@@ -169,6 +189,7 @@ int main() {
     quiet_standing();
     pushes();
     leaning();
+    getting_up();
     act("walks forward at 0.6 m/s for 4 s and stops", true, [](Intent& in, int t) {
         in.move = t > 240 && t < 240 * 5 ? V3{0, 0, -0.6} : V3{};
     });

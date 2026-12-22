@@ -49,7 +49,7 @@ struct RisePose {
     double speed;                 // How fast the joints seek it, rad/s.
     double firm;                  // Stiffness, as in drive_rel.
 };
-extern const RisePose rise_pose[7];
+extern const RisePose rise_pose[6];
 
 struct Controller {
     Mode mode = Mode::Stand;

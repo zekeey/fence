@@ -3,7 +3,6 @@
 #include "wholebody.hpp"
 
 namespace misura {
-double KG=3.5,KI=0.35,KW=0.03,KS2=0.18,KL2=0.002;
 namespace {
 
 constexpr double gravity = 9.81;
@@ -28,12 +27,17 @@ constexpr double pelvis_wn = 13, pelvis_yaw_wn = 16.6, trunk_wn = 11, limb_wn = 
 constexpr double hip_servo = 0.12, stance_damp = 0.058;
 // Going down on one knee.
 constexpr double crouch_drop = 0.10;    // As low as the ankles allow while still stepping, m.
-constexpr double kneel_back = 0.75, kneel_side = 0.14;  // Where the back foot goes, from the front one, m.
+constexpr double kneel_back = 0.75, kneel_side = 0.18;  // Where the back foot goes, from the front one, m.
 constexpr double kneel_shift = 0.25;    // How fast the weight is moved back, m/s.
 constexpr double kneel_between = 0.38;  // Where it goes, as a fraction of the way to the back foot.
 constexpr double kneel_height = 0.47;   // Of the pelvis, down, m.
 constexpr double kneel_lean = 0.35;     // Of the trunk on the way, rad.
 constexpr double knee_share = 0.7;      // Of the back leg's load, borne by the knee when down.
+constexpr double knee_inside = 0.35;    // How far toward the knee, from the line of the feet, he keeps his weight.
+constexpr double across_gain = 3.5;     // Correction across that line, and
+constexpr double foot_reach = 0.03;     // the width of a foot to do it with, m.
+constexpr double share_pull = 0.002;    // Pull toward the usual sharing of the weight, m^2.
+constexpr double straighten_time = 1.0; // Bringing the trunk upright on the way up, s.
 // The part of the sole that can carry the centre of pressure, from the sole
 // centre: the rails under the foot run from the heel to the ball; the toes
 // beyond, on a weak joint, add only a little.
@@ -58,7 +62,10 @@ const V3 slack_arm[8] = {{0, 0, 0},     {0.1, 0, 0.1}, {0.3, 0, 0},    {0, 0, -0
 
 }  // namespace
 
-const RisePose rise_pose[7] = {
+// Found by search from many real falls (each scored on how far it got him),
+// not drawn by hand: only the postures were searched, and the muscles and the
+// floor decide what comes of them.
+const RisePose rise_pose[6] = {
     // 0: on the back, gathering: the leading knee up.
     {{{-0.617, 0.335, -0.222}, {-0.291, 0.415, -0.334}, {0.11, 0.194, -0.265}, {-0.208, -0.152, 0.0815}},
      {{{0, 0.254, -0.0745}, {2.19, 0.314, 1.13}, {1.32, 0, 0}, {0, 0, 0.859}},
@@ -86,7 +93,7 @@ const RisePose rise_pose[7] = {
       {{0, 0.0696, -0.101}, {1.57, 0.865, -0.687}, {0.294, 0, 0}, {0, 0, 0.191}}},
      {{{1.17, -0.274, 0.099}, {-2.39, 0, 0}, {0.223, 0, 0}, {0.937, 0, 0}},
       {{1.17, -0.274, 0.099}, {-2.39, 0, 0}, {0.223, 0, 0}, {0.937, 0, 0}}},
-     1.99, 2.71, 1},
+     1.19, 2.71, 1},
     // 4: leaning off the leading knee, that leg tucked up.
     {{{-0.674, 0.37, 0.35}, {-0.33, 0.243, -0.0689}, {0.345, -0.282, 0.344}, {-0.0955, -0.424, -0.174}},
      {{{0, 0.238, -0.14}, {1.81, 0.199, -0.623}, {0.837, 0, 0}, {0, 0, 0.88}},
@@ -101,13 +108,6 @@ const RisePose rise_pose[7] = {
      {{{2.15, -0.102, 0.223}, {-2.04, 0, 0}, {0.351, 0, 0}, {0.227, 0, 0}},
       {{1.05, 0.0106, 0.257}, {-2.57, 0, 0}, {-0.694, 0, 0}, {-0.0575, 0, 0}}},
      0.735, 4.24, 1},
-    // 6: the trunk up over it.
-    {{{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
-     {{{0, 0, 0}, {0.6, 0, 0.3}, {0.8, 0, 0}, {0, 0, 0}},
-      {{0, 0, 0}, {0.6, 0, 0.3}, {0.8, 0, 0}, {0, 0, 0}}},
-     {{{1.5, 0, 0.05}, {-1.6, 0, 0}, {0.1, 0, 0}, {0, 0, 0}},
-      {{0, 0, 0}, {-1.6, 0, 0}, {-0.3, 0, 0}, {0.9, 0, 0}}},
-     1, 4, 1},
 };
 
 namespace {
@@ -360,7 +360,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     }
     auto carriage = [&](double pitch) {
         double lean = clamp(in.lean, -1, 1);
-        straighten = min2(1, straighten + dt / 1.4);
+        straighten = min2(1, straighten + dt / straighten_time);
         lean_now = move_to(lean_now, lean, 4 * dt);
         lean = lean_now;
         auto hold = [&](int seg, const Q& q, double wn) {
@@ -601,7 +601,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                     mode = Mode::Kneel;
                     steadying = false;
                     fixed_step = true;
-                    swing_target = sole(h, 0) - fwd * kneel_back - right * KS2;
+                    swing_target = sole(h, 0) - fwd * kneel_back - right * kneel_side;
                 }
                 stepping = true;
             } else if (pend_t > 1.2 || (pend_why == 1 && speed <= 0.1) || (pend_why == 2 && !in.kneel)) {
@@ -645,17 +645,17 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             if (steadying) {
                 V3 b = h.joint_world(toes(1));
                 if (time_in_mode < 0.5 && b.y > 0.035) kneel_ball = flat(b);  // The back foot is still coming down.
-                bool steady = len(flat(xi - target_point)) < 0.05 && len(com_vel) < 0.1 && tilt < 15 * deg;
-                if ((time_in_mode > 0.5 && steady) || time_in_mode > 3) steadying = false;
+                bool steady = len(flat(xi - target_point)) < 0.06 && len(com_vel) < 0.15 && tilt < 20 * deg;
+                if ((time_in_mode > 0.5 && steady) || time_in_mode > 1.5) steadying = false;
             }
             // Down, his weight is inside the triangle of foot, knee and toes;
             // before he comes up it goes back over the line of the two feet,
             // which is all he will have once the knee is lifted.
             bool wants_down = in.kneel || steadying;
-            knee_lean = move_to(knee_lean, wants_down ? 1 : 0, 1.5 * dt);
+            knee_lean = move_to(knee_lean, wants_down ? 1 : 0, 3.0 * dt);
             rise_wait = wants_down ? 0 : rise_wait + dt;
-            bool over = knee_lean <= 0 && absd(off_line) < 0.008 && len(flat(com_vel)) < 0.05;
-            bool stay = wants_down || (kneel_depth > 0.98 && !over && rise_wait < 3);
+            bool over = knee_lean <= 0 && absd(off_line) < 0.015 && len(flat(com_vel)) < 0.1;
+            bool stay = wants_down || (kneel_depth > 0.98 && !over && rise_wait < 1);
             if (!stay || settled || kneel_depth > 0.02) kneel_depth = move_to(kneel_depth, stay ? 1 : 0, dt / 1.1);
             double k = smoothstep(kneel_depth);
             // The front foot bears flat; the back leg on the ball of its foot
@@ -698,14 +698,14 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             // the weight goes inside the triangle: there he can be held from
             // tipping either way. Going down or coming up there is the line.
             double sk = dot(knee - front, along), dk = dot(knee - front, across);
-            V3 mean = kneel_aim + across * (dk * KI * knee_load * knee_lean);
+            V3 mean = kneel_aim + across * (dk * knee_inside * knee_load * knee_lean);
             V3 off = flat(xi - mean);
             off_line = dot(xi - front, across);
-            V3 p = mean + along * (2.5 * dot(off, along)) + across * (KG * dot(off, across));
+            V3 p = mean + along * (2.5 * dot(off, along)) + across * (across_gain * dot(off, across));
             double go = dot(p - front, along), drift = dot(p - front, across);
             V3 core[8];
             int nc = foot_core(0, 0.006, 0.03, core);
-            V3 side = across * clamp(drift - knee_load * knee_lean * KI * dk, -KW, KW);
+            V3 side = across * clamp(drift - knee_load * knee_lean * knee_inside * dk, -foot_reach, foot_reach);
             V3 corner[3] = {inside(core, nc, front + along * min2(go, 0.05) + side * 1.5), front + along * span + side, knee};
             // How the three share the weight: as near as can be to where the
             // pressure is wanted, and otherwise the back leg's part mostly on
@@ -716,7 +716,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             usual[1] = clamp(back - usual[2] * sk / max2(span, 0.1), 0, 1 - usual[2]);
             usual[0] = 1 - usual[1] - usual[2];
             double share[3];
-            share_three(corner, p, usual, knee_load, KL2, share);
+            share_three(corner, p, usual, knee_load, share_pull, share);
             hold_height(H);
             Support bears[3] = {{foot(0), corner[0], share[0]}, {foot(1), corner[1], share[1]}, {shin(1), corner[2], share[2]}};
             cop_des = corner[0] * share[0] + corner[1] * share[1] + corner[2] * share[2];
@@ -930,10 +930,10 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         break;
     }
     case Mode::Rise: {
-        // Getting up is a run of postures, each sought at a limited speed and
-        // left when the body has really got there: over onto the front, up on
-        // hands and knees, a foot forward between the hands, the trunk up;
-        // and from there it is the rise from a kneel.
+        // Getting up is a run of postures, each sought at a limited speed:
+        // over onto the front, up on hands and knees, a foot set forward.
+        // From there balance takes over: the trunk comes up over foot and
+        // knee, and it is the rise from a kneel.
         double belly = rotate(tho.q, {0, 0, -1}).y;  // -1 with the chest to the floor.
         auto next = [&](int st) { stage = st; time_in_mode = 0; };
         if (!rise_known) {

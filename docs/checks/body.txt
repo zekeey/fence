@@ -16,11 +16,14 @@ PASS  a 300 N push to the left is caught by stepping  (7 steps)
 PASS  a 1200 N shove forward knocks him down
 PASS  Q and E lean the trunk both ways without a step  (0 steps)
 PASS  and the head really goes out to each side  (0.140 m)
+PASS  shoved over forward, he gets up again  (9.3 s after going down)
+PASS  shoved over backward, he gets up again  (10.1 s after going down)
+PASS  shoved over sideways, he gets up again  (8.7 s after going down)
 PASS  walks forward at 0.6 m/s for 4 s and stops  (12 steps)
 TODO  walks forward at 1.2 m/s for 4 s and stops  (12 steps)
 PASS  turns to face 90 degrees left by stepping round  (3 steps)
 PASS  crouches and stands again  (0 steps)
-PASS  goes down on one knee and gets up  (6 steps)
+PASS  goes down on one knee and gets up  (2 steps)
 PASS  a controlled run is deterministic, bit for bit
 1 known gaps (TODO)
 all passed
