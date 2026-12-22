@@ -513,6 +513,55 @@ static void dropped() {
     }
 }
 
+// The fingers work a slipped handle back to its place, but not against more
+// than they can: not pressed hard into the palm, nor off a loaded cross.
+static void worked_back() {
+    // Pressed into the palm (or, `on_cross`, down on the fist) with so many
+    // newtons for two seconds: how far it came back, m.
+    auto run = [](double press, bool on_cross) {
+        const SwordDef& d = sword_def(Sword::Long);
+        World w;
+        w.params.gravity = {};
+        Body fixed;
+        fixed.x = {0, 1.5, 0};
+        const int H = w.add_body(fixed), S = w.add_body(make_sword(Sword::Long));
+        Grip g;
+        g.hand = H;
+        g.weapon = S;
+        g.at_hand = V3{-0.030, -0.028, 0};
+        g.nominal_at = V3{0, d.lead, 0} - d.com;
+        g.to_cross = -d.lead - 0.045;
+        g.to_pommel = max2(d.grip_len + d.lead - 0.035, 0.005);
+        g.at_weapon = g.nominal_at + V3{0, on_cross ? g.to_cross : -0.03, 0};
+        g.rest = g.nominal = g.made = axis_angle(axis_x, -(half_pi + d.slant));
+        g.axis = axis_y;
+        g.close = 0.6;
+        g.pull = 91; g.across = 156; g.twist = 2.2; g.lever = 5.8;  // As a hand has while it does this.
+        g.seating = true;
+        Body& b = w.bodies[S];
+        b.q = g.rest;
+        b.x = w.bodies[H].point(g.at_hand) - rotate(b.q, g.at_weapon);
+        w.grips.push_back(g);
+        const V3 from = b.x;
+        double back = 0;
+        for (int t = 0; t < 480; ++t) {
+            Body& W = w.bodies[S];
+            const V3 along = rotate(W.q, axis_y);
+            V3 f = on_cross ? -along * press : normalize(V3{-1, 0, 0} + along * along.x) * -press;
+            W.force = f;
+            W.torque = cross(W.point(w.grips[0].at_weapon) - W.x, f);
+            w.step();
+            back = max2(back, on_cross ? dot(w.bodies[S].x - from, along) : 0.03 - len(w.grips[0].at_weapon - w.grips[0].nominal_at));
+        }
+        return back;
+    };
+    const double free = run(0, false), light = run(40, false), hard = run(300, false), harder = run(1000, false);
+    check::that(free > 0.02 && light > 0.02, "a slipped handle is worked back in the fingers", "%.3f m in two seconds; %.3f m pressed with 40 N", free, light);
+    check::that(hard < 0.001 && harder < 0.001, "but not while it is pressed hard into the palm", "%.4f m at 300 N, %.4f m at 1000 N", hard, harder);
+    const double off = run(0, true), loaded = max2(run(300, true), run(3000, true));
+    check::that(off > 0.005 && loaded < 0.0003, "nor is a loaded cross pushed off the fist", "%.4f m; %.4f m without load", loaded, off);
+}
+
 int main() {
     balance();
     steel_on_steel();
@@ -523,6 +572,7 @@ int main() {
     blade_shape();
     grips();
     fingers();
+    worked_back();
     ends_of_the_handle();
     dropped();
     return check::done();

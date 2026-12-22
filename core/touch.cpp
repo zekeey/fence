@@ -368,6 +368,7 @@ void World::settle_grips(double h) {
         double al = absd(dot(g.lam, along)), ac = len(borne ? side - palm * max2(0, dot(side, palm)) : side);
         double tw = absd(dot(g.ang, along)), lv = len(g.ang - along * dot(g.ang, along));
         double slid0 = dot(g.at_weapon - g.nominal_at, g.axis), push = dot(g.lam, along);
+        const double raw = al;
         if (push > 0 && !g.on_blade && slid0 > g.to_cross - 1e-3) al = 0;       // Borne by the cross,
         if (push < 0 && slid0 < 1e-3 - g.to_pommel) al *= 0.5;   // or helped by the pommel.
         double a = g.pull > 0 ? al / (g.pull * h2) : 1, b = g.across > 0 ? ac / (g.across * h2) : 1;
@@ -392,13 +393,16 @@ void World::settle_grips(double h) {
             else if (max2(a, b) < 0.6) g.at_weapon -= o * min2(1, 0.15 * h / l);
             loose = 3;
         }
-        // Worked back to its place by the fingers, on the same terms.
+        // Worked back to its place by the fingers, on the same terms. (They have
+        // to overcome what presses it on the cross, and its rubbing in the palm.)
         if (g.seating) {
+            const double rub = borne ? 0.35 * max2(0, dot(side, palm)) : 0;
+            const double along_it = g.pull > 0 ? (raw + rub) / (g.pull * h2) : 1;
             V3 o = g.at_weapon - g.nominal_at;
             const V3 is = rotate(g.rest, g.axis), to = rotate(g.nominal, g.axis);
             const double l = len(o), tilt = dacos(clamp(dot(is, to), -1, 1));
             if (g.on_blade || (l < 0.002 && tilt < 0.03)) g.seating = false;
-            else if (max2(max2(a, b), d) < 0.6) {
+            else if (max2(max2(along_it, b), d) < 0.6) {
                 if (l > 1e-6) g.at_weapon -= o * min2(1, 0.1 * h / l);
                 if (tilt > 1e-6) g.rest = qnormalize(qslerp(Q{}, from_to(is, to), min2(1, 1.5 * h / tilt)) * g.rest);
             }
