@@ -24,6 +24,7 @@ struct Trial {
     std::function<void(World&, Human&, Intent&, int)> drive;
     std::function<bool(Human&, Controller&)> judge;
     bool may_fall = false;
+    bool on_knee = false;  // His left knee has to have borne on the floor.
 };
 
 int main(int argc, char** argv) {
@@ -82,8 +83,8 @@ int main(int argc, char** argv) {
         all.push_back({"crouch", name("depth %.1f", c, 0, 0), 6,
                        [c](World&, Human&, Intent& in, int t) { in.crouch = t > 240 && t < 720 ? c : 0; }, ok});
         int up_at = 900 + 37 * j;
-        all.push_back({"kneel and rise", name("up at tick %.0f", up_at, 0, 0), 11,
-                       [up_at](World&, Human&, Intent& in, int t) { in.kneel = t > 240 && t < up_at; }, ok});
+        all.push_back({"kneel and rise", name("up at tick %.0f", up_at, 0, 0), 14,
+                       [up_at](World&, Human&, Intent& in, int t) { in.kneel = t > 240 && t < up_at; }, ok, false, true});
     }
     // Use as a player would: changing his mind, and two things at once.
     for (int k = 0; k < 24; ++k) {
@@ -146,6 +147,7 @@ int main(int argc, char** argv) {
                 m.weapon = give_sword(w, h, m.kind);
                 m.ready(w, h, c, guard, {}, 0, in);
             }
+            bool knee = false;
             bool fell = false;
             int n = static_cast<int>(T.seconds * 240);
             for (int t = 0; t < n && (T.may_fall || !fell); ++t) {
@@ -156,9 +158,10 @@ int main(int argc, char** argv) {
                 c.update(h, in, w.params.dt);
                 w.step();
                 h.update_muscles(w.params.dt);
+                if (h.floor_force(ShinL) > 20) knee = true;
                 if (c.mode == Mode::Fall || c.mode == Mode::Down) fell = true;
             }
-            result[i] = (T.may_fall || !fell) && c.mode == Mode::Stand && T.judge(h, c);
+            result[i] = (!T.on_knee || knee) && (T.may_fall || !fell) && c.mode == Mode::Stand && T.judge(h, c);
         }
     };
     std::vector<std::thread> pool;

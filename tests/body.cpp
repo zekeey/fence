@@ -79,6 +79,26 @@ static void pushes() {
     sketch::write_png(sh.im, "docs/visual/push-forward-200N.png");
 }
 
+// Kneeling is on the knee, not above it.
+static void kneeling() {
+    Rig r;
+    sketch::Sheet sh(14, 1, 140, 200, 75);
+    int first = -1, held = 0, since = 0, p = 0;
+    const int up = 240 * 7;
+    for (int t = 0; t < 240 * 13; ++t) {
+        r.in.kneel = t > 240 && t < up;
+        r.tick();
+        bool on = r.h.floor_force(ShinL) > 20;
+        if (on && first < 0) first = t;
+        if (first >= 0 && t < up) { ++since; held += on; }
+        if (t >= 240 && (t - 240) % 200 == 0 && p < 14) sh.panel(p++, r.w, flat(r.c.com));
+    }
+    check::that(first > 0 && held > 0.9 * since, "kneels with the knee on the floor and keeps it there", "down %.1f s after he is told to, %.0f %% of the time",
+                (first - 240) / 240.0, since ? 100.0 * held / since : 0);
+    check::that(!r.fell && r.c.mode == Mode::Stand, "and stands up again");
+    sketch::write_png(sh.im, "docs/visual/kneeling.png");
+}
+
 static void getting_up() {
     for (int k = 0; k < 3; ++k) {
         Rig r;
@@ -189,6 +209,7 @@ int main() {
     quiet_standing();
     pushes();
     leaning();
+    kneeling();
     getting_up();
     act("walks forward at 0.6 m/s for 4 s and stops", true, [](Intent& in, int t) {
         in.move = t > 240 && t < 240 * 5 ? V3{0, 0, -0.6} : V3{};

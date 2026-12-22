@@ -25,31 +25,38 @@ constexpr double foot_slip = 0.05;      // Twist of a planted foot taken as its 
 // How briskly each part is held to its course, rad/s, and the servos beneath.
 constexpr double pelvis_wn = 13, pelvis_yaw_wn = 16.6, trunk_wn = 11, limb_wn = 19, swing_wn = 32;
 constexpr double hip_servo = 0.12, stance_damp = 0.058;
-// Going down on one knee.
+// How he kneels: on purpose, down onto the knee and up from it; and coming off
+// the floor, through a low lunge that need not rest on the knee. Each set was
+// found together, by a search over many trials with every sword and none.
+struct KneelWay {
+    double side;          // How far to the side the back foot goes, m.
+    double across_gain;   // Correction across the line of the feet, and
+    double reach;         // the width of a foot to do it with, m.
+    double inside;        // How far toward the knee, from that line, he keeps his weight.
+    double share;         // Of the back leg's load, borne by the knee when down.
+    double between;       // Where the weight goes, as a fraction of the way to the back foot, and
+    double shift;         // how fast it is moved there, m/s.
+    double pull;          // Pull toward the usual sharing of the weight, m^2.
+    double height;        // Of the pelvis, down, m.
+    double lean;          // Of the trunk on the way, rad.
+    double feel_rate;     // Making up the difference between the pressure he means under him and
+    double feel_most;     // what he feels: how fast, 1/s, and how much at most, m.
+    double seek;          // How fast he lowers to find the floor with the knee, m/s.
+    double along_gain;    // Correction along the line of the feet.
+    double lower;         // From standing to the knee, or back, s.
+    double ball;          // Stiffness of the back foot on its ball, and
+    double back;          // of its hip and knee.
+    double start;         // How much lower he starts, m.
+    double trust;         // How long he leans on the knee, felt or not, s.
+    double straighten;    // Bringing the trunk upright, s.
+    double stride;        // How far behind the front foot the back one goes, m.
+    double deepest;       // How much lower he will go to find the floor, m.
+};
+thread_local KneelWay on_the_knee = {0.17, 3.3, 0.034, 0.35, 0.6, 0.45, 0.25, 0.002, 0.44, 0.35, 8, 0.04, 0.3, 3, 1, 0.35, 0.2, 0.09, 0.7, 0.9, 0.65, 0.25};
+constexpr KneelWay off_the_floor = {0.145, 3.47, 0.035648, 0.34109, 0.47874, 0.61422, 0.14128, 0.0019936, 0.57204, 0.39055, 7.9433, 0.038766, 0.078322, 4.16, 1.0308, 0.43659, 0.17974, 0.0785, 0.56547, 0.85725, 0.75, 0.0785};
+
 constexpr double crouch_drop = 0.10;    // As low as the ankles allow while still stepping, m.
-constexpr double kneel_back = 0.75, kneel_side = 0.145;  // Where the back foot goes, from the front one, m.
-constexpr double kneel_shift = 0.14128;    // How fast the weight is moved back, m/s.
-constexpr double kneel_between = 0.61422;  // Where it goes, as a fraction of the way to the back foot.
-constexpr double kneel_height = 0.57204;   // Of the pelvis, down, m.
-constexpr double kneel_lean = 0.39055;     // Of the trunk on the way, rad.
-constexpr double knee_share = 0.47874;      // Of the back leg's load, borne by the knee when down.
-constexpr double knee_inside = 0.34109;    // How far toward the knee, from the line of the feet, he keeps his weight.
-constexpr double across_gain = 3.47;     // Correction across that line, and
-constexpr double foot_reach = 0.035648;     // the width of a foot to do it with, m.
-// (These were found together, by a search over kneels and falls, armed and not.)
-constexpr double share_pull = 0.0019936;    // Pull toward the usual sharing of the weight, m^2.
-constexpr double feel_rate = 7.9433;  // Making up the difference between the pressure he means under him and what he feels, 1/s, and
-constexpr double feel_most = 0.038766;  // how much he will make up, m.
-constexpr double knee_seek = 0.078322;  // How fast he lowers to find the floor with the knee, m/s.
-constexpr double along_gain = 4.16;  // Correction along the line of the feet.
-constexpr double lower_time = 1.0308;  // From standing to the knee, or back, s.
-constexpr double ball_servo = 0.43659;  // Stiffness of the back foot on its ball, and
-constexpr double back_servo = 0.17974;  // of its hip and knee.
-constexpr double knee_start = 0.10433;  // Off the floor, he starts this much lower to keep the knee down, m;
-constexpr double knee_deepest = 0.078536;  // never more than this, m;
-constexpr double knee_trust = 0.56547;  // and leans on it for this long, felt or not, s.
 constexpr double chest_turn = 0.75;     // How far the chest can turn on the hips, rad.
-constexpr double straighten_time = 0.85725; // Bringing the trunk upright on the way up, s.
 // The part of the sole that can carry the centre of pressure, from the sole
 // centre: the rails under the foot run from the heel to the ball; the toes
 // beyond, on a weak joint, add only a little.
@@ -74,6 +81,7 @@ const V3 slack_arm[8] = {{0, 0, 0},     {0.1, 0, 0.1}, {0.3, 0, 0},    {0, 0, -0
 
 }  // namespace
 
+double* kneel_way() { return &on_the_knee.side; }
 // Found by search from many real falls (each scored on how far it got him),
 // not drawn by hand: only the postures were searched, and the muscles and the
 // floor decide what comes of them.
@@ -350,6 +358,10 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     const Q Qy = yaw_q(yaw);
     const V3 fwd = rotate(Qy, {0, 0, -1}), right = rotate(Qy, {1, 0, 0});
 
+    // Once he is steady, wanting to stay on the knee is kneeling on purpose.
+    if (mode != Mode::Kneel || (from_floor && !steadying && in.kneel)) from_floor = false;
+    const KneelWay& way = from_floor ? off_the_floor : on_the_knee;
+
     // ---- Falling is noticed in every upright mode. ------------------------
     bool upright = mode == Mode::Stand || mode == Mode::Step || mode == Mode::Kneel;
     if (upright) {
@@ -374,7 +386,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     }
     auto carriage = [&](double pitch) {
         double lean = clamp(in.lean, -1, 1);
-        straighten = min2(1, straighten + dt / straighten_time);
+        straighten = min2(1, straighten + dt / way.straighten);
         lean_now = move_to(lean_now, lean, 4 * dt);
         lean = lean_now;
         double turn_was = turn_now;
@@ -620,7 +632,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                     mode = Mode::Kneel;
                     steadying = false;
                     fixed_step = true;
-                    swing_target = sole(h, 0) - fwd * kneel_back - right * kneel_side;
+                    swing_target = sole(h, 0) - fwd * way.stride - right * way.side;
                 }
                 stepping = true;
             } else if (pend_t > 1.2 || (pend_why == 1 && speed <= 0.1) || (pend_why == 2 && !in.kneel)) {
@@ -652,7 +664,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     case Mode::Kneel: {
         // Going down on a knee and coming up, the trunk leans over the front foot.
         double down = mode == Mode::Kneel ? (swing >= 0 ? smoothstep(phase_t / 0.4) : 1 - 0.8 * smoothstep(kneel_depth)) : 0;
-        carriage(0.06 + 0.45 * smoothstep(crouch) + kneel_lean * down);
+        carriage(0.06 + 0.45 * smoothstep(crouch) + way.lean * down);
         if (mode == Mode::Kneel && swing < 0) {
             // ---- Down on one knee, or up from it. -------------------------
             // First the weight goes back between the feet, and only then down:
@@ -672,14 +684,14 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             // which is all he will have once the knee is lifted.
             // Told to rise when he is nearly down, he comes to rest on the knee first.
             if (kneel_depth > 0.5 && in.kneel) must_rest = true;
-            if (must_rest && kneel_depth >= 1 && (knee_load > 0.9 * knee_share || rest_t > 2)) must_rest = false;
+            if (must_rest && kneel_depth >= 1 && (knee_load > 0.9 * way.share || rest_t > 2)) must_rest = false;
             rest_t = must_rest && !in.kneel && kneel_depth >= 1 ? rest_t + dt : 0;
             bool wants_down = in.kneel || steadying || must_rest;
             knee_lean = move_to(knee_lean, wants_down ? 1 : 0, 3.0 * dt);
             rise_wait = wants_down ? 0 : rise_wait + dt;
             bool over = knee_lean <= 0 && absd(off_line) < 0.015 && len(flat(com_vel)) < 0.1;
             bool stay = wants_down || (kneel_depth > 0.98 && !over && rise_wait < 1);
-            if (!stay || settled || kneel_depth > 0.02) kneel_depth = move_to(kneel_depth, stay ? 1 : 0, dt / lower_time);
+            if (!stay || settled || kneel_depth > 0.02) kneel_depth = move_to(kneel_depth, stay ? 1 : 0, dt / way.lower);
             double k = smoothstep(kneel_depth);
             // The front foot bears flat; the back leg on the ball of its foot
             // and, once he is down, more and more on its knee.
@@ -688,7 +700,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             V3 knee = flat(h.joint_world(shin(1)));
             // (Leant on only once it is felt to bear.)
             bool knee_down = h.floor_force(shin(1)) > 20;
-            knee_load = move_to(knee_load, stay && kneel_depth > 0.95 ? (knee_down ? knee_share : (steadying && time_in_mode < knee_trust ? knee_load : min2(knee_load, 0.05))) : 0, 0.7 * dt);
+            knee_load = move_to(knee_load, stay && kneel_depth > 0.95 ? (knee_down ? way.share : (steadying && time_in_mode < way.trust ? knee_load : min2(knee_load, 0.05))) : 0, 0.7 * dt);
             // Where the ball of the foot came down: the leg is steered from
             // there, or it would follow its own slipping.
             V3 ball = kneel_ball;
@@ -700,15 +712,15 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             V3 ankle = ball + up * 0.028 + rotate(fp, h.plan.seg[foot(1)].joint - h.plan.seg[toes(1)].joint);
             // No higher than both legs reach, or the back foot would be drawn along.
             double high = min2(stand_h, min2(reach_height(0, floor_ankle(0)), reach_height(1, ankle)));
-            double H = lerp(high - 0.01, kneel_height, k);
+            double H = lerp(high - 0.01, way.height, k);
             // Down there he feels for the floor with the knee.
-            if (stay && kneel_depth > 0.9) knee_feel = h.floor_force(shin(1)) > 30 ? knee_feel : min2(knee_feel + knee_seek * dt, knee_deepest);
+            if (stay && kneel_depth > 0.9 && !knee_down) knee_feel = min2(knee_feel + way.seek * dt, way.deepest);
             H -= knee_feel * k;
             V3 hip = pel.x + rotate(pel.q, h.plan.anchor_parent(thigh(1)));
             Leg L = leg_ik(h, hip, ankle, fq);
-            drive_rel(h, thigh(1), conj(pel.q) * L.thigh, back_servo, 0.04);
+            drive_rel(h, thigh(1), conj(pel.q) * L.thigh, way.back, 0.04);
             drive_rel(h, shin(1), conj(L.thigh) * L.shin, 0.2, 0.04);
-            drive_rel(h, foot(1), conj(L.shin) * fp, ball_servo, 0.03);
+            drive_rel(h, foot(1), conj(L.shin) * fp, way.ball, 0.03);
             drive_angles(h, toes(1), {min2(pitch, 1.0), 0, 0}, 0.6);
             // The two bear along one line; across it there is only the width
             // of a foot. So the weight is taken along that line, and any
@@ -718,17 +730,17 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             V3 bears_at = flat(h.joint_world(toes(1)));
             V3 along = normalize(bears_at - front, -fwd), across = cross(up, along);
             double span = len(bears_at - front);
-            double to = kneel_between * span;
+            double to = way.between * span;
             // To bring the back foot up at the end, over the front foot.
             if (!stay && kneel_depth <= 0.45) to *= 1 - smoothstep((0.45 - kneel_depth) / 0.45);
             target_point = front + along * to;
             double at_now = dot(kneel_aim - front, along);
-            kneel_aim = front + along * move_to(at_now, to, kneel_shift * dt);
+            kneel_aim = front + along * move_to(at_now, to, way.shift * dt);
             // With the knee down there is a third corner, off that line, and
             // the weight goes inside the triangle: there he can be held from
             // tipping either way. Going down or coming up there is the line.
             double sk = dot(knee - front, along), dk = dot(knee - front, across);
-            V3 mean = kneel_aim + across * (dk * knee_inside * knee_load * knee_lean);
+            V3 mean = kneel_aim + across * (dk * way.inside * knee_load * knee_lean);
             V3 off = flat(xi - mean);
             off_line = dot(xi - front, across);
             // What he feels under him is never quite what he meant: the
@@ -740,13 +752,13 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                     felt += h.b(seg).floor_point * h.b(seg).floor_force;
                     load += h.b(seg).floor_force;
                 }
-                if (load > 0.3 * weight && meant_known) drawn = clamp(drawn + feel_rate * dot(meant - felt / load, across) * dt, -feel_most, feel_most);
+                if (load > 0.3 * weight && meant_known) drawn = clamp(drawn + way.feel_rate * dot(meant - felt / load, across) * dt, -way.feel_most, way.feel_most);
             }
-            V3 p = mean + along * (along_gain * dot(off, along)) + across * (across_gain * dot(off, across));
+            V3 p = mean + along * (way.along_gain * dot(off, along)) + across * (way.across_gain * dot(off, across));
             double go = dot(p - front, along), drift = dot(p - front, across);
             V3 core[8];
             int nc = foot_core(0, 0.006, 0.03, core);
-            V3 side = across * clamp(drift - knee_load * knee_lean * knee_inside * dk, -foot_reach, foot_reach);
+            V3 side = across * clamp(drift - knee_load * knee_lean * way.inside * dk, -way.reach, way.reach);
             V3 corner[3] = {inside(core, nc, front + along * min2(go, 0.05) + side * 1.5), front + along * span + side, knee};
             // How the three share the weight: as near as can be to where the
             // pressure is wanted, and otherwise the back leg's part mostly on
@@ -757,7 +769,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             usual[1] = clamp(back - usual[2] * sk / max2(span, 0.1), 0, 1 - usual[2]);
             usual[0] = 1 - usual[1] - usual[2];
             double share[3];
-            share_three(corner, p, usual, knee_load, share_pull, share);
+            share_three(corner, p, usual, knee_load, way.pull, share);
             hold_height(H);
             Support bears[3] = {{foot(0), corner[0], share[0]}, {foot(1), corner[1], share[1]}, {shin(1), corner[2], share[2]}};
             cop_des = corner[0] * share[0] + corner[1] * share[1] + corner[2] * share[2];
@@ -1027,7 +1039,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 set_mode(Mode::Kneel);
                 rise_known = false;
                 steadying = true;
-                knee_feel = knee_start;
+                from_floor = true;
+                knee_feel = off_the_floor.start;
                 drawn = 0;
                 meant_known = false;
                 must_rest = false;
@@ -1037,7 +1050,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                     for (int k = 0; k < 8; ++k) arm_cmd[s][k] = mirror_angles(rise_cmd[arm_segs[s][k]], s);
                 kneel_aim = flat(xi);
                 kneel_ball = flat(h.joint_world(toes(1)));
-                knee_load = knee_share;
+                knee_load = off_the_floor.share;
                 swing = -1;
                 kneel_depth = 1;
                 yaw = heading(pel.q);
