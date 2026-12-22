@@ -159,7 +159,7 @@ int main(int argc, char** argv) {
                 c.update(h, in, w.params.dt);
                 w.step();
                 h.update_muscles(w.params.dt);
-                if (h.floor_force(ShinL) > 20) knee = true;
+                if (h.knee_force(1) > 20) knee = true;
                 if (c.mode == Mode::Fall || c.mode == Mode::Down) fell = true;
             }
             armed[i] = sword >= 0 && h.holds(0) >= 0 && (sword_def(m.kind).off == 0 || h.holds(1) >= 0);

@@ -92,6 +92,8 @@ void Human::refresh() {
         g.nominal = g.rest = g.made;
         g.at_weapon = g.nominal_at;
         g.free_for = 9;
+        g.roll = g.rolling = 0;
+        g.in_fingers = false;
     }
 }
 
@@ -151,6 +153,7 @@ void Human::update_muscles(double dt) {
             g.across = 650 * force;  // more across it,
             g.twist = 9 * force;     // less against turning in it,
             g.lever = 24 * force;    // and across the palm by its breadth.
+            if (g.in_fingers) { g.pull *= 0.3; g.across *= 0.3; g.twist *= 0.3; g.lever *= 0.3; }
         }
     }
 }

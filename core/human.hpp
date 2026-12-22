@@ -43,6 +43,8 @@ public:
     V3 tip_world(int seg) const { return b(seg).point(plan.seg[seg].tip - plan.seg[seg].com); }
     double floor_force(int seg) const { return b(seg).floor_force; }
     double foot_load(int side) const { return floor_force(foot(side)) + floor_force(toes(side)); }
+    // The knee is where shin and thigh end: either may be what bears.
+    double knee_force(int side) const { return floor_force(shin(side)) + floor_force(thigh(side)); }
     // Points of the body now on the floor (within a few millimetres).
     int support_points(SupportPoint* out, int max, double tolerance = 0.006) const;
 

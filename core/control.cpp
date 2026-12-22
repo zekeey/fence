@@ -329,7 +329,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     };
     for (int i = 1; i < seg_count; ++i) h.j(i).drive.torque_ff = {};
     for (auto& g : h.world->grips)
-        if (g.hand == h.first_body + HandR || g.hand == h.first_body + HandL) g.close = clamp(max2(in.grip, in.grip_reflex), 0, 1);
+        if (g.hand == h.first_body + HandR || g.hand == h.first_body + HandL) g.close = clamp(min2(max2(in.grip, in.grip_reflex), in.grip_most), 0, 1);
     if (h.limp) {
         // Without muscles there is nothing to do; but only a body that has
         // really gone down is down. A moment's slackness is not a fall.
@@ -714,7 +714,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             for (int seg : {thigh(1), shin(1), foot(1), toes(1)}) wb.t[seg].kind = Track::Stance;
             V3 knee = flat(h.joint_world(shin(1)));
             // (Leant on only once it is felt to bear.)
-            bool knee_down = h.floor_force(shin(1)) > 20;
+            bool knee_down = h.knee_force(1) > 20;
             knee_load = move_to(knee_load, stay && kneel_depth > 0.95 ? (knee_down ? way.share : (steadying && time_in_mode < way.trust ? knee_load : min2(knee_load, 0.05))) : 0, 0.7 * dt);
             // Where the ball of the foot came down: the leg is steered from
             // there, or it would follow its own slipping.
@@ -731,6 +731,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             // Down there he feels for the floor with the knee.
             if (stay && kneel_depth > 0.9 && !knee_down) knee_feel = min2(knee_feel + way.seek * dt, way.deepest);
             H -= knee_feel * k;
+            // On the knee he sinks no further: all his weight is then his to share out.
+            if (knee_down && stay && kneel_depth > 0.9) H = max2(H, pel.x.y - 0.004);
             V3 hip = pel.x + rotate(pel.q, h.plan.anchor_parent(thigh(1)));
             Leg L = leg_ik(h, hip, ankle, fq);
             drive_rel(h, thigh(1), conj(pel.q) * L.thigh, way.back, 0.04);
@@ -763,7 +765,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             {
                 V3 felt{};
                 double load = 0;
-                for (int seg : {foot(0), toes(0), foot(1), toes(1), shin(1)}) {
+                for (int seg = 0; seg < seg_count; ++seg) {  // Whatever of him is on the floor.
                     felt += h.b(seg).floor_point * h.b(seg).floor_force;
                     load += h.b(seg).floor_force;
                 }
@@ -786,7 +788,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             double share[3];
             share_three(corner, p, usual, knee_load, way.pull, share);
             hold_height(H);
-            Support bears[3] = {{foot(0), corner[0], share[0]}, {foot(1), corner[1], share[1]}, {shin(1), corner[2], share[2]}};
+            Support bears[3] = {{foot(0), corner[0], share[0]}, {foot(1), corner[1], share[1]}, {h.floor_force(thigh(1)) > h.floor_force(shin(1)) ? thigh(1) : shin(1), corner[2], share[2]}};
             cop_des = corner[0] * share[0] + corner[1] * share[1] + corner[2] * share[2];
             meant = cop_des;
             meant_known = true;

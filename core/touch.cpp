@@ -371,12 +371,27 @@ void World::settle_grips(double h) {
             double past = dot(g.at_weapon - g.nominal_at, g.axis) - g.to_cross;
             if (past > 0) g.at_weapon -= g.axis * past;  // The cross is as far as it goes.
         }
+        // Drawn into the palm by the fingers, if nothing much pulls against it.
+        double loose = 1;
+        if (g.in_fingers) {
+            V3 o = g.at_weapon - g.nominal_at;
+            o -= g.axis * dot(o, g.axis);
+            double l = len(o);
+            if (l < 0.002) g.in_fingers = false;
+            else if (use < 0.6) g.at_weapon -= o * min2(1, 0.15 * h / l);
+            loose = 3;
+        }
+        // Rolled by the fingers, while nothing much resists it.
+        double can = g.finger_torque * min2(1, g.twist / 9 / max2(g.close, 0.05)) * h2;
+        double to = tw < can && use < 0.5 ? g.roll : 0;
+        g.rolling += clamp(to - g.rolling, -40 * h, 40 * h);
+        if (g.rolling != 0) g.rest = qnormalize(g.rest * axis_angle(g.axis, g.rolling * h));
         V3 off = g.at_weapon - g.nominal_at;
         double slid = dot(off, g.axis), out = len(off - g.axis * slid);
         // Spun about its own length the handle is still in the fist; levered
         // out of the fingers it is not.
         double turned = dacos(clamp(dot(rotate(g.rest, g.axis), rotate(g.nominal, g.axis)), -1, 1));
-        if (slid > max2(g.half_length, g.to_cross) || slid < -min2(g.to_pommel + 0.03, 1e8) || (g.to_pommel > 1e8 && slid < -g.half_length) || out > 0.03 || turned > 65 * deg) {
+        if (slid > max2(g.half_length, g.to_cross) || slid < -min2(g.to_pommel + 0.03, 1e8) || (g.to_pommel > 1e8 && slid < -g.half_length) || out > 0.03 * loose || turned > 65 * deg) {
             g.on = false;
             g.free_for = 0;
         }

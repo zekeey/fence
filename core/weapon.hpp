@@ -40,7 +40,8 @@ Body make_sword(Sword s);
 int give_sword(World& w, Human& h, Sword s);
 
 // A hand closes on a handle within reach of it. False if there is none there.
-bool take_hold(World& w, Human& h, Grip& g);
+// Gently, off the floor, it may take it in the fingers first.
+bool take_hold(World& w, Human& h, Grip& g, bool by_fingers = false);
 
 // ---- Where the sword is wanted, and the arms that take it there. ---------
 struct SwordPose {
@@ -99,6 +100,8 @@ struct Swordsman {
     V3 bring;                  // How far the sword is moved to where a free hand can take it.
     V3 give_at, give_turn;     // How far it gives way so that both hands can sit on it.
     double drawn_in = 0;       // How far the sword is drawn in upright for turning about, 0..1.
+    double settled_for = 0, straight_for = 0;
+    bool resettling = false;   // The fingers rolling the handle round.
     double cramp = 0;          // How long the hands have wrung it between them, s.
     Q asked;                   // The turn asked of the sword last tick.
     double moving = 0;         // How fast it is being asked to turn, rad/s, eased.
@@ -106,6 +109,13 @@ struct Swordsman {
     // The arms' effort: firm and quick while striking, easy otherwise.
     void effort(Intent& in, bool striking) const;
     void aim(World& w, Human& h, const Controller& c, const SwordPose& p, Intent& in);
+    // Go to the sword where it lies, take it up from one knee and stand again
+    // with it: call each tick in place of aim, until it returns false. Sets
+    // where he goes and how he bends as well as his arms.
+    bool fetch(World& w, Human& h, const Controller& c, const SwordPose& then, Intent& in);
+    int fetching = 0;          // 0 not, 1 going there, 2 down on a knee, 3 reaching, 4 coming up with it.
+    double fetch_t = 0;
+    SwordPose lifted;          // How he held it when he had just taken it.
     // Place a fighter standing in a guard, both hands where they belong.
     void ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 at, double yaw, Intent& in);
 };

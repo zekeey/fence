@@ -121,7 +121,7 @@ int main(int argc, char** argv) {
                        return !r.fell && r.c.mode == Mode::Kneel && r.h.b(Pelvis).x.y < 0.7 &&
                               r.h.joint_world(ShinL).y < 0.08 &&
                               // The knee itself: either side of the joint.
-                              r.h.floor_force(ShinL) + r.h.floor_force(ThighL) > 50;
+                              r.h.knee_force(1) + r.h.floor_force(ThighL) > 50;
                    }});
     all.push_back({"get up after a fall", 14,
                    [](Rig& r, int t) {

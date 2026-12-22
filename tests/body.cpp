@@ -88,7 +88,7 @@ static void kneeling() {
     for (int t = 0; t < 240 * 13; ++t) {
         r.in.kneel = t > 240 && t < up;
         r.tick();
-        bool on = r.h.floor_force(ShinL) > 20;
+        bool on = r.h.knee_force(1) > 20;
         if (on && first < 0) first = t;
         if (first >= 0 && t < up) { ++since; held += on; }
         if (t >= 240 && (t - 240) % 200 == 0 && p < 14) sh.panel(p++, r.w, flat(r.c.com));

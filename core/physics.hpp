@@ -146,6 +146,13 @@ struct Grip {
     double twist = 5, lever = 12;     // moments, N m, about the handle and across it.
     bool on = true;
     double free_for = 0;      // Since the hand lost it, s.
+    // Taken up in the fingers, not yet in the palm: they draw it in, and
+    // hold the less the farther out it still is.
+    bool in_fingers = false;
+    // The fingers can roll a handle about its length, slowly and with little
+    // force: how fast that is asked for, rad/s, and is now going.
+    double roll = 0, rolling = 0;
+    double finger_torque = 0.6;   // N m, at full strength.
     // Over the last tick.
     double strain = 0;        // Greatest share of its hold used, 1 when slipping.
     // Scratch.
