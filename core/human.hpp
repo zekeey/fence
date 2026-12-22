@@ -48,6 +48,8 @@ public:
 
     // Apply fatigue and strength to the drives; call once a tick after step.
     void update_muscles(double dt);
+    // Rested and whole: fatigue, muscle state and holds as at the start.
+    void refresh();
     // A held weapon is put where the hand holds it, moving with the hand.
     void place_held(Grip& g);
     // Which weapon a hand holds, or -1.

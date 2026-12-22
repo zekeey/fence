@@ -74,6 +74,27 @@ V3 Human::com_velocity() const {
     return s / m;
 }
 
+void Human::refresh() {
+    fatigue.fill(0);
+    vigor = 1;
+    limb_strength.fill(1);
+    limp = false;
+    for (int i = 1; i < seg_count; ++i) {
+        j(i).drive = Drive{};
+        j(i).rel_w = {};
+    }
+    for (auto& g : world->grips) {
+        if (g.hand < first_body || g.hand >= first_body + seg_count) continue;
+        Grip fresh;
+        g.close = fresh.close;
+        g.pull = fresh.pull; g.across = fresh.across; g.twist = fresh.twist; g.lever = fresh.lever;
+        g.strain = 0;
+        g.nominal = g.rest = g.made;
+        g.at_weapon = g.nominal_at;
+        g.free_for = 9;
+    }
+}
+
 void Human::place_held(Grip& g) {
     const Body& H = world->bodies[g.hand];
     Body& W = world->bodies[g.weapon];

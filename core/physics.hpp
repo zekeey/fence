@@ -131,9 +131,15 @@ struct Grip {
     V3 at_hand;               // The middle of the fist, hand's frame.
     V3 at_weapon;             // The point of the handle in it, weapon's frame.
     V3 nominal_at;            // Where on the handle the hand means to hold.
-    Q rest, nominal;          // The weapon's rotation in the hand, now and as meant.
+    Q rest, nominal;          // The weapon's rotation in the hand, now and as it was taken;
+    Q made;                   // and as it is best held.
     V3 axis;                  // The handle's direction, weapon's frame.
     double half_length = 0.05;// How far along the handle the fist may slide before it is off.
+    // Where the handle has ends the fist cannot slide past: the cross toward
+    // the point, which it bears on with its whole breadth, and the pommel,
+    // which can still be dragged through it. How far off each is, m.
+    double to_cross = 1e9, to_pommel = 1e9;
+    int handle_shape = -1;    // The weapon's shape the hand closes round.
     double close = 0.6;       // How hard the hand is asked to squeeze, 0..1.
     // What that holds, from the fingers' strength (Human::update_muscles):
     double pull = 200, across = 400;  // forces, N, along the handle and across it;

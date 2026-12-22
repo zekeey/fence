@@ -97,6 +97,8 @@ struct Swordsman {
     bool felt[late] = {};
     int now = 0;
     V3 bring;                  // How far the sword is moved to where a free hand can take it.
+    V3 give_at, give_turn;     // How far it gives way so that both hands can sit on it.
+    double cramp = 0;          // How long the hands have wrung it between them, s.
     Q asked;                   // The turn asked of the sword last tick.
     double moving = 0;         // How fast it is being asked to turn, rad/s, eased.
     double miss[2] = {0, 0};   // How far the arms fall short of the pose asked, m.

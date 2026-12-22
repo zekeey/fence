@@ -102,15 +102,20 @@ void World::find_near() {
             if (len2(d) > 4.0 * 4.0) continue;
             double reach_ab = size(a) + size(b) + room;
             if (len2(d) > reach_ab * reach_ab || !may_touch(i, j)) continue;
-            // An open hand that has its place on this handle closes round it
-            // or slides along it; it does not knock against it.
-            bool palm = false;
+            // An open hand about to close on this handle lies along it; it
+            // does not knock against it. (Only the hand, only the handle,
+            // and only when it is there and not flying past.)
+            int round = -1;
             if (a.steel != b.steel)
-                for (const auto& g : grips)
-                    palm = palm || (g.weapon == (a.steel ? i : j) && of_that_arm(g, a.steel ? b : a));
+                for (const auto& g : grips) {
+                    const Body &W = a.steel ? a : b, &H = a.steel ? b : a;
+                    if (g.on || g.weapon != (a.steel ? i : j) || g.hand != (a.steel ? j : i) || g.handle_shape < 0) continue;
+                    V3 palm = H.point(g.at_hand), off = unrotate(W.q, palm - W.x) - g.nominal_at;
+                    if (len(off - g.axis * dot(off, g.axis)) < 0.07 && len(W.velocity_at(palm) - H.velocity_at(palm)) < 1.5) round = g.handle_shape;
+                }
             for (int sa = 0; sa < static_cast<int>(a.shapes.size()); ++sa)
                 for (int sb = 0; sb < static_cast<int>(b.shapes.size()); ++sb) {
-                    if (palm && (a.steel ? a.shapes[sa] : b.shapes[sb]).half_a <= 0) continue;
+                    if (round >= 0 && (a.steel ? sa : sb) == round) continue;
                     Near q{i, j, sa, sb, {}, 1};
                     auto before = [](const Near& x, const Near& y) {
                         if (x.a != y.a) return x.a < y.a;
@@ -293,7 +298,11 @@ void World::solve_grips(double h) {
             V3 want = g.lam + n * (l / w);
             double tw = dot(g.ang, along), lv = len(g.ang - along * tw);
             double f1 = g.pull * h2 * left(tw, g.twist * h2), f2 = g.across * h2 * left(lv, g.lever * h2);
-            double al = clamp(dot(want, along), -f1, f1);
+            // Against the cross, or the pommel, it need not rely on friction.
+            double slid = dot(g.at_weapon - g.nominal_at, g.axis);
+            double fore = slid > g.to_cross - 1e-3 ? max2(f1, 4000 * h2) : f1;
+            double aft = slid < 1e-3 - g.to_pommel ? 2 * f1 : f1;
+            double al = clamp(dot(want, along), -aft, fore);
             V3 ac = clamp_len(want - along * dot(want, along), f2);
             want = along * al + ac;
             V3 more = want - g.lam;
@@ -333,6 +342,9 @@ void World::settle_grips(double h) {
         V3 along = rotate(W.q, g.axis);
         double al = absd(dot(g.lam, along)), ac = len(g.lam - along * dot(g.lam, along));
         double tw = absd(dot(g.ang, along)), lv = len(g.ang - along * dot(g.ang, along));
+        double slid0 = dot(g.at_weapon - g.nominal_at, g.axis), push = dot(g.lam, along);
+        if (push > 0 && slid0 > g.to_cross - 1e-3) al = 0;       // Borne by the cross,
+        if (push < 0 && slid0 < 1e-3 - g.to_pommel) al *= 0.5;   // or helped by the pommel.
         double a = g.pull > 0 ? al / (g.pull * h2) : 1, b = g.across > 0 ? ac / (g.across * h2) : 1;
         double c = g.twist > 0 ? tw / (g.twist * h2) : 1, d = g.lever > 0 ? lv / (g.lever * h2) : 1;
         double use = dsqrt(max2(a * a + c * c, b * b + d * d));
@@ -342,19 +354,15 @@ void World::settle_grips(double h) {
             // Slipping: what the hand could not hold back it has let through.
             g.at_weapon = unrotate(W.q, H.x + rotate(H.q, g.at_hand) - W.x);
             g.rest = now;
-        } else if (use < 0.1) {
-            // Bearing next to nothing, the fingers can work the handle back
-            // to where it belongs, slowly. Under any real load they cannot:
-            // a slip stays.
-            g.rest = qslerp(g.rest, g.nominal, min2(1, 1.0 * h));
-            g.at_weapon += clamp_len(g.nominal_at - g.at_weapon, 0.04 * h);
+            double past = dot(g.at_weapon - g.nominal_at, g.axis) - g.to_cross;
+            if (past > 0) g.at_weapon -= g.axis * past;  // The cross is as far as it goes.
         }
         V3 off = g.at_weapon - g.nominal_at;
         double slid = dot(off, g.axis), out = len(off - g.axis * slid);
         // Spun about its own length the handle is still in the fist; levered
         // out of the fingers it is not.
         double turned = dacos(clamp(dot(rotate(g.rest, g.axis), rotate(g.nominal, g.axis)), -1, 1));
-        if (absd(slid) > g.half_length || out > 0.03 || turned > 65 * deg) {
+        if (slid > max2(g.half_length, g.to_cross) || slid < -min2(g.to_pommel + 0.03, 1e8) || (g.to_pommel > 1e8 && slid < -g.half_length) || out > 0.03 || turned > 65 * deg) {
             g.on = false;
             g.free_for = 0;
         }
