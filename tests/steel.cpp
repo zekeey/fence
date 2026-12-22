@@ -341,6 +341,70 @@ static double held_for(V3 force, V3 torque, double close, double* slid = nullptr
     return 1;
 }
 
+// With the sword's own ends to its handle: the cross and the pommel.
+static bool keeps(Sword k, double along, double close) {
+    World w;
+    w.params.gravity = {};
+    Body post;
+    post.seg = HandR;
+    post.owner = 0;
+    int hand_id = w.add_body(post);
+    w.bodies[hand_id].x = {0, 50, 0};
+    Human h;  // Only its numbering is used.
+    h.world = &w;
+    h.first_body = hand_id - HandR;
+    int id = give_sword(w, h, k);
+    w.grips.resize(1);
+    Grip& g = w.grips[0];
+    g.pull = 380 * close; g.across = 650 * close; g.twist = 9 * close; g.lever = 24 * close;
+    for (int t = 0; t < 240; ++t) {
+        Body& b = w.bodies[id];
+        V3 f = rotate(b.q, axis_y) * along;
+        b.force = f;
+        b.torque = cross(rotate(b.q, w.grips[0].at_weapon), f);
+        w.step();
+        if (!w.grips[0].on) return false;
+    }
+    return true;
+}
+
+static void ends_of_the_handle() {
+    int thrust = 0, out = 0;
+    for (int k = 0; k < sword_count; ++k) {
+        thrust += keeps(static_cast<Sword>(k), -1200, 0.6);
+        out += !keeps(static_cast<Sword>(k), 900, 1);
+    }
+    check::that(thrust == sword_count, "a thrust that lands with 1200 N does not drive the fist through the cross", "%.0f of 4 kept", thrust);
+    check::that(out == sword_count, "but 900 N the other way drags the pommel out of it", "%.0f of 4", out);
+    // A lost sword is an object like any other to the arm that held it.
+    World w;
+    w.params.gravity = {};
+    Body arm;
+    arm.owner = 0;
+    arm.seg = ForearmR;
+    arm.shapes.push_back({{0, -0.12, 0}, {0, 0.12, 0}, 0.036});
+    place(arm, {0, 50, 0}, Q{});
+    Body s = make_sword(Sword::Long);
+    const SwordDef& d = sword_def(Sword::Long);
+    Q q = from_to(axis_y, axis_x);
+    place(s, V3{0, 50, 0.3} - rotate(q, V3{0, -0.15, 0} - d.com), q);
+    s.v = {0, 0, -8};
+    Body palm;
+    palm.owner = 0;
+    palm.seg = HandR;
+    palm.x = {0, 49.7, 0};
+    w.add_body(arm);
+    Grip g;
+    g.hand = w.add_body(palm);
+    g.weapon = w.add_body(s);
+    g.on = false;
+    g.handle_shape = static_cast<int>(s.shapes.size()) - 2;
+    w.grips.push_back(g);
+    double push = 0;
+    for (int t = 0; t < 24; ++t) { w.step(); for (const auto& e : w.touches) push += e.impulse; }
+    check::that(push > 3, "a lost sword's handle meets the arm that held it", "%.1f N s", push);
+}
+
 static void grips() {
     double s0 = 0, s1 = 0;
     check::that(held_for({0, 340, 0}, {}, 1, &s0) == 1 && s0 < 1e-3, "a full grip holds 340 N along the handle", "slid %.4f m", s0);
@@ -388,6 +452,7 @@ int main() {
     leaning_weight();
     blade_shape();
     grips();
+    ends_of_the_handle();
     dropped();
     return check::done();
 }

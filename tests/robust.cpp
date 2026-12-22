@@ -129,6 +129,7 @@ int main(int argc, char** argv) {
     }
 
     std::vector<int> result(all.size(), -1);
+    std::vector<char> armed(all.size(), 0);  // Whether he still had the sword at the end, by every hand it takes.
     std::atomic<size_t> next{0};
     auto work = [&] {
         for (size_t i; (i = next++) < all.size();) {
@@ -161,6 +162,7 @@ int main(int argc, char** argv) {
                 if (h.floor_force(ShinL) > 20) knee = true;
                 if (c.mode == Mode::Fall || c.mode == Mode::Down) fell = true;
             }
+            armed[i] = sword >= 0 && h.holds(0) >= 0 && (sword_def(m.kind).off == 0 || h.holds(1) >= 0);
             result[i] = (!T.on_knee || knee) && (T.may_fall || !fell) && c.mode == Mode::Stand && T.judge(h, c);
         }
     };
@@ -173,7 +175,7 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < all.size();) {
         size_t j = i;
         std::string g = all[i].group, bad;
-        int a = 0, b = 0;
+        int a = 0, b = 0, with = 0;
         // Groups are not contiguous (crouch and kneel alternate): gather, then skip done ones.
         bool first = true;
         for (size_t k = 0; k < i; ++k)
@@ -183,9 +185,11 @@ int main(int argc, char** argv) {
                 if (all[k].group != g || result[k] < 0) continue;
                 ++b;
                 a += result[k];
+                with += result[k] && armed[k];
                 if (!result[k]) bad += "        " + all[k].what + "\n";
             }
-        if (b) std::printf("%3d / %-3d  %s\n", a, b, g.c_str());
+        if (b && sword < 0) std::printf("%3d / %-3d  %s\n", a, b, g.c_str());
+        if (b && sword >= 0) std::printf("%3d / %-3d  %s  (sword still in hand: %d)\n", a, b, g.c_str(), with);
         if (verbose) std::printf("%s", bad.c_str());
         good += a;
         total += b;
