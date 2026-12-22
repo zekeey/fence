@@ -47,6 +47,7 @@ struct SwordPose {
     V3 at;      // The lead hand's place on the handle: right, up and back of the chest's centre (heading frame).
     V3 point;   // The way the blade points, and
     V3 edge;    // the way its true edge faces.
+    double turn = 0;  // The chest turned with it, rad, + to the left.
     Q rotation() const;
 };
 SwordPose between(const SwordPose& a, const SwordPose& b, double t);
@@ -77,9 +78,10 @@ Stroke cut_stroke(Cut c, bool two_handed);
 // Joint angles that bring a hand to a place (thorax frame, right side's
 // convention). `a` holds shoulder girdle, upper arm, forearm and hand, and
 // starts from its present values. `roll` is how much turning about the
-// handle's axis matters. Returns the distance left over.
+// handle's axis matters. Returns the distance left over, and in `reached`
+// and `turned` where the hand's hold and the hand itself would really be.
 double arm_reach(const BodyPlan& plan, const V3& at_hand, const V3& want, const Q& turn, const V3& axis_in_hand,
-                 double roll, V3 a[4], int passes);
+                 double roll, V3 a[4], int passes, V3* reached = nullptr, Q* turned = nullptr);
 
 // A fighter's arms at work with a sword.
 struct Swordsman {
@@ -87,6 +89,7 @@ struct Swordsman {
     Sword kind = Sword::Long;
     V3 arm[2][4];
     bool known = false;
+    double tight = 0;          // The fist closing by reflex on a handle that slips.
     double miss[2] = {0, 0};   // How far the arms fall short of the pose asked, m.
     // The arms' effort: firm and quick while striking, easy otherwise.
     void effort(Intent& in, bool striking) const;

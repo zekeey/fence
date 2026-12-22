@@ -37,6 +37,7 @@ constexpr double knee_inside = 0.35;    // How far toward the knee, from the lin
 constexpr double across_gain = 3.5;     // Correction across that line, and
 constexpr double foot_reach = 0.03;     // the width of a foot to do it with, m.
 constexpr double share_pull = 0.002;    // Pull toward the usual sharing of the weight, m^2.
+constexpr double chest_turn = 0.75;     // How far the chest can turn on the hips, rad.
 constexpr double straighten_time = 1.0; // Bringing the trunk upright on the way up, s.
 // The part of the sole that can carry the centre of pressure, from the sole
 // centre: the rails under the foot run from the heel to the ball; the toes
@@ -365,6 +366,9 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         straighten = min2(1, straighten + dt / straighten_time);
         lean_now = move_to(lean_now, lean, 4 * dt);
         lean = lean_now;
+        double turn_was = turn_now;
+        turn_now = move_to(turn_now, clamp(in.turn, -chest_turn, chest_turn), 8 * dt);
+        const Q Qa = Qy * axis_angle(axis_y, turn_now * 0.4), Qc = Qy * axis_angle(axis_y, turn_now);
         auto hold = [&](int seg, const Q& q, double wn) {
             wb.t[seg].kind = Track::World;
             // Just up from the floor, he straightens from where he is.
@@ -373,9 +377,11 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         };
         hold(Pelvis, Qy, pelvis_wn);
         wb.t[Pelvis].wn_yaw = pelvis_yaw_wn;
-        hold(Abdomen, Qy * axis_angle(axis_z, -lean * 0.16) * axis_angle(axis_x, -pitch * 0.5), 11);
-        Q Qt = Qy * axis_angle(axis_z, -lean * 0.36) * axis_angle(axis_x, -pitch);
+        hold(Abdomen, Qa * axis_angle(axis_z, -lean * 0.16) * axis_angle(axis_x, -pitch * 0.5), 11);
+        Q Qt = Qc * axis_angle(axis_z, -lean * 0.36) * axis_angle(axis_x, -pitch);
         hold(Thorax, Qt, trunk_wn);
+        wb.t[Abdomen].w = up * ((turn_now - turn_was) * 0.4 / dt);
+        wb.t[Thorax].w = up * ((turn_now - turn_was) / dt);
         hold(Neck, qslerp(Qt, Qy, 0.5), 14);
         hold(Head, Qy, 14);
         for (int s = 0; s < 2; ++s)

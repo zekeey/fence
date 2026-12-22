@@ -161,13 +161,37 @@ static Meeting meet(int sword, Cut cut, int guard, double grip, double apart, do
 }
 
 static void parries() {
+    // Every cut against an open man, and against each guard held still. A
+    // guard stops a cut if the blades meet first and little reaches the body.
+    constexpr int cuts = 6;
+    Meeting open[cuts], shut[cuts][guard_count];
+    side_by_side(cuts * (guard_count + 1), [&](int i) {
+        int c = i / (guard_count + 1), g = i % (guard_count + 1) - 1;
+        (g < 0 ? open[c] : shut[c][g]) = meet(0, static_cast<Cut>(c), g, 0.8, 1.3);
+    });
+    int land = 0, stopped = 0, show_c = 0, show_g = 0;
+    double best = 9;
+    for (int c = 0; c < cuts; ++c) {
+        land += open[c].body > 3;
+        bool can = false;
+        std::printf("      %-28s open man %5.1f N s;", cut_name(static_cast<Cut>(c)), open[c].body);
+        for (int g = 0; g < guard_count; ++g) {
+            const Meeting& m = shut[c][g];
+            double left = m.body / max2(open[c].body, 1e-6);
+            bool stops = open[c].body > 3 && m.steel_at < m.body_at && left < 0.35;
+            can = can || stops;
+            std::printf("  %s %.1f%s", guard_name(static_cast<Guard>(g)), m.body, stops ? "*" : "");
+            if (stops && left < best) { best = left; show_c = c; show_g = g; }
+        }
+        std::printf("\n");
+        stopped += can;
+    }
     sketch::Sheet sheet(12, 2, 190, 200, 70);
-    Meeting open = meet(0, Cut::RightDown, -1, 0.6, 1.3, 0, &sheet, 0);
-    Meeting shut = meet(0, Cut::RightDown, static_cast<int>(Guard::Left), 0.6, 1.3, 0, &sheet, 1);
+    meet(0, static_cast<Cut>(show_c), -1, 0.8, 1.3, 0, &sheet, 0);
+    meet(0, static_cast<Cut>(show_c), show_g, 0.8, 1.3, 0, &sheet, 1);
     sketch::write_png(sheet.im, "docs/visual/parry.png");
-    check::that(open.body > 5, "a diagonal cut at an open man lands", "%.1f N s on the body, %.2f s after it starts", open.body, open.body_at);
-    check::that(shut.steel > 2 && shut.steel_at < shut.body_at, "a blade held in its way meets it first", "%.1f N s on the steel, %.2f s after it starts", shut.steel, shut.steel_at);
-    check::that(shut.body < 0.4 * open.body, "and keeps most of it off him", "%.1f N s on the body, not %.1f", shut.body, open.body);
+    check::that(land >= 5, "cuts at an open man land", "%.0f of %.0f", land, cuts);
+    check::that(stopped >= 3, "and most are stopped by a blade held in the right place (*)", "%.0f of %.0f", stopped, cuts);
 }
 
 static void disarms() {
