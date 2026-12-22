@@ -429,8 +429,8 @@ static void lunges() {
     check::that(down == 0 && held == sword_count, "lunges with a thrust, sword in hand", "%.0f of 4 still held it, %.0f fell", held, down);
     check::that(gain > 0.1, "and his point goes farther than the same thrust standing", "%.2f m at least; %.2f m with the rapier", gain, reach[1][1]);
     // Held for half a second or for ten, he comes back to stand.
-    constexpr int m = 60;
-    std::vector<int> stands(m);
+    constexpr int m = 120;
+    std::vector<int> stands(m), lost(m);
     side_by_side(m, [&](int i) {
         Rng rng(6100 + i);
         World w;
@@ -447,11 +447,14 @@ static void lunges() {
             f.m.effort(f.in, u > 0 && u < 1.1);
             f.think(w); w.step(); f.after(w);
         }
+        lost[i] = f.h.holds(0) != f.m.weapon;
         stands[i] = !f.fell && f.c.mode == Mode::Stand && f.h.holds(0) == f.m.weapon;
     });
-    int back_up = 0;
-    for (int b : stands) back_up += b;
-    check::that(back_up * 4 >= m * 3, "and mostly recovers from it to stand, sword in hand", "%.0f of %.0f", back_up, m);
+    int back_up[2] = {}, dropped[2] = {};  // With the greatsword, and with the others.
+    for (int i = 0; i < m; ++i) { int g = i % 4 == static_cast<int>(Sword::Great) ? 0 : 1; back_up[g] += stands[i]; dropped[g] += lost[i]; }
+    check::that(back_up[1] * 10 >= m * 3 / 4 * 9, "and recovers from it to stand, sword in hand", "%.0f of %.0f, longsword, rapier and scimitar", back_up[1], m * 3 / 4);
+    check::todo(back_up[0] * 10 >= m / 4 * 9, "and with the greatsword", "%.0f of %.0f", back_up[0], m / 4);
+    std::printf("      (sword dropped by the end: %d times with the greatsword, %d with the others)\n", dropped[0], dropped[1]);
     // With other orders before, during and after.
     constexpr int n = 64;
     std::vector<int> bad(n);

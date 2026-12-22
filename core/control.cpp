@@ -30,9 +30,12 @@ constexpr double hips_rate = 1.13;      // how fast, rad/s.
 constexpr double walk_out = 0.2;        // Told to stop, he goes on stepping while faster than this, m/s.
 constexpr double far_round = 0.45;      // Farther than this to turn, he steps round; less, he only tidies his feet, rad.
 constexpr double neat_long = 0.2, neat_splay = 0.5;  // Feet no farther apart fore and aft, m, or turned apart, rad, than this are neat.
-constexpr double top_speed = 1.25, tire_slow = 0.8;  // The most he walks at when fresh, m/s, and how much less as his hips tire.
+constexpr double top_speed = 1.25, side_speed = 0.9;  // The most he walks at when fresh, m/s, forward or back and to the side;
+constexpr double tire_slow = 0.8;       // and how much less as his hips tire.
 constexpr double next_leg = 0.774;      // Of what his leg will do so in the step after this, how much he reckons with.
-constexpr double walk_turn = 0.979;     // Turning while walking, rad/s.
+constexpr double walk_turn = 1.17;      // Turning while walking, rad/s, and how much faster per radian he is behind, 1/s.
+constexpr double turn_more = 1;
+constexpr double wind_up = 1.2;         // With no farther than this to turn he starts before his feet do, rad.
 constexpr double spin_turn = 2.47;      // The same stepping round on the spot, rad/s.
 constexpr double speed_learn = 0.129;   // Correction per step toward the speed asked for.
 constexpr double foot_carry = 0.07;     // How high a foot is carried over the floor, m.
@@ -382,11 +385,9 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         // Told to face elsewhere, far round; not only thrown off his heading.
         if (absd(wrap_angle(in.face - yaw)) < 0.2) faced = in.face;
         told_round = absd(wrap_angle(in.face - yaw)) > far_round && absd(wrap_angle(in.face - faced)) > far_round;
-        // Slower while walking: each step can bring the feet round only so far.
-        // With far to turn he goes round with his steps, and does not wind
-        // himself up before the first. (Only thrown round, he turns back at once.)
-        double rate = len(flat(in.move)) > 0.1 ? walk_turn : (mode == Mode::Step && walk_step ? spin_turn : ((mode == Mode::Stand || (mode == Mode::Step && settle_step)) && told_round && in.lunge <= 0 && !in.kneel ? 0.0 : 3.0));
-        // What he holds out from himself has to be swung round too.
+        // What he holds out from himself has to be swung round too: how freely
+        // he turns with it, 0..1.
+        double nimble = 1;
         {
             double own = 1.2, held = 0;  // kg m^2 about the upright through him.
             int a = h.holds(0), b = h.holds(1);
@@ -396,8 +397,18 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                     V3 l = unrotate(W.q, up);
                     held += W.mass() * len2(flat(W.x - com)) + l.x * l.x / W.inv_inertia.x + l.y * l.y / W.inv_inertia.y + l.z * l.z / W.inv_inertia.z;
                 }
-            rate *= dexp(-0.5 * held / own);
+            nimble = dexp(-0.5 * held / own);
         }
+        double rate = 3.0;
+        // Slower while walking: each step can bring the feet round only so far.
+        if (len(flat(in.move)) > 0.1) rate = walk_turn + turn_more * max2(0, absd(want) - 0.3);
+        else if (mode == Mode::Step && walk_step) rate = spin_turn;
+        // With far to turn he goes round with his steps, and does not wind
+        // himself up before the first.
+        // (Only thrown round, or behind a man who circles him, he turns at once.)
+        else if ((mode == Mode::Stand || (mode == Mode::Step && settle_step)) && told_round && !was_out && in.lunge <= 0 && !in.kneel &&
+                 absd(want) > wind_up) rate = 0;
+        rate *= nimble;
         double step = clamp(want, -rate * dt, rate * dt);
         if ((step > 0 && lead > 0.6) || (step < 0 && lead < -0.6)) step = 0;
         yaw = wrap_angle(yaw + step);
@@ -581,9 +592,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         cop_des = pa + d * w;
         solve(s, 2);
     };
-    auto begin_step = [&](int side, bool rec, double T, double transfer) {
+    auto begin_step = [&](int side, double T, double transfer) {
         swing = side;
-        recovery = rec;
         phase_t = 0;
         shift_T = transfer;
         step_T = T + transfer;
@@ -603,12 +613,15 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         set_mode(Mode::Step);
     };
     // A walk gathers and loses speed over a step or two; faster walking is
-    // made of quicker steps more than of longer ones.
+    // made of longer steps, hardly of quicker ones.
     {
         // He pulls up faster than he sets off.
-        // Never faster than his legs are good for.
+        // Never faster than his legs are good for, that way.
         double tired = max2(h.fatigue[ThighR], h.fatigue[ThighL]);
-        V3 change = clamp_len(flat(in.move), top_speed - tire_slow * tired) - walk_v;
+        V3 to = unrotate(yaw_q(yaw), flat(in.move));
+        double most = top_speed - tire_slow * tired, ask = len(to);
+        if (ask > 0.01) most /= dsqrt(sqr(to.z / ask) + sqr(to.x / ask * top_speed / side_speed));
+        V3 change = clamp_len(flat(in.move), most) - walk_v;
         // (Bending his way costs him less than going faster.)
         const double v = len(walk_v);
         const V3 on = v > 0.05 ? walk_v / v : normalize(change, fwd);
@@ -667,7 +680,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 if (cr) c = cc;
                 if (c < best) { best = c; side = s; crossing = cr; }
             }
-            begin_step(side, true, 0.32, 0);
+            begin_step(side, 0.32, 0);
             crossover = crossing;
             stepping = true;
         }
@@ -708,9 +721,9 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             bool odd = wide > 0.34 || wide < 0.12 || longi > (walk_step ? 0.1 : 0.2) || align > 0.35;
             // (About to step round, he does not tidy his feet first.)
             const bool soon_round = neat && told_round && speed <= 0.1 && !in.kneel && in.lunge <= 0 && !spread && time_in_mode < 1;
-            idle[0] = odd && !lunging && !soon_round ? idle[0] + dt : 0;
-            if (!stepping && pending < 0 && (speed <= 0.1 || spread) && len(flat(com_vel)) < 0.25 && idle[0] > 0.12) {
-                idle[0] = 0;
+            untidy = odd && !lunging && !soon_round ? untidy + dt : 0;
+            if (!stepping && pending < 0 && (speed <= 0.1 || spread) && len(flat(com_vel)) < 0.25 && untidy > 0.12) {
+                untidy = 0;
                 // The foot more out of place against the heading, else the lighter.
                 double e0 = absd(wrap_angle(foot_yaw(h, 0) - hips)), e1 = absd(wrap_angle(foot_yaw(h, 1) - hips));
                 pending = absd(e0 - e1) > 0.15 ? (e0 > e1 ? 0 : 1) : (share0 < 0.5 ? 0 : 1);
@@ -733,7 +746,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                                              absd(dot(off, fwd)) < 0.05 && len(flat(com_vel)) < (pend_why == 2 ? 0.08 : 0.15);
             if (ready) {
                 int why = pend_why, side = pending;
-                begin_step(side, false, why == 1 ? stride_T : 0.45, 0);
+                begin_step(side, why == 1 ? stride_T : 0.45, 0);
                 walk_step = why == 1;
                 settle_step = why != 1 && why != 3;
                 if (why == 3) {
@@ -903,7 +916,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 break;
             }
             if (!stay && kneel_depth <= 0 && len(flat(xi) - sole(h, 0)) < 0.06) {
-                begin_step(1, false, 0.45, 0);  // Bring the back foot up beside the front one.
+                begin_step(1, 0.45, 0);  // Bring the back foot up beside the front one.
                 settle_step = true;
             }
             break;
@@ -1056,12 +1069,11 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         double fl = h.foot_load(swing);
         bool landed = !shifting && ((ph > 0.5 && to_go < 0.06 && fl > 0.1 * weight) || (ph > 0.85 && fl > 0.12 * weight));
         if (landed || phase_t > step_T + 0.25) {
-            last_swing = swing;
             plant_yaw[swing] = fy;
             ++steps;
             int other = 1 - swing;
-            // (Told to stop, he walks on till he has slowed: some three steps
-            // from 0.4 m/s, five or six from 1 m/s.)
+            // (Told to stop, he walks on till he has slowed: four or five
+            // steps from 0.4 m/s, five or six from 1 m/s.)
             bool on = walking && margin < 0.3 && (max2(speed, len(mv)) > 0.1 || absd(to_face) > 0.1 || len(flat(com_vel)) > walk_out);
             // Learn how fast these steps really go, and lean the next ones.
             if (on) {
@@ -1090,7 +1102,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             } else {
                 set_mode(Mode::Stand);
                 if (on) {  // The next step of a walk.
-                    begin_step(other, false, stride_T, handover);
+                    begin_step(other, stride_T, handover);
                     walk_step = true;
                 }
             }

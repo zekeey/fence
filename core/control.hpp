@@ -66,9 +66,7 @@ struct Controller {
     double hips_turned = 0;       // The hips turned from it toward the way he walks, rad.
     // Stepping.
     int swing = -1;               // Swinging foot's side.
-    int last_swing = 1;
     double phase_t = 0, step_T = 0.38;
-    bool recovery = false;
     V3 swing_start, swing_target; // Sole centres on the floor.
     V3 swing_pos, swing_vel;      // The swinging sole's commanded path over the floor, and its speed.
     double swing_lift = 0;        // Height commanded of the swinging sole.
@@ -126,7 +124,7 @@ struct Controller {
     V3 walk_slow;                 // The same, smoothed: what his going has caught up with.
     V3 walk_trim, walk_from;      // Correction to the walking speed, and where the last step began.
     double walk_since = 9;
-    double idle[2] = {0, 0};       // How long each foot has borne almost nothing.
+    double untidy = 0;            // How long his feet have stood untidily.
     double lost = 0;              // How long the capture point has been out of reach.
     // Arm angles being commanded; they move toward the wanted ones at the
     // speed of a deliberate movement, never jump.

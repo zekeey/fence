@@ -63,19 +63,21 @@ PASS  with the forearms spent the sword falls from both hands  (it lies 0.02 m u
 PASS  and he stays on his feet without it
 PASS  lunges with a thrust, sword in hand  (4 of 4 still held it, 0 fell)
 PASS  and his point goes farther than the same thrust standing  (0.19 m at least; 2.10 m with the rapier)
-PASS  and mostly recovers from it to stand, sword in hand  (54 of 60)
-PASS  crouched, turning or drawing back as well, he mostly keeps his feet  (fell 0 of 64)
+PASS  and recovers from it to stand, sword in hand  (88 of 90, longsword, rapier and scimitar)
+TODO  and with the greatsword  (21 of 30)
+      (sword dropped by the end: 8 times with the greatsword, 1 with the others)
+PASS  crouched, turning or drawing back as well, he mostly keeps his feet  (fell 1 of 64)
 PASS  seizes the other man's blade with his free hand  (8 of 16)
 PASS  and can draw it aside  (by up to 0.71 m)
 PASS  mostly keeping his feet in the struggle  (0 of 16 fell)
-      up with it, of 8 each: longsword 8, rapier 8, scimitar 8, greatsword 5
-PASS  whichever sword it is  (5 of 8 at worst)
-PASS  takes his sword up from the floor and stands again with it  (29 of 32, in 21 s on average)
-PASS  thrown down, he rises, fetches his sword and is ready again within a minute  (23 of 24)
+      up with it, of 8 each: longsword 8, rapier 7, scimitar 8, greatsword 7
+PASS  whichever sword it is  (7 of 8 at worst)
+PASS  takes his sword up from the floor and stands again with it  (30 of 32, in 22 s on average)
+PASS  thrown down, he rises, fetches his sword and is ready again within a minute  (24 of 24)
 PASS  made ready while he has hold of a blade, he leaves the other's sword be
       (bent 1, fell 0, stand, pelvis 0.94, holds 29)
 PASS  made ready while bent to the floor, he stands in guard
 PASS  a second round goes exactly as the first  (4 of 4 swords)
 PASS  the same fight comes out the same
-8 known gaps (TODO)
+9 known gaps (TODO)
 all passed
