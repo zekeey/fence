@@ -508,6 +508,7 @@ void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 
     known = false;
     bring = give_at = give_turn = {};
     cramp = 0;
+    let_blade_go(w, h);
     drawn_in = settled_for = 0;
     fetching = 0;
     resettling = false;
@@ -527,6 +528,77 @@ void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 
     }
     for (auto& g : w.grips)
         if (g.weapon == weapon && !g.on) take_hold(w, h, g);
+}
+
+bool Swordsman::seize(World& w, Human& h, int theirs, const V3& pull, Intent& in) {
+    const int me = h.first_body + HandL;
+    const Body &W = w.bodies[theirs], &T = h.b(Thorax), &H = w.bodies[me];
+    Grip* mine = nullptr;
+    for (auto& g : w.grips)
+        if (g.on_blade && g.hand == me) mine = &g;
+    // From his own handle, if it is there, the hand comes off for this.
+    for (auto& g : w.grips)
+        if (g.hand == me && !g.on_blade && g.weapon == weapon) { g.on = false; g.free_for = 0; }
+    const V3 palm = H.point(fist(1));
+    V3 want, axis;
+    if (mine && mine->on) {
+        axis = rotate(W.q, axis_y);
+        want = palm + pull * 0.25;  // Drawn the way he wants it.
+    } else {
+        // The nearest part of the blade, but for the last hand's breadth of the point.
+        double best = 1e9;
+        const Capsule* at = nullptr;
+        double u = 0;
+        for (const auto& c : W.shapes) {
+            if (c.half_a <= 0) continue;
+            V3 a = W.point(c.a), b = W.point(c.b);
+            double t = clamp(dot(palm - a, b - a) / max2(len2(b - a), 1e-9), 0.08, 0.85), l = len(vlerp(a, b, t) - palm);
+            if (l < best) { best = l; at = &c; u = t; }
+        }
+        if (!at) return false;
+        const V3 local = vlerp(at->a, at->b, u), p = W.point(local);
+        axis = rotate(W.q, normalize(at->b - at->a));
+        want = p + (W.velocity_at(p)) * 0.05;  // Where it will be.
+        double apart = len(W.velocity_at(p) - H.velocity_at(p));
+        if (best < 0.06 && apart < 2.5 && !h.limp && h.j(fingers(1)).drive.strength.z > 0.1) {
+            if (!mine) { w.grips.push_back(Grip{}); mine = &w.grips.back(); }
+            Grip& g = *mine;
+            g = Grip{};
+            g.hand = me;
+            g.weapon = theirs;
+            g.at_hand = fist(1);
+            g.at_weapon = g.nominal_at = unrotate(W.q, palm - W.x);
+            g.rest = g.nominal = g.made = conj(H.q) * W.q;
+            g.axis = normalize(at->b - at->a);
+            g.half_length = 0.12;
+            g.on_blade = true;
+        }
+    }
+    // The hand across the blade, whichever way round is nearer.
+    const V3 mid{0, -dsin(35 * deg), -dcos(35 * deg)};
+    if (dot(rotate(H.q, mid), axis) < 0) axis = -axis;
+    V3 a[4];
+    for (int k = 0; k < 4; ++k) a[k] = seizing ? arm[1][k] : in.arm[1][k];
+    const Q turn = from_to(rotate(H.q, mid), axis) * H.q;
+    V3 at = mirror_v(unrotate(T.q, want - T.x));
+    miss[1] = arm_reach(h.plan, fist(0), at, mirror_q(conj(T.q) * turn), mid, 0, a, seizing ? 2 : 12);
+    static const V3 open[4] = {{0, 0, -0.35}, {0, 0, -0.3}, {0.2, 0, 0}, {0, 0, 0}}, shut[4] = {{0, 0, -1.3}, {0, 0, -1.4}, {0.3, 0, -0.6}, {0, 0, -0.6}};
+    const bool has = mine && mine->on;
+    for (int k = 0; k < 4; ++k) {
+        in.arm[1][k] = arm[1][k] = a[k];
+        in.arm[1][k + 4] = has ? shut[k] : open[k];
+    }
+    in.arms_set = true;
+    in.arm_pace = max2(in.arm_pace, 14);
+    if (has) in.grip_reflex = 1;
+    seizing = true;
+    return has;
+}
+
+void Swordsman::let_blade_go(World& w, Human& h) {
+    for (auto& g : w.grips)
+        if (g.on_blade && g.hand == h.first_body + HandL) g.on = false;
+    seizing = false;
 }
 
 bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& then, Intent& in) {

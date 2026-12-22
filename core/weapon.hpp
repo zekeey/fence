@@ -102,7 +102,7 @@ struct Swordsman {
     V3 give_at, give_turn;     // How far it gives way so that both hands can sit on it.
     double drawn_in = 0;       // How far the sword is drawn in upright for turning about, 0..1.
     double settled_for = 0, straight_for = 0;
-    bool facing = false;
+    bool facing = false, seizing = false;
     bool resettling = false;   // The fingers rolling the handle round.
     double cramp = 0;          // How long the hands have wrung it between them, s.
     Q asked;                   // The turn asked of the sword last tick.
@@ -111,6 +111,11 @@ struct Swordsman {
     // The arms' effort: firm and quick while striking, easy otherwise.
     void effort(Intent& in, bool striking) const;
     void aim(World& w, Human& h, const Controller& c, const SwordPose& p, Intent& in);
+    // The left hand reaches for the other man's blade, and closes on it if it
+    // comes slowly enough within the palm; then draws it aside. Call after
+    // aim, while he wants it; let_blade_go when he does not.
+    bool seize(World& w, Human& h, int their_sword, const V3& pull, Intent& in);
+    void let_blade_go(World& w, Human& h);
     // Go to the sword where it lies, take it up from one knee and stand again
     // with it: call each tick in place of aim, until it returns false. Sets
     // where he goes and how he bends as well as his arms.

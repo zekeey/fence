@@ -18,6 +18,8 @@ constexpr double least_width = 0.086;   // The feet never closer than this side 
 constexpr double walk_accel = 0.5;      // Gathering and losing walking speed, m/s^2.
 constexpr double walk_brake = 2.0;      // Slowing or reversing, m/s^2.
 constexpr double armed_ease = 0.4;     // An arm with a sword in it, not striking, seeks its place this much less briskly.
+constexpr double lunge_time = 0.5, lunge_most = 0.62;  // The step of a lunge, s, and how far out it goes, m.
+constexpr double lunge_carry = 0.6;    // How far along it his weight has got when the foot lands.
 constexpr double walk_turn = 1.5;       // Turning while walking, rad/s.
 constexpr double speed_learn = 0.2;     // Correction per step toward the speed asked for.
 constexpr double drop_speed = 1.0;      // How fast a foot is set down, m/s.
@@ -604,6 +606,12 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             pend_t = 0;
             pend_why = 2;
         }
+        if (in.lunge <= 0) lunging = false;
+        if (!stepping && pending < 0 && in.lunge > 0 && !lunging && speed <= 0.1 && !in.kneel) {
+            pending = 0;
+            pend_t = 0;
+            pend_why = 3;
+        }
         if (!stepping && pending < 0 && speed > 0.1 && time_in_mode > 0.04) {
             double lat = dot(flat(in.move), right);
             pending = absd(lat) > 0.5 * speed ? (lat > 0 ? 0 : 1) : (share0 < 0.5 ? 0 : 1);
@@ -616,7 +624,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             V3 d = sole(h, 0) - sole(h, 1);
             double wide = dot(d, right), longi = absd(dot(d, fwd));
             bool odd = wide > 0.34 || wide < 0.12 || longi > 0.2 || align > 0.35;
-            idle[0] = odd ? idle[0] + dt : 0;
+            idle[0] = odd && !lunging ? idle[0] + dt : 0;
             if (!stepping && pending < 0 && speed <= 0.1 && len(flat(com_vel)) < 0.25 && idle[0] > 0.12) {
                 idle[0] = 0;
                 // The foot more out of place against the heading, else the lighter.
@@ -636,13 +644,18 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             // (Before a kneel he is on one leg for long, with the other reaching
             // back: he starts from the middle of the foot, not its inner edge.)
             double inward = dot(off, right) * sg;
-            bool ready = pend_why == 1 ? inward < 0.05
+            bool ready = pend_why == 1 || pend_why == 3 ? inward < 0.05
                                        : absd(inward - (pend_why == 2 ? -0.002 : 0.0)) < (pend_why == 2 ? 0.008 : 0.018) &&
                                              absd(dot(off, fwd)) < 0.05 && len(flat(com_vel)) < (pend_why == 2 ? 0.08 : 0.15);
             if (ready) {
                 int why = pend_why, side = pending;
                 begin_step(side, false, why == 1 ? stride_T : 0.45, 0);
-                settle_step = why != 1;
+                settle_step = why != 1 && why != 3;
+                if (why == 3) {
+                    lunging = fixed_step = true;
+                    step_T = lunge_time;
+                    swing_target = sole(h, 1) + fwd * min2(in.lunge, lunge_most) + right * 0.17;
+                }
                 if (why == 2) {
                     mode = Mode::Kneel;
                     steadying = false;
@@ -650,7 +663,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                     swing_target = sole(h, 0) - fwd * way.stride - right * way.side;
                 }
                 stepping = true;
-            } else if (pend_t > 1.2 || (pend_why == 1 && speed <= 0.1) || (pend_why == 2 && !in.kneel)) {
+            } else if (pend_t > 1.2 || (pend_why == 1 && speed <= 0.1) || (pend_why == 2 && !in.kneel) || (pend_why == 3 && in.lunge <= 0)) {
                 pending = -1;
             }
         }
@@ -821,6 +834,13 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         // as the foot allows, to hold it back; walking, it stays at the
         // middle of the foot and lets the body fall forward over it.
         V3 p_st = walking ? s_c : inside(core, nc, flat(xi) + (settle_step ? flat(xi - s_c) * (mode == Mode::Kneel ? 2.5 : 1.5) : V3{}));
+        if (lunging) {
+            // He throws his weight after the foot: pressed from where it will
+            // carry him to between the two by the time it lands.
+            double e = dexp(omega0 * max2(step_T - phase_t, 0.05));
+            V3 there = s_c + flat(swing_target - s_c) * lunge_carry;
+            p_st = inside(core, nc, (there - flat(xi) * e) * (1 / (1 - e)));
+        }
         auto plan_at = [&](double Tr, double& cost) {
             V3 xT = p_st + flat(xi - p_st) * dexp(omega0 * Tr);
             V3 u;

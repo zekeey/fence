@@ -139,6 +139,7 @@ struct Grip {
     // the point, which it bears on with its whole breadth, and the pommel,
     // which can still be dragged through it. How far off each is, m.
     double to_cross = 1e9, to_pommel = 1e9;
+    bool on_blade = false;    // A hand closed on a bare blade: it holds less, and is cut for it (damage model).
     int handle_shape = -1;    // The weapon's shape the hand closes round.
     double close = 0.6;       // How hard the hand is asked to squeeze, 0..1.
     // What that holds, from the fingers' strength (Human::update_muscles):
