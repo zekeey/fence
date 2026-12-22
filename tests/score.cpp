@@ -5,11 +5,13 @@
 //   build/tests/score            all scenarios
 //   build/tests/score push       only those whose name contains "push"
 //   SHEET=dir build/tests/score  also write a contact sheet per scenario
-#include <chrono>
+#include <atomic>
+#include <ctime>
 #include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "control.hpp"
@@ -130,32 +132,49 @@ int main(int argc, char** argv) {
                        return r.c.mode == Mode::Stand && r.h.b(Pelvis).x.y > 0.85;  // Falling is expected here.
                    }});
 
+    // Scenarios share nothing, so they run side by side; results print in order.
+    struct Result { bool run = false, ok = false; std::string why; double secs = 0; };
+    std::vector<Result> res(all.size());
+    std::atomic<size_t> next{0};
+    auto work = [&] {
+        for (size_t i; (i = next++) < all.size();) {
+            auto& s = all[i];
+            if (only && s.name.find(only) == std::string::npos) continue;
+            Rig r;
+            int n = static_cast<int>(s.seconds * 240);
+            sketch::Sheet sh(sheet_dir ? 20 : 1, 1, 140, 210, 75);
+            int every = n / 20, k = 0;
+            timespec a, b;
+            clock_gettime(CLOCK_THREAD_CPUTIME_ID, &a);
+            for (int t = 0; t < n; ++t) {
+                s.drive(r, t);
+                r.tick();
+                if (sheet_dir && t % every == 0 && k < 20) sh.panel(k++, r.w, flat(r.c.com), r.c.yaw);
+            }
+            clock_gettime(CLOCK_THREAD_CPUTIME_ID, &b);
+            res[i].run = true;
+            res[i].secs = (b.tv_sec - a.tv_sec) + 1e-9 * (b.tv_nsec - a.tv_nsec);
+            res[i].ok = s.judge(r, res[i].why);
+            if (sheet_dir) {
+                std::string f = std::string(sheet_dir) + "/";
+                for (char ch : s.name) f += ch == ' ' ? '-' : (ch == '/' ? '_' : ch);
+                sketch::write_png(sh.im, f + ".png");
+            }
+        }
+    };
+    std::vector<std::thread> pool;
+    unsigned cores = std::thread::hardware_concurrency();
+    for (unsigned i = 0; i < (cores > 2 ? cores - 2 : 1); ++i) pool.emplace_back(work);
+    for (auto& t : pool) t.join();
     int passed = 0, run = 0;
     double ticks = 0, secs = 0;
-    for (auto& s : all) {
-        if (only && s.name.find(only) == std::string::npos) continue;
-        Rig r;
-        int n = static_cast<int>(s.seconds * 240);
-        sketch::Sheet sh(20, 1, 140, 210, 75);
-        int every = n / 20, k = 0;
-        auto t0 = std::chrono::steady_clock::now();
-        for (int t = 0; t < n; ++t) {
-            s.drive(r, t);
-            r.tick();
-            if (sheet_dir && t % every == 0 && k < 20) sh.panel(k++, r.w, flat(r.c.com), r.c.yaw);
-        }
-        secs += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-        ticks += n;
-        std::string why;
-        bool ok = s.judge(r, why);
-        passed += ok;
+    for (size_t i = 0; i < all.size(); ++i) {
+        if (!res[i].run) continue;
+        passed += res[i].ok;
         ++run;
-        std::printf("%s  %-30s %s\n", ok ? "PASS" : "fail", s.name.c_str(), why.c_str());
-        if (sheet_dir) {
-            std::string f = std::string(sheet_dir) + "/";
-            for (char ch : s.name) f += (ch == ' ' ? '-' : ch);
-            sketch::write_png(sh.im, f + ".png");
-        }
+        secs += res[i].secs;
+        ticks += static_cast<int>(all[i].seconds * 240);
+        std::printf("%s  %-30s %s\n", res[i].ok ? "PASS" : "fail", all[i].name.c_str(), res[i].why.c_str());
     }
     std::printf("SCORE %d / %d   (%.3f ms per tick for one body)\n", passed, run, 1000 * secs / max2(ticks, 1));
     return 0;
