@@ -39,6 +39,18 @@ struct Intent {
 enum class Mode { Stand, Step, Fall, Down, Rise, Kneel };
 const char* mode_name(Mode m);
 
+// A posture on the way up from the floor: joint angles in the right side's
+// convention, for the leading side (0) and the other (1).
+struct RisePose {
+    V3 trunk[4];                  // Abdomen, thorax, neck, head.
+    V3 arm[2][4];                 // Shoulder girdle, upper arm, forearm, hand.
+    V3 leg[2][4];                 // Thigh, shin, foot, toes.
+    double time;                  // How long it is given, s.
+    double speed;                 // How fast the joints seek it, rad/s.
+    double firm;                  // Stiffness, as in drive_rel.
+};
+extern const RisePose rise_pose[7];
+
 struct Controller {
     Mode mode = Mode::Stand;
     double time_in_mode = 0;
@@ -65,10 +77,21 @@ struct Controller {
     double swing_yaw_start = 0, swing_yaw = 0;
     // Kneeling and rising.
     int stage = 0;
+    bool steadying = false;       // On the knee, just up from the floor.
+    double straighten = 1;        // The trunk coming upright, 0..1, from
+    Q lean_from[5];               // how it was, pelvis to head.
+    double knee_lean = 1;         // 1 with the weight inside foot, knee and toes; 0 over the line of the feet.
+    double off_line = 0;          // How far off that line it is, m.
+    double rise_wait = 0;
     double knee_load = 0;         // Share of the back leg's load that its knee takes.
     V3 kneel_ball;                // Where the ball of the back foot came down.
     V3 kneel_aim;                 // Where the weight is being taken, kneeling.
     double kneel_depth = 0;       // 0 standing .. 1 knee down.
+    // Getting up.
+    const RisePose* rise_table = rise_pose;
+    std::array<V3, seg_count> rise_cmd{};
+    bool rise_known = false;
+    int rise_side = 0;            // The side going over, rolling.
     // Diagnostics, from the last update.
     V3 xi, com, com_vel, target_point;
     V3 cop_des;                   // Centre of pressure asked of the feet.

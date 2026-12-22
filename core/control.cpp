@@ -3,6 +3,7 @@
 #include "wholebody.hpp"
 
 namespace misura {
+double KG=3.5,KI=0.35,KW=0.03,KS2=0.18,KL2=0.002;
 namespace {
 
 constexpr double gravity = 9.81;
@@ -55,6 +56,61 @@ const V3 brace_arm[8] = {{0, 0, 0},     {1.2, 0, 0.3}, {0.3, 0, 0},    {0, 0, 0.
 const V3 slack_arm[8] = {{0, 0, 0},     {0.1, 0, 0.1}, {0.3, 0, 0},    {0, 0, -0.1},
                          {0, 0, -0.4},  {0, 0, -0.3},  {0.1, 0, -0.2}, {0, 0, -0.2}};
 
+}  // namespace
+
+const RisePose rise_pose[7] = {
+    // 0: on the back, gathering: the leading knee up.
+    {{{-0.617, 0.335, -0.222}, {-0.291, 0.415, -0.334}, {0.11, 0.194, -0.265}, {-0.208, -0.152, 0.0815}},
+     {{{0, 0.254, -0.0745}, {2.19, 0.314, 1.13}, {1.32, 0, 0}, {0, 0, 0.859}},
+      {{0, -0.0521, 0.00868}, {2.28, 0.946, -0.7}, {2.18, 0, 0}, {0, 0, 0.495}}},
+     {{{0.587, -0.205, 0.748}, {-1.48, 0, 0}, {-0.112, 0, 0}, {0.433, 0, 0}},
+      {{0.0296, 0.321, -0.345}, {-1.45, 0, 0}, {-0.247, 0, 0}, {-0.389, 0, 0}}},
+     0.25, 10.6, 0.8},
+    // 1: over: leg and arm thrown across, the trunk after them.
+    {{{0.0879, 0.451, 0.265}, {-0.259, 0.411, 0.0851}, {0.00645, 0.326, -0.157}, {0.28, -0.0976, 0}},
+     {{{0, 0.0179, -0.17}, {2.7, 0.754, -0.437}, {0.834, 0, 0}, {0, 0, -0.213}},
+      {{0, 0.331, 0.258}, {2.26, -0.164, 0.579}, {1, 0, 0}, {0, 0, 0.222}}},
+     {{{2.18, -0.178, 0.316}, {-1.48, 0, 0}, {-0.0943, 0, 0}, {0.314, 0, 0}},
+      {{0.585, 0.342, -0.377}, {-0.792, 0, 0}, {0.0621, 0, 0}, {0.0628, 0, 0}}},
+     0.25, 4.46, 1},
+    // 2: on the front, propped on the forearms.
+    {{{-0.0128, 0, 0}, {0.264, 0, 0}, {0.0272, 0, 0}, {0.417, 0, 0}},
+     {{{0, 0.238, 0.193}, {1.35, -0.701, -0.54}, {2.31, 0, 0}, {0, 0, 1.03}},
+      {{0, 0.238, 0.193}, {1.35, -0.701, -0.54}, {2.31, 0, 0}, {0, 0, 1.03}}},
+     {{{-0.267, -0.13, 0.68}, {-0.294, 0, 0}, {0.113, 0, 0}, {0.95, 0, 0}},
+      {{-0.267, -0.13, 0.68}, {-0.294, 0, 0}, {0.113, 0, 0}, {0.95, 0, 0}}},
+     0.719, 6.73, 0.8},
+    // 3: hands and knees.
+    {{{-0.566, 0, 0}, {0.123, 0, 0}, {0.391, 0, 0}, {0.0468, 0, 0}},
+     {{{0, 0.0696, -0.101}, {1.57, 0.865, -0.687}, {0.294, 0, 0}, {0, 0, 0.191}},
+      {{0, 0.0696, -0.101}, {1.57, 0.865, -0.687}, {0.294, 0, 0}, {0, 0, 0.191}}},
+     {{{1.17, -0.274, 0.099}, {-2.39, 0, 0}, {0.223, 0, 0}, {0.937, 0, 0}},
+      {{1.17, -0.274, 0.099}, {-2.39, 0, 0}, {0.223, 0, 0}, {0.937, 0, 0}}},
+     1.99, 2.71, 1},
+    // 4: leaning off the leading knee, that leg tucked up.
+    {{{-0.608, 0.321, 0.25}, {-0.3, -0.123, -0.15}, {-0.198, -0.0456, 0.0321}, {-0.0981, 0.0887, -0.168}},
+     {{{0, 0.0424, -0.151}, {0.427, 0.256, 0.575}, {0.83, 0, 0}, {0, 0, 0.0943}},
+      {{0, 0.126, 0.182}, {0.469, 0.154, 0.333}, {2.05, 0, 0}, {0, 0, 0.382}}},
+     {{{2.18, 0.00845, 0.834}, {-2.38, 0, 0}, {0.225, 0, 0}, {-0.324, 0, 0}},
+      {{1.59, 0.549, 0.735}, {-2.46, 0, 0}, {0.145, 0, 0}, {0.328, 0, 0}}},
+     0.289, 2.35, 1},
+    // 5: its foot set down ahead, the hands still on the floor.
+    {{{-0.597, -0.215, 0.308}, {-0.375, 0.119, -0.181}, {-0.132, -0.4, 0.23}, {0.398, 0.233, 0.0659}},
+     {{{0, 0.199, 0.319}, {2.19, 0.67, 0.203}, {0.743, 0, 0}, {0, 0, -0.51}},
+      {{0, 0.342, -0.17}, {0.921, 0.2, 0.959}, {0.317, 0, 0}, {0, 0, 1.2}}},
+     {{{2.07, -0.11, 0.0404}, {-2.03, 0, 0}, {0.139, 0, 0}, {0.754, 0, 0}},
+      {{1, 0.516, -0.376}, {-2.25, 0, 0}, {-0.78, 0, 0}, {0.5, 0, 0}}},
+     0.622, 4.53, 1},
+    // 6: the trunk up over it.
+    {{{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}},
+     {{{0, 0, 0}, {0.6, 0, 0.3}, {0.8, 0, 0}, {0, 0, 0}},
+      {{0, 0, 0}, {0.6, 0, 0.3}, {0.8, 0, 0}, {0, 0, 0}}},
+     {{{1.5, 0, 0.05}, {-1.6, 0, 0}, {0.1, 0, 0}, {0, 0, 0}},
+      {{0, 0, 0}, {-1.6, 0, 0}, {-0.3, 0, 0}, {0.9, 0, 0}}},
+     1, 4, 1},
+};
+
+namespace {
 void pose_arms(Human& h, const V3 (&right)[8], const V3 (&left)[8], double stiff) {
     for (int k = 0; k < 8; ++k) {
         double s = k >= 4 ? stiff * 0.8 : stiff;
@@ -108,6 +164,37 @@ Leg leg_ik(const Human& h, V3 hip, V3 ankle, const Q& foot_q) {
     return {frame(hip, K), frame(K, A), dist / (L1 + L2)};
 }
 
+// Shares of three supports, none negative, together one, the third at most
+// `most`: those whose centre of pressure comes nearest to p, with a small
+// pull toward the usual shares, which settles it when the three are in line.
+void share_three(const V3* c, const V3& p, const double* usual, double most, double pull, double* out) {
+    V3 u = flat(c[1] - c[0]), v = flat(c[2] - c[0]), q = flat(p - c[0]);
+    auto cost = [&](double b, double k) {
+        return len2(u * b + v * k - q) + pull * (sqr(b - usual[1]) + sqr(k - usual[2]));
+    };
+    double best = 1e18, B = 0, K = 0;
+    auto offer = [&](double b, double k) {
+        if (b < -1e-9 || k < -1e-9 || b + k > 1 + 1e-9 || k > most + 1e-9) return;
+        double j = cost(b, k);
+        if (j < best) { best = j; B = b; K = k; }
+    };
+    // Inside, then along each edge of what is allowed.
+    double uu = dot(u, u) + pull, vv = dot(v, v) + pull, uv = dot(u, v);
+    double ru = dot(u, q) + pull * usual[1], rv = dot(v, q) + pull * usual[2], det = uu * vv - uv * uv;
+    if (det > 1e-12) offer((ru * vv - rv * uv) / det, (rv * uu - ru * uv) / det);
+    double top = min2(most, 1);
+    offer(clamp(ru / uu, 0, 1), 0);
+    offer(0, clamp(rv / vv, 0, top));
+    offer(clamp((ru - uv * top) / uu, 0, 1 - top), top);
+    V3 e = v - u;  // Along b + k = 1.
+    double ee = dot(e, e) + 2 * pull;
+    double k = clamp((dot(e, q - u) + pull * (usual[2] + 1 - usual[1])) / ee, 0, top);
+    offer(1 - k, k);
+    out[0] = max2(0, 1 - B - K);
+    out[1] = B;
+    out[2] = K;
+}
+
 V3 clamp_len(V3 v, double m) {
     double l = len(v);
     return l > m ? v * (m / l) : v;
@@ -150,8 +237,10 @@ std::array<V3, seg_count> standing_guard() {
 
 void Controller::reset(const Human& h) {
     double keep = arm_speed;
+    const RisePose* table = rise_table;
     *this = Controller{};  // Nothing of the last fight carries over.
     arm_speed = keep;
+    rise_table = table;
     for (int s = 0; s < 2; ++s)
         for (int k = 0; k < 8; ++k) {
             const Joint& J = h.j(arm_segs[s][k]);
@@ -231,7 +320,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     {
         double y0 = foot_yaw(h, 0), y1 = foot_yaw(h, 1);
         double base = mode == Mode::Step && swing >= 0 ? (swing ? y0 : y1) : y0 + 0.5 * wrap_angle(y1 - y0);
-        double want = wrap_angle(in.face - yaw);
+        // On one knee he keeps the way he faces; he turns once he is up.
+        double want = mode == Mode::Kneel ? 0 : wrap_angle(in.face - yaw);
         double lead = wrap_angle(yaw - base);
         // Slower while walking: each step can bring the feet round only so far.
         double rate = len(flat(in.move)) > 0.1 ? walk_turn : 3.0;
@@ -251,7 +341,9 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     if (upright) {
         double low = mode == Mode::Kneel ? 0.30 : 0.55;
         lost = margin > 0.7 ? lost + dt : 0;
-        if (tilt > 60 * deg || pel.x.y < low || lost > 0.2) { set_mode(Mode::Fall); swing = -1; pending = -1; }
+        // (Coming up from hands and knees the trunk starts out level.)
+        double tipped = mode == Mode::Kneel && steadying ? lerp(130, 60, smoothstep(straighten)) * deg : 60 * deg;
+        if (tilt > tipped || pel.x.y < low || lost > 0.2) { set_mode(Mode::Fall); swing = -1; pending = -1; }
     }
 
     double crouch_to = clamp(in.crouch, 0, 1);
@@ -268,11 +360,13 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     }
     auto carriage = [&](double pitch) {
         double lean = clamp(in.lean, -1, 1);
+        straighten = min2(1, straighten + dt / 1.4);
         lean_now = move_to(lean_now, lean, 4 * dt);
         lean = lean_now;
         auto hold = [&](int seg, const Q& q, double wn) {
             wb.t[seg].kind = Track::World;
-            wb.t[seg].q = q;
+            // Just up from the floor, he straightens from where he is.
+            wb.t[seg].q = straighten < 1 ? qslerp(lean_from[seg], q, smoothstep(straighten)) : q;
             wb.t[seg].wn = wn;
         };
         hold(Pelvis, Qy, pelvis_wn);
@@ -287,7 +381,9 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 V3 want = in.arms_set ? in.arm[s][k] : (s ? guard_left[k] : guard_right[k]);
                 V3& c = arm_cmd[s][k];
                 V3 was = c;
-                for (int a = 0; a < 3; ++a) c[a] = move_to(c[a], want[a], arm_speed * dt);
+                // (Coming up, the hands stay on the floor until the trunk is on its way.)
+                double pace = straighten < 0.3 ? 0 : arm_speed;
+                for (int a = 0; a < 3; ++a) c[a] = move_to(c[a], want[a], pace * dt);
                 int seg = arm_segs[s][k];
                 SegTrack& T = wb.t[seg];
                 int tw = h.j(seg).def.twist;
@@ -503,8 +599,9 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 settle_step = why != 1;
                 if (why == 2) {
                     mode = Mode::Kneel;
+                    steadying = false;
                     fixed_step = true;
-                    swing_target = sole(h, 0) - fwd * kneel_back - right * kneel_side;
+                    swing_target = sole(h, 0) - fwd * kneel_back - right * KS2;
                 }
                 stepping = true;
             } else if (pend_t > 1.2 || (pend_why == 1 && speed <= 0.1) || (pend_why == 2 && !in.kneel)) {
@@ -543,14 +640,30 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             // lowered over the front foot, the back hip and the front ankle
             // both come to their stops and throw him forward.
             bool settled = len(flat(kneel_aim - target_point)) < 0.03 && len(flat(xi - target_point)) < 0.06;
-            if (!in.kneel || settled || kneel_depth > 0.02) kneel_depth = move_to(kneel_depth, in.kneel ? 1 : 0, dt / 1.1);
+            // Come up onto the knee from the floor, he steadies himself there
+            // before he goes on.
+            if (steadying) {
+                V3 b = h.joint_world(toes(1));
+                if (time_in_mode < 0.5 && b.y > 0.035) kneel_ball = flat(b);  // The back foot is still coming down.
+                bool steady = len(flat(xi - target_point)) < 0.05 && len(com_vel) < 0.1 && tilt < 15 * deg;
+                if ((time_in_mode > 0.5 && steady) || time_in_mode > 3) steadying = false;
+            }
+            // Down, his weight is inside the triangle of foot, knee and toes;
+            // before he comes up it goes back over the line of the two feet,
+            // which is all he will have once the knee is lifted.
+            bool wants_down = in.kneel || steadying;
+            knee_lean = move_to(knee_lean, wants_down ? 1 : 0, 1.5 * dt);
+            rise_wait = wants_down ? 0 : rise_wait + dt;
+            bool over = knee_lean <= 0 && absd(off_line) < 0.008 && len(flat(com_vel)) < 0.05;
+            bool stay = wants_down || (kneel_depth > 0.98 && !over && rise_wait < 3);
+            if (!stay || settled || kneel_depth > 0.02) kneel_depth = move_to(kneel_depth, stay ? 1 : 0, dt / 1.1);
             double k = smoothstep(kneel_depth);
             // The front foot bears flat; the back leg on the ball of its foot
             // and, once he is down, more and more on its knee.
             plant(0);
             for (int seg : {thigh(1), shin(1), foot(1), toes(1)}) wb.t[seg].kind = Track::Stance;
             V3 knee = flat(h.joint_world(shin(1)));
-            knee_load = move_to(knee_load, in.kneel && kneel_depth > 0.95 ? knee_share : 0, 0.7 * dt);
+            knee_load = move_to(knee_load, stay && kneel_depth > 0.95 ? knee_share : 0, 0.7 * dt);
             // Where the ball of the foot came down: the leg is steered from
             // there, or it would follow its own slipping.
             V3 ball = kneel_ball;
@@ -577,28 +690,38 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             double span = len(flat(ball - front));
             double to = kneel_between * span;
             // To bring the back foot up at the end, over the front foot.
-            if (!in.kneel && kneel_depth <= 0.45) to *= 1 - smoothstep((0.45 - kneel_depth) / 0.45);
+            if (!stay && kneel_depth <= 0.45) to *= 1 - smoothstep((0.45 - kneel_depth) / 0.45);
             target_point = front + along * to;
             double at_now = dot(kneel_aim - front, along);
             kneel_aim = front + along * move_to(at_now, to, kneel_shift * dt);
-            V3 off = flat(xi - kneel_aim);
-            double go = dot(kneel_aim - front, along) + 2.5 * dot(off, along), drift = 3.5 * dot(off, across);
+            // With the knee down there is a third corner, off that line, and
+            // the weight goes inside the triangle: there he can be held from
+            // tipping either way. Going down or coming up there is the line.
+            double sk = dot(knee - front, along), dk = dot(knee - front, across);
+            V3 mean = kneel_aim + across * (dk * KI * knee_load * knee_lean);
+            V3 off = flat(xi - mean);
+            off_line = dot(xi - front, across);
+            V3 p = mean + along * (2.5 * dot(off, along)) + across * (KG * dot(off, across));
+            double go = dot(p - front, along), drift = dot(p - front, across);
             V3 core[8];
             int nc = foot_core(0, 0.006, 0.03, core);
-            V3 pa = inside(core, nc, front + along * min2(go, 0.05) + across * drift);
-            V3 side = across * clamp(drift, -0.03, 0.03);
-            V3 pk = knee + side, pt = front + along * span + side;
-            // The knee takes its part of what the back leg bears, as long as
-            // the two together still reach far enough back.
-            double sk = dot(knee - front, along), far = lerp(span, sk, knee_load);
-            double part = far < go + 0.05 ? clamp((span - go - 0.05) / max2(span - sk, 0.05), 0, knee_load) : knee_load;
-            V3 pb = vlerp(pt, pk, part), d = pb - pa;
-            double w = clamp(dot(front + along * go + across * drift - pa, d) / max2(dot(d, d), 1e-6), 0, 1);
+            V3 side = across * clamp(drift - knee_load * knee_lean * KI * dk, -KW, KW);
+            V3 corner[3] = {inside(core, nc, front + along * min2(go, 0.05) + side * 1.5), front + along * span + side, knee};
+            // How the three share the weight: as near as can be to where the
+            // pressure is wanted, and otherwise the back leg's part mostly on
+            // its knee. 
+            double back = clamp(go / max2(span, 0.1), 0, 1);
+            double usual[3];
+            usual[2] = min2(knee_load * clamp(go / max2(sk, 0.1), 0, 1), 0.8);
+            usual[1] = clamp(back - usual[2] * sk / max2(span, 0.1), 0, 1 - usual[2]);
+            usual[0] = 1 - usual[1] - usual[2];
+            double share[3];
+            share_three(corner, p, usual, knee_load, KL2, share);
             hold_height(H);
-            Support bears[3] = {{foot(0), pa, 1 - w}, {foot(1), pt, w * (1 - part)}, {shin(1), pk, w * part}};
-            cop_des = pa + d * w;
+            Support bears[3] = {{foot(0), corner[0], share[0]}, {foot(1), corner[1], share[1]}, {shin(1), corner[2], share[2]}};
+            cop_des = corner[0] * share[0] + corner[1] * share[1] + corner[2] * share[2];
             solve(bears, 3);
-            if (!in.kneel && kneel_depth <= 0 && len(flat(xi) - sole(h, 0)) < 0.06) {
+            if (!stay && kneel_depth <= 0 && len(flat(xi) - sole(h, 0)) < 0.06) {
                 begin_step(1, false, 0.45, 0);  // Bring the back foot up beside the front one.
                 settle_step = true;
             }
@@ -803,88 +926,72 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         drive_angles(h, Neck, {-0.1, 0, 0}, 0.3);
         drive_angles(h, Head, {0, 0, 0}, 0.3);
         pose_arms(h, slack_arm, slack_arm, 0.15);
-        if (in.rise && time_in_mode > 1.0) set_mode(Mode::Rise);
+        if (in.rise && time_in_mode > 1.0) { set_mode(Mode::Rise); rise_known = false; }
         break;
     }
     case Mode::Rise: {
-        // Getting up: roll onto the front, come up to hands and knees, bring
-        // one foot forward, push up onto it and rise from the kneel.
-        V3 belly = rotate(tho.q, {0, 0, -1});  // Where the chest faces.
-        const double st = 0.7;
-        if (stage == 0) {
-            // Roll over if lying on the back: twist and swing a leg across.
-            if (belly.y < -0.3 && time_in_mode > 0.3) { stage = 1; time_in_mode = 0; break; }
-            V3 across = rotate(tho.q, {1, 0, 0});
-            int side = across.y > 0 ? 0 : 1;  // Roll toward the lower side.
-            double sg = side == 0 ? 1 : -1;
-            drive_angles(h, Abdomen, {-0.3, 0.25 * sg, 0}, st);
-            drive_angles(h, Thorax, {-0.2, 0.5 * sg, 0}, st);
-            drive_angles(h, thigh(1 - side), mirror_angles({1.2, 0.3, -0.4}, 1 - side), st);
-            drive_angles(h, shin(1 - side), {-1.2, 0, 0}, st);
-            drive_angles(h, thigh(side), mirror_angles({0.4, 0, 0}, side), st);
-            drive_angles(h, shin(side), {-0.6, 0, 0}, st);
-            V3 reach[8] = {{0, 0, 0}, {1.6, 0, -0.5}, {0.2, 0, 0}, {0, 0, 0}, {0, 0, -0.2}, {0, 0, -0.2}, {0, 0, 0}, {0, 0, 0}};
-            for (int k = 0; k < 8; ++k) {
-                drive_angles(h, arm_segs[1 - side][k], mirror_angles(reach[k], 1 - side), st);
-                drive_angles(h, arm_segs[side][k], mirror_angles(slack_arm[k], side), 0.3);
+        // Getting up is a run of postures, each sought at a limited speed and
+        // left when the body has really got there: over onto the front, up on
+        // hands and knees, a foot forward between the hands, the trunk up;
+        // and from there it is the rise from a kneel.
+        double belly = rotate(tho.q, {0, 0, -1}).y;  // -1 with the chest to the floor.
+        auto next = [&](int st) { stage = st; time_in_mode = 0; };
+        if (!rise_known) {
+            // Start from the posture he lies in.
+            for (int i = 1; i < seg_count; ++i) rise_cmd[i] = joint_angles_of(conj(h.b(h.plan.seg[i].parent).q) * h.b(i).q, h.j(i).def.twist);
+            rise_known = true;
+            // The side already higher goes over.
+            rise_side = rotate(tho.q, {1, 0, 0}).y > 0 ? 0 : 1;
+            next(belly < -0.4 ? 2 : 0);
+        }
+        // Thrown onto the back again: begin again, over the other side.
+        if (stage >= 2 && belly > 0.3) { rise_side = 1 - rise_side; next(0); }
+        const RisePose& P = rise_table[stage];
+        // Rolling, the leading side is the one that goes over; after that it
+        // is the right leg that comes forward, as the kneel expects.
+        int lead = stage < 2 ? rise_side : 0;
+        auto seek = [&](int seg, V3 want) {
+            V3& c = rise_cmd[seg];
+            for (int a = 0; a < 3; ++a) c[a] = move_to(c[a], want[a], P.speed * dt);
+            drive_angles(h, seg, c, P.firm, 0.04, dt);
+        };
+        V3 turn = lead ? V3{1, -1, -1} : V3{1, 1, 1};
+        for (int k = 0; k < 4; ++k) seek(Abdomen + k, mul(P.trunk[k], turn));
+        for (int s = 0; s < 2; ++s) {
+            int side = s ? 1 - lead : lead;
+            for (int k = 0; k < 4; ++k) {
+                seek(arm_segs[side][k], mirror_angles(P.arm[s][k], side));
+                seek(arm_segs[side][k + 4], mirror_angles(slack_arm[k + 4], side));
             }
-            drive_angles(h, Neck, {-0.4, 0.3 * sg, 0}, 0.6);
-            drive_angles(h, Head, {-0.2, 0, 0}, 0.6);
-            if (time_in_mode > 3.0) time_in_mode = 0;  // Try again.
-            if (belly.y < 0.3 && time_in_mode > 0.2) { stage = 1; time_in_mode = 0; }
-            break;
+            const int leg[4] = {thigh(side), shin(side), foot(side), toes(side)};
+            for (int k = 0; k < 4; ++k) seek(leg[k], mirror_angles(P.leg[s][k], side));
         }
-        if (stage == 1) {
-            // Hands and knees.
-            for (int s = 0; s < 2; ++s) {
-                drive_angles(h, thigh(s), mirror_angles({1.6, 0, 0.08}, s), st);
-                drive_angles(h, shin(s), {-2.1, 0, 0}, st);
-                drive_angles(h, foot(s), {-0.6, 0, 0}, 0.5);
-                drive_angles(h, toes(s), {0.6, 0, 0}, 0.4);
-                V3 push[8] = {{0, 0, 0}, {1.35, 0, 0.1}, {0.15, 0, 0}, {0, 0, 0.9}, {0, 0, 0.2}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
-                for (int k = 0; k < 8; ++k) drive_angles(h, arm_segs[s][k], mirror_angles(push[k], s), st);
+        double t = time_in_mode;
+        switch (stage) {
+        case 0: if (t > P.time) next(1); break;
+        case 1:
+            if (belly < -0.5) next(2);
+            else if (t > P.time) { rise_side = 1 - rise_side; next(0); }
+            break;
+        case 2: case 3: case 4: if (t > P.time) next(stage + 1); break;
+        default:
+            if (t > P.time) {
+                set_mode(Mode::Kneel);
+                rise_known = false;
+                steadying = true;
+                straighten = 0;
+                for (int i = Pelvis; i <= Head; ++i) lean_from[i] = h.b(i).q;
+                for (int s = 0; s < 2; ++s)
+                    for (int k = 0; k < 8; ++k) arm_cmd[s][k] = mirror_angles(rise_cmd[arm_segs[s][k]], s);
+                kneel_aim = flat(xi);
+                kneel_ball = flat(h.joint_world(toes(1)));
+                knee_load = knee_share;
+                swing = -1;
+                kneel_depth = 1;
+                yaw = heading(pel.q);
+                plant_yaw[0] = foot_yaw(h, 0);
+                plant_yaw[1] = yaw;
             }
-            drive_angles(h, Abdomen, {0, 0, 0}, st);
-            drive_angles(h, Thorax, {0, 0, 0}, st);
-            drive_angles(h, Neck, {0.4, 0, 0}, 0.6);
-            drive_angles(h, Head, {0.3, 0, 0}, 0.6);
-            bool on_all_fours = h.floor_force(HandR) + h.floor_force(HandL) > 0.15 * weight &&
-                                h.floor_force(ShinR) + h.floor_force(ShinL) > 0.2 * weight;
-            if (on_all_fours && time_in_mode > 0.8) { stage = 2; time_in_mode = 0; }
-            if (time_in_mode > 4.0) { stage = 0; time_in_mode = 0; }
-            break;
-        }
-        if (stage == 2) {
-            // Right foot forward under the body, left knee stays down.
-            drive_angles(h, thigh(0), {2.0, 0, 0.1}, 0.9);
-            drive_angles(h, shin(0), {-2.0, 0, 0}, 0.9);
-            drive_angles(h, foot(0), {0.2, 0, 0}, 0.6);
-            drive_angles(h, thigh(1), mirror_angles({1.5, 0, 0.08}, 1), st);
-            drive_angles(h, shin(1), {-2.1, 0, 0}, st);
-            drive_angles(h, foot(1), {-0.6, 0, 0}, 0.5);
-            drive_angles(h, toes(1), {0.8, 0, 0}, 0.4);
-            if (time_in_mode > 0.7) { stage = 3; time_in_mode = 0; }
-            break;
-        }
-        // Stage 3: push the trunk up over the front foot, then hand over to
-        // the kneel, rising.
-        double k = smoothstep(time_in_mode / 1.0);
-        drive_angles(h, thigh(0), vlerp({2.0, 0, 0.1}, {1.4, 0, 0.1}, k), 1.0);
-        drive_angles(h, shin(0), vlerp({-2.0, 0, 0}, {-1.6, 0, 0}, k), 1.0);
-        drive_angles(h, thigh(1), vlerp({1.5, 0, -0.08}, {0.05, 0, -0.05}, k), 1.0);
-        drive_angles(h, shin(1), vlerp({-2.1, 0, 0}, {-1.75, 0, 0}, k), 1.0);
-        Q Qt = Qy;
-        drive_rel(h, Abdomen, conj(pel.q) * qslerp(pel.q, Qt, 0.5), 0.9);
-        drive_rel(h, Thorax, conj(h.b(Abdomen).q) * Qt, 0.9);
-        pose_arms(h, brace_arm, brace_arm, 0.5);
-        if (time_in_mode > 1.2) {
-            set_mode(Mode::Kneel);
-            kneel_aim = flat(xi);
-            kneel_ball = flat(h.joint_world(toes(1)));
-            knee_load = 0;
-            swing = -1;
-            kneel_depth = 1;
-            stage = 0;
         }
         break;
     }
