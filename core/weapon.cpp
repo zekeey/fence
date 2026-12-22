@@ -532,18 +532,9 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
     const bool has = h.holds(0) == weapon || h.holds(1) == weapon;
     if (!upright) { go(1); in.kneel = false; in.bow = 0; aim(w, h, c, then, in); return true; }  // Knocked down on the way: he starts over.
     if (!fetching) go(1);
-    if (has && fetching < 4) {
-        // His. How he has it now, seen as a pose, is where the lift begins.
-        go(4);
-        V3 at = h.b(HandR).point(fist(0)) - T.x;
-        Q Qy = yaw_q(c.yaw);
-        Q as = W.q;
-        for (const auto& g : w.grips)
-            if (g.on && g.weapon == weapon && g.hand == h.first_body + HandR) as = h.b(HandR).q * hold_of(g);
-        lifted = {unrotate(Qy, at), unrotate(Qy, rotate(as, axis_y)), unrotate(Qy, rotate(as, -axis_z))};
-        known = false;
-    }
+    if (has && fetching < 4) { go(4); known = false; }
     if (fetching == 4) {
+        const double lift_time = 1.4 + 0.8 * d.mass;  // A heavy sword comes up slower.
         // Drawn into the palm before anything else; then he straightens, and
         // then he is up; the sword comes to the guard meanwhile.
         bool still = false;
@@ -552,20 +543,30 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
             if (still) fetch_t = 0;
             in.kneel = true;
             in.bow = bend_down;
-            in.arm_stiffness = 0.2;
+            // The arm stays as it was, soft: nothing is lifted by the fingertips.
+            in.arm_stiffness = 0.1;
+            in.arm_pace = 2;
             in.grip = 1;
-            aim(w, h, c, lifted, in);
             in.turn = 0;
             if (!has) go(1);
             return true;
+        }
+        if (!known) {
+            // His. How he has it now, seen as a pose, is where the lift begins.
+            V3 at = h.b(HandR).point(fist(0)) - T.x;
+            Q Qy = yaw_q(c.yaw);
+            Q as = W.q;
+            for (const auto& g : w.grips)
+                if (g.on && g.weapon == weapon && g.hand == h.first_body + HandR) as = h.b(HandR).q * hold_of(g);
+            lifted = {unrotate(Qy, at), unrotate(Qy, rotate(as, axis_y)), unrotate(Qy, rotate(as, -axis_z))};
         }
         in.grip = 0.9;
         in.bow = 0;
         straight_for = c.bow_now > 0.03 ? 0 : straight_for + dt;
         in.kneel = c.mode == Mode::Kneel && straight_for < 1.0;
-        aim(w, h, c, between(lifted, then, smoothstep((fetch_t - 0.25) / 2.2)), in);
+        aim(w, h, c, between(lifted, then, smoothstep((fetch_t - 0.25) / lift_time)), in);
         if (!has) { go(1); return true; }
-        if (!in.kneel && c.mode == Mode::Stand && fetch_t > 2.2) { fetching = 0; return false; }
+        if (!in.kneel && c.mode == Mode::Stand && fetch_t > lift_time) { fetching = 0; return false; }
         return true;
     }
     // Where it lies: the place on the handle, and the way the blade points.
@@ -592,9 +593,24 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
         }
         V3 way = to - mid;
         double far = len(way);
-        in.move = far > 0.03 ? way * (min2(0.5, 1.8 * far) / far) : V3{};
-        in.face = len(stand - mid) > 1.2 ? datan2(-way.x, -way.z) : face;
+        // Standing over it, he steps clear before he turns or goes anywhere:
+        // a blade underfoot trips him.
+        const V3 s0 = flat(W.point(V3{0, -d.grip_len - 0.05, 0} - d.com)), s1 = flat(W.point(V3{0, d.blade, 0} - d.com));
+        const V3 near = s0 + (s1 - s0) * clamp(dot(mid - s0, s1 - s0) / max2(len2(s1 - s0), 1e-6), 0, 1);
+        const double room = len(mid - near);
+        if (room < 0.27 && len(stand - mid) > 0.15) {
+            V3 out = room > 0.02 ? (mid - near) / room : side * (off < 0 ? -1.0 : 1.0);
+            in.move = out * 0.35;
+            in.face = c.yaw;
+            settled_for = 0;
+            return true;
+        }
+        // First he turns, on the spot, to face as he will kneel; then he goes
+        // there without turning. Both at once is how he falls.
         double turned = absd(wrap_angle(heading(h.b(Pelvis).q) - face));
+        in.face = face;
+        facing = turned < (facing ? 0.5 : 0.2);
+        in.move = facing && far > 0.03 ? way * (min2(0.42, 1.8 * far) / far) : V3{};
         bool there = len(stand - mid) < 0.08 && turned < 0.15;
         settled_for = there || (len(stand - mid) < 0.12 && turned < 0.25 && c.mode == Mode::Stand) ? settled_for + dt : 0;
         if (settled_for > (there ? 0.6 : 1.2) && c.mode == Mode::Stand) go(2);

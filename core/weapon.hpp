@@ -101,6 +101,7 @@ struct Swordsman {
     V3 give_at, give_turn;     // How far it gives way so that both hands can sit on it.
     double drawn_in = 0;       // How far the sword is drawn in upright for turning about, 0..1.
     double settled_for = 0, straight_for = 0;
+    bool facing = false;
     bool resettling = false;   // The fingers rolling the handle round.
     double cramp = 0;          // How long the hands have wrung it between them, s.
     Q asked;                   // The turn asked of the sword last tick.

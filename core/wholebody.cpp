@@ -54,7 +54,13 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
     V3 at[2];
     for (int i = 0; i < seg_count; ++i) part[i] = &h.b(i);
     {
+        // (What is only in the fingertips still lies where it lay.)
         int a = h.holds(0), b = h.holds(1);
+        for (const auto& g : h.world->grips)
+            if (g.on && g.in_fingers) {
+                if (g.hand == h.first_body + HandR) a = -1;
+                if (g.hand == h.first_body + HandL) b = -1;
+            }
         both = a >= 0 && a == b;
         if (a >= 0) { by[np - seg_count] = HandR; part[np++] = &h.world->bodies[a]; }
         if (b >= 0 && b != a) { by[np - seg_count] = HandL; part[np++] = &h.world->bodies[b]; }
