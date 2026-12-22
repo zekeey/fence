@@ -74,6 +74,9 @@ enum class Cut { Down, RightDown, LeftDown, RightLevel, LeftLevel, Rising, Thrus
 constexpr int cut_count = 7;
 const char* cut_name(Cut c);
 Stroke cut_stroke(Cut c, bool two_handed);
+// From where the sword is into the way of that stroke, coming from a man of
+// one's own height at striking distance.
+Stroke parry_stroke(Cut against, const SwordPose& from);
 
 // Joint angles that bring a hand to a place (thorax frame, right side's
 // convention). `a` holds shoulder girdle, upper arm, forearm and hand, and

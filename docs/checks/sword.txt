@@ -6,8 +6,8 @@ PASS  longsword: downward cut  (28.3 m/s, the edge 1 degrees off its path)
 PASS  longsword: diagonal cut from the right  (22.1 m/s, the edge 0 degrees off its path)
 PASS  longsword: diagonal cut from the left  (20.5 m/s, the edge 11 degrees off its path)
 PASS  longsword: level cut from the right  (17.0 m/s, the edge 16 degrees off its path)
-FAIL  longsword: level cut from the left  (0.0 m/s, the edge 0 degrees off its path)
-PASS  longsword: rising cut  (10.6 m/s, the edge 12 degrees off its path)
+PASS  longsword: level cut from the left  (15.3 m/s, the edge 4 degrees off its path)
+PASS  longsword: rising cut  (12.1 m/s, the edge 13 degrees off its path)
 PASS  longsword: thrust  (4.0 m/s, 21 degrees off its line)
 PASS  rapier: downward cut  (35.3 m/s, the edge 0 degrees off its path)
 PASS  rapier: diagonal cut from the right  (29.3 m/s, the edge 1 degrees off its path)
@@ -27,20 +27,21 @@ PASS  greatsword: downward cut  (24.8 m/s, the edge 0 degrees off its path)
 PASS  greatsword: diagonal cut from the right  (20.1 m/s, the edge 4 degrees off its path)
 PASS  greatsword: diagonal cut from the left  (19.5 m/s, the edge 0 degrees off its path)
 PASS  greatsword: level cut from the right  (14.7 m/s, the edge 21 degrees off its path)
-FAIL  greatsword: level cut from the left  (0.0 m/s, the edge 0 degrees off its path)
-FAIL  greatsword: rising cut  (8.9 m/s, the edge 23 degrees off its path)
+PASS  greatsword: level cut from the left  (15.0 m/s, the edge 2 degrees off its path)
+PASS  greatsword: rising cut  (12.2 m/s, the edge 2 degrees off its path)
 PASS  greatsword: thrust  (3.3 m/s, 17 degrees off its line)
-      downward cut                 open man   8.4 N s;  middle 0.0*  high 16.0  low 4.5  right 12.7  left 8.6  hanging 6.9
-      diagonal cut from the right  open man  32.2 N s;  middle 15.4  high 9.5  low 5.5  right 8.2  left 0.8*  hanging 5.4*
-      diagonal cut from the left   open man  42.9 N s;  middle 29.8  high 19.3  low 33.1  right 17.1  left 33.0  hanging 10.4
-      level cut from the right     open man  14.2 N s;  middle 10.4  high 16.0  low 13.8  right 25.2  left 13.8  hanging 7.5
-      level cut from the left      open man   0.0 N s;  middle 0.0  high 0.0  low 0.0  right 0.0  left 0.0  hanging 0.0
-      rising cut                   open man  41.4 N s;  middle 15.9  high 30.2  low 13.4  right 13.7  left 73.7  hanging 25.4
-PASS  cuts at an open man land  (5 of 6)
-FAIL  and most are stopped by a blade held in the right place (*)  (2 of 6)
-FAIL  a hard beat knocks a sword from a loose hand  (5 of 24 times)
-PASS  far less often from a firm one  (0 of 24 times)
+      downward cut                 open  10.1 N s on the body; parried   0.5, stopped 6 of 8
+      diagonal cut from the right  open   7.9 N s on the body; parried   0.6, stopped 6 of 8
+      diagonal cut from the left   open  16.1 N s on the body; parried   0.0, stopped 8 of 8
+      level cut from the right     open  11.2 N s on the body; parried   1.0, stopped 6 of 8
+      level cut from the left      open   3.8 N s on the body; parried   2.6, stopped 6 of 8
+      rising cut                   open   7.3 N s on the body; parried   0.1, stopped 8 of 8
+      thrust                       open  27.3 N s on the body; parried  10.9, stopped 3 of 8
+PASS  strokes at an open man land  (56 of 56)
+PASS  and are stopped by a blade brought into their way  (43 of 56)
+PASS  a hard beat knocks a sword from a loose hand  (13 of 22 times)
+PASS  far less often from a firm one  (3 of 22 times)
 PASS  with the forearms spent the sword falls from both hands  (it lies 0.02 m up)
 PASS  and he stays on his feet without it
 PASS  the same fight comes out the same
-5 FAILED
+all passed

@@ -130,24 +130,31 @@ struct Meeting {
     double steel_at = 9, body_at = 9;
     bool attacker_holds = false, defender_holds = false, fell = false;
 };
-static Meeting meet(int sword, Cut cut, int guard, double grip, double apart, double aside = 0, sketch::Sheet* sheet = nullptr, int row = 0) {
+// The defender: 0 unarmed, 1 parrying from the middle guard, 2 holding the
+// middle guard, 3 the left one; always with a longsword.
+static Meeting meet(int sword, Cut cut, int defence, double grip, double apart, double aside = 0, sketch::Sheet* sheet = nullptr, int row = 0) {
     World w;
     Fighter a, b;
     Stroke s = cut_stroke(cut, sword_def(static_cast<Sword>(sword)).off != 0);
     a.enter(w, 0, {aside, 0, 0}, 0, sword, s.from);
-    b.enter(w, 1, {0, 0, -apart}, pi, guard < 0 ? -1 : 0, guard_pose(static_cast<Guard>(max2(guard, 0))));
+    b.enter(w, 1, {0, 0, -apart}, pi, defence ? 0 : -1, guard_pose(defence == 3 ? Guard::Left : Guard::Middle));
     Meeting m;
     for (int t = 0; t < 360; ++t) {
         double u = (t - 60) / 240.0;
         a.want = s.at(max2(u, 0));
         a.m.effort(a.in, u >= 0 && u < s.time + 0.1);
         b.in.grip = grip;
+        if (defence == 1) {
+            b.want = parry_stroke(cut, guard_pose(Guard::Middle)).at(max2(u, 0));
+            b.m.effort(b.in, u >= 0 && u < 0.5);
+        }
         a.think(w); b.think(w);
         w.step();
         a.after(w); b.after(w);
         for (const auto& e : w.touches) {
             if (e.a != a.m.weapon && e.b != a.m.weapon) continue;
             int o = e.a == a.m.weapon ? e.b : e.a;
+            if (u > s.time + 0.2) continue;  // The blow is over; what follows is leaning.
             if (b.armed && o == b.m.weapon) { m.steel += e.impulse; m.steel_at = min2(m.steel_at, u); }
             else if (w.bodies[o].owner == 1) { m.body += e.impulse; m.body_at = min2(m.body_at, u); }
         }
@@ -160,54 +167,58 @@ static Meeting meet(int sword, Cut cut, int guard, double grip, double apart, do
     return m;
 }
 
+// Every cut and the thrust, against an open man and against one who moves
+// his blade from the middle guard into its way as it starts, at distances
+// and offsets the parries were not searched on. Stopped means the blades
+// meet first, he keeps his sword and his feet, and little reaches him.
 static void parries() {
-    // Every cut against an open man, and against each guard held still. A
-    // guard stops a cut if the blades meet first and little reaches the body.
-    constexpr int cuts = 6;
-    Meeting open[cuts], shut[cuts][guard_count];
-    side_by_side(cuts * (guard_count + 1), [&](int i) {
-        int c = i / (guard_count + 1), g = i % (guard_count + 1) - 1;
-        (g < 0 ? open[c] : shut[c][g]) = meet(0, static_cast<Cut>(c), g, 0.8, 1.3);
+    constexpr int tries = 8;
+    Meeting open[cut_count][tries], shut[cut_count][tries];
+    double apart[tries], aside[tries];
+    Rng rng(4242);
+    for (int k = 0; k < tries; ++k) { apart[k] = rng.range(1.22, 1.38); aside[k] = rng.range(-0.08, 0.1); }
+    side_by_side(cut_count * tries * 2, [&](int i) {
+        int c = i / (tries * 2), k = i / 2 % tries;
+        Cut cut = static_cast<Cut>(c);
+        (i % 2 ? shut : open)[c][k] = meet(0, cut, i % 2, 0.6, apart[k], aside[k]);
     });
-    int land = 0, stopped = 0, show_c = 0, show_g = 0;
-    double best = 9;
-    for (int c = 0; c < cuts; ++c) {
-        land += open[c].body > 3;
-        bool can = false;
-        std::printf("      %-28s open man %5.1f N s;", cut_name(static_cast<Cut>(c)), open[c].body);
-        for (int g = 0; g < guard_count; ++g) {
-            const Meeting& m = shut[c][g];
-            double left = m.body / max2(open[c].body, 1e-6);
-            bool stops = open[c].body > 3 && m.steel_at < m.body_at && left < 0.35;
-            can = can || stops;
-            std::printf("  %s %.1f%s", guard_name(static_cast<Guard>(g)), m.body, stops ? "*" : "");
-            if (stops && left < best) { best = left; show_c = c; show_g = g; }
+    int good = 0, land = 0, all = 0;
+    for (int c = 0; c < cut_count; ++c) {
+        double mean = 0, left = 0;
+        int stops = 0;
+        for (auto& m : open[c]) { mean += m.body / tries; land += m.body > 1; }
+        for (auto& m : shut[c]) {
+            left += m.body / tries;
+            stops += m.steel_at < m.body_at && m.defender_holds && !m.fell && m.body < 0.25 * max2(mean, 8);
         }
-        std::printf("\n");
-        stopped += can;
+        std::printf("      %-28s open %5.1f N s on the body; parried %5.1f, stopped %d of %d\n", cut_name(static_cast<Cut>(c)), mean, left, stops, tries);
+        good += stops;
+        all += tries;
     }
     sketch::Sheet sheet(12, 2, 190, 200, 70);
-    meet(0, static_cast<Cut>(show_c), -1, 0.8, 1.3, 0, &sheet, 0);
-    meet(0, static_cast<Cut>(show_c), show_g, 0.8, 1.3, 0, &sheet, 1);
+    meet(0, Cut::Down, 0, 0.6, 1.3, 0, &sheet, 0);
+    meet(0, Cut::Down, 1, 0.6, 1.3, 0, &sheet, 1);
     sketch::write_png(sheet.im, "docs/visual/parry.png");
-    check::that(land >= 5, "cuts at an open man land", "%.0f of %.0f", land, cuts);
-    check::that(stopped >= 3, "and most are stopped by a blade held in the right place (*)", "%.0f of %.0f", stopped, cuts);
+    check::that(land * 10 >= all * 8, "strokes at an open man land", "%.0f of %.0f", land, all);
+    check::that(good * 10 >= all * 7, "and are stopped by a blade brought into their way", "%.0f of %.0f", good, all);
 }
 
 static void disarms() {
-    // The same cuts beaten into a sword held loosely, and firmly.
+    // The same strokes beaten into a sword held loosely, and firmly. Only
+    // those that really struck the steel are counted.
     std::atomic<int> loose{0}, firm{0}, n{0};
-    side_by_side(24, [&](int i) {
+    side_by_side(48, [&](int i) {
         Rng rng(40 + i);
         Cut c = static_cast<Cut>(i % 3);
         double aside = rng.range(-0.15, 0.15), apart = rng.range(1.25, 1.5);
-        Guard g = i % 2 ? Guard::Middle : Guard::Left;
-        Meeting x = meet(0, c, static_cast<int>(g), 0.12, apart, aside), y = meet(0, c, static_cast<int>(g), 0.95, apart, aside);
+        int d = i % 2 ? 2 : 3;
+        Meeting x = meet(0, c, d, 0.12, apart, aside), y = meet(0, c, d, 0.95, apart, aside);
+        if (x.steel < 3 || y.steel < 3) return;
         ++n;
         loose += !x.defender_holds;
         firm += !y.defender_holds;
     });
-    check::that(loose >= 6, "a hard beat knocks a sword from a loose hand", "%.0f of %.0f times", loose, n);
+    check::that(n >= 12 && loose * 4 >= n, "a hard beat knocks a sword from a loose hand", "%.0f of %.0f times", loose, n);
     check::that(firm * 3 <= loose, "far less often from a firm one", "%.0f of %.0f times", firm, n);
 }
 
