@@ -26,6 +26,7 @@ struct Intent {
     double lean = 0;      // -1 left .. +1 right.
     double turn = 0;      // The chest turned on the hips, rad, + to the left.
     double crouch = 0;    // 0 upright .. 1 deep.
+    double bow = 0;       // The trunk bent forward at the hips, rad.
     bool kneel = false;   // Go down on one knee (the left), or stay there.
     bool rise = true;     // Get up when down.
     // Arm posture from the technique layer: joint angles for each arm
@@ -71,7 +72,7 @@ struct Controller {
     bool fixed_step = false;      // A step to a set place, not re-planned.
     Q reach_was[3];               // The swinging leg's last commanded orientations, for their speed.
     bool reach_known = false;
-    double turn_now = 0;
+    double turn_now = 0, bow_now = 0;
     double crouch = 0, lean_now = 0;  // Eased versions of the intent.
     bool settle_step = false;     // A step to tidy the stance, to a set place beside the other foot.
     bool crossover = false;       // A crossover step: the swinging foot lands past the stance foot.

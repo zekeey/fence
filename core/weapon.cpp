@@ -36,7 +36,6 @@ void work_out(SwordDef& d) {
 Q in_hand(const SwordDef& d) { return axis_angle(axis_x, -(half_pi + d.slant)); }
 V3 fist(int side) { return {side ? 0.030 : -0.030, -0.028, 0}; }
 constexpr double lead_turn = 0.4;     // rad.
-constexpr double goes_along = 0.6;     // How far the second arm yields to the handle's own motion, 0..1.
 constexpr double over_thigh = -0.12;   // Of the hands, from the chest's middle, m.
 V3 clamp_len(const V3& v, double m) {
     double l = len(v);
@@ -319,8 +318,14 @@ void Swordsman::effort(Intent& in, bool striking) const {
     in.grip = striking ? 0.95 : 0.6;
 }
 
-void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& p, Intent& in) {
+void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& asked_pose, Intent& in) {
     const SwordDef& d = sword_def(kind);
+    // Turning about, a long heavy sword is drawn in upright, close to him.
+    const double bulk = clamp((d.mass * d.blade - 1.2) / 2.0, 0, 1);
+    const double about = in.arm_stiffness > 1 ? 0 : clamp((absd(wrap_angle(in.face - c.yaw)) - 0.25) / 0.5, 0, 1);
+    drawn_in = move_to(drawn_in, bulk * about, (about > 0 ? 3 : 1.2) * w.params.dt);
+    SwordPose p = asked_pose;
+    if (drawn_in > 0) p = between(p, guard_pose(p.at.x < 0 ? Guard::Left : Guard::Right, kind), 0.85 * smoothstep(drawn_in));
     const Body& T = h.b(Thorax);
     const Body& W = w.bodies[weapon];
     // The sword goes round with his chest, not ahead of it to where he means
@@ -350,6 +355,17 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& p,
     if (!known)
         for (int s = 0; s < 2; ++s)
             for (int k = 0; k < 4; ++k) arm[s][k] = c.arm_cmd[s][k];
+    if (!upright) {
+        // Falling, a hand clenches on what it holds. Down, he lets go: he
+        // needs both hands to rise by, and a sword under him is in the way.
+        if (c.mode != Mode::Fall)
+            for (auto& g : w.grips)
+                if (&g == hold[0] || &g == hold[1]) { g.on = false; g.free_for = 0; }
+        in.grip_reflex = tight = 1;
+        known = false;
+        bring = give_at = give_turn = {};
+        return;
+    }
     in.arms_set = true;
     in.turn = p.turn;
     // Everything in the chest's own frame, as it is now.
@@ -387,18 +403,6 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& p,
         // Two hands wrung against each other with the sword at rest, one
         // eases off and takes hold afresh.
         double strain = max2(hold[0]->strain, hold[1]->strain);
-        // The leading arm steers; the other goes along with the handle as it
-        // really moves, and lends its strength (which the body's planning
-        // shares out between them). Striking, or moving it fast, both drive it.
-        const double along = in.arm_stiffness > 1 ? 0 : goes_along * (1 - clamp(moving / 2, 0, 1));
-        const V3 is = unrotate(T.q, W.point(hold[other]->at_weapon) - T.x);
-        const Q turned = conj(T.q) * W.q * conj(hold[other]->rest);
-        V3 ignore;
-        Q ignored;
-        double was = miss[other];
-        reach(other, vlerp(want, is, along), qslerp(got * conj(hold[other]->rest), turned, along), rotate(hold[other]->rest, axis_y), 1, 2,
-              ignore, ignored);
-        miss[other] = was;
         cramp = moving < 0.3 && strain > 0.45 ? cramp + dt : max2(0, cramp - dt);
         if ((known && (miss[other] > 0.06 || dot(a, b) < 0.80)) || cramp > 0.3) {
             for (auto& g : w.grips)
@@ -455,6 +459,7 @@ void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 
     known = false;
     bring = give_at = give_turn = {};
     cramp = 0;
+    drawn_in = 0;
     tight = moving = in.grip_reflex = miss[0] = miss[1] = 0;
     for (auto& f : felt) f = false;
     // The lead hand first, then the other to where that puts the handle.

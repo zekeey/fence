@@ -98,6 +98,7 @@ struct Swordsman {
     int now = 0;
     V3 bring;                  // How far the sword is moved to where a free hand can take it.
     V3 give_at, give_turn;     // How far it gives way so that both hands can sit on it.
+    double drawn_in = 0;       // How far the sword is drawn in upright for turning about, 0..1.
     double cramp = 0;          // How long the hands have wrung it between them, s.
     Q asked;                   // The turn asked of the sword last tick.
     double moving = 0;         // How fast it is being asked to turn, rad/s, eased.

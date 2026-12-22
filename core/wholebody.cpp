@@ -3,6 +3,7 @@
 namespace misura {
 namespace {
 constexpr double gravity = 9.81;
+constexpr double hold_used = 0.6;  // Of what a hold can carry, how much he plans to ask of it.
 
 V3 limit(V3 v, double m) {
     double l = len(v);
@@ -165,13 +166,24 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
         f[s[i].seg] -= Fi;
         mo[s[i].seg] -= cross(s[i].p, Fi) + up * (twist * s[i].share);
     }
+    // He asks no more of a hold than it can carry.
+    auto within_hold = [&](int k, V3& F1, V3& M1) {
+        for (const auto& g : h.world->grips) {
+            if (!g.on || g.hand != h.first_body + hand(k)) continue;
+            F1 = limit(F1, hold_used * g.across);
+            M1 = limit(M1, hold_used * g.lever);
+        }
+    };
     // The hands' part of the weapon. One hand bears it all. Two bear half
     // each, and turn it by pushing one against the other along the handle's
     // length, which takes far less from the wrists.
     for (int i = seg_count; i < np; ++i) {
         if (!both) {
-            f[by[i - seg_count]] += f[i];
-            mo[by[i - seg_count]] += mo[i];
+            int o = by[i - seg_count], k = o == HandL;
+            V3 F1 = f[i], M1 = mo[i] - cross(at[k], F1);
+            within_hold(k, F1, M1);
+            f[o] += F1;
+            mo[o] += M1 + cross(at[k], F1);
             continue;
         }
         V3 d = at[0] - at[1], mid = (at[0] + at[1]) * 0.5;
@@ -180,8 +192,10 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
         V3 rest = M - cross(d, pair);
         for (int k = 0; k < 2; ++k) {
             V3 Fk = f[i] * 0.5 + pair * (k ? -1.0 : 1.0);
+            V3 Mk = rest * 0.5;
+            within_hold(k, Fk, Mk);
             f[hand(k)] += Fk;
-            mo[hand(k)] += cross(at[k], Fk) + rest * 0.5;
+            mo[hand(k)] += cross(at[k], Fk) + Mk;
         }
     }
     // Inward: each joint gives what its outer side needs.

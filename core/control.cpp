@@ -17,6 +17,7 @@ constexpr double track_width = 0.128;   // Between the lines of the two feet, m;
 constexpr double least_width = 0.086;   // The feet never closer than this side to side, m.
 constexpr double walk_accel = 0.5;      // Gathering and losing walking speed, m/s^2.
 constexpr double walk_brake = 2.0;      // Slowing or reversing, m/s^2.
+constexpr double armed_ease = 0.4;     // An arm with a sword in it, not striking, seeks its place this much less briskly.
 constexpr double walk_turn = 1.5;       // Turning while walking, rad/s.
 constexpr double speed_learn = 0.2;     // Correction per step toward the speed asked for.
 constexpr double drop_speed = 1.0;      // How fast a foot is set down, m/s.
@@ -346,6 +347,18 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         double lead = wrap_angle(yaw - base);
         // Slower while walking: each step can bring the feet round only so far.
         double rate = len(flat(in.move)) > 0.1 ? walk_turn : 3.0;
+        // What he holds out from himself has to be swung round too.
+        {
+            double own = 1.2, held = 0;  // kg m^2 about the upright through him.
+            int a = h.holds(0), b = h.holds(1);
+            for (int k : {a, b == a ? -1 : b})
+                if (k >= 0) {
+                    const Body& W = h.world->bodies[k];
+                    V3 l = unrotate(W.q, up);
+                    held += W.mass() * len2(flat(W.x - com)) + l.x * l.x / W.inv_inertia.x + l.y * l.y / W.inv_inertia.y + l.z * l.z / W.inv_inertia.z;
+                }
+            rate *= dexp(-0.5 * held / own);
+        }
         double step = clamp(want, -rate * dt, rate * dt);
         if ((step > 0 && lead > 0.6) || (step < 0 && lead < -0.6)) step = 0;
         yaw = wrap_angle(yaw + step);
@@ -368,6 +381,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         lost = margin > 0.7 ? lost + dt : 0;
         // (Coming up from hands and knees the trunk starts out level.)
         double tipped = mode == Mode::Kneel && steadying ? lerp(130, 60, smoothstep(straighten)) * deg : 60 * deg;
+        tipped += bow_now;  // Bent over because he means to be.
         if (tilt > tipped || pel.x.y < low || lost > 0.2) { set_mode(Mode::Fall); swing = -1; pending = -1; }
     }
 
@@ -385,6 +399,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     }
     auto carriage = [&](double pitch) {
         double lean = clamp(in.lean, -1, 1);
+        bow_now = move_to(bow_now, clamp(in.bow, 0, 1.5), 0.7 * dt);
+        pitch += bow_now;
         straighten = min2(1, straighten + dt / way.straighten);
         lean_now = move_to(lean_now, lean, 4 * dt);
         lean = lean_now;
@@ -397,7 +413,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             wb.t[seg].q = straighten < 1 ? qslerp(lean_from[seg], q, smoothstep(straighten)) : q;
             wb.t[seg].wn = wn;
         };
-        hold(Pelvis, Qy, pelvis_wn);
+        hold(Pelvis, Qy * axis_angle(axis_x, -bow_now * 0.55), pelvis_wn);
         wb.t[Pelvis].wn_yaw = pelvis_yaw_wn;
         hold(Abdomen, Qa * axis_angle(axis_z, -lean * 0.16) * axis_angle(axis_x, -pitch * 0.5), 11);
         Q Qt = Qc * axis_angle(axis_z, -lean * 0.36) * axis_angle(axis_x, -pitch);
@@ -420,7 +436,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 T.q = joint_rotation(mirror_angles(c, s), tw);
                 T.w = qlog(T.q * conj(joint_rotation(mirror_angles(was, s), tw))) / dt;
                 double firm = clamp(in.arm_stiffness, 0, 1.5) / 0.6;
-                T.wn = 16 * dsqrt(max2(firm, 0.1));
+                T.wn = 16 * dsqrt(max2(firm, 0.1)) * (firm < 1.5 && h.holds(s) >= 0 ? armed_ease : 1);
                 T.servo = k >= 4 ? max2(in.grip, in.grip_reflex) * 0.8 : 0.2 * firm;
                 T.torque = k < 4;
             }
