@@ -24,6 +24,7 @@ constexpr double lunge_carry = 0.6;    // How far along it his weight has got wh
 constexpr double hips_aslant = 0.45;    // How far the hips turn toward the way he goes, at most, rad, and
 constexpr double hips_rate = 1.5;       // how fast, rad/s.
 constexpr double walk_out = 0.2;        // Told to stop, he goes on stepping while faster than this, m/s.
+constexpr double spin_turn = 3.0;       // The same stepping round on the spot, rad/s.
 constexpr double walk_turn = 1.01;       // Turning while walking, rad/s.
 constexpr double speed_learn = 0.22;     // Correction per step toward the speed asked for.
 constexpr double foot_slip = 0.05;      // Twist of a planted foot taken as its new heading beyond this, rad.
@@ -377,7 +378,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         double want = mode == Mode::Kneel ? 0 : wrap_angle(in.face - yaw);
         double lead = wrap_angle(yaw + hips_turned - base);
         // Slower while walking: each step can bring the feet round only so far.
-        double rate = len(flat(in.move)) > 0.1 ? walk_turn : 3.0;
+        double rate = len(flat(in.move)) > 0.1 ? walk_turn : (mode == Mode::Step && walk_step ? spin_turn : 3.0);
         // What he holds out from himself has to be swung round too.
         {
             double own = 1.2, held = 0;  // kg m^2 about the upright through him.
@@ -629,6 +630,9 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     const double sideways = max2(0, absd(dot(mv, right)) - absd(dot(mv, fwd))), backward = max2(0, -dot(mv, fwd));
     const double stride_T = clamp(stride_time - cadence_gain * max2(0, len(mv) - 0.4) - side_quick * sideways - back_quick * backward, 0.26, 0.55);
 
+    // Far to turn, he steps round on the spot: a walk that goes nowhere.
+    const double to_face = wrap_angle(in.face - yaw);
+
     // ---- Modes. ---------------------------------------------------------------
     switch (mode) {
     case Mode::Stand: {
@@ -684,9 +688,10 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             pend_why = 3;
         }
         // (Out in a lunge he recovers his feet before he goes anywhere.)
-        if (!stepping && pending < 0 && speed > 0.1 && !lunging && !spread && time_in_mode > 0.04) {
-            double lat = dot(flat(in.move), right);
-            pending = absd(lat) > 0.5 * speed ? (lat > 0 ? 0 : 1) : (share0 < 0.5 ? 0 : 1);
+        const bool goes = speed > 0.1, spins = !goes && absd(to_face) > 0.45 && !in.kneel && in.lunge <= 0;
+        if (!stepping && pending < 0 && (goes || spins) && !lunging && !spread && time_in_mode > 0.04) {
+            double lat = goes ? dot(flat(in.move), right) : -to_face;  // Turning, the foot on that side first.
+            pending = !goes || absd(lat) > 0.5 * speed ? (lat > 0 ? 0 : 1) : (share0 < 0.5 ? 0 : 1);
             pend_t = 0;
             pend_why = 1;
         }
@@ -736,7 +741,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                     swing_target = sole(h, 0) - fwd * way.stride - right * way.side;
                 }
                 stepping = true;
-            } else if (pend_t > 1.2 || (pend_why == 1 && speed <= 0.1) || (pend_why == 2 && !in.kneel) || (pend_why == 3 && in.lunge <= 0)) {
+            } else if (pend_t > 1.2 || (pend_why == 1 && !goes && absd(to_face) < 0.2) || (pend_why == 2 && !in.kneel) || (pend_why == 3 && in.lunge <= 0)) {
                 pending = -1;
             }
         }
@@ -1073,7 +1078,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             ++steps;
             int other = 1 - swing;
             // (Told to stop, he walks on till he has slowed: a step or two.)
-            bool on = walking && margin < 0.3 && (max2(speed, len(mv)) > 0.1 || len(flat(com_vel)) > walk_out);
+            bool on = walking && margin < 0.3 && (max2(speed, len(mv)) > 0.1 || absd(to_face) > 0.1 || len(flat(com_vel)) > walk_out);
             // Learn how fast these steps really go, and lean the next ones.
             if (on) {
                 if (walk_since > 0 && walk_since < 1) {
