@@ -12,7 +12,7 @@ PASS  push backward 300 N            mode stand, fell 0, steps 6, com (0.29, 0.4
 PASS  push right 300 N               mode stand, fell 0, steps 3, com (0.07, 0.17)
 PASS  push left 300 N                mode stand, fell 0, steps 5, com (-0.23, -0.10)
 PASS  push forward 400 N             mode stand, fell 0, steps 2, com (-0.15, -0.51)
-PASS  push backward 400 N            mode stand, fell 0, steps 8, com (0.07, 0.33)
+PASS  push backward 400 N            mode stand, fell 0, steps 7, com (0.08, 0.08)
 PASS  push right 400 N               mode stand, fell 0, steps 3, com (0.10, 0.19)
 PASS  push left 400 N                mode stand, fell 0, steps 3, com (-0.10, 0.16)
 PASS  walk forward 0.6 m/s           mode stand, fell 0, steps 16, com (0.01, -2.06), went 2.06 m

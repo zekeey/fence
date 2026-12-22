@@ -300,7 +300,7 @@ void Controller::reset(const Human& h) {
             const Joint& J = h.j(arm_segs[s][k]);
             arm_cmd[s][k] = mirror_angles(joint_angles_of(J.drive.target, J.def.twist), s);
         }
-    yaw = heading(h.b(Pelvis).q);
+    yaw = faced = heading(h.b(Pelvis).q);
     for (int s = 0; s < 2; ++s) plant_yaw[s] = foot_yaw(h, s);
 }
 
@@ -379,10 +379,13 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         // On one knee he keeps the way he faces; he turns once he is up.
         double want = mode == Mode::Kneel ? 0 : wrap_angle(in.face - yaw);
         double lead = wrap_angle(yaw + hips_turned - base);
+        // Told to face elsewhere, far round; not only thrown off his heading.
+        if (absd(wrap_angle(in.face - yaw)) < 0.2) faced = in.face;
+        told_round = absd(wrap_angle(in.face - yaw)) > far_round && absd(wrap_angle(in.face - faced)) > far_round;
         // Slower while walking: each step can bring the feet round only so far.
         // With far to turn he goes round with his steps, and does not wind
-        // himself up before the first.
-        double rate = len(flat(in.move)) > 0.1 ? walk_turn : (mode == Mode::Step && walk_step ? spin_turn : ((mode == Mode::Stand || (mode == Mode::Step && settle_step)) && absd(want) > far_round && in.lunge <= 0 && !in.kneel ? 0.0 : 3.0));
+        // himself up before the first. (Only thrown round, he turns back at once.)
+        double rate = len(flat(in.move)) > 0.1 ? walk_turn : (mode == Mode::Step && walk_step ? spin_turn : ((mode == Mode::Stand || (mode == Mode::Step && settle_step)) && told_round && in.lunge <= 0 && !in.kneel ? 0.0 : 3.0));
         // What he holds out from himself has to be swung round too.
         {
             double own = 1.2, held = 0;  // kg m^2 about the upright through him.
@@ -690,7 +693,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         const V3 apart = sole(h, 0) - sole(h, 1);
         const bool neat = absd(dot(apart, rotate(yaw_q(foot_yaw(h, 1) + 0.5 * wrap_angle(foot_yaw(h, 0) - foot_yaw(h, 1))), {0, 0, -1}))) < neat_long && len(apart) < 0.4 && absd(wrap_angle(foot_yaw(h, 0) - foot_yaw(h, 1))) < neat_splay;
         const bool goes = speed > 0.1, settled = len(flat(com_vel)) < 0.15 && time_in_mode > 0.3,
-                   spins = !goes && settled && neat && absd(to_face) > far_round && !in.kneel && in.lunge <= 0;
+                   spins = !goes && settled && neat && told_round && !in.kneel && in.lunge <= 0;
         if (!stepping && pending < 0 && (goes || spins) && !lunging && !spread && time_in_mode > 0.04) {
             double lat = goes ? dot(flat(in.move), right) : -to_face;  // Turning, the foot on that side first.
             pending = !goes || absd(lat) > 0.5 * speed ? (lat > 0 ? 0 : 1) : (share0 < 0.5 ? 0 : 1);
@@ -704,7 +707,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             double wide = dot(d, right), longi = absd(dot(d, fwd));
             bool odd = wide > 0.34 || wide < 0.12 || longi > (walk_step ? 0.1 : 0.2) || align > 0.35;
             // (About to step round, he does not tidy his feet first.)
-            const bool soon_round = neat && absd(to_face) > far_round && speed <= 0.1 && !in.kneel && in.lunge <= 0 && !spread && time_in_mode < 1;
+            const bool soon_round = neat && told_round && speed <= 0.1 && !in.kneel && in.lunge <= 0 && !spread && time_in_mode < 1;
             idle[0] = odd && !lunging && !soon_round ? idle[0] + dt : 0;
             if (!stepping && pending < 0 && (speed <= 0.1 || spread) && len(flat(com_vel)) < 0.25 && idle[0] > 0.12) {
                 idle[0] = 0;
@@ -983,7 +986,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             swing_target = best_u;
             // Turning, the foot goes on ahead of the trunk.
             // (Unless it only tidies his stance, before he steps round.)
-            swing_yaw = settle_step && absd(to_face) > far_round ? hips : wrap_angle(hips + clamp(to_face, -0.45, 0.45));
+            swing_yaw = settle_step && told_round ? hips : wrap_angle(hips + clamp(to_face, -0.45, 0.45));
         }
         bool shifting = phase_t < shift_T;
         double ph = shifting ? 0 : (phase_t - shift_T) / max2(step_T - shift_T, 0.05);
@@ -1194,7 +1197,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 knee_load = off_the_floor.share;
                 swing = -1;
                 kneel_depth = 1;
-                yaw = heading(pel.q);
+                yaw = faced = heading(pel.q);
                 plant_yaw[0] = foot_yaw(h, 0);
                 plant_yaw[1] = yaw;
             }

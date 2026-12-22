@@ -41,10 +41,9 @@ TODO  greatsword: diagonal cut from the left  (15.1 m/s, the edge 5 degrees off 
       (slips afterwards 7, meets himself at 3.1 m/s, kept 0, up 1)
 TODO  greatsword: level cut from the right  (9.6 m/s, the edge 13 degrees off its path)
       (slips afterwards 1, meets himself at 2.6 m/s, kept 0, up 1)
-FAIL  greatsword: level cut from the left  (13.2 m/s, the edge 0 degrees off its path)
-      (slips afterwards 0, meets himself at 1.5 m/s, kept 1, up 1)
+PASS  greatsword: level cut from the left  (13.2 m/s, the edge 0 degrees off its path)
 TODO  greatsword: rising cut  (12.7 m/s, the edge 18 degrees off its path)
-      (slips afterwards 2, meets himself at 1.9 m/s, kept 0, up 1)
+      (slips afterwards 1, meets himself at 1.5 m/s, kept 0, up 1)
 PASS  greatsword: thrust  (3.2 m/s, 19 degrees off its line)
       downward cut                 open   8.1 N s on the body; parried   0.3, stopped 21 of 24 (holding the middle guard, 4)
       diagonal cut from the right  open   8.3 N s on the body; parried   0.6, stopped 21 of 24 (holding the middle guard, 19)
@@ -79,4 +78,4 @@ PASS  made ready while bent to the floor, he stands in guard
 PASS  a second round goes exactly as the first  (4 of 4 swords)
 PASS  the same fight comes out the same
 8 known gaps (TODO)
-1 FAILED
+all passed
