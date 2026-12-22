@@ -9,40 +9,52 @@ constexpr double gravity = 9.81;
 
 // Gait and stance, found by searching for reliability over many varied
 // trials (tests/robust.cpp), not for any one scenario.
-constexpr double stride_time = 0.505;    // Swing time of a slow step, s.
-constexpr double cadence_gain = 0.0278;  // How much shorter per m/s above 0.4 m/s, s.
-constexpr double side_quick = 0.15, back_quick = 0.1;  // The same per m/s sideways and backward, s.
-constexpr double handover = 0.02;       // Both feet down between walking steps, s.
-constexpr double track_width = 0.128;   // Between the lines of the two feet, m; narrow, so that the
+constexpr double stride_time = 0.384;    // Swing time of a slow step, s.
+constexpr double cadence_gain = 0.0295;  // How much shorter per m/s above 0.4 m/s, s.
+constexpr double side_quick = 0.138, back_quick = 0.102;  // The same per m/s sideways and backward, s.
+constexpr double handover = 0.0113;       // Both feet down between walking steps, s.
+constexpr double track_width = 0.137;   // Between the lines of the two feet, m; narrow, so that the
                                         // swinging leg turns the body less.
 constexpr double least_width = 0.086;   // The feet never closer than this side to side, m.
-constexpr double walk_accel = 0.437;      // Gathering and losing walking speed, m/s^2.
-constexpr double walk_brake = 2.0;      // Slowing or reversing, m/s^2.
+constexpr double walk_accel = 0.352;      // Gathering and losing walking speed, m/s^2.
+constexpr double walk_brake = 2.19;      // Slowing or reversing, m/s^2.
 constexpr double armed_ease = 0.4;     // An arm with a sword in it, not striking, seeks its place this much less briskly.
 constexpr double lunge_time = 0.5, lunge_most = 0.5;  // The step of a lunge, s, and how far out it goes, m.
 constexpr double lunge_carry = 0.6;    // How far along it his weight has got when the foot lands.
-constexpr double walk_turn = 1.4;       // Turning while walking, rad/s.
-constexpr double speed_learn = 0.187;     // Correction per step toward the speed asked for.
-constexpr double drop_speed = 1.08;      // How fast a foot is set down, m/s.
-constexpr double sole_twist = 0.0195;    // Turning moment a sole is trusted with, per newton, m.
+constexpr double walk_out = 0.2;        // Told to stop, he goes on stepping while faster than this, m/s.
+constexpr double walk_turn = 1.01;       // Turning while walking, rad/s.
+constexpr double speed_learn = 0.22;     // Correction per step toward the speed asked for.
 constexpr double foot_slip = 0.05;      // Twist of a planted foot taken as its new heading beyond this, rad.
 // Rolling over the foot, at walk_full m/s and in proportion below: the
 // pressure under the stance foot goes from this far behind its middle to this
 // far ahead, m, and the heel comes up once the shin leans this far over it.
-constexpr double walk_full = 1.2, roll_back = 0.0299, roll_ahead = 0.0646;
-constexpr double hip_flow = 0, stance_flow = 0.499;  // How far the stance leg's servos go along with his passing over it, 0..1.
-constexpr double leg_swing = 0.0177;     // How much a leg swung forward carries the capture point with it, m per m/s.
-constexpr double hips_round = 0;       // See WholeBody.
-constexpr double ball_twist = 1;       // What is left of a sole's hold against turning with the heel up.
-constexpr double leg_full = 0.99;      // Of a leg's length, how much is used at most.
-constexpr double height_gain = 79.8, height_damp = 16.4;  // Holding the pelvis at its height.
-constexpr double foot_clear = 0.0603;    // How high a foot is swung, m.
-constexpr double walk_lean = 0;         // The trunk leant into a walk, rad per m/s.
-constexpr double swing_peak = 55.2;       // The swinging foot is never moved harder than this, m/s^2.
-constexpr double shin_lean = 0.436, heel_most = 0.6, heel_rate = 6.88;  // rad, rad, rad/s.
-// How briskly each part is held to its course, rad/s, and the servos beneath.
-constexpr double pelvis_wn = 14.4, pelvis_yaw_wn = 11.1, trunk_wn = 9.41, limb_wn = 19.6, swing_wn = 26.4;
-constexpr double hip_servo = 0.141, stance_damp = 0.0573;
+constexpr double walk_full = 1.2, roll_back = 0.0497, roll_ahead = 0.071;
+constexpr double leg_swing = 0.0261;     // How much a leg swung forward carries the capture point with it, m per m/s.
+constexpr double ball_twist = 0.888;       // What is left of a sole's hold against turning with the heel up.
+constexpr double walk_lean = 0.00626;         // The trunk leant into a walk, rad per m/s.
+constexpr double shin_lean = 0.454, heel_most = 0.6, heel_rate = 7.76;  // rad, rad, rad/s.
+// How firmly he holds himself: walking, where he goes with the movement, and
+// otherwise (standing, catching his balance, kneeling), where he resists it.
+struct Hold {
+    double sole_twist;      // Turning moment a sole is trusted with, per newton, m.
+    double stance_flow;     // How far the stance leg's servos go along with his passing over it, 0..1.
+    double hips_round;      // See WholeBody.
+    double leg_full;        // Of a leg's length, how much is used at most.
+    double height_gain;     // Holding the pelvis at its height, 1/s^2,
+    double height_damp;     // and 1/s.
+    double foot_clear;      // How high a foot is swung, m.
+    double swing_peak;      // The swinging foot is never moved harder than this, m/s^2.
+    double drop_speed;      // How fast a foot is set down, m/s.
+    double pelvis_wn;       // How briskly each part is held to its course, rad/s:
+    double pelvis_yaw_wn;   // the pelvis about the upright,
+    double trunk_wn;        // the chest,
+    double limb_wn;         // limbs with nothing better to do,
+    double swing_wn;        // and the swinging leg.
+    double hip_servo;       // Stiffness of the stance hip beneath that, and
+    double stance_damp;     // damping of the stance leg.
+};
+constexpr Hold walking_hold = {0.0164, 0.376, 0.0953, 1, 61.7, 25.3, 0.0608, 40.5, 1.08, 15, 6.03, 10.8, 13.5, 35.6, 0.0989, 0.0612};
+constexpr Hold steady_hold = {0.026, 0, 1, 0.975, 90, 17, 0.075, 80, 1.0, 13, 16.6, 11, 19, 32, 0.12, 0.058};
 // How he kneels: on purpose, down onto the knee and up from it; and coming off
 // the floor, through a low lunge that need not rest on the knee. Each set was
 // found together, by a search over many trials with every sword and none.
@@ -408,12 +420,14 @@ void Controller::update(Human& h, const Intent& in, double dt) {
 
     // ---- Pieces used by the upright modes. -----------------------------------
     WholeBody wb;
-    wb.twist_arm = sole_twist;
-    if (mode == Mode::Step) wb.hips_round = hips_round;
+    const bool walks = mode == Mode::Step && walk_step;
+    const Hold& hold_as = walks ? walking_hold : steady_hold;
+    wb.twist_arm = hold_as.sole_twist;
+    wb.hips_round = hold_as.hips_round;
     for (int i = 0; i < seg_count; ++i) {
         // Unless told otherwise a segment holds its place on its parent.
         wb.t[i].kind = Track::Relative;
-        wb.t[i].wn = limb_wn;
+        wb.t[i].wn = hold_as.limb_wn;
     }
     auto carriage = [&](double pitch) {
         double lean = clamp(in.lean, -1, 1);
@@ -431,11 +445,11 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             wb.t[seg].q = straighten < 1 ? qslerp(lean_from[seg], q, smoothstep(straighten)) : q;
             wb.t[seg].wn = wn;
         };
-        hold(Pelvis, Qy * axis_angle(axis_x, -bow_now * 0.55), pelvis_wn);
-        wb.t[Pelvis].wn_yaw = pelvis_yaw_wn;
+        hold(Pelvis, Qy * axis_angle(axis_x, -bow_now * 0.55), hold_as.pelvis_wn);
+        wb.t[Pelvis].wn_yaw = hold_as.pelvis_yaw_wn;
         hold(Abdomen, Qa * axis_angle(axis_z, -lean * 0.16) * axis_angle(axis_x, -pitch * 0.5), 11);
         Q Qt = Qc * axis_angle(axis_z, -lean * 0.36) * axis_angle(axis_x, -pitch);
-        hold(Thorax, Qt, trunk_wn);
+        hold(Thorax, Qt, hold_as.trunk_wn);
         wb.t[Abdomen].w = up * ((turn_now - turn_was) * 0.4 / dt);
         wb.t[Thorax].w = up * ((turn_now - turn_was) / dt);
         hold(Neck, qslerp(Qt, Qy, 0.5), 14);
@@ -488,9 +502,9 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         // (Rolling, from where the ankle has got to: the heel rises when it will.)
         const V3 ankle = pitch > 0 ? h.joint_world(foot(side)) : floor_ankle(side);
         Leg L = leg_ik(h, hip, ankle, fq);
-        drive_rel(h, thigh(side), conj(pel.q) * L.thigh, hip_servo, stance_damp);
-        drive_rel(h, shin(side), conj(L.thigh) * L.shin, 0.12, stance_damp);
-        drive_rel(h, foot(side), conj(L.shin) * fq * axis_angle(axis_x, -pitch), 0.12, stance_damp);
+        drive_rel(h, thigh(side), conj(pel.q) * L.thigh, hold_as.hip_servo, hold_as.stance_damp);
+        drive_rel(h, shin(side), conj(L.thigh) * L.shin, 0.12, hold_as.stance_damp);
+        drive_rel(h, foot(side), conj(L.shin) * fq * axis_angle(axis_x, -pitch), 0.12, hold_as.stance_damp);
         drive_angles(h, toes(side), {pitch, 0, 0}, 0.5);
         // As he passes over it the joints turn of themselves: their damping is
         // against any other speed than that.
@@ -500,7 +514,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             Q was[3] = {conj(pel.q) * L.thigh, conj(L.thigh) * L.shin, conj(L.shin) * fq};
             Q will[3] = {conj(pel.q) * N.thigh, conj(N.thigh) * N.shin, conj(N.shin) * fq};
             const int seg[3] = {thigh(side), shin(side), foot(side)};
-            for (int k = 0; k < 3; ++k) h.j(seg[k]).drive.target_w = clamp_len(qlog(will[k] * conj(was[k])) / e, 6) * (k ? stance_flow : hip_flow);
+            for (int k = 0; k < 3; ++k) h.j(seg[k]).drive.target_w = clamp_len(qlog(will[k] * conj(was[k])) / e, 6) * (k ? hold_as.stance_flow : 0);
         }
     };
     // A leg in the air: its segments follow the orientations that put the
@@ -543,13 +557,13 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     // straight but not locked.
     auto reach_height = [&](int side, V3 ankle, double ahead = 0) {
         V3 hip = h.joint_world(thigh(side)) + flat(com_vel) * ahead;
-        double L = leg_full * (h.plan.thigh_len + h.plan.shin_len);
+        double L = hold_as.leg_full * (h.plan.thigh_len + h.plan.shin_len);
         double d = len(flat(hip - ankle));
         double up_ = d < L ? dsqrt(L * L - d * d) : 0;
         return ankle.y + up_ + (pel.x.y - hip.y);
     };
     auto hold_height = [&](double H) {
-        wb.lift = clamp((H - pel.x.y) * height_gain - pel.v.y * height_damp, -6, 8);
+        wb.lift = clamp((H - pel.x.y) * hold_as.height_gain - pel.v.y * hold_as.height_damp, -6, 8);
     };
     auto solve = [&](const Support* s, int n) {
         wb.solve(h, s, n);
@@ -585,6 +599,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         crossover = false;
         pending = -1;
         fixed_step = false;
+        walk_step = false;
         set_mode(Mode::Step);
     };
     // A walk gathers and loses speed over a step or two; faster walking is
@@ -694,6 +709,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             if (ready) {
                 int why = pend_why, side = pending;
                 begin_step(side, false, why == 1 ? stride_T : 0.45, 0);
+                walk_step = why == 1;
                 settle_step = why != 1 && why != 3;
                 if (why == 3) {
                     lunging = was_out = fixed_step = true;
@@ -883,8 +899,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         V3 s_c = sole(h, st);
         V3 core[8];
         int nc = foot_core(st, 0.010, 0.025, core);
-        // (Told to stop, he walks on till he has slowed.)
-        bool walking = max2(speed, len(mv)) > 0.1 && !recovery && !settle_step && !lunging && mode == Mode::Step;
+        const bool walking = walk_step && mode == Mode::Step;
         // Recovering, the centre of pressure goes as near the capture point
         // as the foot allows, to hold it back; walking, it stays at the
         // middle of the foot and lets the body fall forward over it.
@@ -968,19 +983,19 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 if (tau > 0.03) acc = (swing_target - swing_pos) * (6 / (tau * tau)) - swing_vel * (4 / tau);
                 else acc = (swing_target - swing_pos) * 900 - swing_vel * 60;
             }
-            acc = clamp_len(flat(acc), swing_peak);
+            acc = clamp_len(flat(acc), hold_as.swing_peak);
             swing_vel += acc * dt;
             swing_pos += swing_vel * dt;
             swing_pos.y = 0;
         }
         double fy = swing_yaw_start + wrap_angle(swing_yaw - swing_yaw_start) * smoothstep(min2(1, ph * 1.2));
         // Up quickly, along, and down softly.
-        double lift = ph < 0.88 ? foot_clear * dsin(pi * dsqrt(min2(ph / 0.88, 1))) : -0.05 * min2(1, (ph - 0.88) / 0.15);
+        double lift = ph < 0.88 ? hold_as.foot_clear * dsin(pi * dsqrt(min2(ph / 0.88, 1))) : -0.05 * min2(1, (ph - 0.88) / 0.15);
         double to_go = len(swing_target - sole(h, swing));
         // Kept clear of the floor until it is nearly over its spot.
         if (ph > 0.1 && ph < 1.0) lift = max2(lift, min2(0.07, 0.5 * (to_go - 0.02)));
         // Never lowered faster than a foot is set down.
-        swing_lift = max2(lift, swing_lift - drop_speed * dt);
+        swing_lift = max2(lift, swing_lift - hold_as.drop_speed * dt);
         lift = swing_lift;
         Q fq = yaw_q(fy);
         // Set down flat, or, stepping back to kneel, on the ball of the foot
@@ -1028,7 +1043,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             cop_des = s[0].p * w + s[1].p * (1 - w);
             solve(s, 2);
         } else {
-            reach(swing, ankle, fq, swing_wn);
+            reach(swing, ankle, fq, hold_as.swing_wn);
             if (heel_now > 0) {
                 wb.t[foot(swing)].q = fq * axis_angle(axis_x, -heel_now);
                 wb.t[toes(swing)].q = joint_rotation({heel_now, 0, 0}, 0);
@@ -1044,7 +1059,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             plant_yaw[swing] = fy;
             ++steps;
             int other = 1 - swing;
-            bool on = walking && margin < 0.3;
+            // (Told to stop, he walks on till he has slowed: a step or two.)
+            bool on = walking && margin < 0.3 && (max2(speed, len(mv)) > 0.1 || len(flat(com_vel)) > walk_out);
             // Learn how fast these steps really go, and lean the next ones.
             if (on) {
                 if (walk_since > 0 && walk_since < 1) {
@@ -1071,7 +1087,10 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 kneel_ball = flat(h.joint_world(toes(1)));
             } else {
                 set_mode(Mode::Stand);
-                if (on) begin_step(other, false, stride_T, handover);  // The next step of a walk.
+                if (on) {  // The next step of a walk.
+                    begin_step(other, false, stride_T, handover);
+                    walk_step = true;
+                }
             }
         }
         break;

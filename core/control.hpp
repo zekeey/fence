@@ -80,6 +80,7 @@ struct Controller {
     double crouch = 0, lean_now = 0;  // Eased versions of the intent.
     bool was_out = false;         // His feet are still apart from a lunge.
     bool lunging = false;         // Out in a lunge, or on the way.
+    bool walk_step = false;       // A step of a walk.
     bool settle_step = false;     // A step to tidy the stance, to a set place beside the other foot.
     bool crossover = false;       // A crossover step: the swinging foot lands past the stance foot.
     int pending = -1;             // A foot about to step once the weight is off it.
