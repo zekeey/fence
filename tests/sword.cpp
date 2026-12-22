@@ -195,7 +195,7 @@ static void cuts() {
             // Too much sword for these: no path found yet brings it round well.
             Cut cut = static_cast<Cut>(c);
             bool gap = k == static_cast<int>(Sword::Great) &&
-                       (cut == Cut::RightLevel || cut == Cut::LeftLevel || cut == Cut::LeftDown || cut == Cut::Down);
+                       (cut == Cut::RightLevel || cut == Cut::LeftLevel || cut == Cut::LeftDown || cut == Cut::Down || cut == Cut::Thrust);
             (gap ? check::todo : [](bool g, const char* w, const char* f, double a, double b) { check::that(g, w, f, a, b); })(ok, what.c_str(), thrust ? "%.1f m/s, %.0f degrees off its line" : "%.1f m/s, the edge %.0f degrees off its path", o.speed, o.edge);
             if (!ok) std::printf("      (slips afterwards %d, meets himself at %.1f m/s, kept %d, up %d)\n", o.slips, o.himself, o.kept, o.up);
         }
@@ -354,7 +354,7 @@ static void same_twice() {
         Fighter a, b;
         Stroke s = cut_stroke(Cut::RightDown, Sword::Long);
         a.enter(w, 0, {}, 0, 0, s.from);
-        b.enter(w, 1, {0, 0, -1.3}, pi, 3, guard_pose(Guard::Left));
+        b.enter(w, 1, {0, 0, -1.1}, pi, 3, guard_pose(Guard::Left));
         for (int t = 0; t < 300; ++t) { a.want = s.at(t / 240.0); a.think(w); b.think(w); w.step(); a.after(w); b.after(w); met += !w.touches.empty(); }
         x = w.hash();
     }

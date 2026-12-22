@@ -46,22 +46,23 @@ it was not tuned on, so expect somewhat less in new situations.
 
 | Task | No sword | Longsword | Rapier | Scimitar | Greatsword |
 | --- | --- | --- | --- | --- | --- |
-| Push at the chest for 0.1 s, 150 N, 16 directions | 32 / 32 | 32 / 32 | 32 / 32 | 32 / 32 | 32 / 32 |
-| 250 N | 31 / 32 | 30 / 32 | 32 / 32 | 32 / 32 | 31 / 32 |
-| 350 N | 31 / 32 | 30 / 32 | 32 / 32 | 31 / 32 | 32 / 32 |
-| 450 N | 29 / 32 | 29 / 32 | 31 / 32 | 30 / 32 | 30 / 32 |
-| Walk at 0.4 m/s, 8 directions (at least 60 % of the distance) | 15 / 16 | 15 / 16 | 13 / 16 | 13 / 16 | 14 / 16 |
-| Walk at 0.8 m/s | 7 / 16 | 6 / 16 | 8 / 16 | 9 / 16 | 3 / 16 |
+| Push at the chest for 0.1 s, 150 N, 16 directions | 32 / 32 | 31 / 32 | 32 / 32 | 32 / 32 | 32 / 32 |
+| 250 N | 31 / 32 | 27 / 32 | 31 / 32 | 32 / 32 | 31 / 32 |
+| 350 N | 31 / 32 | 28 / 32 | 32 / 32 | 30 / 32 | 30 / 32 |
+| 450 N | 29 / 32 | 31 / 32 | 30 / 32 | 30 / 32 | 26 / 32 |
+| Walk at 0.4 m/s, 8 directions (at least 60 % of the distance) | 15 / 16 | 15 / 16 | 15 / 16 | 14 / 16 | 13 / 16 |
+| Walk at 0.8 m/s | 7 / 16 | 8 / 16 | 6 / 16 | 7 / 16 | 6 / 16 |
 | Walk at 1.2 m/s, forward and forward diagonals | 0 / 6 | 0 / 6 | 0 / 6 | 0 / 6 | 0 / 6 |
-| Walk crouched | 16 / 16 | 15 / 16 | 16 / 16 | 16 / 16 | 16 / 16 |
-| Turn, 30 to 180 degrees either way | 22 / 24 | 20 / 24 | 24 / 24 | 24 / 24 | 10 / 24 |
+| Walk crouched | 16 / 16 | 15 / 16 | 16 / 16 | 16 / 16 | 12 / 16 |
+| Turn, 30 to 180 degrees either way | 22 / 24 | 22 / 24 | 24 / 24 | 24 / 24 | 6 / 24 |
 | Crouch and stand | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 |
 | Kneel, the knee on the floor, and rise | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 |
-| A new walking direction each second for 9 s | 24 / 24 | 23 / 24 | 24 / 24 | 24 / 24 | 22 / 24 |
-| A new facing every 1.5 s for 9 s | 23 / 24 | 22 / 24 | 20 / 24 | 20 / 24 | 17 / 24 |
-| Both at once, each second | 21 / 24 | 14 / 24 | 12 / 24 | 17 / 24 | 17 / 24 |
-| Reverse from 0.6 m/s | 12 / 16 | 16 / 16 | 11 / 16 | 14 / 16 | 7 / 16 |
-| Get up after a fall: any direction, 1100 to 2000 N, facing anywhere | 22 / 24 | 22 / 24 | 17 / 24 | 17 / 24 | 20 / 24 |
+| A new walking direction each second for 9 s | 24 / 24 | 22 / 24 | 24 / 24 | 24 / 24 | 24 / 24 |
+| A new facing every 1.5 s for 9 s | 23 / 24 | 17 / 24 | 20 / 24 | 18 / 24 | 18 / 24 |
+| Both at once, each second | 21 / 24 | 19 / 24 | 13 / 24 | 18 / 24 | 16 / 24 |
+| Reverse from 0.6 m/s | 12 / 16 | 8 / 16 | 15 / 16 | 14 / 16 | 13 / 16 |
+| Get up after a fall: any direction, 1100 to 2000 N, facing anywhere | 22 / 24 | 16 / 24 | 17 / 24 | 18 / 24 | 20 / 24 |
+| Of those (falls apart), the sword still held as it should be | | 227 of 259 | 274 of 274 | 274 of 275 | 146 of 243 |
 
 (With a sword: held in the middle guard throughout. `build/tests/robust --sword 0..3`.)
 
@@ -77,11 +78,16 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 28 of 30. One bo
 - **Kneeling is slow**: about 3 s to the knee.
 - **Getting up is slow**: 10 to 12 s from going down to standing still, where a
   fit man takes 3 or 4.
-- **Turning with the greatsword** fails more often than not: held out in front
-  it is more than his feet can swing round.
+- **The greatsword is not mastered.** Turning with it mostly fails, a hand often
+  comes off it as he moves, and four of its seven strokes miss some mark: too
+  slow, or a hand slips, or the blade meets his own leg.
+- **He loses his sword when he falls**: of the falls he got up from, he still
+  had it in 0, 2, 1 and 0 (in the order of the table).
 - **The hanging guard with two hands**: going into or out of it a hand often
-  comes off the handle, and the greatsword cannot be kept there with both.
-- **The greatsword's level cut from the right** is weak (8.6 m/s).
+  comes off the handle, and he does not hold it exactly.
+- After a fast change of guard a two-handed sword may sit up to 19 degrees
+  askew in his fists; he does not resettle his grip.
+- **Thrusts cannot be parried** yet: none of 24.
 - **A sword on the floor stays there**: picking it up, and seizing the other
   man's blade, are not built.
 - **Steps with the stroke, the lunge**: he strikes from where he stands.
@@ -102,30 +108,33 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 28 of 30. One bo
 | --- | --- | --- | --- | --- |
 | Mass, kg | 1.38 | 1.12 | 0.85 | 2.62 |
 | Balance, from the cross, m | 0.12 | 0.14 | 0.21 | 0.17 |
-| Downward cut, m/s | 32 | 35 | 30 | 25 |
-| Diagonal cut from the right, m/s | 23 | 29 | 24 | 18 |
-| Diagonal cut from the left, m/s | 27 | 29 | 24 | 19 |
-| Level cut from the right, m/s | 20 | 19 | 16 | 8.6 |
-| Level cut from the left, m/s | 21 | 27 | 22 | 14 |
-| Rising cut, m/s | 16 | 17 | 14 | 12 |
-| Thrust, m/s | 4.4 | 4.4 | 4.1 | 2.9 |
+| Downward cut, m/s | 33 | 34 | 28 | 23 |
+| Diagonal cut from the right, m/s | 25 | 26 | 22 | 21 |
+| Diagonal cut from the left, m/s | 27 | 26 | 22 | 22 * |
+| Level cut from the right, m/s | 18 | 21 | 18 | 8.6 * |
+| Level cut from the left, m/s | 19 | 27 | 22 | 8.5 * |
+| Rising cut, m/s | 15 | 14 | 13 | 11 |
+| Thrust, m/s | 4.0 | 4.7 | 4.9 | 2.4 * |
 
-Speeds are of the blade near its point as it passes in front of him, measured
+(* misses a mark.) Speeds are of the blade near its point as it passes in front of him, measured
 once each; the edge leads within about 20 degrees in every stroke. The hands' paths
 and the parries were found by search; muscles, grip and contact decide what
 comes of them.
 
 - **Parries**: a blade brought from the middle guard into the way of a stroke
-  as it starts stops it 40 times in 56, at distances and offsets not searched
-  on. The defender is told which stroke is coming; seeing it is for later.
+  as it starts stops 107 cuts in 144, at distances and offsets not searched
+  on; merely standing in that guard stops 34. No thrust is stopped. The defender is told which stroke is coming; seeing it is for later.
 - **Disarms**: a stroke beaten into a loosely held sword knocks it from the
-  hands 18 times in 22; from a firm grip, 1 in 22.
+  hands 15 times in 23; from a firm grip, 2 in 23.
 - The grip holds at most 380 N along the handle, 650 N across it, 9 N m about
   it and 24 N m against levering, less when tired, hurt or loose. A fist
   tightens by reflex a tenth of a second after it feels a slip, and before a
   fast movement of its own.
-- A hand that lets go of a handle does not knock against that handle: an
-  open hand's fingers are not modelled as obstacles.
+- A slip stays: the handle does not creep back in the fist by itself. The cross
+  stops a fist driven forward, and the pommel helps against a pull.
+- With two hands the leading arm steers and the other goes along, lending its
+  strength; in a stroke both drive. A hand that cannot follow opens, and takes
+  hold again when it can.
 
 ### How he gets up
 
@@ -164,7 +173,8 @@ physics decides are held by `tests/honest.cpp`:
 Balance was measured again on the corrected physics; it did not depend on them.
 
 Three more reviews, of the swords, found 23 faults, each reproduced by a
-second reviewer and fixed; `tests/steel.cpp` holds the physical ones: rubbing
+second reviewer and fixed, and two that checked the fixes found 12 more, since
+fixed or listed above; `tests/steel.cpp` holds the physical ones: rubbing
 harder than friction allows, flesh giving way without end under a man's
 weight, a fast-spinning sword gaining energy by itself, a slipped handle
 creeping back through the fist, a grip reflex with no delay.
