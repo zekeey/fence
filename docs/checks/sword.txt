@@ -40,7 +40,7 @@ PASS  greatsword: diagonal cut from the right  (23.0 m/s, the edge 2 degrees off
 TODO  greatsword: diagonal cut from the left  (15.1 m/s, the edge 5 degrees off its path)
       (slips afterwards 7, meets himself at 3.1 m/s, kept 0, up 1)
 TODO  greatsword: level cut from the right  (9.6 m/s, the edge 13 degrees off its path)
-      (slips afterwards 5, meets himself at 2.2 m/s, kept 0, up 1)
+      (slips afterwards 7, meets himself at 2.2 m/s, kept 0, up 1)
 PASS  greatsword: level cut from the left  (13.2 m/s, the edge 0 degrees off its path)
 TODO  greatsword: rising cut  (12.7 m/s, the edge 18 degrees off its path)
       (slips afterwards 2, meets himself at 1.5 m/s, kept 0, up 1)
@@ -63,18 +63,18 @@ PASS  with the forearms spent the sword falls from both hands  (it lies 0.02 m u
 PASS  and he stays on his feet without it
 FAIL  lunges with a thrust and recovers, sword in hand  (3 of 4)
 PASS  and his point goes farther than the same thrust standing  (0.19 m at least; 2.10 m with the rapier)
-PASS  crouched, turning or drawing back as well, he mostly keeps his feet  (fell 1 of 64)
+PASS  crouched, turning or drawing back as well, he mostly keeps his feet  (fell 0 of 64)
 PASS  seizes the other man's blade with his free hand  (8 of 16)
 PASS  and can draw it aside  (by up to 0.71 m)
 PASS  mostly keeping his feet in the struggle  (0 of 16 fell)
-      up with it, of 8 each: longsword 6, rapier 4, scimitar 6, greatsword 2
-FAIL  whichever sword it is  (2 of 8 at worst)
-FAIL  takes his sword up from the floor and stands again with it  (18 of 32, in 29 s on average)
-FAIL  thrown down, he rises, fetches his sword and is ready again within a minute  (14 of 24)
+      up with it, of 8 each: longsword 8, rapier 8, scimitar 8, greatsword 8
+PASS  whichever sword it is  (8 of 8 at worst)
+PASS  takes his sword up from the floor and stands again with it  (32 of 32, in 21 s on average)
+PASS  thrown down, he rises, fetches his sword and is ready again within a minute  (20 of 24)
 PASS  made ready while he has hold of a blade, he leaves the other's sword be
-      (bent 0, fell 0, stand, pelvis 0.94, holds 29)
-FAIL  made ready while bent to the floor, he stands in guard
+      (bent 1, fell 0, stand, pelvis 0.94, holds 29)
+PASS  made ready while bent to the floor, he stands in guard
 PASS  a second round goes exactly as the first  (4 of 4 swords)
 PASS  the same fight comes out the same
 8 known gaps (TODO)
-5 FAILED
+1 FAILED

@@ -9,34 +9,32 @@ constexpr double gravity = 9.81;
 
 // Gait and stance, found by searching for reliability over many varied
 // trials (tests/robust.cpp), not for any one scenario.
-constexpr double stride_time = 0.384;    // Swing time of a slow step, s.
-constexpr double cadence_gain = 0.0295;  // How much shorter per m/s above 0.4 m/s, s.
-constexpr double side_quick = 0.138, back_quick = 0.102;  // The same per m/s sideways and backward, s.
-constexpr double handover = 0.0113;       // Both feet down between walking steps, s.
-constexpr double track_width = 0.137;   // Between the lines of the two feet, m; narrow, so that the
+constexpr double stride_time = 0.375;   // Swing time of a slow step, s.
+constexpr double cadence_gain = 0.0282;  // How much shorter per m/s above 0.4 m/s, s.
+constexpr double side_quick = 0.102, back_quick = 0.0846;  // The same per m/s sideways and backward, s.
+constexpr double handover = 0.0122;     // Both feet down between walking steps, s.
+constexpr double track_width = 0.139;   // Between the lines of the two feet, m; narrow, so that the
                                         // swinging leg turns the body less.
 constexpr double least_width = 0.086;   // The feet never closer than this side to side, m.
-constexpr double walk_accel = 0.352;      // Gathering and losing walking speed, m/s^2.
-constexpr double walk_start = 1;        // And this much more per m/s below half a metre a second, 1/s.
-constexpr double walk_brake = 1.5;      // Slowing or reversing, m/s^2.
-constexpr double armed_ease = 0.4;     // An arm with a sword in it, not striking, seeks its place this much less briskly.
+constexpr double walk_accel = 0.201;    // Gathering and losing walking speed, m/s^2.
+constexpr double walk_start = 0.967;    // And this much more per m/s below half a metre a second, 1/s.
+constexpr double walk_brake = 1.54;     // Slowing or reversing, m/s^2.
+constexpr double armed_ease = 0.4;      // An arm with a sword in it, not striking, seeks its place this much less briskly.
 constexpr double lunge_time = 0.5, lunge_most = 0.5;  // The step of a lunge, s, and how far out it goes, m.
-constexpr double lunge_carry = 0.6;    // How far along it his weight has got when the foot lands.
-constexpr double hips_aslant = 0.45;    // How far the hips turn toward the way he goes, at most, rad, and
-constexpr double hips_rate = 1.5;       // how fast, rad/s.
+constexpr double lunge_carry = 0.6;     // How far along it his weight has got when the foot lands.
+constexpr double hips_aslant = 0.6;     // How far the hips turn toward the way he goes, at most, rad, and
+constexpr double hips_rate = 1;         // how fast, rad/s.
 constexpr double walk_out = 0.2;        // Told to stop, he goes on stepping while faster than this, m/s.
-constexpr double spin_turn = 3.0;       // The same stepping round on the spot, rad/s.
-constexpr double walk_turn = 1.01;       // Turning while walking, rad/s.
-constexpr double speed_learn = 0.22;     // Correction per step toward the speed asked for.
+constexpr double walk_turn = 1.17;      // Turning while walking, rad/s.
+constexpr double spin_turn = 2.47;      // The same stepping round on the spot, rad/s.
+constexpr double speed_learn = 0.252;   // Correction per step toward the speed asked for.
 constexpr double foot_slip = 0.05;      // Twist of a planted foot taken as its new heading beyond this, rad.
 // Rolling over the foot, at walk_full m/s and in proportion below: the
 // pressure under the stance foot goes from this far behind its middle to this
 // far ahead, m, and the heel comes up once the shin leans this far over it.
-constexpr double walk_full = 1.2, roll_back = 0.0497, roll_ahead = 0.071;
-constexpr double leg_swing = 0.0261;     // How much a leg swung forward carries the capture point with it, m per m/s.
-constexpr double ball_twist = 0.888;       // What is left of a sole's hold against turning with the heel up.
-constexpr double walk_lean = 0.00626;         // The trunk leant into a walk, rad per m/s.
-constexpr double shin_lean = 0.454, heel_most = 0.6, heel_rate = 7.76;  // rad, rad, rad/s.
+constexpr double walk_full = 1.2, roll_back = 0.0394, roll_ahead = 0.0648;
+constexpr double leg_swing = 0.0242;    // How much a leg swung forward carries the capture point with it, m per m/s.
+constexpr double shin_lean = 0.573, heel_most = 0.6, heel_rate = 6.59;  // rad, rad, rad/s.
 // How firmly he holds himself: walking, where he goes with the movement, and
 // otherwise (standing, catching his balance, kneeling), where he resists it.
 struct Hold {
@@ -57,7 +55,7 @@ struct Hold {
     double hip_servo;       // Stiffness of the stance hip beneath that, and
     double stance_damp;     // damping of the stance leg.
 };
-constexpr Hold walking_hold = {0.0164, 0.376, 0.0953, 1, 61.7, 25.3, 0.0608, 40.5, 1.08, 15, 6.03, 10.8, 13.5, 35.6, 0.0989, 0.0612};
+constexpr Hold walking_hold = {0.016, 0.258, 0.0773, 1, 44.9, 29.4, 0.0443, 43.4, 1.28, 16, 4.67, 9.29, 15.3, 41.5, 0.094, 0.0544};
 constexpr Hold steady_hold = {0.026, 0, 1, 0.975, 90, 17, 0.075, 80, 1.0, 13, 16.6, 11, 19, 32, 0.12, 0.058};
 // How he kneels: on purpose, down onto the knee and up from it; and coming off
 // the floor, through a low lunge that need not rest on the knee. Each set was
@@ -771,7 +769,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     case Mode::Kneel: {
         // Going down on a knee and coming up, the trunk leans over the front foot.
         double down = mode == Mode::Kneel ? (swing >= 0 ? smoothstep(phase_t / 0.4) : 1 - 0.8 * smoothstep(kneel_depth)) : 0;
-        carriage(0.06 + 0.45 * smoothstep(crouch) + way.lean * down + walk_lean * dot(mv, fwd));
+        carriage(0.06 + 0.45 * smoothstep(crouch) + way.lean * down);
         if (mode == Mode::Kneel && swing < 0) {
             // ---- Down on one knee, or up from it. -------------------------
             // First the weight goes back between the feet, and only then down:
@@ -1046,7 +1044,6 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             heel_up = move_to(heel_up, need, heel_rate * dt);
         }
         plant(st, heel_up);
-        if (!shifting) wb.twist_arm *= lerp(1, ball_twist, smoothstep(heel_up / 0.2));
         V3 a_t = ankle_at(swing_target, heel);
         double H = min2(stand_h, reach_height(st, heel_up_ankle(st, heel_up)));
         // Come down only as far as the landing needs, and only as it nears.
