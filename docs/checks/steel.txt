@@ -26,6 +26,9 @@ PASS  7 N m about the handle does not turn it in the fist, 11 N m does  (0.000 a
 PASS  500 N across the handle is held, 720 N is not
 PASS  pulled at 300 N as well, 7 N m does turn it  (1.5 rad)
 PASS  pushed sideways within its strength it does not creep  (0.0000 m)
+PASS  fingers roll a loose handle round, but not against 1.5 N m  (2.89 and 0.00 rad)
+PASS  and draw it into the palm, but not against 200 N  (0.038 and -0.000 m)
+PASS  1500 N into the palm is borne, 900 N out of it is not
 PASS  a thrust that lands with 1200 N does not drive the fist through the cross  (4 of 4 kept)
 PASS  but 900 N the other way drags the pommel out of it  (4 of 4)
 PASS  a lost sword's handle meets the arm that held it  (6.6 N s)

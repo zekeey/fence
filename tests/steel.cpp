@@ -405,6 +405,76 @@ static void ends_of_the_handle() {
     check::that(push > 3, "a lost sword's handle meets the arm that held it", "%.1f N s", push);
 }
 
+// What fingers can do with a handle in the hand, and what they cannot.
+static void fingers() {
+    auto run = [](double load_twist, double pull_out, bool in_fingers, double& turned, double& drawn) {
+        World w;
+        w.params.gravity = {};
+        Body post;
+        post.seg = HandR;
+        post.owner = 0;
+        int hid = w.add_body(post);
+        w.bodies[hid].x = {0, 50, 0};
+        Human h;
+        h.world = &w;
+        h.first_body = hid - HandR;
+        int id = give_sword(w, h, Sword::Long);
+        w.grips.resize(1);
+        Grip& g = w.grips[0];
+        g.close = 0.4;
+        g.pull = 152; g.across = 260; g.twist = 3.6; g.lever = 9.6;
+        g.roll = in_fingers ? 0 : 3;
+        const Q start = w.bodies[id].q;
+        if (in_fingers) {
+            g.in_fingers = true;
+            w.bodies[id].x.x -= 0.05;
+            g.at_weapon = unrotate(w.bodies[id].q, w.bodies[hid].point(g.at_hand) - w.bodies[id].x);
+        }
+        double was = w.bodies[id].x.x;
+        for (int t = 0; t < 240; ++t) {
+            Body& b = w.bodies[id];
+            b.torque = rotate(b.q, axis_y) * -load_twist + cross(rotate(b.q, w.grips[0].at_weapon), V3{-pull_out, 0, 0});
+            b.force = {-pull_out, 0, 0};
+            w.step();
+        }
+        turned = len(qlog(w.bodies[id].q * conj(start)));
+        drawn = w.bodies[id].x.x - was;
+    };
+    double free_turn, held_turn, d0, in0, in1, t0;
+    run(0, 0, false, free_turn, d0);
+    run(1.5, 0, false, held_turn, d0);
+    check::that(free_turn > 1.5 && held_turn < 0.1, "fingers roll a loose handle round, but not against 1.5 N m", "%.2f and %.2f rad", free_turn, held_turn);
+    run(0, 0, true, t0, in0);
+    run(0, 200, true, t0, in1);
+    check::that(in0 > 0.03 && in1 < 0.005, "and draw it into the palm, but not against 200 N", "%.3f and %.3f m", in0, in1);
+    // Pressed into the palm it bears on bone; drawn out of it, on fingers.
+    auto across = [](double x) {
+        World w;
+        w.params.gravity = {};
+        Body post;
+        post.seg = HandR;
+        post.owner = 0;
+        int hid = w.add_body(post);
+        w.bodies[hid].x = {0, 50, 0};
+        Human h;
+        h.world = &w;
+        h.first_body = hid - HandR;
+        int id = give_sword(w, h, Sword::Long);
+        w.grips.resize(1);
+        Grip& g = w.grips[0];
+        g.pull = 380; g.across = 650; g.twist = 9; g.lever = 24;
+        for (int t = 0; t < 240; ++t) {
+            Body& b = w.bodies[id];
+            b.force = {x, 0, 0};
+            b.torque = cross(rotate(b.q, w.grips[0].at_weapon), b.force);
+            w.step();
+            if (!w.grips[0].on) return false;
+        }
+        return true;
+    };
+    check::that(across(1500) && !across(-900), "1500 N into the palm is borne, 900 N out of it is not");
+}
+
 static void grips() {
     double s0 = 0, s1 = 0;
     check::that(held_for({0, 340, 0}, {}, 1, &s0) == 1 && s0 < 1e-3, "a full grip holds 340 N along the handle", "slid %.4f m", s0);
@@ -452,6 +522,7 @@ int main() {
     leaning_weight();
     blade_shape();
     grips();
+    fingers();
     ends_of_the_handle();
     dropped();
     return check::done();
