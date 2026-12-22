@@ -52,7 +52,8 @@ constexpr double take_near = 0.01, take_wait = 0.4;
 // while the sword is being moved faster than this, rad/s, or more than this share of
 // the hold is in use, standing and stepping.
 constexpr double seat_out = 0.005, seat_slid = 0.01, seat_tilt = 0.15, seat_moving = 3, seat_strain = 0.35, seat_step = 0.2, seat_second = 4;
-constexpr double regain_after = 1, regain_time = 1.2;  // A hand off this long, he moves the sword where it can take hold, in so long, s.
+constexpr double restart_calm = 0.3;  // The sword's asked-for motion below which a cornered arm starts over.
+constexpr double regain_after = 1.5, regain_time = 1.2;  // A hand off this long, he moves the sword where it can take hold, in so long, s.
 constexpr double near_enough = 0.35;   // The sword's balance this near over his middle, m, is close enough to turn with.
 constexpr double floor_ease = 0.4;    // How soon after a stroke he lifts it off, s.
 constexpr double floor_room = 0.12;   // How near the floor he lets the point hang, m.
@@ -578,9 +579,9 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
         // A free hand goes to its place on the handle, if it is near.
         const V3 want = unrotate(T.q, W.point(V3{0, other ? d.off : d.lead, 0} - d.com) - T.x);
         reach(other, want, conj(T.q) * W.q * conj(in_hand(d)), rotate(in_hand(d), axis_y), on_feet ? 0.5 : 0, passes, at2, q2);
-        // An arm that has worked itself into a corner tries again from the easy
-        // position it hangs in.
-        if (miss[other] > 0.1 && w.tick % 24 == 0) {
+        // The sword still, an arm that has worked itself into a corner tries again
+        // from the easy position it hangs in.
+        if (moving < restart_calm && miss[other] > 0.1 && w.tick % 24 == 0) {
             const V3 was[4] = {arm[other][0], arm[other][1], arm[other][2], arm[other][3]};
             const double short_of = miss[other];
             const V3 at_was = at2;
