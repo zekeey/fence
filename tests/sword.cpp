@@ -211,14 +211,21 @@ struct Meeting {
 static Meeting meet(int sword, Cut cut, int defence, double grip, double apart, double aside = 0, sketch::Sheet* sheet = nullptr, int row = 0) {
     World w;
     Fighter a, b;
-    Stroke s = cut_stroke(cut, static_cast<Sword>(sword));
+    // A thrust is made with a lunge, from out of reach.
+    const bool lunge = cut == Cut::Thrust;
+    Stroke s = lunge ? lunge_thrust(static_cast<Sword>(sword)) : cut_stroke(cut, static_cast<Sword>(sword));
+    int from = lunge ? 9999 : 60;
     a.enter(w, 0, {aside, 0, 0}, 0, sword, s.from);
     b.enter(w, 1, {0, 0, -apart}, pi, defence ? 0 : -1, guard_pose(defence == 3 ? Guard::Left : Guard::Middle));
     Meeting m;
-    for (int t = 0; t < 360; ++t) {
-        double u = (t - 60) / 240.0;
+    for (int t = 0; t < 420; ++t) {
+        if (lunge) {
+            a.in.lunge = t > 30 && t < 330 ? 0.5 : 0;
+            if (from > 999 && a.c.lunging && a.c.mode == Mode::Step) from = t + static_cast<int>(lunge_lead(static_cast<Sword>(sword)) * 240);
+        }
+        double u = (t - from) / 240.0;
         a.want = s.at(max2(u, 0));
-        a.m.effort(a.in, u >= 0 && u < s.time + 0.1);
+        a.m.effort(a.in, u >= 0 && u < (lunge ? 1.1 : s.time + 0.1));
         b.in.grip = grip;
         if (defence == 1) {
             b.want = parry_stroke(cut, guard_pose(Guard::Middle)).at(max2(u, 0));
@@ -231,7 +238,7 @@ static Meeting meet(int sword, Cut cut, int defence, double grip, double apart, 
             if (e.a != a.m.weapon && e.b != a.m.weapon) continue;
             int o = e.a == a.m.weapon ? e.b : e.a;
             // Only the blow: what comes after its first moment is leaning.
-            if (u > min2(m.body_at, s.time + 0.1) + 0.05) continue;
+            if (u > min2(m.body_at, (lunge ? 1.0 : s.time + 0.1)) + 0.05) continue;
             if (b.armed && o == b.m.weapon) { m.steel += e.impulse; m.steel_at = min2(m.steel_at, u); }
             else if (w.bodies[o].owner == 1) {
                 // Of a thrust only the point is a hit; a blade turned aside may lie along him.
@@ -262,8 +269,8 @@ static void parries() {
     side_by_side(cut_count * tries * 3, [&](int i) {
         int c = i / (tries * 3), k = i / 3 % tries, d = i % 3;
         Cut cut = static_cast<Cut>(c);
-        // (A thrust is made from farther off.)
-        double far = apart[k] + (cut == Cut::Thrust ? 0.12 : 0);
+        // (The lunge carries a thrust from out of reach.)
+        double far = apart[k] + (cut == Cut::Thrust ? 0.42 : 0);
         (d == 0 ? open : d == 1 ? shut : still)[c][k] = meet(0, cut, d, 0.6, far, aside[k]);
     });
     int good = 0, land = 0, all = 0, idle = 0, better = 0, points = 0;
