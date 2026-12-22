@@ -77,7 +77,7 @@ int Human::support_points(SupportPoint* out, int max, double tolerance) const {
 void Human::update_muscles(double dt) {
     for (int i = 1; i < seg_count; ++i) {
         Joint& J = j(i);
-        double e = max2(J.drive.effort.x, max2(J.drive.effort.y, J.drive.effort.z));
+        double e = min2(1, max2(J.drive.effort.x, max2(J.drive.effort.y, J.drive.effort.z)));
         double F = fatigue[i];
         // Hard work tires a muscle over some seconds; rest restores it more
         // slowly. A fully spent muscle keeps a little over half its torque.
@@ -95,6 +95,7 @@ void Human::set_limp(bool on) {
 }
 
 void Human::pose(const std::array<V3, seg_count>& angles, V3 pelvis_xz, double yaw) {
+    world->forget_contacts(first_body, seg_count);
     // Segments are listed parent before child, so one pass suffices.
     Body& root = b(Pelvis);
     root.q = yaw_q(yaw);

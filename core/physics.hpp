@@ -57,7 +57,8 @@ struct Drive {
     bool on = true;
     // Outputs over the last tick.
     V3 torque;                 // Mean muscle torque on each axis, N m (signed).
-    V3 effort;                 // Mean |torque| / cap on each axis, 0..1.
+    V3 effort;                 // Mean |torque| over the peak at rest on each axis (above 1 only when
+                               // lengthening).
 };
 
 struct Joint {
@@ -71,18 +72,26 @@ struct Joint {
     V3 rel_w;                  // Relative angular velocity about the parent's axes.
     V3 torque_acc, effort_acc;
     V3 pos_torque;             // This substep's positional muscle torque, for the damping budget.
-    V3 ff_axes;                // Feed-forward torque this tick on the parent's axes, after capping.
+    V3 ff_axes;                // Feed-forward torque this substep on the parent's axes, after capping.
+    V3 most, least;            // What the muscles can give now, toward hi and toward lo, at this speed.
+    // The end stops met this substep, of the swing and of the twist.
+    struct Stop {
+        V3 axis;               // The way it pushes the child, world,
+        double speed = 0;      // how fast the joint was already going that way,
+        double push = 0;       // and the angular impulse it gave.
+    } stop[2];
 };
 
 struct Contact {
     int body;
-    int key;       // Which shape end, for matching across substeps.
-    V3 local;      // Contact point on the body, body frame.
-    V3 normal;     // Out of the floor.
-    double depth;
-    double lam_n = 0, lam_t = 0;
-    V3 anchor;     // Where on the floor the point is held by static friction.
-    double load = 0;  // Normal impulse in the previous substep, for the friction bound.
+    int key;          // Which shape end, for matching across substeps.
+    V3 local;         // Contact point on the body, body frame.
+    V3 normal;        // Out of the floor.
+    V3 anchor;        // Where on the floor static friction holds that point.
+    double vn = 0;    // Speed along the normal before the solve.
+    double lam_n = 0; // Normal push this substep (positional).
+    V3 lam_t;         // Friction this substep (positional), always within mu times the push.
+    bool sliding = false;
 };
 
 struct WorldParams {
@@ -109,15 +118,17 @@ public:
     Q joint_relative(int j) const;
     double kinetic_energy() const;
     uint64_t hash() const;               // Exact state digest for determinism checks.
+    void forget_contacts(int first, int count);  // When bodies are placed anew.
 
 private:
     std::vector<Contact> contacts_, previous_;
     void integrate(double h);
     void solve_joints(double h);
     void solve_limits(double h);
+    void muscles(double h);
     void solve_drives(double h);
     void find_contacts();
-    void solve_contacts(double h, bool friction);
+    void solve_contacts(double h, bool last);
     void update_velocities(double h);
     void solve_velocities(double h);
 };

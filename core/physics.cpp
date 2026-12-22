@@ -41,7 +41,8 @@ double angular_weight(const Body& b, const V3& a) {
 // speed u (positive: in the direction the muscle pulls, so shortening).
 double force_velocity(double u, double vmax) {
     if (vmax <= 0) return 1;
-    if (u <= 0) return 1.3;  // Lengthening: a muscle resists more than it can lift.
+    // Lengthening, a muscle resists more than it can lift.
+    if (u <= 0) return 1 + 0.3 * min2(1, -u / (0.1 * vmax));
     // Hill's hyperbola at the level of a joint, where tendon and the mix of
     // fibres flatten it (curvature 0.5 rather than a fibre's 0.25).
     double r = u / vmax;
@@ -99,26 +100,75 @@ void World::solve_limits(double h) {
         if (!J.limits) continue;
         Body& A = bodies[J.a];
         Body& B = bodies[J.b];
-        Q r = conj(A.q) * B.q;
-        V3 ang = joint_angles_of(r, J.def.twist);
-        V3 cl{clamp(ang.x, J.def.lo.x, J.def.hi.x), clamp(ang.y, J.def.lo.y, J.def.hi.y),
-              clamp(ang.z, J.def.lo.z, J.def.hi.z)};
-        // The swing is a rotation vector; keep it short of a half turn.
         int t = J.def.twist, s1 = (t + 1) % 3, s2 = (t + 2) % 3;
-        double sw = dsqrt(cl[s1] * cl[s1] + cl[s2] * cl[s2]), maxsw = 175 * deg;
-        if (sw > maxsw) { cl[s1] *= maxsw / sw; cl[s2] *= maxsw / sw; }
-        if (cl.x == ang.x && cl.y == ang.y && cl.z == ang.z) continue;
-        V3 e = rotate(A.q, qlog(joint_rotation(cl, t) * conj(r)));
-        double theta = len(e);
-        if (theta < 1e-9) continue;
-        V3 n = e / theta;
-        double w = angular_weight(A, n) + angular_weight(B, n);
         double at = J.def.limit_compliance / (h * h);
-        if (w + at <= 0) continue;
-        double dl = -theta / (w + at);
-        V3 p = n * dl;
-        apply_rotation(A, p, +1);
-        apply_rotation(B, p, -1);
+        // Turn the child by a rotation vector (world), as far as the stop's
+        // softness lets it.
+        auto push = [&](Joint::Stop& S, const V3& e) {
+            double theta = len(e);
+            if (theta < 1e-9) return;
+            V3 n = e / theta;
+            double w = angular_weight(A, n) + angular_weight(B, n);
+            if (w + at <= 0) return;
+            // Where the joint was already turning before the stop, for the
+            // velocity pass: a stop may halt a joint but not fling it back.
+            S.axis = n;
+            if (S.push == 0) S.speed = dot(B.w - A.w, n);
+            double dl = theta / (w + at);
+            S.push += dl;
+            apply_rotation(A, n * dl, -1);
+            apply_rotation(B, n * dl, +1);
+        };
+        Q r = conj(A.q) * B.q;
+        V3 ang = joint_angles_of(r, t);
+        // The swing: which way the child's own axis points. Its range is a
+        // box in the swing's rotation vector, kept well short of a half
+        // turn, where the twist about that axis would lose its meaning.
+        V3 sw{}, cl{};
+        sw[s1] = ang[s1]; sw[s2] = ang[s2];
+        cl[s1] = clamp(ang[s1], J.def.lo[s1], J.def.hi[s1]);
+        cl[s2] = clamp(ang[s2], J.def.lo[s2], J.def.hi[s2]);
+        double size = dsqrt(cl[s1] * cl[s1] + cl[s2] * cl[s2]);
+        constexpr double widest = 150 * deg;
+        if (size > widest) { cl[s1] *= widest / size; cl[s2] *= widest / size; }
+        if (cl[s1] != sw[s1] || cl[s2] != sw[s2]) {
+            // Only the axis is brought back, by the shortest way.
+            V3 from = rotate(qexp(sw), unit[t]), to = rotate(qexp(cl), unit[t]);
+            push(J.stop[0], rotate(A.q, qlog(from_to(from, to))));
+        }
+        // The twist, about the child's own axis; near the edge of what it
+        // means it is let go.
+        double tw = clamp(ang[t], J.def.lo[t], J.def.hi[t]) - ang[t];
+        if (tw != 0) {
+            double swing = dsqrt(sw[s1] * sw[s1] + sw[s2] * sw[s2]);
+            double sure = 1 - smoothstep((swing - 140 * deg) / (25 * deg));
+            push(J.stop[1], rotate(B.q, unit[t]) * (tw * sure));
+        }
+    }
+}
+
+// What each muscle can give at the speed its joint is moving, and the
+// feed-forward torque within that.
+void World::muscles(double h) {
+    (void)h;
+    for (auto& b : bodies) b.muscle_torque = {};
+    for (auto& J : joints) {
+        J.ff_axes = J.most = J.least = {};
+        J.stop[0].push = J.stop[1].push = 0;
+        if (!J.drive.on) continue;
+        Body& A = bodies[J.a];
+        Body& B = bodies[J.b];
+        V3 t{};
+        for (int k = 0; k < 3; ++k) {
+            V3 a = rotate(A.q, unit[k]);
+            double u = dot(B.w - A.w, a), s = J.drive.strength[k];
+            J.most[k] = J.def.torque_pos[k] * s * force_velocity(u, J.def.speed[k]);
+            J.least[k] = -J.def.torque_neg[k] * s * force_velocity(-u, J.def.speed[k]);
+            J.ff_axes[k] = clamp(dot(J.drive.torque_ff, a), J.least[k], J.most[k]);
+            t += a * J.ff_axes[k];
+        }
+        B.muscle_torque += t;
+        A.muscle_torque -= t;
     }
 }
 
@@ -138,14 +188,9 @@ void World::solve_drives(double h) {
             double w = angular_weight(A, a) + angular_weight(B, a);
             double at = 1 / (kp * h2);
             double dl = -e[k] / (w + at);
-            // dl < 0 turns the child the positive way about the axis.
-            double dir = dl < 0 ? 1 : -1;
-            double cap = (dir > 0 ? J.def.torque_pos[k] : J.def.torque_neg[k]) * J.drive.strength[k];
-            cap *= force_velocity(J.rel_w[k] * dir, J.def.speed[k]);
-            cap = max2(0, cap - J.ff_axes[k] * dir);  // What the feed-forward already uses this way.
-            double lim = cap * h2;
-            if (dl > lim) dl = lim;
-            if (dl < -lim) dl = -lim;
+            // The torque asked for, within what the feed-forward leaves.
+            double tau = clamp(-dl / h2, min2(0, J.least[k] - J.ff_axes[k]), max2(0, J.most[k] - J.ff_axes[k]));
+            dl = -tau * h2;
             if (dl == 0) continue;
             V3 p = a * dl;
             apply_rotation(A, p, +1);
@@ -156,9 +201,11 @@ void World::solve_drives(double h) {
 }
 
 void World::find_contacts() {
-    // Floor contacts persist while a shape end stays down: each keeps its
-    // anchor on the floor, where static friction holds it, and the normal
-    // impulse it carried last substep, which bounds that friction.
+    // Floor contacts persist while a shape end stays down. The point held is
+    // the material point now lowest: where it was at the start of the
+    // substep is where the floor holds it, so a round part can roll. What
+    // slip the last substep left over is carried along and made good, or a
+    // standing foot would creep.
     previous_.swap(contacts_);
     contacts_.clear();
     size_t k = 0;
@@ -170,15 +217,21 @@ void World::find_contacts() {
             for (const V3* end : {&c.a, &c.b}) {
                 int key = end_index++;
                 V3 p = b.point(*end);
-                double depth = c.r - p.y;
-                if (depth <= -0.002) continue;
+                if (p.y - c.r >= 0.002) continue;
                 V3 at = p - up * c.r;
-                Contact ct{i, key, unrotate(b.q, at - b.x), up, depth, 0, 0, flat(at), 0};
-                ct.anchor = flat(at);
+                Contact ct;
+                ct.body = i;
+                ct.key = key;
+                ct.local = unrotate(b.q, at - b.x);
+                ct.normal = up;
+                ct.vn = dot(b.velocity_at(at), up);
+                ct.anchor = flat(b.x_prev + rotate(b.q_prev, ct.local));
                 while (k < previous_.size() && (previous_[k].body < i || (previous_[k].body == i && previous_[k].key < key))) ++k;
-                if (k < previous_.size() && previous_[k].body == i && previous_[k].key == key) {
-                    ct.anchor = previous_[k].anchor;
-                    ct.load = previous_[k].lam_n;
+                if (k < previous_.size() && previous_[k].body == i && previous_[k].key == key && !previous_[k].sliding) {
+                    const Contact& o = previous_[k];
+                    V3 left = o.anchor - flat(b.x_prev + rotate(b.q_prev, o.local));
+                    double l = len(left);
+                    ct.anchor += l > 0.001 ? left * (0.001 / l) : left;
                 }
                 contacts_.push_back(ct);
             }
@@ -186,13 +239,19 @@ void World::find_contacts() {
     }
 }
 
-void World::solve_contacts(double h, bool friction) {
+void World::forget_contacts(int first, int count) {
+    size_t n = 0;
+    for (const auto& c : contacts_)
+        if (c.body < first || c.body >= first + count) contacts_[n++] = c;
+    contacts_.resize(n);
+}
+
+void World::solve_contacts(double h, bool last) {
     (void)h;
     for (auto& c : contacts_) {
         Body& b = bodies[c.body];
         V3 r = rotate(b.q, c.local);
-        V3 p1 = b.x + r;
-        double depth = -dot(p1, c.normal);  // Floor plane through the origin.
+        double depth = -dot(b.x + r, c.normal);  // Floor plane through the origin.
         double w = point_weight(b, r, c.normal);
         if (w <= 0) continue;
         if (depth > 0) {
@@ -200,26 +259,29 @@ void World::solve_contacts(double h, bool friction) {
             c.lam_n += dl;
             apply_position(b, r, c.normal * dl, +1);
         }
-        if (!friction) continue;
-        double bound = params.static_friction * b.friction / 0.8 * max2(c.lam_n, c.load);
-        if (bound <= 0) { c.anchor = flat(p1); continue; }
-        // Static friction: hold the point on its anchor. If that needs more
-        // than the bound, it slides, and the anchor comes along.
+        // Friction: hold the point on its anchor, as far as mu times the
+        // push of this very substep allows, all passes together. Once it
+        // gives, it slides with the lesser, dynamic friction.
+        double grip = b.friction / 0.8;
         r = rotate(b.q, c.local);
-        p1 = b.x + r;
-        V3 dt = flat(p1 - c.anchor);
-        double slide = len(dt);
-        if (slide < 1e-12) continue;
-        V3 t = dt / slide;
-        double wt = point_weight(b, r, t);
-        double need = slide / wt;
-        if (need > bound) {
-            // Sliding: dynamic friction takes over in the velocity pass.
-            c.anchor = flat(p1);
-            continue;
+        V3 slip = flat(b.x + r - c.anchor);
+        double d = len(slip);
+        V3 want = c.lam_t;
+        if (d > 1e-12) {
+            V3 t = slip / d;
+            want -= t * (d / point_weight(b, r, t));
         }
-        apply_position(b, r, t * (-need), +1);
-        c.lam_t = need;
+        double most = params.static_friction * grip * c.lam_n, l = len(want);
+        if (l > most) {
+            if (last) {
+                c.sliding = true;
+                most = params.dynamic_friction * grip * c.lam_n;
+            }
+            want = l > 0 ? want * (most / l) : V3{};
+        }
+        V3 more = want - c.lam_t;
+        if (len2(more) > 0) apply_position(b, r, more, +1);
+        c.lam_t = want;
     }
 }
 
@@ -234,29 +296,57 @@ void World::update_velocities(double h) {
 }
 
 void World::solve_velocities(double h) {
-    // Floor: no bounce, dynamic friction.
+    // Floor: no bounce either way, and the rest of the friction.
     for (auto& c : contacts_) {
-        if (c.lam_n <= 0) continue;
         Body& b = bodies[c.body];
         V3 r = rotate(b.q, c.local);
-        double fn = c.lam_n / (h * h);
+        double push = c.lam_n / h;  // Impulse so far.
+        double w = point_weight(b, r, c.normal);
+        double depth = -dot(b.x + r, c.normal);
+        if (w <= 0) continue;
+        double vn = dot(b.velocity_at(b.x + r), c.normal);
+        double j = 0;
+        if (vn < 0 && (c.lam_n > 0 || depth > -1e-6)) {
+            j = -vn / w;  // Still coming down: stopped, and counted.
+        } else if (c.lam_n > 0) {
+            // Lifted out of an overlap: that must not become a launch.
+            double extra = vn - max2(c.vn, 0);
+            // (But not below the push its friction has already leaned on.)
+            double leaned = len(c.lam_t) / (h * params.static_friction * b.friction / 0.8);
+            if (extra > 0) j = -min2(extra / w, max2(0, push - leaned));
+        }
+        if (j != 0) {
+            apply_impulse(b, r, c.normal * j, +1);
+            push += j;
+        }
+        if (push <= 0) continue;
+        double fn = push / h;
         b.floor_force += fn;
         b.floor_point += (b.x + r) * fn;
         V3 vel = b.velocity_at(b.x + r);
-        double vn = dot(vel, c.normal);
-        if (vn < 0) {
-            double w = point_weight(b, r, c.normal);
-            if (w > 0) apply_impulse(b, r, c.normal * (-vn / w), +1);
-            vel = b.velocity_at(b.x + r);
-        }
         V3 vt = vel - c.normal * dot(vel, c.normal);
         double st = len(vt);
         if (st < 1e-9) continue;
+        // What the position passes spent already counts.
+        double room = params.dynamic_friction * b.friction / 0.8 * push - len(c.lam_t) / h;
+        if (room <= 0) continue;
         V3 t = vt / st;
-        double w = point_weight(b, r, t);
-        if (w <= 0) continue;
-        double j = min2(h * params.dynamic_friction * b.friction / 0.8 * fn, st / w);
-        apply_impulse(b, r, t * (-j), +1);
+        double wt = point_weight(b, r, t);
+        if (wt > 0) apply_impulse(b, r, t * -min2(room, st / wt), +1);
+    }
+    // End stops: they halt a joint, and give nothing back.
+    for (auto& J : joints) {
+        for (const auto& S : J.stop) {
+            if (S.push <= 0) continue;
+            Body& A = bodies[J.a];
+            Body& B = bodies[J.b];
+            double extra = dot(B.w - A.w, S.axis) - max2(S.speed, 0);
+            double w = angular_weight(A, S.axis) + angular_weight(B, S.axis);
+            if (extra <= 0 || w <= 0) continue;
+            double j = min2(extra / w, S.push / h);
+            if (B.inv_mass > 0) B.w -= B.inv_inertia_world(S.axis) * j;
+            if (A.inv_mass > 0) A.w += A.inv_inertia_world(S.axis) * j;
+        }
     }
     // Joints: passive damping, and the muscles' damping within what is left
     // of their torque after holding position this substep.
@@ -276,11 +366,8 @@ void World::solve_velocities(double h) {
                 // making (the target's own speed), not relative to rest.
                 double kdm = J.drive.kd[k];
                 double want = -(u - J.drive.target_w[k]) * kdm * h / (1 + kdm * h * w);
-                double dir = want > 0 ? 1 : -1;
-                double cap = (dir > 0 ? J.def.torque_pos[k] : J.def.torque_neg[k]) * J.drive.strength[k];
-                double used = J.pos_torque[k] * dir;  // Torque already spent the same way.
-                double room = max2(0, cap - max2(0, used)) * h;
-                jm = clamp(want, -room, room);
+                double used = J.pos_torque[k] + J.ff_axes[k];
+                jm = clamp(want, min2(0, J.least[k] - used) * h, max2(0, J.most[k] - used) * h);
             }
             double jt = jp + jm;
             if (B.inv_mass > 0) B.w += B.inv_inertia_world(a) * jt;
@@ -288,7 +375,7 @@ void World::solve_velocities(double h) {
             double tau = J.pos_torque[k] + jm / h + J.ff_axes[k];
             J.torque_acc[k] += tau;
             double cap = (tau > 0 ? J.def.torque_pos[k] : J.def.torque_neg[k]) * J.drive.strength[k];
-            J.effort_acc[k] += cap > 0 ? min2(1, absd(tau) / cap) : 0;
+            J.effort_acc[k] += cap > 0 ? absd(tau) / cap : 0;
             J.rel_w[k] = dot(B.w - A.w, a);
         }
     }
@@ -299,25 +386,8 @@ void World::step() {
     double h = params.dt / n;
     for (auto& b : bodies) { b.floor_force = 0; b.floor_point = {}; }
     for (auto& J : joints) { J.torque_acc = {}; J.effort_acc = {}; }
-    for (auto& b : bodies) b.muscle_torque = {};
-    for (auto& J : joints) {
-        J.ff_axes = {};
-        if (!J.drive.on || len2(J.drive.torque_ff) == 0) continue;
-        Body& A = bodies[J.a];
-        Body& B = bodies[J.b];
-        V3 t{};
-        for (int k = 0; k < 3; ++k) {
-            V3 a = rotate(A.q, unit[k]);
-            double tk = dot(J.drive.torque_ff, a);
-            double cap = (tk > 0 ? J.def.torque_pos[k] : J.def.torque_neg[k]) * J.drive.strength[k];
-            tk = clamp(tk, -cap, cap);
-            J.ff_axes[k] = tk;
-            t += a * tk;
-        }
-        B.muscle_torque += t;
-        A.muscle_torque -= t;
-    }
     for (int s = 0; s < n; ++s) {
+        muscles(h);
         integrate(h);
         find_contacts();
         solve_contacts(h, false);
@@ -325,7 +395,7 @@ void World::step() {
         for (int it = 0; it < params.iterations; ++it) {
             solve_limits(h);
             solve_joints(h);
-            solve_contacts(h, true);  // The floor's grip, in every pass, so the light foot keeps it against the heavy leg.
+            solve_contacts(h, it == params.iterations - 1);
         }
         update_velocities(h);
         solve_velocities(h);
@@ -366,6 +436,10 @@ uint64_t World::hash() const {
         mix(b.q.w); mix(b.q.x); mix(b.q.y); mix(b.q.z);
         mix(b.v.x); mix(b.v.y); mix(b.v.z);
         mix(b.w.x); mix(b.w.y); mix(b.w.z);
+    }
+    for (const auto& c : contacts_) {
+        mix(c.body * 1024.0 + c.key); mix(c.anchor.x); mix(c.anchor.z);
+        mix(c.local.x); mix(c.local.y); mix(c.local.z); mix(c.sliding);
     }
     return h;
 }

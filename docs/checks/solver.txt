@@ -7,18 +7,18 @@ PASS  pendulum keeps most of its energy over 20 s (numerical damping only)  (los
 PASS  a dropped body comes to rest on the floor  (penetration 0.0000 m)
 PASS  and stays still  (speed 0.0000)
 PASS  the floor carries its weight  (19.62 N)
-PASS  sliding stops where friction says  (0.656 m vs 0.655 m)
-PASS  the elbow stops at its range when driven past it  (148.7 deg vs 148.0)
-PASS  the joint holds together  (1.05e-07 m)
+PASS  sliding stops where friction says  (0.655 m vs 0.655 m)
+PASS  the elbow stops at its range when driven past it  (148.6 deg vs 148.0)
+PASS  the joint holds together  (8.11e-08 m)
 PASS  a full-strength elbow holds the forearm level  (89.8 deg; needs 1.4 N m)
-PASS  at half the torque it needs, the forearm falls  (40.5 deg)
-PASS  a limp body falls  (centre of mass at 0.10 m)
-PASS  and comes to rest  (0.000 J)
-PASS  body joints stay together through the fall  (worst 0.0016 m)
+PASS  at half the torque it needs, the forearm falls  (30.0 deg)
+PASS  a limp body falls  (centre of mass at 0.09 m)
+PASS  and comes to rest  (0.002 J)
+PASS  body joints stay together through the fall  (worst 0.0022 m)
 PASS  body joints stay near their range in a limp fall (soft end stops give under impact)  (worst 9.9 deg past)
-PASS  finger joints stay together (they are tiny and take the floor's knocks)  (worst 0.0095 m)
-PASS  finger joints stay near their range (they take the floor's knocks)  (worst 18.7 deg past)
-PASS  nothing sinks into the floor  (lowest -0.0005 m)
+PASS  finger joints stay together (they are tiny and take the floor's knocks)  (worst 0.0080 m)
+FAIL  finger joints stay near their range (they take the floor's knocks)  (worst 34.5 deg past)
+PASS  nothing sinks into the floor  (lowest -0.0011 m)
 PASS  the same start gives the same state, bit for bit
-      state digest f56349adef9b6f0e
-all passed
+      state digest 58565a5f1abc4fc4
+1 FAILED
