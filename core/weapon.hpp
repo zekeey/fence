@@ -105,6 +105,9 @@ struct Swordsman {
     V3 bring;                  // How far the sword is moved to where a free hand can take it.
     V3 give_at, give_turn;     // How far it gives way so that both hands can sit on it.
     double drawn_in = 0;       // How far the sword is drawn in upright for turning about, 0..1.
+    double off_floor = 1;      // How far he minds the floor again since his last stroke, 0..1.
+    double one_for = 0;        // How long he has had but one hand on a sword for two, s.
+    double regain = 0;         // How far he has moved it to where a hand that is off can take hold, 0..1.
     double keep_drawn = 0;     // How long he will keep it so, turning no more, s.
     double settled_for = 0, straight_for = 0;
     bool facing = false, arrived = false, seizing = false;

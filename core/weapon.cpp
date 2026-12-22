@@ -48,6 +48,9 @@ constexpr double draw_from = 0.25, draw_over = 0.5, draw_in = 1.2, draw_out = 0.
 constexpr double ill_out = 0.02, ill_turn = 0.7, ill_slid = 0.05, ill_wait = 0.2, ill_calm = 0.35;
 // Then it closes again this near its proper place, m, or when it has looked for it this long, s.
 constexpr double take_near = 0.01, take_wait = 0.4;
+constexpr double regain_after = 1, regain_time = 1.2;  // A hand off this long, he moves the sword where it can take hold, in so long, s.
+constexpr double near_enough = 0.35;   // The sword's balance this near over his middle, m, is close enough to turn with.
+constexpr double floor_ease = 0.4;    // How soon after a stroke he lifts it off, s.
 constexpr double floor_room = 0.12;   // How near the floor he lets the point hang, m.
 constexpr double lead_turn = 0.4;     // rad.
 constexpr double over_thigh = -0.12;   // Of the hands, from the chest's middle, m.
@@ -213,20 +216,25 @@ SwordPose guard_pose(Guard g, Sword s) {
     return p[s == Sword::Great][static_cast<int>(g)];
 }
 
+// The sword over his head, on its way into the hanging guard or out of it.
+static SwordPose over_head(bool great, bool out) {
+    // In, and out; the longsword's and the greatsword's.
+    static const SwordPose over[2][2] = {{{{0.008, 0.393, -0.320}, {-0.777, 0.271, 0.569}, {-0.330, 0.595, -0.733}},
+                                          {{-0.085, 0.354, -0.441}, {-1.000, 0.025, 0.000}, {0.009, 0.372, -0.928}}},
+                                         {{{-0.013, 0.536, -0.547}, {-0.932, 0.083, 0.352}, {-0.145, 0.806, -0.573}},
+                                          {{-0.084, 0.480, -0.550}, {-0.957, 0.226, 0.182}, {0.020, 0.678, -0.735}}}};
+    return over[great][out];
+}
+
 // With both hands the sword goes into the hanging guard, and out of it, over
 // the head: the way was found by search. One hand opens on it for a moment.
 Stroke guard_change(Guard from, Guard to, Sword s) {
     const bool great = s == Sword::Great, two = sword_def(s).off != 0;
     const SwordPose a = guard_pose(from, s), b = guard_pose(to, s);
     if (two && (from == Guard::Hanging) != (to == Guard::Hanging)) {
-        // In, and out; the longsword's and the greatsword's.
-        static const SwordPose over[2][2] = {{{{0.008, 0.393, -0.320}, {-0.777, 0.271, 0.569}, {-0.330, 0.595, -0.733}},
-                                              {{-0.085, 0.354, -0.441}, {-1.000, 0.025, 0.000}, {0.009, 0.372, -0.928}}},
-                                             {{{-0.013, 0.536, -0.547}, {-0.932, 0.083, 0.352}, {-0.145, 0.806, -0.573}},
-                                              {{-0.084, 0.480, -0.550}, {-0.957, 0.226, 0.182}, {0.020, 0.678, -0.735}}}};
         static const double time[2][2] = {{1.34, 0.95}, {2.04, 1.83}};
         const int out = from == Guard::Hanging;
-        return {a, over[great][out], b, time[great][out]};
+        return {a, over_head(great, out), b, time[great][out]};
     }
     return {a, between(a, b, 0.5), b, great ? 1.6 : 0.7};
 }
@@ -389,7 +397,9 @@ void Swordsman::effort(Intent& in, bool striking) const {
 void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& asked_pose, Intent& in) {
     const SwordDef& d = sword_def(kind);
     // Turning about, a long heavy sword is drawn in upright, close to him.
-    const double bulk = clamp((d.mass * d.blade - 1.2) / 2.0, 0, 1);
+    // (What he already holds close and upright needs no drawing in.)
+    const double far_out = len(flat(asked_pose.at + normalize(asked_pose.point) * (d.balance - d.lead)));
+    const double bulk = clamp((d.mass * d.blade - 1.2) / 2.0, 0, 1) * clamp((far_out - near_enough) / 0.2, 0, 1);
     const bool striking = in.arm_stiffness > 1;
     const double about = striking ? 0 : clamp((absd(wrap_angle(in.face - c.yaw)) - draw_from) / draw_over, 0, 1);
     // (Wanted elsewhere, it is not kept: he raises it for what is to come.)
@@ -400,23 +410,45 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
     drawn_in = move_to(drawn_in, keep_drawn > 0 ? max2(drawn_in, bulk * about) : bulk * about, (about > 0 ? draw_in : draw_out) * w.params.dt);
     SwordPose p = asked_pose;
     if (drawn_in > 0) p = between(p, guard_pose(p.at.x < 0 ? Guard::Left : Guard::Right, kind), smoothstep(drawn_in));
+    // Some poses two hands can come to but not take up: with one off for long he
+    // moves the sword where it can close again, and then goes back.
+    if (d.off != 0) {
+        int on = 0;
+        for (const auto& g : w.grips) on += g.weapon == weapon && g.on && g.hand >= h.first_body && g.hand < h.first_body + seg_count;
+        // (A hold just taken and lost again is none.)
+        one_for = on == 1 ? one_for + w.params.dt : max2(0, one_for - 3 * w.params.dt);
+        const bool may = known && !striking && !fetching && (c.mode == Mode::Stand || c.mode == Mode::Step);
+        if (!may) one_for = 0;
+        const bool hangs = p.point.y < -0.4;
+        const Stroke way = guard_change(Guard::High, Guard::Hanging, kind);
+        regain = striking ? 0 : move_to(regain, one_for > regain_after ? 1 : 0, w.params.dt / (hangs ? way.time : regain_time));
+        if (regain > 0 && hangs) {
+            // The way it came down there, back up, and down again.
+            Stroke back = way;
+            back.to = p;
+            p = back.at((1 - regain) * way.time);
+        } else if (regain > 0) {
+            p = between(p, guard_pose(Guard::Middle, kind), smoothstep(regain));
+        }
+    }
     const Body& T = h.b(Thorax);
     const Body& W = w.bodies[weapon];
     // The sword goes round with his chest, not ahead of it to where he means
     // to face: only a little of that lead is for the arms to take up.
     const double chest = wrap_angle(heading(T.q) - c.turn_now);
     const Q Qy = yaw_q(chest + clamp(wrap_angle(c.yaw - chest), -lead_turn, lead_turn));
-    // Nor is the point ever let down onto the floor, but by a stroke: hanging,
-    // it swings forward as he sinks.
-    if (!striking && !fetching) {
-        const double hand = min2(T.x.y + p.at.y, W.point(V3{0, d.lead, 0} - d.com).y);
+    // Nor does he mean to let the point down onto the floor, but in a stroke:
+    // hanging, it swings forward as he sinks. After a stroke that comes back
+    // over him by and by.
+    off_floor = striking || fetching ? 0 : known ? min2(1, off_floor + w.params.dt / floor_ease) : 1;
+    if (off_floor > 0) {
+        const double meant = T.x.y + p.at.y, hand = known ? min2(meant, W.point(V3{0, d.lead, 0} - d.com).y) : meant;
         const double room = clamp((floor_room - hand) / (d.blade - d.lead), -1, 0.9);
-        V3 y = normalize(p.point);
+        const V3 y = normalize(p.point);
         if (y.y < room) {
-            V3 on = normalize(flat(y), {0, 0, -1});
-            V3 to = on * dsqrt(1 - room * room) + up * room;
-            Q q = from_to(y, to);
-            p.point = to;
+            const V3 on = normalize(flat(y), {0, 0, -1});
+            const Q q = qslerp(Q{}, from_to(y, on * dsqrt(1 - room * room) + up * room), smoothstep(off_floor));
+            p.point = rotate(q, y);
             p.edge = rotate(q, p.edge);
         }
     }
@@ -606,6 +638,8 @@ void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 
     bring = give_at = give_turn = {};
     cramp = 0;
     drawn_in = keep_drawn = settled_for = ill_for = 0;
+    off_floor = 1;
+    regain = one_for = 0;
     fetching = 0;
     resettling = false;
     tight = moving = in.grip_reflex = miss[0] = miss[1] = 0;
