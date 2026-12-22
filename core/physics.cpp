@@ -444,7 +444,10 @@ uint64_t World::hash() const {
         mix(b.w.x); mix(b.w.y); mix(b.w.z);
     }
     for (const auto& g : grips) {
-        mix(g.on); mix(g.at_weapon.x); mix(g.at_weapon.y); mix(g.at_weapon.z);
+        mix(g.on); mix(g.in_fingers); mix(g.on_blade); mix(g.rolling); mix(g.roll); mix(g.close); mix(g.free_for);
+        mix(g.pull); mix(g.across); mix(g.twist); mix(g.lever);
+        mix(g.nominal.w); mix(g.nominal.x); mix(g.nominal.y); mix(g.nominal.z);
+        mix(g.nominal_at.x); mix(g.nominal_at.y); mix(g.nominal_at.z); mix(g.at_weapon.x); mix(g.at_weapon.y); mix(g.at_weapon.z);
         mix(g.rest.w); mix(g.rest.x); mix(g.rest.y); mix(g.rest.z);
     }
     for (const auto& n : near_) { mix(n.gap); mix(n.side.x); mix(n.side.y); mix(n.side.z); }

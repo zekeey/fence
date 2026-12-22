@@ -50,7 +50,7 @@ template <class F> void each_part(const Human& h, F f) {
 
 int Human::holds(int side) const {
     for (const auto& g : world->grips)
-        if (g.on && g.hand == first_body + hand(side)) return g.weapon;
+        if (g.on && !g.on_blade && g.hand == first_body + hand(side)) return g.weapon;  // (Not another man's blade he has hold of.)
     return -1;
 }
 
@@ -190,6 +190,8 @@ void Human::pose(const std::array<V3, seg_count>& angles, V3 pelvis_xz, double y
         b(i).v = {};
         b(i).w = {};
     }
+    for (auto& g : world->grips)
+        if (g.on_blade && (g.hand == first_body + HandL || g.hand == first_body + HandR)) g.on = false;
     for (auto& g : world->grips)
         if (g.on && g.hand == first_body + HandR) place_held(g);
         else if (g.on && g.hand == first_body + HandL && holds(0) != g.weapon) place_held(g);

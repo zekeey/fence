@@ -36,6 +36,7 @@ void work_out(SwordDef& d) {
 Q in_hand(const SwordDef& d) { return axis_angle(axis_x, -(half_pi + d.slant)); }
 V3 fist(int side) { return {side ? 0.030 : -0.030, -0.028, 0}; }
 constexpr double bend_down = 1.15;     // How far he bends to the floor from one knee, rad.
+const V3 fist_axis{0, -0.5736, -0.8192};  // The way a handle lies in a fist, toward the thumb, hand's frame.
 constexpr double lead_turn = 0.4;     // rad.
 constexpr double over_thigh = -0.12;   // Of the hands, from the chest's middle, m.
 V3 clamp_len(const V3& v, double m) {
@@ -260,6 +261,13 @@ Stroke cut_stroke(Cut c, Sword s) {
         },
     };
     return table[s == Sword::Great ? 2 : (sword_def(s).off != 0 ? 1 : 0)][static_cast<int>(c)];
+}
+
+Stroke lunge_thrust(Sword s) {
+    const SwordPose from = cut_stroke(Cut::Thrust, s).from;
+    const double far = sword_def(s).off != 0 ? 0.56 : 0.62;  // Two hands reach less far than one.
+    const SwordPose out = {{0.04, -0.08, -far}, {-0.03, -0.02, -1}, {0, -1, 0.02}, sword_def(s).off != 0 ? 0.0 : 0.3};
+    return {from, between(from, out, 0.5), out, 0.4};
 }
 
 // Where the blade stops each stroke: found by search, over several distances
@@ -496,6 +504,7 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
 }
 
 void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 at, double yaw, Intent& in) {
+    let_blade_go(w, h);
     h.refresh();
     for (auto& g : w.grips)
         if (g.weapon == weapon) {
@@ -508,7 +517,6 @@ void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 
     known = false;
     bring = give_at = give_turn = {};
     cramp = 0;
-    let_blade_go(w, h);
     drawn_in = settled_for = 0;
     fetching = 0;
     resettling = false;
@@ -530,7 +538,7 @@ void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 
         if (g.weapon == weapon && !g.on) take_hold(w, h, g);
 }
 
-bool Swordsman::seize(World& w, Human& h, int theirs, const V3& pull, Intent& in) {
+bool Swordsman::seize(World& w, Human& h, int theirs, Sword their_kind, const V3& pull, Intent& in) {
     const int me = h.first_body + HandL;
     const Body &W = w.bodies[theirs], &T = h.b(Thorax), &H = w.bodies[me];
     Grip* mine = nullptr;
@@ -560,28 +568,40 @@ bool Swordsman::seize(World& w, Human& h, int theirs, const V3& pull, Intent& in
         axis = rotate(W.q, normalize(at->b - at->a));
         want = p + (W.velocity_at(p)) * 0.05;  // Where it will be.
         double apart = len(W.velocity_at(p) - H.velocity_at(p));
-        if (best < 0.06 && apart < 2.5 && !h.limp && h.j(fingers(1)).drive.strength.z > 0.1) {
+        // Taken as any handle is: lying across the fist one way or the other,
+        // in the palm or within the fingers' reach of it, and not flying past.
+        const V3 along = rotate(H.q, fist_axis);
+        const double way = dot(along, axis) < 0 ? -1 : 1;
+        if (best < 0.06 && apart < (best < 0.02 ? 2.5 : 1.5) && dot(along, axis) * way > 0.8 && !h.limp &&
+            h.j(fingers(1)).drive.strength.z > 0.1 && (!mine || mine->free_for > 0.2)) {
             if (!mine) { w.grips.push_back(Grip{}); mine = &w.grips.back(); }
             Grip& g = *mine;
             g = Grip{};
             g.hand = me;
             g.weapon = theirs;
             g.at_hand = fist(1);
-            g.at_weapon = g.nominal_at = unrotate(W.q, palm - W.x);
-            g.rest = g.nominal = g.made = conj(H.q) * W.q;
             g.axis = normalize(at->b - at->a);
-            g.half_length = 0.12;
+            g.at_weapon = unrotate(W.q, palm - W.x);
+            g.nominal_at = local;
+            g.rest = conj(H.q) * W.q;
+            g.nominal = g.made = qnormalize(from_to(rotate(g.rest, g.axis), fist_axis * way) * g.rest);
+            g.in_fingers = best > 0.01;
             g.on_blade = true;
+            // From here the hand can slide off the point, or up to the cross.
+            const SwordDef& t = sword_def(their_kind);
+            const double from_cross = dot(local + t.com, axis_y);
+            g.to_cross = t.blade - from_cross;
+            g.to_pommel = max2(from_cross - 0.05, 0.02);
+            g.pull = g.across = g.twist = g.lever = 0;  // Till the fingers have closed.
         }
     }
     // The hand across the blade, whichever way round is nearer.
-    const V3 mid{0, -dsin(35 * deg), -dcos(35 * deg)};
-    if (dot(rotate(H.q, mid), axis) < 0) axis = -axis;
+    if (dot(rotate(H.q, fist_axis), axis) < 0) axis = -axis;
     V3 a[4];
     for (int k = 0; k < 4; ++k) a[k] = seizing ? arm[1][k] : in.arm[1][k];
-    const Q turn = from_to(rotate(H.q, mid), axis) * H.q;
+    const Q turn = from_to(rotate(H.q, fist_axis), axis) * H.q;
     V3 at = mirror_v(unrotate(T.q, want - T.x));
-    miss[1] = arm_reach(h.plan, fist(0), at, mirror_q(conj(T.q) * turn), mid, 0, a, seizing ? 2 : 12);
+    miss[1] = arm_reach(h.plan, fist(0), at, mirror_q(conj(T.q) * turn), fist_axis, 0, a, seizing ? 2 : 12);
     static const V3 open[4] = {{0, 0, -0.35}, {0, 0, -0.3}, {0.2, 0, 0}, {0, 0, 0}}, shut[4] = {{0, 0, -1.3}, {0, 0, -1.4}, {0.3, 0, -0.6}, {0, 0, -0.6}};
     const bool has = mine && mine->on;
     for (int k = 0; k < 4; ++k) {

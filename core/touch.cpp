@@ -38,13 +38,23 @@ bool digit(int seg) {
     return (seg >= FingersR && seg <= ThumbtipR) || (seg >= FingersL && seg <= ThumbtipL);
 }
 
+constexpr double bone = 4000;  // What a palm or the breadth of a fist can push with, N.
+// Whether the handle lies against the palm (rather than out in the fingers),
+// and what then can bear a push into it.
+double palm_bears(const Grip& g, const Body& H, const Body& W, const V3& palm) {
+    if (g.in_fingers) return 0;
+    V3 off = g.nominal_at - g.at_weapon;  // From the palm's place to where the handle's middle is.
+    off -= g.axis * dot(off, g.axis);
+    (void)H;
+    return dot(rotate(W.q, off), palm) < 0.004 ? bone : 0;
+}
+
 // Of a limit shared by two loads, what one leaves for the other (0..1).
 double left(double used, double limit) {
     if (limit <= 0) return 0;
     return dsqrt(max2(0, 1 - sqr(used / limit)));
 }
 
-constexpr double bone = 4000;  // What a palm or the breadth of a fist can push with, N.
 // The way the palm faces, square to the handle, world.
 V3 palm_of(const Grip& g, const Body& H, const V3& along) {
     if (absd(g.at_hand.x) < 1e-6) return {};
@@ -308,13 +318,13 @@ void World::solve_grips(double h) {
             double f1 = g.pull * h2 * left(tw, g.twist * h2), f2 = g.across * h2 * left(lv, g.lever * h2);
             // Against the cross, or the pommel, it need not rely on friction.
             double slid = dot(g.at_weapon - g.nominal_at, g.axis);
-            double fore = slid > g.to_cross - 1e-3 ? max2(f1, bone * h2) : f1;
+            double fore = !g.on_blade && slid > g.to_cross - 1e-3 ? max2(f1, bone * h2) : f1;
             double aft = slid < 1e-3 - g.to_pommel ? 2 * f1 : f1;
             double al = clamp(dot(want, along), -aft, fore);
             // Pushed into the palm the handle bears on bone; only drawn out
             // of the hand, or along it, does it hang on the fingers.
             V3 ac = want - along * dot(want, along), palm = palm_of(g, H, along);
-            double into = clamp(dot(ac, palm), 0, bone * h2);
+            double into = clamp(dot(ac, palm), 0, palm_bears(g, H, W, palm) * h2);
             ac = palm * into + clamp_len(ac - palm * into, f2);
             want = along * al + ac;
             V3 more = want - g.lam;
@@ -335,7 +345,7 @@ void World::solve_grips(double h) {
             // Skin that already holds the handle from sliding has that much
             // less to hold it from turning; and so for the palm's pressure.
             V3 rest = g.lam - along * dot(g.lam, along), palm = palm_of(g, H, along);
-            double al = dot(g.lam, along), ac = len(rest - palm * max2(0, dot(rest, palm)));
+            double al = dot(g.lam, along), ac = len(palm_bears(g, H, W, palm) > 0 ? rest - palm * max2(0, dot(rest, palm)) : rest);
             double t1 = g.twist * h2 * left(al, g.pull * h2), t2 = g.lever * h2 * left(ac, g.across * h2);
             tw = clamp(tw, -t1, t1);
             want = along * tw + clamp_len(lv, t2);
@@ -354,10 +364,11 @@ void World::settle_grips(double h) {
         Body &H = bodies[g.hand], &W = bodies[g.weapon];
         V3 along = rotate(W.q, g.axis);
         V3 side = g.lam - along * dot(g.lam, along), palm = palm_of(g, H, along);
-        double al = absd(dot(g.lam, along)), ac = len(side - palm * max2(0, dot(side, palm)));
+        const bool borne = palm_bears(g, H, W, palm) > 0;
+        double al = absd(dot(g.lam, along)), ac = len(borne ? side - palm * max2(0, dot(side, palm)) : side);
         double tw = absd(dot(g.ang, along)), lv = len(g.ang - along * dot(g.ang, along));
         double slid0 = dot(g.at_weapon - g.nominal_at, g.axis), push = dot(g.lam, along);
-        if (push > 0 && slid0 > g.to_cross - 1e-3) al = 0;       // Borne by the cross,
+        if (push > 0 && !g.on_blade && slid0 > g.to_cross - 1e-3) al = 0;       // Borne by the cross,
         if (push < 0 && slid0 < 1e-3 - g.to_pommel) al *= 0.5;   // or helped by the pommel.
         double a = g.pull > 0 ? al / (g.pull * h2) : 1, b = g.across > 0 ? ac / (g.across * h2) : 1;
         double c = g.twist > 0 ? tw / (g.twist * h2) : 1, d = g.lever > 0 ? lv / (g.lever * h2) : 1;
@@ -369,7 +380,7 @@ void World::settle_grips(double h) {
             g.at_weapon = unrotate(W.q, H.x + rotate(H.q, g.at_hand) - W.x);
             g.rest = now;
             double past = dot(g.at_weapon - g.nominal_at, g.axis) - g.to_cross;
-            if (past > 0) g.at_weapon -= g.axis * past;  // The cross is as far as it goes.
+            if (past > 0 && !g.on_blade) g.at_weapon -= g.axis * past;  // The cross is as far as it goes.
         }
         // Drawn into the palm by the fingers, if nothing much pulls against it.
         double loose = 1;
@@ -382,7 +393,9 @@ void World::settle_grips(double h) {
             loose = 3;
         }
         // Rolled by the fingers, while nothing much resists it.
-        double can = g.finger_torque * min2(1, g.twist / 9 / max2(g.close, 0.05)) * h2;
+        // (Pressed into the palm, it rubs there too.)
+        double can = (g.finger_torque * min2(1, g.twist / 9 / max2(g.close, 0.05)) -
+                      (borne ? 0.35 * 0.014 * max2(0, dot(side, palm)) / h2 : 0)) * h2;
         double to = tw < can && use < 0.5 ? g.roll : 0;
         g.rolling += clamp(to - g.rolling, -40 * h, 40 * h);
         if (g.rolling != 0) g.rest = qnormalize(g.rest * axis_angle(g.axis, g.rolling * h));
@@ -391,7 +404,7 @@ void World::settle_grips(double h) {
         // Spun about its own length the handle is still in the fist; levered
         // out of the fingers it is not.
         double turned = dacos(clamp(dot(rotate(g.rest, g.axis), rotate(g.nominal, g.axis)), -1, 1));
-        if (slid > max2(g.half_length, g.to_cross) || slid < -min2(g.to_pommel + 0.03, 1e8) || (g.to_pommel > 1e8 && slid < -g.half_length) || out > 0.03 * loose || turned > 65 * deg) {
+        if (slid > (g.on_blade ? g.to_cross : max2(g.half_length, g.to_cross)) || slid < -min2(g.to_pommel + 0.03, 1e8) || (g.to_pommel > 1e8 && slid < -g.half_length) || out > 0.03 * loose || turned > 65 * deg) {
             g.on = false;
             g.free_for = 0;
         }

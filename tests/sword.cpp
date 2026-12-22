@@ -390,7 +390,7 @@ static void lunges() {
             World w;
             Fighter f;
             Sword s = static_cast<Sword>(k);
-            Stroke st = cut_stroke(Cut::Thrust, s);
+            Stroke st = lunge_thrust(s);
             f.enter(w, 0, {}, 0, k, st.from);
             const SwordDef& d = sword_def(s);
             int from = out ? -1 : 240, p = 0;
@@ -433,7 +433,7 @@ static void seizing() {
         for (int t = 0; t < 240 * 3; ++t) {
             a.m.aim(w, a.h, a.c, a.want, a.in);
             b.m.aim(w, b.h, b.c, b.want, b.in);
-            bool has = t > 120 && t < 480 && a.m.seize(w, a.h, b.m.weapon, V3{-1, 0, 0.3}, a.in);
+            bool has = t > 120 && t < 480 && a.m.seize(w, a.h, b.m.weapon, Sword::Long, V3{-1, 0, 0.3}, a.in);
             if (t == 480) a.m.let_blade_go(w, a.h);
             a.c.update(a.h, a.in, w.params.dt);
             b.c.update(b.h, b.in, w.params.dt);

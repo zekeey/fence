@@ -76,6 +76,8 @@ enum class Cut { Down, RightDown, LeftDown, RightLevel, LeftLevel, Rising, Thrus
 constexpr int cut_count = 7;
 const char* cut_name(Cut c);
 Stroke cut_stroke(Cut c, Sword s);
+// The thrust of a lunge: straight out, and held there while his weight follows.
+Stroke lunge_thrust(Sword s);
 // From where the sword is into the way of that stroke, coming from a man of
 // one's own height at striking distance.
 Stroke parry_stroke(Cut against, const SwordPose& from);
@@ -114,7 +116,7 @@ struct Swordsman {
     // The left hand reaches for the other man's blade, and closes on it if it
     // comes slowly enough within the palm; then draws it aside. Call after
     // aim, while he wants it; let_blade_go when he does not.
-    bool seize(World& w, Human& h, int their_sword, const V3& pull, Intent& in);
+    bool seize(World& w, Human& h, int their_sword, Sword their_kind, const V3& pull, Intent& in);
     void let_blade_go(World& w, Human& h);
     // Go to the sword where it lies, take it up from one knee and stand again
     // with it: call each tick in place of aim, until it returns false. Sets
