@@ -65,8 +65,8 @@ struct Controller {
     double swing_yaw_start = 0, swing_yaw = 0;
     // Kneeling and rising.
     int stage = 0;
-    double brace = 0;             // How far the legs brace on a knee that is down.
-    V3 kneel_ball, kneel_knee;    // Where the back foot and knee came down.
+    double knee_load = 0;         // Share of the back leg's load that its knee takes.
+    V3 kneel_ball;                // Where the ball of the back foot came down.
     V3 kneel_aim;                 // Where the weight is being taken, kneeling.
     double kneel_depth = 0;       // 0 standing .. 1 knee down.
     // Diagnostics, from the last update.

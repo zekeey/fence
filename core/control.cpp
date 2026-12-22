@@ -3,7 +3,6 @@
 #include "wholebody.hpp"
 
 namespace misura {
-double KB=0.65,KS=0.14,KM=0.25,KH=0.47,KL=0.35;
 namespace {
 
 constexpr double gravity = 9.81;
@@ -28,9 +27,12 @@ constexpr double pelvis_wn = 13, pelvis_yaw_wn = 16.6, trunk_wn = 11, limb_wn = 
 constexpr double hip_servo = 0.12, stance_damp = 0.058;
 // Going down on one knee.
 constexpr double crouch_drop = 0.10;    // As low as the ankles allow while still stepping, m.
-constexpr double kneel_back_ = 0.55, kneel_side = 0.20;  // Where the back foot goes, m.
+constexpr double kneel_back = 0.75, kneel_side = 0.14;  // Where the back foot goes, from the front one, m.
 constexpr double kneel_shift = 0.25;    // How fast the weight is moved back, m/s.
-constexpr double kneel_brace = 0.8, back_foot_servo = 0.35;
+constexpr double kneel_between = 0.38;  // Where it goes, as a fraction of the way to the back foot.
+constexpr double kneel_height = 0.47;   // Of the pelvis, down, m.
+constexpr double kneel_lean = 0.35;     // Of the trunk on the way, rad.
+constexpr double knee_share = 0.7;      // Of the back leg's load, borne by the knee when down.
 // The part of the sole that can carry the centre of pressure, from the sole
 // centre: the rails under the foot run from the heel to the ball; the toes
 // beyond, on a weak joint, add only a little.
@@ -502,7 +504,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 if (why == 2) {
                     mode = Mode::Kneel;
                     fixed_step = true;
-                    swing_target = sole(h, 0) - fwd * KB - right * KS;
+                    swing_target = sole(h, 0) - fwd * kneel_back - right * kneel_side;
                 }
                 stepping = true;
             } else if (pend_t > 1.2 || (pend_why == 1 && speed <= 0.1) || (pend_why == 2 && !in.kneel)) {
@@ -534,7 +536,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     case Mode::Kneel: {
         // Going down on a knee and coming up, the trunk leans over the front foot.
         double down = mode == Mode::Kneel ? (swing >= 0 ? smoothstep(phase_t / 0.4) : 1 - 0.8 * smoothstep(kneel_depth)) : 0;
-        carriage(0.06 + 0.45 * smoothstep(crouch) + KL * down);
+        carriage(0.06 + 0.45 * smoothstep(crouch) + kneel_lean * down);
         if (mode == Mode::Kneel && swing < 0) {
             // ---- Down on one knee, or up from it. -------------------------
             // First the weight goes back between the feet, and only then down:
@@ -544,15 +546,14 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             if (!in.kneel || settled || kneel_depth > 0.02) kneel_depth = move_to(kneel_depth, in.kneel ? 1 : 0, dt / 1.1);
             double k = smoothstep(kneel_depth);
             // The front foot bears flat; the back leg on the ball of its foot
-            // and then on its knee.
+            // and, once he is down, more and more on its knee.
             plant(0);
-            for (int seg : {thigh(1), shin(1)}) wb.t[seg].kind = Track::Stance;
-            V3 knee = h.joint_world(shin(1));
-            bool knee_down = h.floor_force(shin(1)) > 0.03 * weight || knee.y < 0.075;
-            // Where the ball of the foot and the knee came down: the leg is
-            // steered from there, or it would follow its own slipping.
+            for (int seg : {thigh(1), shin(1), foot(1), toes(1)}) wb.t[seg].kind = Track::Stance;
+            V3 knee = flat(h.joint_world(shin(1)));
+            knee_load = move_to(knee_load, in.kneel && kneel_depth > 0.95 ? knee_share : 0, 0.7 * dt);
+            // Where the ball of the foot came down: the leg is steered from
+            // there, or it would follow its own slipping.
             V3 ball = kneel_ball;
-            if (!knee_down) kneel_knee = flat(knee);
             // The back leg's shape: the ankle rises about the ball of the foot
             // as the knee goes down.
             Q fq = yaw_q(plant_yaw[1]);  // Its own heading means nothing with the heel this high.
@@ -561,60 +562,42 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             V3 ankle = ball + up * 0.028 + rotate(fp, h.plan.seg[foot(1)].joint - h.plan.seg[toes(1)].joint);
             // No higher than both legs reach, or the back foot would be drawn along.
             double high = min2(stand_h, min2(reach_height(0, floor_ankle(0)), reach_height(1, ankle)));
-            double H = lerp(high - 0.01, KH, k);
-            // With the knee down the foot, knee and toes make a tripod, and he
-            // braces on it: the legs hold a set posture, the pelvis over the
-            // place the weight is wanted. Until then they only steady it.
-            brace = move_to(brace, knee_down ? 1 : 0, 3 * dt);
-            V3 at = pel.x + flat(kneel_aim - com);
-            at.y = H;
-            at = vlerp(pel.x, at, brace);
-            Q pq = qslerp(pel.q, Qy, brace);
-            double hold = lerp(0.2, kneel_brace, brace);
-            V3 hip = at + rotate(pq, h.plan.anchor_parent(thigh(1)));
+            double H = lerp(high - 0.01, kneel_height, k);
+            V3 hip = pel.x + rotate(pel.q, h.plan.anchor_parent(thigh(1)));
             Leg L = leg_ik(h, hip, ankle, fq);
-            drive_rel(h, thigh(1), conj(pq) * L.thigh, hold, 0.04);
-            drive_rel(h, shin(1), conj(L.thigh) * L.shin, hold, 0.04);
-            if (brace > 0) {
-                Q ff = yaw_q(plant_yaw[0]);
-                Leg K = leg_ik(h, at + rotate(pq, h.plan.anchor_parent(thigh(0))), floor_ankle(0), ff);
-                drive_rel(h, thigh(0), conj(pq) * K.thigh, lerp(0.12, kneel_brace, brace), 0.04);
-                drive_rel(h, shin(0), conj(K.thigh) * K.shin, lerp(0.12, kneel_brace, brace), 0.04);
-                drive_rel(h, foot(0), conj(K.shin) * ff, lerp(0.12, kneel_brace, brace), 0.04);
-            }
-            if (knee_down) {
-                wb.t[foot(1)].q = conj(h.b(shin(1)).q) * fp;
-                wb.t[foot(1)].servo = back_foot_servo;
-                wb.t[foot(1)].torque = false;
-            } else {
-                wb.t[foot(1)].kind = wb.t[toes(1)].kind = Track::Stance;
-                drive_rel(h, foot(1), conj(L.shin) * fp, 0.3, 0.03);
-            }
-            wb.t[toes(1)].q = joint_rotation({min2(pitch, 1.0), 0, 0}, 0);
-            wb.t[toes(1)].servo = knee_down ? back_foot_servo : 0.5;
-            if (!knee_down) drive_angles(h, toes(1), {min2(pitch, 1.0), 0, 0}, 0.6);
+            drive_rel(h, thigh(1), conj(pel.q) * L.thigh, 0.2, 0.04);
+            drive_rel(h, shin(1), conj(L.thigh) * L.shin, 0.2, 0.04);
+            drive_rel(h, foot(1), conj(L.shin) * fp, 0.3, 0.03);
+            drive_angles(h, toes(1), {min2(pitch, 1.0), 0, 0}, 0.6);
             // The two bear along one line; across it there is only the width
             // of a foot. So the weight is taken along that line, and any
             // drift across it is met at once, by both together.
-            V3 front = sole(h, 0), back = knee_down ? kneel_knee : ball;
-            V3 along = normalize(flat(back - front), -fwd), across = cross(up, along);
-            double span = len(flat(back - front));
-            double to = 0.5 * span;
+            V3 front = sole(h, 0);
+            V3 along = normalize(flat(ball - front), -fwd), across = cross(up, along);
+            double span = len(flat(ball - front));
+            double to = kneel_between * span;
             // To bring the back foot up at the end, over the front foot.
             if (!in.kneel && kneel_depth <= 0.45) to *= 1 - smoothstep((0.45 - kneel_depth) / 0.45);
             target_point = front + along * to;
             double at_now = dot(kneel_aim - front, along);
-            kneel_aim = front + along * move_to(at_now, to, KM * dt);
+            kneel_aim = front + along * move_to(at_now, to, kneel_shift * dt);
             V3 off = flat(xi - kneel_aim);
             double go = dot(kneel_aim - front, along) + 2.5 * dot(off, along), drift = 3.5 * dot(off, across);
-            // Behind the knee the shin and the toes bear too.
-            double reach_back = knee_down ? span + 0.7 * max2(0, dot(ball - back, along)) : span;
             V3 core[8];
             int nc = foot_core(0, 0.006, 0.03, core);
             V3 pa = inside(core, nc, front + along * min2(go, 0.05) + across * drift);
-            V3 pb = front + along * clamp(go, span, reach_back) + across * clamp(drift, -0.03, 0.03);
+            V3 side = across * clamp(drift, -0.03, 0.03);
+            V3 pk = knee + side, pt = front + along * span + side;
+            // The knee takes its part of what the back leg bears, as long as
+            // the two together still reach far enough back.
+            double sk = dot(knee - front, along), far = lerp(span, sk, knee_load);
+            double part = far < go + 0.05 ? clamp((span - go - 0.05) / max2(span - sk, 0.05), 0, knee_load) : knee_load;
+            V3 pb = vlerp(pt, pk, part), d = pb - pa;
+            double w = clamp(dot(front + along * go + across * drift - pa, d) / max2(dot(d, d), 1e-6), 0, 1);
             hold_height(H);
-            bear_two(foot(0), pa, knee_down ? shin(1) : foot(1), pb, front + along * go + across * drift);
+            Support bears[3] = {{foot(0), pa, 1 - w}, {foot(1), pt, w * (1 - part)}, {shin(1), pk, w * part}};
+            cop_des = pa + d * w;
+            solve(bears, 3);
             if (!in.kneel && kneel_depth <= 0 && len(flat(xi) - sole(h, 0)) < 0.06) {
                 begin_step(1, false, 0.45, 0);  // Bring the back foot up beside the front one.
                 settle_step = true;
@@ -641,7 +624,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         // Recovering, the centre of pressure goes as near the capture point
         // as the foot allows, to hold it back; walking, it stays at the
         // middle of the foot and lets the body fall forward over it.
-        V3 p_st = walking ? s_c : inside(core, nc, flat(xi) + (settle_step ? flat(xi - s_c) * 2.5 : V3{}));
+        V3 p_st = walking ? s_c : inside(core, nc, flat(xi) + (settle_step ? flat(xi - s_c) * (mode == Mode::Kneel ? 2.5 : 1.5) : V3{}));
         auto plan_at = [&](double Tr, double& cost) {
             V3 xT = p_st + flat(xi - p_st) * dexp(omega0 * Tr);
             V3 u;
@@ -777,7 +760,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             if (mode == Mode::Kneel) {
                 time_in_mode = 0;  // Now lower onto the knee.
                 kneel_depth = 0;
-                brace = 0;
+                knee_load = 0;
                 kneel_aim = flat(xi);
                 target_point = V3{9, 0, 9};
                 kneel_ball = flat(h.joint_world(toes(1)));
@@ -898,7 +881,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             set_mode(Mode::Kneel);
             kneel_aim = flat(xi);
             kneel_ball = flat(h.joint_world(toes(1)));
-            brace = 0;
+            knee_load = 0;
             swing = -1;
             kneel_depth = 1;
             stage = 0;

@@ -96,7 +96,7 @@ static void leaning() {
 
 static void act(const char* what, bool hard, void (*set)(Intent&, int)) {
     Rig r;
-    for (int t = 0; t < 240 * 8; ++t) {
+    for (int t = 0; t < 240 * 10; ++t) {
         set(r.in, t);
         r.tick();
     }
@@ -177,7 +177,7 @@ int main() {
     });
     act("turns to face 90 degrees left by stepping round", true, [](Intent& in, int t) { in.face = t > 240 ? 1.5 : 0; });
     act("crouches and stands again", true, [](Intent& in, int t) { in.crouch = t > 240 && t < 240 * 4 ? 1 : 0; });
-    act("goes down on one knee and gets up", false, [](Intent& in, int t) { in.kneel = t > 240 && t < 240 * 4; });
+    act("goes down on one knee and gets up", true, [](Intent& in, int t) { in.kneel = t > 240 && t < 240 * 4; });
     check::that(controlled_digest() == controlled_digest(), "a controlled run is deterministic, bit for bit");
     {
         Rig r;
