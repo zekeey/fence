@@ -134,6 +134,34 @@ static void seizing() {
     check::that(down * 4 <= n, "mostly keeping his feet in the struggle", "%.0f of %.0f fell", down, n);
 }
 
+// The hand he seizes with is off his own handle: he holds his own sword where
+// he is told with the other, and does not wait for it.
+static void own_sword_meanwhile() {
+    constexpr int n = 24;
+    std::vector<double> off(n);
+    side_by_side(n, [&](int i) {
+        Rng rng(7300 + i);
+        World w;
+        Fighter a, b;
+        a.enter(w, 0, {rng.range(-0.1, 0.1), 0, 0}, 0, 0, guard_pose(static_cast<Guard>(i % 5)));
+        b.enter(w, 1, {0, 0, -rng.range(1.15, 1.4)}, pi, 0, guard_pose(Guard::Middle));
+        for (int t = 0; t < 240 * 6; ++t) {
+            a.m.aim(w, a.h, a.c, a.want, a.in);
+            b.m.aim(w, b.h, b.c, b.want, b.in);
+            if (t > 120) a.m.seize(w, a.h, b.m.weapon, Sword::Long, V3{-1, 0, 0.3}, a.in);
+            a.c.update(a.h, a.in, w.params.dt);
+            b.c.update(b.h, b.in, w.params.dt);
+            w.step();
+            a.after(w); b.after(w);
+            if (t >= 960) off[i] += degrees_between(rotate(w.bodies[a.m.weapon].q, axis_y), a.want.point) / 480;
+        }
+        if (a.fell || !in_hand(a)) off[i] = 180;
+    });
+    int well = 0;
+    for (double x : off) well += x < 30;
+    check::that(well * 10 >= n * 9, "his own longsword held in its guard meanwhile", "%.0f of %.0f", well, n);
+}
+
 // Fetched from the floor, is it then in his hands so that he can use it? One
 // stroke, as soon as he is ready.
 static void first_stroke_after() {
@@ -260,6 +288,7 @@ static void down_and_ready_again() {
 int main() {
     lunges();
     seizing();
+    own_sword_meanwhile();
     picking_up();
     first_stroke_after();
     down_and_ready_again();

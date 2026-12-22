@@ -110,6 +110,7 @@ struct Swordsman {
     double off_floor = 1;      // How far he minds the floor again since his last stroke, 0..1.
     double one_for = 0;        // How long he has had but one hand on a sword for two, s.
     double regain = 0;         // How far he has moved it to where a hand that is off can take hold, 0..1.
+    double both_for = 0;       // How long both have been on again where he is told to be, s.
     double regain_for = 0;     // How long he has waited there, s,
     int regains = 0;           // and how often he has gone, for the pose he is told.
     double keep_drawn = 0;     // How long he will keep it so, turning no more, s.

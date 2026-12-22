@@ -1,0 +1,13 @@
+PASS  has both hands on the longsword again after a crouch or a bow  (all but 0 times; in the hanging guard, all but 0 of 24)
+PASS  has both hands on the greatsword again after a crouch or a bow  (all but 0 times; in the hanging guard, all but 0 of 24)
+PASS  and after five bows in a row with it hanging, too  (all but 2 of the 21 still up)
+TODO  without falling or losing it  (3 of 24 did)
+PASS  one hand hurt past use, he still holds the longsword where he is told  (point within 26 degrees)
+PASS  and so he does with a sound hand that never gets there  (within 19 degrees)
+PASS  and strikes with it  (34 of 42)
+PASS  on one knee, takes the longsword into the hanging guard and back  (failed 0 times in 40)
+TODO  and strikes well from there, staying up  (failed 42 times in 42)
+TODO  on one knee, takes the greatsword into the hanging guard and back  (failed 8 times in 40)
+TODO  and strikes well from there, staying up  (failed 42 times in 42)
+4 known gaps (TODO)
+all passed

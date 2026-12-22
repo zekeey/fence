@@ -69,6 +69,10 @@ double rolled(const Grip& g) {
     Q r = conj(g.made) * g.rest;
     return wrap_angle(2 * datan2(dot(r.v(), g.axis), r.w));
 }
+// A hand not hurt past use, nor the arm that brings it.
+bool can_hold(const Human& h, int s) {
+    return min2(min2(h.limb_strength[upper_arm(s)], h.limb_strength[forearm(s)]), min2(h.limb_strength[hand(s)], h.limb_strength[fingers(s)])) > 0.3;
+}
 // The hold to aim by: as it is, but for a roll too great to be made up with
 // the wrist. That is for the fingers; till then the hand goes where it would.
 Q hold_of(const Grip& g, double most = 0.25) {
@@ -426,7 +430,7 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
             if (g.weapon != weapon || g.hand < h.first_body || g.hand >= h.first_body + seg_count) continue;
             on += g.on;
             const int s = g.hand == h.first_body + HandL;
-            if (!g.on) able = able && min2(min2(h.limb_strength[upper_arm(s)], h.limb_strength[forearm(s)]), min2(h.limb_strength[hand(s)], h.limb_strength[fingers(s)])) > 0.3;
+            if (!g.on) able = able && can_hold(h, s);
         }
         // (A hold just taken and lost again is none.)
         one_for = on == 1 ? one_for + w.params.dt : max2(0, one_for - 3 * w.params.dt);
@@ -434,7 +438,8 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
         // He does it for a pose he is to stay in, and if twice has not served,
         // or he has waited there in vain, he makes do with one hand.
         if (!may || !able || wanted) one_for = 0;
-        if (wanted) regains = 0;
+        both_for = on == 2 && regain <= 0 ? both_for + w.params.dt : 0;
+        if (wanted || both_for > regain_stay) regains = 0;  // (It has served: another time is another matter.)
         regain_for = regain >= 1 ? regain_for + w.params.dt : 0;
         const bool vain = regain_for > regain_stay;
         if (vain) regains = 2;
@@ -703,7 +708,7 @@ void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 
     cramp = 0;
     drawn_in = keep_drawn = settled_for = ill_for = 0;
     off_floor = 1;
-    regain = one_for = regain_for = 0;
+    regain = one_for = regain_for = both_for = 0;
     regains = 0;
     fetching = 0;
     resettling = false;
@@ -890,10 +895,13 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
         if (!has) { go(1); return true; }
         aim(w, h, c, then, in);
         double astray = 0;
-        int on = 0;
-        for (const auto& g : w.grips)
-            if (g.on && g.weapon == weapon && g.hand >= h.first_body && g.hand < h.first_body + seg_count) { ++on; astray = max2(astray, absd(rolled(g))); }
-        if ((astray < 0.25 && on == (d.off != 0 ? 2 : 1)) || fetch_t > 8) { fetching = 0; return false; }
+        bool every = true;  // Every hand on it that can be.
+        for (const auto& g : w.grips) {
+            if (g.weapon != weapon || g.hand < h.first_body || g.hand >= h.first_body + seg_count) continue;
+            if (g.on) astray = max2(astray, absd(rolled(g)));
+            else if (can_hold(h, g.hand == h.first_body + HandL)) every = false;
+        }
+        if ((astray < 0.25 && every) || fetch_t > 8) { fetching = 0; return false; }
         return true;
     }
     // Where it lies: the place on the handle, and the way the blade points.

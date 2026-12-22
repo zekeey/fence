@@ -1,7 +1,6 @@
  32 / 32   push 150 N  (sword still in hand: 32)
  32 / 32   push 250 N  (sword still in hand: 32)
- 31 / 32   push 350 N  (sword still in hand: 31)
-        bearing 90 deg, tick 240
+ 32 / 32   push 350 N  (sword still in hand: 32)
  29 / 32   push 450 N  (sword still in hand: 29)
         bearing 0 deg, tick 240
         bearing 135 deg, tick 240
@@ -22,4 +21,4 @@
  16 / 16   reverse  (sword still in hand: 16)
  23 / 24   get up after a fall  (sword still in hand: 2)
         shoved to 52 deg with 1190 N, facing -26
-RELIABILITY 326 / 334
+RELIABILITY 327 / 334
