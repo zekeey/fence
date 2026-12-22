@@ -121,6 +121,7 @@ struct Controller {
     std::array<V3, seg_count> plan_alpha{}, plan_acc{};  // From the whole-body solve, for checks.
     V3 plan_push;
     V3 walk_v;                    // The walking velocity being asked for, eased.
+    V3 walk_slow;                 // The same, smoothed: what his going has caught up with.
     V3 walk_trim, walk_from;      // Correction to the walking speed, and where the last step began.
     double walk_since = 9;
     double idle[2] = {0, 0};       // How long each foot has borne almost nothing.

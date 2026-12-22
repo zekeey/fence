@@ -9,31 +9,35 @@ constexpr double gravity = 9.81;
 
 // Gait and stance, found by searching for reliability over many varied
 // trials (tests/robust.cpp), not for any one scenario.
-constexpr double stride_time = 0.37;   // Swing time of a slow step, s.
-constexpr double cadence_gain = 0.0256;  // How much shorter per m/s above 0.4 m/s, s.
+constexpr double stride_time = 0.37;    // Swing time of a slow step, s.
+constexpr double cadence_gain = 0.0256; // How much shorter per m/s above 0.4 m/s, s.
 constexpr double side_quick = 0.102, back_quick = 0.0624;  // The same per m/s sideways and backward, s.
-constexpr double handover = 0.00784;     // Both feet down between walking steps, s.
+constexpr double handover = 0.00784;    // Both feet down between walking steps, s.
 constexpr double track_width = 0.149;   // Between the lines of the two feet, as he plans it, m. (They land some 20 cm
                                         // apart: he sways more than the plan reckons.)
 constexpr double least_width = 0.086;   // The feet never closer than this side to side, m.
-constexpr double walk_accel = 0.313;      // Gathering and losing walking speed, m/s^2.
-constexpr double walk_start = 1.34;    // And this much more per m/s below half a metre a second, 1/s.
+constexpr double walk_accel = 0.313;    // Gathering and losing walking speed, m/s^2.
+constexpr double walk_start = 1.34;     // And this much more per m/s below half a metre a second, 1/s.
+constexpr double walk_bend = 1;         // Bending his way, m/s^2.
+constexpr double bend_lead = 1.7, bend_lag = 0.4, bend_most = 0.3;  // Going round: how far he steps ahead of his course, as a part of
+                                        // what it has changed in the lag, s, taken as at most so much, m/s.
 constexpr double walk_brake = 1.75;     // Slowing or reversing, m/s^2.
 constexpr double armed_ease = 0.4;      // An arm with a sword in it, not striking, seeks its place this much less briskly.
 constexpr double lunge_time = 0.5, lunge_most = 0.5;  // The step of a lunge, s, and how far out it goes, m.
 constexpr double lunge_carry = 0.6;     // How far along it his weight has got when the foot lands.
-constexpr double hips_aslant = 0.59;     // How far the hips turn toward the way he goes, at most, rad, and
-constexpr double hips_rate = 1.13;         // how fast, rad/s.
+constexpr double hips_aslant = 0.59;    // How far the hips turn toward the way he goes, at most, rad, and
+constexpr double hips_rate = 1.13;      // how fast, rad/s.
 constexpr double walk_out = 0.2;        // Told to stop, he goes on stepping while faster than this, m/s.
 constexpr double far_round = 0.45;      // Farther than this to turn, he steps round; less, he only tidies his feet, rad.
+constexpr double neat_long = 0.2, neat_splay = 0.5;  // Feet no farther apart fore and aft, m, or turned apart, rad, than this are neat.
 constexpr double top_speed = 1.25, tire_slow = 0.8;  // The most he walks at when fresh, m/s, and how much less as his hips tire.
-constexpr double next_leg = 0.774;       // Of what his leg will do so in the step after this, how much he reckons with.
-constexpr double walk_turn = 0.979;      // Turning while walking, rad/s.
-constexpr double spin_turn = 1.66;      // The same stepping round on the spot, rad/s.
+constexpr double next_leg = 0.774;      // Of what his leg will do so in the step after this, how much he reckons with.
+constexpr double walk_turn = 0.979;     // Turning while walking, rad/s.
+constexpr double spin_turn = 2.47;      // The same stepping round on the spot, rad/s.
 constexpr double speed_learn = 0.129;   // Correction per step toward the speed asked for.
 constexpr double foot_carry = 0.07;     // How high a foot is carried over the floor, m.
 constexpr double foot_slip = 0.05;      // Twist of a planted foot taken as its new heading beyond this, rad.
-constexpr double leg_swing = 0.0383;     // How much a leg swung forward carries the capture point with it, m per m/s.
+constexpr double leg_swing = 0.0383;    // How much a leg swung forward carries the capture point with it, m per m/s.
 // How firmly he holds himself: walking, and otherwise (standing, catching his
 // balance, kneeling).
 struct Hold {
@@ -378,7 +382,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         // Slower while walking: each step can bring the feet round only so far.
         // With far to turn he goes round with his steps, and does not wind
         // himself up before the first.
-        double rate = len(flat(in.move)) > 0.1 ? walk_turn : (mode == Mode::Step && walk_step ? spin_turn : (mode == Mode::Stand && absd(want) > far_round && in.lunge <= 0 && !in.kneel ? 0.0 : 3.0));
+        double rate = len(flat(in.move)) > 0.1 ? walk_turn : (mode == Mode::Step && walk_step ? spin_turn : ((mode == Mode::Stand || (mode == Mode::Step && settle_step)) && absd(want) > far_round && in.lunge <= 0 && !in.kneel ? 0.0 : 3.0));
         // What he holds out from himself has to be swung round too.
         {
             double own = 1.2, held = 0;  // kg m^2 about the upright through him.
@@ -602,10 +606,23 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         // Never faster than his legs are good for.
         double tired = max2(h.fatigue[ThighR], h.fatigue[ThighL]);
         V3 change = clamp_len(flat(in.move), top_speed - tire_slow * tired) - walk_v;
-        walk_v += clamp_len(change, (dot(change, walk_v) < 0 ? walk_brake : walk_accel + walk_start * max2(0, 0.5 - len(walk_v))) * dt);
+        // (Bending his way costs him less than going faster.)
+        const double v = len(walk_v);
+        const V3 on = v > 0.05 ? walk_v / v : normalize(change, fwd);
+        const double more = dot(change, on), room = (more < 0 ? walk_brake : walk_accel + walk_start * max2(0, 0.5 - v)) * dt;
+        const V3 across = change - on * more;
+        walk_v += on * clamp(more, -room, room) + clamp_len(across, max2(walk_bend, room / dt) * dt);
     }
     if (mode == Mode::Stand && pending < 0 && len(flat(in.move)) < 0.1) walk_v = {};
+    // His going lags a step or so behind his steps: on a bend he steps for a
+    // course that much farther round.
+    walk_slow += (walk_v - walk_slow) * min2(1, dt / bend_lag);
     const V3 mv = walk_v;
+    V3 mv_ahead = mv;
+    if (len(mv) > 0.05) {
+        V3 on = normalize(mv), late = mv - walk_slow;
+        mv_ahead += clamp_len(late - on * dot(late, on), bend_most) * bend_lead;
+    }
     const double speed = len(flat(in.move));
     // (Quicker to the side, where every other step can only close up, and backward.)
     const double sideways = max2(0, absd(dot(mv, right)) - absd(dot(mv, fwd))), backward = max2(0, -dot(mv, fwd));
@@ -669,8 +686,11 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             pend_why = 3;
         }
         // (Out in a lunge he recovers his feet before he goes anywhere.)
+        // (From feet that a stumble has left astray he would only stumble on.)
+        const V3 apart = sole(h, 0) - sole(h, 1);
+        const bool neat = absd(dot(apart, rotate(yaw_q(foot_yaw(h, 1) + 0.5 * wrap_angle(foot_yaw(h, 0) - foot_yaw(h, 1))), {0, 0, -1}))) < neat_long && len(apart) < 0.4 && absd(wrap_angle(foot_yaw(h, 0) - foot_yaw(h, 1))) < neat_splay;
         const bool goes = speed > 0.1, settled = len(flat(com_vel)) < 0.15 && time_in_mode > 0.3,
-                   spins = !goes && settled && absd(to_face) > far_round && !in.kneel && in.lunge <= 0;
+                   spins = !goes && settled && neat && absd(to_face) > far_round && !in.kneel && in.lunge <= 0;
         if (!stepping && pending < 0 && (goes || spins) && !lunging && !spread && time_in_mode > 0.04) {
             double lat = goes ? dot(flat(in.move), right) : -to_face;  // Turning, the foot on that side first.
             pending = !goes || absd(lat) > 0.5 * speed ? (lat > 0 ? 0 : 1) : (share0 < 0.5 ? 0 : 1);
@@ -682,8 +702,10 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         {
             V3 d = sole(h, 0) - sole(h, 1);
             double wide = dot(d, right), longi = absd(dot(d, fwd));
-            bool odd = wide > 0.34 || wide < 0.12 || longi > 0.1 || align > 0.35;
-            idle[0] = odd && !lunging ? idle[0] + dt : 0;
+            bool odd = wide > 0.34 || wide < 0.12 || longi > (walk_step ? 0.1 : 0.2) || align > 0.35;
+            // (About to step round, he does not tidy his feet first.)
+            const bool soon_round = neat && absd(to_face) > far_round && speed <= 0.1 && !in.kneel && in.lunge <= 0 && !spread && time_in_mode < 1;
+            idle[0] = odd && !lunging && !soon_round ? idle[0] + dt : 0;
             if (!stepping && pending < 0 && (speed <= 0.1 || spread) && len(flat(com_vel)) < 0.25 && idle[0] > 0.12) {
                 idle[0] = 0;
                 // The foot more out of place against the heading, else the lighter.
@@ -923,7 +945,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             } else if (walking) {
                 double Tn = stride_T + handover, E = dexp(omega0 * Tn);
                 // (Of the step after this one too, his leg will do a part.)
-                V3 d = ((mv + walk_trim) * Tn - mv * (next_leg * 2 * Tn * leg_swing * omega0 * dexp(0.5 * omega0 * Tn))) * (1 / (E - 1));
+                V3 d = ((mv_ahead + walk_trim) * Tn - mv * (next_leg * 2 * Tn * leg_swing * omega0 * dexp(0.5 * omega0 * Tn))) * (1 / (E - 1));
                 u = xT - d + right * (sg * track_width / (1 + E));
             } else {
                 V3 out = flat(xT - p_st);
@@ -960,7 +982,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             step_T = phase_t + best_T;
             swing_target = best_u;
             // Turning, the foot goes on ahead of the trunk.
-            swing_yaw = wrap_angle(hips + clamp(wrap_angle(in.face - yaw), -0.45, 0.45));
+            // (Unless it only tidies his stance, before he steps round.)
+            swing_yaw = settle_step && absd(to_face) > far_round ? hips : wrap_angle(hips + clamp(to_face, -0.45, 0.45));
         }
         bool shifting = phase_t < shift_T;
         double ph = shifting ? 0 : (phase_t - shift_T) / max2(step_T - shift_T, 0.05);
