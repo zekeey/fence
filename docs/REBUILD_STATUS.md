@@ -44,26 +44,28 @@ varied. A single run of a chaotic system can be luck, so these rates are what
 the gait was tuned on, by a random search; there is no separate set of trials
 it was not tuned on, so expect somewhat less in new situations.
 
-| Task | Ends standing |
-| --- | --- |
-| Push at the chest for 0.1 s, 150 N, 16 directions | 32 / 32 |
-| 250 N | 31 / 32 |
-| 350 N | 29 / 32 |
-| 450 N | 29 / 32 |
-| Walk at 0.4 m/s, 8 directions (at least 60 % of the distance) | 15 / 16 |
-| Walk at 0.8 m/s | 9 / 16 |
-| Walk at 1.2 m/s, forward and forward diagonals | 0 / 6 |
-| Walk crouched | 16 / 16 |
-| Turn, 30 to 180 degrees either way | 24 / 24 |
-| Crouch and stand | 8 / 8 |
-| Kneel on one knee and rise | 8 / 8 |
-| A new walking direction each second for 9 s | 24 / 24 |
-| A new facing every 1.5 s for 9 s | 21 / 24 |
-| Both at once, each second | 16 / 24 |
-| Reverse from 0.6 m/s | 12 / 16 |
-| Get up after a fall: any direction, 1100 to 2000 N, facing anywhere | 24 / 24 |
+| Task | No sword | Longsword | Rapier | Scimitar | Greatsword |
+| --- | --- | --- | --- | --- | --- |
+| Push at the chest for 0.1 s, 150 N, 16 directions | 32 / 32 | 32 / 32 | 32 / 32 | 32 / 32 | 32 / 32 |
+| 250 N | 31 / 32 | 30 / 32 | 32 / 32 | 32 / 32 | 31 / 32 |
+| 350 N | 31 / 32 | 30 / 32 | 32 / 32 | 31 / 32 | 32 / 32 |
+| 450 N | 29 / 32 | 29 / 32 | 31 / 32 | 30 / 32 | 30 / 32 |
+| Walk at 0.4 m/s, 8 directions (at least 60 % of the distance) | 15 / 16 | 15 / 16 | 13 / 16 | 13 / 16 | 14 / 16 |
+| Walk at 0.8 m/s | 7 / 16 | 6 / 16 | 8 / 16 | 9 / 16 | 3 / 16 |
+| Walk at 1.2 m/s, forward and forward diagonals | 0 / 6 | 0 / 6 | 0 / 6 | 0 / 6 | 0 / 6 |
+| Walk crouched | 16 / 16 | 15 / 16 | 16 / 16 | 16 / 16 | 16 / 16 |
+| Turn, 30 to 180 degrees either way | 22 / 24 | 20 / 24 | 24 / 24 | 24 / 24 | 10 / 24 |
+| Crouch and stand | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 |
+| Kneel, the knee on the floor, and rise | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 |
+| A new walking direction each second for 9 s | 24 / 24 | 23 / 24 | 24 / 24 | 24 / 24 | 22 / 24 |
+| A new facing every 1.5 s for 9 s | 23 / 24 | 22 / 24 | 20 / 24 | 20 / 24 | 17 / 24 |
+| Both at once, each second | 21 / 24 | 14 / 24 | 12 / 24 | 17 / 24 | 17 / 24 |
+| Reverse from 0.6 m/s | 12 / 16 | 16 / 16 | 11 / 16 | 14 / 16 | 7 / 16 |
+| Get up after a fall: any direction, 1100 to 2000 N, facing anywhere | 22 / 24 | 22 / 24 | 17 / 24 | 17 / 24 | 20 / 24 |
 
-The scorecard (`tests/score.cpp`, each scenario once) stands at 27 of 30. One body now costs about 0.2 ms a tick.
+(With a sword: held in the middle guard throughout. `build/tests/robust --sword 0..3`.)
+
+The scorecard (`tests/score.cpp`, each scenario once) stands at 28 of 30. One body now costs about 0.2 ms a tick.
 
 ### Not working yet
 
@@ -72,10 +74,17 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 27 of 30. One bo
   roll over its ball, which the gait does not do.
 - **Changing direction and facing together**, and hard reversals, fall in about
   a quarter to a third of trials.
-- **Kneeling is slow**: about 3 s to the knee. Quicker versions fell.
-- **Getting up is slow**: about 9 s from going down to standing still, where a
-  fit man takes 3 or 4. Hurrying the postures made him fall; they would have to
-  be searched again for speed.
+- **Kneeling is slow**: about 3 s to the knee.
+- **Getting up is slow**: 10 to 12 s from going down to standing still, where a
+  fit man takes 3 or 4.
+- **Turning with the greatsword** fails more often than not: held out in front
+  it is more than his feet can swing round.
+- **The hanging guard with two hands**: going into or out of it a hand often
+  comes off the handle, and the greatsword cannot be kept there with both.
+- **The greatsword's level cut from the right** is weak (8.6 m/s).
+- **A sword on the floor stays there**: picking it up, and seizing the other
+  man's blade, are not built.
+- **Steps with the stroke, the lunge**: he strikes from where he stands.
 
 ### What was learned about the body
 
@@ -87,6 +96,37 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 27 of 30. One bo
 - An upright trunk drives the ankles to their stop when crouching or lowering
   on one leg; the trunk has to come forward.
 
+### Swords
+
+| | Longsword | Rapier | Scimitar | Greatsword |
+| --- | --- | --- | --- | --- |
+| Mass, kg | 1.38 | 1.12 | 0.85 | 2.62 |
+| Balance, from the cross, m | 0.12 | 0.14 | 0.21 | 0.17 |
+| Downward cut, m/s | 32 | 35 | 30 | 25 |
+| Diagonal cut from the right, m/s | 23 | 29 | 24 | 18 |
+| Diagonal cut from the left, m/s | 27 | 29 | 24 | 19 |
+| Level cut from the right, m/s | 20 | 19 | 16 | 8.6 |
+| Level cut from the left, m/s | 21 | 27 | 22 | 14 |
+| Rising cut, m/s | 16 | 17 | 14 | 12 |
+| Thrust, m/s | 4.4 | 4.4 | 4.1 | 2.9 |
+
+Speeds are of the blade near its point as it passes in front of him, measured
+once each; the edge leads within about 20 degrees in every stroke. The hands' paths
+and the parries were found by search; muscles, grip and contact decide what
+comes of them.
+
+- **Parries**: a blade brought from the middle guard into the way of a stroke
+  as it starts stops it 40 times in 56, at distances and offsets not searched
+  on. The defender is told which stroke is coming; seeing it is for later.
+- **Disarms**: a stroke beaten into a loosely held sword knocks it from the
+  hands 18 times in 22; from a firm grip, 1 in 22.
+- The grip holds at most 380 N along the handle, 650 N across it, 9 N m about
+  it and 24 N m against levering, less when tired, hurt or loose. A fist
+  tightens by reflex a tenth of a second after it feels a slip, and before a
+  fast movement of its own.
+- A hand that lets go of a handle does not knock against that handle: an
+  open hand's fingers are not modelled as obstacles.
+
 ### How he gets up
 
 Six postures lead him from flat on the floor to a foot planted in front with
@@ -97,13 +137,16 @@ over, straightens the trunk over foot and knee, and he rises as from a kneel.
 The postures were found by a search that dropped him 40 different ways and
 scored how far each candidate got him. Only the targets were searched; the
 muscles, with their real limits, and the floor decide what comes of them. The
-24 falls in the table are not among the 40. Thrown back down on the way, he
-starts again. Limbs still pass through each other, so an arm caught under the
-body does not hinder him as it would a real man; that will need another look
-when bodies collide.
+falls in the table are not among the 40. Thrown back down on the way, he
+starts again. A sword stays in his fist if the grip holds. His limbs still pass through each other, so an arm caught under the
+body does not hinder him as it would a real man.
 
-Kneeling became steadier on the way: his weight now rests inside the triangle
-of foot, knee and toes instead of on the line between his feet.
+Coming up from the floor he passes through a low lunge without resting on the
+knee; kneeling on purpose puts the knee on the floor and his weight inside the
+triangle of foot, knee and toes. For a while a search had found it easier to
+hover with the knee 8 cm up, and no test noticed: now they all ask for the
+knee's load on the floor. He balances over where his feet are, and makes up
+the difference between the pressure he means under him and what he feels.
 
 ### What the review found
 
@@ -119,6 +162,12 @@ physics decides are held by `tests/honest.cpp`:
 - A body placed slightly inside the floor was launched.
 
 Balance was measured again on the corrected physics; it did not depend on them.
+
+Three more reviews, of the swords, found 23 faults, each reproduced by a
+second reviewer and fixed; `tests/steel.cpp` holds the physical ones: rubbing
+harder than friction allows, flesh giving way without end under a man's
+weight, a fast-spinning sword gaining energy by itself, a slipped handle
+creeping back through the fist, a grip reflex with no delay.
 
 ### Measured limits of the solver
 
