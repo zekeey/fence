@@ -256,7 +256,7 @@ Stroke cut_stroke(Cut c, Sword s) {
             {{{-0.259, 0.223, -0.368}, {-0.710, 0.703, -0.044}, {0.444, 0.398, -0.803}, -0.23}, {{-0.241, -0.106, -0.516}, {-0.346, 0.695, -0.630}, {0.694, -0.263, -0.671}, -0.05}, {{0.020, -0.568, -0.030}, {0.720, -0.638, -0.274}, {0.086, -0.311, 0.947}, -0.70}, 0.25},
             {{{0.060, 0.333, -0.306}, {0.653, 0.758, -0.003}, {0.360, -0.314, -0.879}, -0.47}, {{0.107, -0.110, -0.569}, {0.449, 0.754, -0.479}, {-0.870, 0.248, -0.425}, -0.01}, {{-0.212, -0.305, -0.428}, {-0.702, 0.702, -0.118}, {-0.557, -0.438, 0.706}, 0.56}, 0.60},
             {{{-0.289, -0.041, -0.263}, {-0.356, 0.885, 0.299}, {0.061, 0.341, -0.938}, -0.12}, {{0.156, -0.090, -0.386}, {-0.786, 0.579, -0.216}, {0.510, 0.411, -0.755}, -0.66}, {{0.330, -0.307, 0.064}, {0.651, 0.115, -0.751}, {0.603, -0.679, 0.419}, -0.45}, 0.56},
-            {{{0.116, -0.561, -0.134}, {0.926, -0.292, 0.240}, {0.255, 0.014, -0.967}, -0.02}, {{-0.185, -0.285, 0.008}, {0.702, -0.273, -0.658}, {-0.394, 0.621, -0.678}, 0.10}, {{-0.359, -0.240, -0.260}, {-0.115, 0.992, -0.054}, {0.142, 0.071, 0.987}, 0.62}, 0.54},
+            {{{0.127, -0.576, -0.060}, {0.950, -0.256, 0.178}, {0.137, -0.170, -0.976}, 0.10}, {{-0.154, -0.335, -0.046}, {0.437, -0.218, -0.873}, {-0.344, 0.856, -0.386}, 0.06}, {{-0.430, -0.167, -0.135}, {0.039, 0.961, -0.274}, {-0.317, 0.272, 0.909}, 0.48}, 0.60},
             {{{0.198, -0.375, -0.144}, {-0.179, 0.147, -0.973}, {-0.242, -0.965, -0.101}, -0.10}, {{0.162, -0.245, -0.592}, {-0.327, 0.039, -0.944}, {0.365, -0.916, -0.165}, -0.48}, {{0.226, -0.110, -0.576}, {-0.097, 0.808, -0.581}, {-0.663, -0.488, -0.568}, 0.34}, 0.44},
         },
     };
@@ -274,13 +274,13 @@ Stroke lunge_thrust(Sword s) {
 // and offsets, starting from the plain guards.
 Stroke parry_stroke(Cut against, const SwordPose& from) {
     static const SwordPose table[cut_count] = {
-        {{-0.110, -0.117, -0.420}, {0.374, 0.411, -0.831}, {0.256, -0.907, -0.333}},
-        {{-0.011, -0.334, -0.418}, {0.483, -0.079, -0.872}, {0.469, -0.818, 0.334}},
-        {{0.091, -0.264, -0.399}, {-0.330, 0.521, -0.787}, {-0.094, -0.848, -0.522}},
-        {{-0.210, -0.375, -0.139}, {-0.729, -0.255, -0.635}, {0.313, -0.949, 0.021}},
-        {{0.207, -0.151, -0.353}, {-0.044, 0.993, 0.110}, {-0.213, 0.098, -0.972}},
-        {{0.012, -0.405, -0.218}, {-0.285, 0.066, -0.956}, {-0.048, -0.997, -0.054}},
-        {{0.180, 0.020, -0.260}, {-0.100, 0.970, 0.210}, {0.080, 0.220, -0.970}},
+        {{-0.184, -0.013, -0.418}, {-0.734, 0.467, -0.494}, {0.513, -0.096, -0.853}},
+        {{0.141, -0.349, -0.517}, {-0.471, 0.318, -0.823}, {-0.491, -0.870, -0.055}},
+        {{0.073, -0.333, -0.444}, {0.073, 0.996, -0.049}, {-0.631, 0.008, -0.776}},
+        {{-0.231, -0.110, -0.440}, {-0.075, 0.967, -0.244}, {-0.976, -0.121, -0.182}},
+        {{0.220, 0.073, -0.178}, {0.152, 0.970, 0.192}, {0.196, 0.161, -0.967}},
+        {{0.002, -0.396, -0.264}, {-0.602, -0.025, -0.798}, {0.027, -1.000, 0.011}},
+        {{-0.223, -0.159, -0.538}, {0.885, -0.435, 0.166}, {-0.391, -0.888, -0.241}},
     };
     const SwordPose& to = table[static_cast<int>(against)];
     return {from, between(from, to, 0.5), to, 0.24};
@@ -505,9 +505,13 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
 
 void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 at, double yaw, Intent& in) {
     let_blade_go(w, h);
+    leave_off(in);
+    in.turn = in.crouch = in.lunge = 0;
+    in.grip_most = 1;
+    in.face = yaw;
     h.refresh();
     for (auto& g : w.grips)
-        if (g.weapon == weapon) {
+        if (g.weapon == weapon) {  // (Any other man's hand on it is off it too.)
             g.on = g.hand == h.first_body + HandR;
             g.free_for = 9;
         }
@@ -535,7 +539,7 @@ void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 
         c.reset(h);
     }
     for (auto& g : w.grips)
-        if (g.weapon == weapon && !g.on) take_hold(w, h, g);
+        if (g.weapon == weapon && !g.on && !g.on_blade && g.hand >= h.first_body && g.hand < h.first_body + seg_count) take_hold(w, h, g);
 }
 
 bool Swordsman::seize(World& w, Human& h, int theirs, Sword their_kind, const V3& pull, Intent& in) {
@@ -617,14 +621,29 @@ bool Swordsman::seize(World& w, Human& h, int theirs, Sword their_kind, const V3
 
 void Swordsman::let_blade_go(World& w, Human& h) {
     for (auto& g : w.grips)
-        if (g.on_blade && g.hand == h.first_body + HandL) g.on = false;
+        if (g.on_blade && g.hand == h.first_body + HandL) { g.on = false; g.free_for = 0; }
     seizing = false;
+}
+
+void Swordsman::leave_off(Intent& in) {
+    fetching = 0;
+    fetch_t = drawing_t = settled_for = straight_for = 0;
+    facing = known = false;
+    in.kneel = false;
+    in.bow = in.lean = 0;
+    in.move = {};
+    in.arm_stiffness = in.grip = 0.6;
+    in.arm_pace = 0;
 }
 
 bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& then, Intent& in) {
     const SwordDef& d = sword_def(kind);
     const Body &W = w.bodies[weapon], &T = h.b(Thorax);
     const double dt = w.params.dt;
+    // Left off for a while and taken up again, it begins from the beginning.
+    if (fetching && w.tick != fetched_at + 1) leave_off(in);
+    fetched_at = w.tick;
+    if (!fetching && h.holds(0) == weapon && c.mode == Mode::Stand) return false;  // He has it.
     fetch_t += dt;
     in.move = {};
     in.lean = 0;
@@ -653,9 +672,17 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
             in.arm_pace = 2;
             in.grip = 1;
             in.turn = 0;
+            // It will not come: he lets it lie and starts over.
+            drawing_t += dt;
+            if (drawing_t > 4) {
+                for (auto& g : w.grips)
+                    if (g.weapon == weapon && g.hand == h.first_body + HandR) { g.on = false; g.free_for = 0; }
+                go(1);
+            }
             if (!has) go(1);
             return true;
         }
+        drawing_t = 0;
         if (!known) {
             // His. How he has it now, seen as a pose, is where the lift begins.
             V3 at = h.b(HandR).point(fist(0)) - T.x;
@@ -721,6 +748,7 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
         if (settled_for > (there ? 0.6 : 1.2) && c.mode == Mode::Stand) go(2);
         return true;
     }
+    if (len(stand - mid) > 0.4) { go(1); return true; }  // It is not where it was.
     in.face = face;
     in.kneel = true;
     if (fetching == 2) {

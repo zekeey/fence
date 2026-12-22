@@ -122,6 +122,10 @@ struct Swordsman {
     // with it: call each tick in place of aim, until it returns false. Sets
     // where he goes and how he bends as well as his arms.
     bool fetch(World& w, Human& h, const Controller& c, const SwordPose& then, Intent& in);
+    // Give that up, whatever he was about.
+    void leave_off(Intent& in);
+    long fetched_at = -9;
+    double drawing_t = 0;
     int fetching = 0;          // 0 not, 1 going there, 2 down on a knee, 3 reaching, 4 coming up with it.
     double fetch_t = 0;
     SwordPose lifted;          // How he held it when he had just taken it.

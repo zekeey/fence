@@ -18,7 +18,7 @@ constexpr double least_width = 0.086;   // The feet never closer than this side 
 constexpr double walk_accel = 0.5;      // Gathering and losing walking speed, m/s^2.
 constexpr double walk_brake = 2.0;      // Slowing or reversing, m/s^2.
 constexpr double armed_ease = 0.4;     // An arm with a sword in it, not striking, seeks its place this much less briskly.
-constexpr double lunge_time = 0.5, lunge_most = 0.62;  // The step of a lunge, s, and how far out it goes, m.
+constexpr double lunge_time = 0.5, lunge_most = 0.5;  // The step of a lunge, s, and how far out it goes, m.
 constexpr double lunge_carry = 0.6;    // How far along it his weight has got when the foot lands.
 constexpr double walk_turn = 1.5;       // Turning while walking, rad/s.
 constexpr double speed_learn = 0.2;     // Correction per step toward the speed asked for.
@@ -387,7 +387,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         if (tilt > tipped || pel.x.y < low || lost > 0.2) { set_mode(Mode::Fall); swing = -1; pending = -1; }
     }
 
-    double crouch_to = clamp(in.crouch, 0, 1);
+    double crouch_to = in.lunge > 0 ? 0 : clamp(in.crouch, 0, 1);
     crouch = move_to(crouch, crouch_to, 1.5 * dt);
     const double stand_h = h.plan.seg[Pelvis].com.y - 0.03 - crouch_drop * smoothstep(crouch);
 
@@ -607,12 +607,17 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             pend_why = 2;
         }
         if (in.lunge <= 0) lunging = false;
-        if (!stepping && pending < 0 && in.lunge > 0 && !lunging && speed <= 0.1 && !in.kneel) {
+        // A lunge is made from a level stance, facing where he means to go.
+        if (absd(dot(sole(h, 0) - sole(h, 1), fwd)) < 0.35 && !lunging) was_out = false;
+        const bool spread = was_out;
+        if (!stepping && pending < 0 && in.lunge > 0 && !lunging && speed <= 0.1 && !in.kneel && crouch < 0.1 && !spread &&
+            absd(wrap_angle(in.face - yaw)) < 0.15 && align < 0.36) {
             pending = 0;
             pend_t = 0;
             pend_why = 3;
         }
-        if (!stepping && pending < 0 && speed > 0.1 && time_in_mode > 0.04) {
+        // (Out in a lunge he recovers his feet before he goes anywhere.)
+        if (!stepping && pending < 0 && speed > 0.1 && !lunging && !spread && time_in_mode > 0.04) {
             double lat = dot(flat(in.move), right);
             pending = absd(lat) > 0.5 * speed ? (lat > 0 ? 0 : 1) : (share0 < 0.5 ? 0 : 1);
             pend_t = 0;
@@ -625,7 +630,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             double wide = dot(d, right), longi = absd(dot(d, fwd));
             bool odd = wide > 0.34 || wide < 0.12 || longi > 0.2 || align > 0.35;
             idle[0] = odd && !lunging ? idle[0] + dt : 0;
-            if (!stepping && pending < 0 && speed <= 0.1 && len(flat(com_vel)) < 0.25 && idle[0] > 0.12) {
+            if (!stepping && pending < 0 && (speed <= 0.1 || spread) && len(flat(com_vel)) < 0.25 && idle[0] > 0.12) {
                 idle[0] = 0;
                 // The foot more out of place against the heading, else the lighter.
                 double e0 = absd(wrap_angle(foot_yaw(h, 0) - yaw)), e1 = absd(wrap_angle(foot_yaw(h, 1) - yaw));
@@ -652,7 +657,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 begin_step(side, false, why == 1 ? stride_T : 0.45, 0);
                 settle_step = why != 1 && why != 3;
                 if (why == 3) {
-                    lunging = fixed_step = true;
+                    lunging = was_out = fixed_step = true;
                     step_T = lunge_time;
                     swing_target = sole(h, 1) + fwd * min2(in.lunge, lunge_most) + right * 0.17;
                 }
@@ -810,6 +815,13 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             meant_known = true;
             for (int k = 0; k < 2; ++k) bears[k].p += across * drawn;
             solve(bears, 3);
+            // (Feet too far apart to get his weight over the front one, he takes
+            // it from there standing, and brings them together that way.)
+            up_t = !stay && kneel_depth <= 0 ? up_t + dt : 0;
+            if (up_t > 6) {
+                set_mode(Mode::Stand);
+                break;
+            }
             if (!stay && kneel_depth <= 0 && len(flat(xi) - sole(h, 0)) < 0.06) {
                 begin_step(1, false, 0.45, 0);  // Bring the back foot up beside the front one.
                 settle_step = true;

@@ -76,6 +76,7 @@ struct Controller {
     bool reach_known = false;
     double turn_now = 0, bow_now = 0;
     double crouch = 0, lean_now = 0;  // Eased versions of the intent.
+    bool was_out = false;         // His feet are still apart from a lunge.
     bool lunging = false;         // Out in a lunge, or on the way.
     bool settle_step = false;     // A step to tidy the stance, to a set place beside the other foot.
     bool crossover = false;       // A crossover step: the swinging foot lands past the stance foot.
@@ -91,6 +92,7 @@ struct Controller {
     double knee_lean = 1;         // 1 with the weight inside foot, knee and toes; 0 over the line of the feet.
     bool from_floor = false;      // Up from the floor, not down from standing.
     bool must_rest = false;
+    double up_t = 0;
     double rest_t = 0;
     bool bent = false;            // He has bent down since he knelt.
     double knee_feel = 0;         // How much lower than planned he has gone to find the floor with it, m.

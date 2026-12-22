@@ -389,7 +389,7 @@ void World::settle_grips(double h) {
             o -= g.axis * dot(o, g.axis);
             double l = len(o);
             if (l < 0.002) g.in_fingers = false;
-            else if (use < 0.6) g.at_weapon -= o * min2(1, 0.15 * h / l);
+            else if (max2(a, b) < 0.6) g.at_weapon -= o * min2(1, 0.15 * h / l);
             loose = 3;
         }
         // Rolled by the fingers, while nothing much resists it.
