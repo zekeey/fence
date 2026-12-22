@@ -80,8 +80,9 @@ Stroke cut_stroke(Cut c, Sword s);
 // (found by search, for each sword).
 Stroke lunge_thrust(Sword s);
 double lunge_lead(Sword s);  // How long after the foot leaves the floor it starts, s.
-// From where the sword is into the way of that stroke, coming from a man of
-// one's own height at striking distance.
+// Into the way of that stroke, coming from a man of one's own height at
+// striking distance: found for a longsword, held in the middle guard, against a
+// longsword. From elsewhere, or with or against another sword, it serves less well.
 Stroke parry_stroke(Cut against, const SwordPose& from);
 
 // Joint angles that bring a hand to a place (thorax frame, right side's

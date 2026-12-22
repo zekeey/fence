@@ -308,7 +308,7 @@ double lunge_lead(Sword s) {
 }
 
 // Where the blade stops each stroke: found by search, over several distances
-// and offsets, starting from the plain guards.
+// and offsets, longsword against longsword, starting from the middle guard.
 Stroke parry_stroke(Cut against, const SwordPose& from) {
     static const SwordPose table[cut_count] = {
         {{-0.247, 0.100, -0.442}, {-0.970, 0.231, -0.073}, {0.041, -0.140, -0.989}},

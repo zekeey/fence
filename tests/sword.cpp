@@ -92,17 +92,19 @@ struct Meeting {
     double steel_at = 9, body_at = 9;
     bool attacker_holds = false, defender_holds = false, fell = false;
 };
-// The defender: 0 unarmed, 1 parrying from the middle guard, 2 holding the
-// middle guard, 3 the left one; always with a longsword.
-static Meeting meet(int sword, Cut cut, int defence, double grip, double apart, double aside = 0, sketch::Sheet* sheet = nullptr, int row = 0) {
+// The defender: 0 unarmed, 1 parrying, 2 holding his guard; with a longsword
+// in the middle guard unless told otherwise.
+static Meeting meet(int sword, Cut cut, int defence, double grip, double apart, double aside = 0, sketch::Sheet* sheet = nullptr, int row = 0,
+                    Guard guard = Guard::Middle, Sword with = Sword::Long) {
     World w;
+    const SwordPose ready = guard_pose(guard, with);
     Fighter a, b;
     // A thrust is made with a lunge, from out of reach.
     const bool lunge = cut == Cut::Thrust;
     Stroke s = lunge ? lunge_thrust(static_cast<Sword>(sword)) : cut_stroke(cut, static_cast<Sword>(sword));
     int from = lunge ? 9999 : 60;
     a.enter(w, 0, {aside, 0, 0}, 0, sword, s.from);
-    b.enter(w, 1, {0, 0, -apart}, pi, defence ? 0 : -1, guard_pose(defence == 3 ? Guard::Left : Guard::Middle));
+    b.enter(w, 1, {0, 0, -apart}, pi, defence ? static_cast<int>(with) : -1, ready);
     Meeting m;
     for (int t = 0; t < 420; ++t) {
         if (lunge) {
@@ -114,7 +116,7 @@ static Meeting meet(int sword, Cut cut, int defence, double grip, double apart, 
         a.m.effort(a.in, u >= 0 && u < (lunge ? 1.1 : s.time + 0.1));
         b.in.grip = grip;
         if (defence == 1) {
-            b.want = parry_stroke(cut, guard_pose(Guard::Middle)).at(max2(u, 0));
+            b.want = parry_stroke(cut, ready).at(max2(u, 0));
             b.m.effort(b.in, u >= 0 && u < 0.5);
         }
         a.think(w); b.think(w);
@@ -159,33 +161,57 @@ static void parries() {
         double far = apart[k] + (cut == Cut::Thrust ? 0.42 : 0);
         (d == 0 ? open : d == 1 ? shut : still)[c][k] = meet(0, cut, d, 0.6, far, aside[k]);
     });
-    int good = 0, land = 0, all = 0, idle = 0, better = 0, points = 0;
+    int good = 0, least = tries, all = 0, idle = 0, better = 0, points = 0, worst = tries;
     for (int c = 0; c < cut_count; ++c) {
         double mean = 0, left = 0;
-        int stops = 0, stood = 0;
+        int stops = 0, stood = 0, land = 0;
         for (auto& m : open[c]) { mean += m.body / tries; land += m.body > 0.5; }
+        least = static_cast<int>(min2(least, land));
         auto stopped = [&](const Meeting& m) {
             return m.steel_at < m.body_at && m.defender_holds && !m.fell && m.body < 0.25 * max2(mean, 2);
         };
         for (auto& m : shut[c]) { left += m.body / tries; stops += stopped(m); }
         for (auto& m : still[c]) stood += stopped(m);
-        std::printf("      %-28s open %5.1f N s on the body; parried %5.1f, stopped %d of %d (holding the middle guard, %d)\n",
-                    cut_name(static_cast<Cut>(c)), mean, left, stops, tries, stood);
+        std::printf("      %-28s open %5.1f N s on the body, landing %d; parried %5.1f, stopped %d of %d (holding the middle guard, %d)\n",
+                    cut_name(static_cast<Cut>(c)), mean, land, left, stops, tries, stood);
         if (static_cast<Cut>(c) == Cut::Thrust) { points = stops; continue; }
         good += stops;
         idle += stood;
         better += stops > stood;
+        worst = static_cast<int>(min2(worst, stops));
         all += tries;
     }
     sketch::Sheet sheet(12, 2, 190, 200, 70);
     meet(0, Cut::Down, 0, 0.6, 1.3, 0, &sheet, 0);
     meet(0, Cut::Down, 1, 0.6, 1.3, 0, &sheet, 1);
     sketch::write_png(sheet.im, "docs/visual/parry.png");
-    check::that(land * 10 >= (all + tries) * 8, "strokes at an open man land", "%.0f of %.0f", land, all + tries);
+    check::that(least * 10 >= tries * 8, "every stroke lands on an open man", "%.0f times in %.0f at worst", least, tries);
     check::that(good * 3 >= all * 2, "and two cuts in three are stopped by a blade brought into their way", "%.0f of %.0f", good, all);
-    check::that(better >= cut_count - 2, "far more than by only standing on guard", "for %.0f of %.0f strokes", better, cut_count - 1);
+    check::that(better == cut_count - 1, "more than by only standing on guard", "for %.0f of %.0f strokes", better, cut_count - 1);
+    check::that(worst * 3 >= tries, "and of each kind one in three at least", "%.0f of %.0f at worst", worst, tries);
     check::that(points * 2 >= tries, "and half the thrusts", "%.0f of %.0f", points, tries);
     std::printf("      (standing on guard stops %d of %d)\n", idle, all);
+    // The parries were found for a longsword against a longsword, from the
+    // middle guard. How far they serve otherwise:
+    struct Other { const char* what; Guard guard; Sword mine, his; };
+    const Other others[] = {
+        {"parries as well from the high guard", Guard::High, Sword::Long, Sword::Long},
+        {"from the right guard", Guard::Right, Sword::Long, Sword::Long},
+        {"from the left guard", Guard::Left, Sword::Long, Sword::Long},
+        {"with the greatsword", Guard::Middle, Sword::Great, Sword::Long},
+        {"with the rapier", Guard::Middle, Sword::Rapier, Sword::Long},
+        {"against the greatsword", Guard::Middle, Sword::Long, Sword::Great},
+        {"against the rapier", Guard::Middle, Sword::Long, Sword::Rapier},
+    };
+    constexpr int kinds = sizeof others / sizeof others[0], each = 8;
+    std::vector<std::atomic<int>> stops(kinds);
+    side_by_side(kinds * (cut_count - 1) * each, [&](int i) {
+        const Other& o = others[i / each / (cut_count - 1)];
+        const Cut cut = static_cast<Cut>(i / each % (cut_count - 1));
+        const Meeting m = meet(static_cast<int>(o.his), cut, 1, 0.6, apart[i % each], aside[i % each], nullptr, 0, o.guard, o.mine);
+        stops[&o - others] += m.steel_at < m.body_at && m.defender_holds && !m.fell && m.body < 1.5;
+    });
+    for (int k = 0; k < kinds; ++k) check::todo(stops[k] * 2 >= (cut_count - 1) * each, others[k].what, "%.0f of %.0f cuts", stops[k], (cut_count - 1) * each);
 }
 
 static void disarms() {

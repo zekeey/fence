@@ -59,8 +59,26 @@ static void cuts() {
         }
 }
 
+// How fast the blade goes, edge leading, where it would meet a man who stands
+// before him at striking distance; 0 anywhere else.
+static double reaching(const World& w, const Fighter& f, const SwordDef& d, double face, bool thrust) {
+    const Body& W = w.bodies[f.m.weapon];
+    const Q back = yaw_q(-face);
+    const V3 at = flat(f.h.b(Pelvis).x), going = flat(f.h.b(Pelvis).v);
+    const V3 y = rotate(back, rotate(W.q, axis_y));
+    double best = 0;
+    for (double part : {0.85, 0.95}) {
+        const V3 q = W.point(V3{0, d.blade * (thrust ? 1 : part), 0} - d.com);
+        const V3 p = rotate(back, q - at), v = rotate(back, W.velocity_at(q) - going);
+        const double along = dot(v, y), sp = thrust ? along : len(v - y * along);
+        const double edge = thrust ? degrees_between(v, y) : degrees_between(v - y * along, rotate(back, rotate(W.q, -axis_z)));
+        if (p.z < -1.08 && absd(p.x) < 0.25 && absd(p.y - 1.17) < 0.35 && edge < 30) best = max2(best, sp);
+    }
+    return best;
+}
+
 // The same strokes at any moment: begun sooner or later, from a guard or
-// ready drawn back, facing a little off, now and then while walking.
+// ready drawn back, facing a little off, now and then while walking or crouched.
 static void cuts_at_any_moment() {
     constexpr int n = 40;
     struct R { bool good = false, fell = false, gone = false, hit = false; double speed = 0; };
@@ -79,6 +97,7 @@ static void cuts_at_any_moment() {
         Fighter f;
         f.enter(w, 0, {}, 0, k, first);
         f.in.face = face;
+        if (!walks && rng.range(0, 1) < 0.25) f.in.crouch = rng.range(0.3, 0.9);
         if (walks) f.in.move = V3{dsin(bearing), 0, -dcos(bearing)} * 0.5;
         R& o = r[j];
         double himself = 0;
@@ -93,15 +112,7 @@ static void cuts_at_any_moment() {
                 if (u > 0 && w.bodies[b].owner == 0) himself = max2(himself, absd(dot(e.speed, e.n)));
             }
             if (u <= 0 || u > st.time + 0.1) continue;
-            // As the man in front of him, whom he faces, would meet it.
-            const Body& W = w.bodies[f.m.weapon];
-            const Q back = yaw_q(-face);
-            V3 y = rotate(back, rotate(W.q, axis_y)), p = W.point(V3{0, d.blade * 0.85, 0} - d.com);
-            V3 v = rotate(back, W.velocity_at(p) - (walks ? flat(f.h.b(Pelvis).v) : V3{}));
-            p = rotate(back, p - (walks ? flat(f.h.b(Pelvis).x) : V3{}));
-            double along = dot(v, y), sp = thrust ? along : len(v - y * along);
-            double edge = thrust ? degrees_between(v, y) : degrees_between(v - y * along, rotate(back, rotate(W.q, -axis_z)));
-            if (p.z < -0.7 && absd(p.x) < 0.3 && absd(p.y - 1.2) < 0.4 && edge < 30) o.speed = max2(o.speed, sp);
+            o.speed = max2(o.speed, reaching(w, f, d, face, thrust));
         }
         o.fell = f.fell;
         o.hit = himself >= 2;
@@ -128,36 +139,38 @@ static void after_turning_and_kneeling() {
     for (int k : {static_cast<int>(Sword::Long), static_cast<int>(Sword::Great)}) {
         const Sword s = static_cast<Sword>(k);
         const SwordDef& d = sword_def(s);
-        std::vector<double> speed(2 * n);
-        std::vector<int> bad(2 * n), down(guard_count * 8);
-        side_by_side(2 * n, [&](int j) {
+        // Standing still; turned, and raised from the middle guard to strike;
+        // and turned already holding it ready.
+        std::vector<int> good(3 * n), bad(3 * n), down(guard_count * 8);
+        side_by_side(3 * n, [&](int j) {
+            const int how = j / n;
             Rng rng(8300 + j);
             const Stroke st = cut_stroke(static_cast<Cut>(j % 6), s);
             const SwordPose mid = guard_pose(Guard::Middle, s);
-            const double to = j < n ? 0 : (j % 2 ? 1 : -1) * rng.range(0.6, 1.4);
+            const double to = how == 0 ? 0 : (j / 6 % 2 ? 1 : -1) * rng.range(0.6, 1.4);
             // He is told to turn, a second and a half later he strikes.
             const int turn = 240 + static_cast<int>(rng.range(0, 60)), at = turn + 360;
             World w;
             Fighter f;
-            f.enter(w, 0, {}, 0, k, mid);
+            f.enter(w, 0, {}, 0, k, how == 2 ? st.from : mid);
+            double speed = 0;
             for (int t = 0; t < at + 480 && !bad[j]; ++t) {
                 double u = (t - at) / 240.0;
                 f.in.face = t > turn ? to : 0;
-                f.want = u < 0 ? between(mid, st.from, smoothstep(u + 1.05)) : st.at(u);
+                f.want = how == 2 ? st.at(max2(u, 0)) : u < 0 ? between(mid, st.from, smoothstep(u + 1.05)) : st.at(u);
                 f.m.effort(f.in, u >= 0 && u < st.time + 0.1);
                 f.think(w); w.step(); f.after(w);
                 bad[j] = f.fell || !in_hand(f);
-                const Body& W = w.bodies[f.m.weapon];
-                V3 y = rotate(W.q, axis_y), p = W.point(V3{0, d.blade * 0.85, 0} - d.com), v = W.velocity_at(p);
-                if (u > 0 && u < st.time + 0.1 && rotate(yaw_q(-to), p).z < -0.7) speed[j] = max2(speed[j], len(v - y * dot(v, y)));
+                if (u > 0 && u < st.time + 0.1) speed = max2(speed, reaching(w, f, d, to, false));
             }
+            good[j] = !bad[j] && speed > 8;
         });
-        double still = 0, turned = 0;
-        int lost = 0;
-        for (int i = 0; i < n; ++i) { still += speed[i] / n; turned += speed[n + i] / n; lost += bad[n + i]; }
+        int well[3] = {}, lost = 0;
+        for (int i = 0; i < 3 * n; ++i) { well[i / n] += good[i]; if (i >= n) lost += bad[i]; }
         std::string name = sword_def(s).name;
-        check::that(turned > 0.5 * still && lost * 5 <= n, ("cuts soon after a turn with the " + name).c_str(), "%.1f m/s on average, against %.1f without one", turned, still);
-        std::printf("      (sword or feet lost in %d of %d)\n", lost, n);
+        check::that(well[1] * 4 >= n * 3 && well[2] * 4 >= n * 3, ("cuts well soon after a turn with the " + name).c_str(),
+                    "%.0f of 72 raising it to strike, %.0f holding it ready", well[1], well[2]);
+        std::printf("      (%d of %d with no turn; after one, sword or feet lost in %d of %d)\n", well[0], n, lost, 2 * n);
         side_by_side(guard_count * 8, [&](int j) {
             Rng rng(8500 + j);
             World w;
@@ -176,9 +189,79 @@ static void after_turning_and_kneeling() {
     }
 }
 
+// One stroke after another, as in a fight, with time between them to raise the
+// sword again: eight, or till it is out of his hands.
+static void one_after_another() {
+    constexpr int n = 40, strokes = 8;
+    for (int k = 0; k < sword_count; ++k) {
+        const Sword s = static_cast<Sword>(k);
+        const double pace = s == Sword::Great ? 1.6 : 1;  // The great one is not to be hurried.
+        std::vector<int> made(n);
+        side_by_side(n, [&](int i) {
+            Rng rng(8600 + i + 100 * k);
+            const SwordPose mid = guard_pose(Guard::Middle, s);
+            World w;
+            Fighter f;
+            f.enter(w, 0, {}, 0, k, mid);
+            bool bad = false;
+            for (int b = 0; b < strokes && !bad; ++b) {
+                const Stroke st = cut_stroke(static_cast<Cut>(static_cast<int>(rng.range(0, 6.99))), s);
+                const double raise = pace * rng.range(1.05, 1.4), back = pace * rng.range(0.8, 1.3), hold = st.time + 0.5;
+                for (int t = 0; t < 240 * (raise + hold + back) && !bad; ++t) {
+                    const double u = t / 240.0 - raise;
+                    f.want = u < 0 ? between(mid, st.from, smoothstep(1 + u / raise)) : u < hold ? st.at(u) : between(st.to, mid, smoothstep((u - hold) / back));
+                    f.m.effort(f.in, u >= 0 && u < st.time + 0.1);
+                    f.think(w); w.step(); f.after(w);
+                    bad = f.fell || !in_hand(f);
+                }
+                made[i] += !bad;
+            }
+        });
+        int four = 0, all = 0;
+        for (int m : made) { four += m >= 4; all += m == strokes; }
+        std::string name = sword_def(s).name;
+        check::that(four * 10 >= n * 8, ("makes four strokes in a row with the " + name + ", and keeps it").c_str(), "%.0f of %.0f", four, n);
+        check::todo(all * 10 >= n * 8, "and eight", "%.0f of %.0f", all, n);
+    }
+}
+
+// Two hands on it again soon after a crouch or a bow, whatever the guard.
+static void both_hands_again() {
+    constexpr int n = 24;
+    for (int k : {static_cast<int>(Sword::Long), static_cast<int>(Sword::Great)}) {
+        const Sword s = static_cast<Sword>(k);
+        std::vector<int> off(guard_count * n);
+        side_by_side(guard_count * n, [&](int j) {
+            Rng rng(8900 + j);
+            const Guard g = static_cast<Guard>(j / n);
+            const Stroke there = guard_change(Guard::Middle, g, s);
+            World w;
+            Fighter f;
+            f.enter(w, 0, {}, 0, k, there.from);
+            const double deep = rng.range(0.4, 1);
+            const int down = 840 + static_cast<int>(rng.range(0, 60)), up = down + static_cast<int>(rng.range(480, 960));
+            int one = 0;
+            for (int t = 0; t < up + 1440 && !f.fell; ++t) {
+                f.want = g == Guard::Middle ? there.from : there.at((t - 60) / 240.0);
+                (j % 3 ? f.in.crouch : f.in.bow) = t > down && t < up ? deep : 0;
+                f.think(w); w.step(); f.after(w);
+                if (t >= up + 1200) one += !both_on(f);
+            }
+            off[j] = f.fell || one > 120;
+        });
+        int bad = 0, hanging = 0;
+        for (int j = 0; j < guard_count * n; ++j) (j / n == static_cast<int>(Guard::Hanging) ? hanging : bad) += off[j];
+        std::string name = sword_def(s).name;
+        check::that(bad <= 1 && hanging * 5 <= n, ("has both hands on the " + name + " again after a crouch or a bow").c_str(),
+                    "all but %.0f times; in the hanging guard, all but %.0f of 24", bad, hanging);
+    }
+}
+
 int main() {
     cuts();
     cuts_at_any_moment();
     after_turning_and_kneeling();
+    one_after_another();
+    both_hands_again();
     return check::done();
 }
