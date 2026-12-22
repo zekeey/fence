@@ -69,3 +69,21 @@ inline bool on_himself(const World& w, const Fighter& f) {
     }
     return false;
 }
+
+// How fast the blade goes, edge leading, where it would meet a man who stands
+// before him at striking distance; 0 anywhere else.
+inline double reaching(const World& w, const Fighter& f, const SwordDef& d, double face, bool thrust) {
+    const Body& W = w.bodies[f.m.weapon];
+    const Q back = yaw_q(-face);
+    const V3 at = flat(f.h.b(Pelvis).x), going = flat(f.h.b(Pelvis).v);
+    const V3 y = rotate(back, rotate(W.q, axis_y));
+    double best = 0;
+    for (double part : {0.85, 0.95}) {
+        const V3 q = W.point(V3{0, d.blade * (thrust ? 1 : part), 0} - d.com);
+        const V3 p = rotate(back, q - at), v = rotate(back, W.velocity_at(q) - going);
+        const double along = dot(v, y), sp = thrust ? along : len(v - y * along);
+        const double edge = thrust ? degrees_between(v, y) : degrees_between(v - y * along, rotate(back, rotate(W.q, -axis_z)));
+        if (p.z < -1.08 && absd(p.x) < 0.25 && absd(p.y - 1.17) < 0.35 && edge < 30) best = max2(best, sp);
+    }
+    return best;
+}

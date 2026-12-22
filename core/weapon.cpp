@@ -312,12 +312,12 @@ double lunge_lead(Sword s) {
 // and offsets, longsword against longsword, starting from the middle guard.
 Stroke parry_stroke(Cut against, const SwordPose& from) {
     static const SwordPose table[cut_count] = {
-        {{-0.201, 0.135, -0.524}, {-0.967, 0.208, 0.144}, {-0.158, -0.051, -0.986}},
-        {{0.011, -0.015, -0.654}, {-0.304, 0.473, -0.827}, {-0.948, -0.238, 0.212}},
-        {{0.310, -0.334, -0.175}, {0.866, 0.338, -0.369}, {0.481, -0.763, 0.431}},
-        {{-0.340, -0.060, -0.093}, {0.867, 0.431, 0.249}, {-0.492, 0.669, 0.557}},
-        {{0.237, -0.058, -0.352}, {-0.452, 0.807, 0.380}, {0.407, 0.566, -0.717}},
-        {{0.066, -0.390, -0.333}, {-0.642, 0.143, -0.753}, {-0.239, -0.971, 0.019}},
+        {{-0.270, 0.179, -0.493}, {-0.968, 0.226, 0.112}, {-0.099, 0.066, -0.993}},
+        {{0.019, 0.084, -0.676}, {0.029, 0.649, -0.761}, {-0.929, -0.262, -0.260}},
+        {{0.215, -0.456, -0.183}, {0.910, 0.022, -0.414}, {0.308, -0.705, 0.639}},
+        {{-0.265, -0.098, -0.095}, {0.641, 0.678, 0.359}, {-0.717, 0.363, 0.595}},
+        {{0.248, -0.047, -0.385}, {-0.381, 0.813, 0.441}, {0.393, 0.574, -0.718}},
+        {{0.149, -0.424, -0.367}, {-0.681, 0.086, -0.728}, {-0.231, -0.967, 0.103}},
         {{-0.254, -0.251, -0.416}, {0.891, -0.289, 0.349}, {0.085, -0.651, -0.755}},
     };
     const SwordPose& to = table[static_cast<int>(against)];
@@ -625,11 +625,12 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
     }
     resettling = in.grip_most < 1;
     // And one that has slipped they work back to its place, a hand at a time,
-    // whenever the sword is not in use.
+    // whenever the sword is not in use and his feet are under him: the hand
+    // eased in a lunge shifts his weight, and that has felled him.
     {
         Grip* worst = nullptr;
         double ill = 1;
-        bool quiet = on_feet && in.arm_stiffness < 1 && moving < seat_moving && tight < 0.5, busy = false;
+        bool quiet = on_feet && !c.was_out && in.lunge <= 0 && in.arm_stiffness < 1 && moving < seat_moving && tight < 0.5, busy = false;
         for (auto& g : w.grips) {
             if (g.weapon != weapon || g.hand < h.first_body || g.hand >= h.first_body + seg_count || !g.on || g.in_fingers) continue;
             if (g.strain > (c.mode == Mode::Step ? seat_step : seat_strain)) quiet = false;
@@ -644,7 +645,7 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
             if (bad > ill) { ill = bad; worst = &g; }
         }
         if (!quiet) {
-            if (in.arm_stiffness > 1 || moving > 2 * seat_moving || tight > 0.5)
+            if (in.arm_stiffness > 1 || moving > 2 * seat_moving || tight > 0.5 || c.was_out)
                 for (auto& g : w.grips)
                     if (g.weapon == weapon) g.seating = false;
         } else if (worst && !busy) worst->seating = true;
