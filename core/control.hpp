@@ -49,12 +49,16 @@ struct Controller {
     bool recovery = false;
     V3 swing_start, swing_target; // Sole centres on the floor.
     V3 swing_pos, swing_vel;      // The swinging sole's commanded path over the floor, and its speed.
-    double step_T0 = 0.38;        // Duration the step was begun with (it may be shortened).
+    double shift_T = 0;           // Double support at the start of a step, while the weight goes over.
+    bool fixed_step = false;      // A step to a set place, not re-planned.
+    Q reach_was[3];               // The swinging leg's last commanded orientations, for their speed.
+    bool reach_known = false;
+    double crouch = 0, lean_now = 0;  // Eased versions of the intent.
     bool settle_step = false;     // A step to tidy the stance, to a set place beside the other foot.
     bool crossover = false;       // A crossover step: the swinging foot lands past the stance foot.
     int pending = -1;             // A foot about to step once the weight is off it.
     double pend_t = 0;
-    bool pend_walk = false;
+    int pend_why = 0;             // 0 to tidy the stance, 1 to walk, 2 to kneel.
     double swing_yaw_start = 0, swing_yaw = 0;
     // Kneeling and rising.
     int stage = 0;
@@ -71,7 +75,6 @@ struct Controller {
     // speed of a deliberate movement, never jump.
     std::array<V3, 8> arm_cmd[2];
     double arm_speed = 6;         // rad/s.
-    V3 lean_bias;                 // Integral of the balance error: where the feet must hold the weight.
 
     void reset(const Human& h);
     void update(Human& h, const Intent& in, double dt);
