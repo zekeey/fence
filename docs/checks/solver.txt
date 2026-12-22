@@ -14,11 +14,11 @@ PASS  a full-strength elbow holds the forearm level  (89.8 deg; needs 1.4 N m)
 PASS  at half the torque it needs, the forearm falls  (40.5 deg)
 PASS  a limp body falls  (centre of mass at 0.10 m)
 PASS  and comes to rest  (0.000 J)
-PASS  body joints stay together through the fall  (worst 0.0023 m)
-PASS  body joints stay near their range in a limp fall (soft end stops give under impact)  (worst 9.7 deg past)
-PASS  finger joints stay together (they are tiny and take the floor's knocks)  (worst 0.0080 m)
-PASS  finger joints stay near their range (they take the floor's knocks)  (worst 16.5 deg past)
-PASS  nothing sinks into the floor  (lowest -0.0009 m)
+PASS  body joints stay together through the fall  (worst 0.0016 m)
+PASS  body joints stay near their range in a limp fall (soft end stops give under impact)  (worst 9.9 deg past)
+PASS  finger joints stay together (they are tiny and take the floor's knocks)  (worst 0.0095 m)
+PASS  finger joints stay near their range (they take the floor's knocks)  (worst 18.7 deg past)
+PASS  nothing sinks into the floor  (lowest -0.0005 m)
 PASS  the same start gives the same state, bit for bit
-      state digest b043deb497656d0d
+      state digest f56349adef9b6f0e
 all passed

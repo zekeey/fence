@@ -54,80 +54,80 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
     V3 F{}, ah{};
     double twist = 0, round = 0, first = 0;
     for (int pass = 0; pass < 3; ++pass) {
-    if (pass == 1) round = 10;
-    // Accelerations outward from the pelvis.
-    for (int i = 0; i < seg_count; ++i) {
-        const Body& b = h.b(i);
-        const SegTrack& T = t[i];
-        int pi = h.plan.seg[i].parent;
-        if (T.kind == Track::World) {
-            alpha[i] = limit(qlog(T.q * conj(b.q)) * (T.wn * T.wn) + (T.w - b.w) * (2 * T.wn), 900);
-            if (T.wn_yaw > 0)
-                alpha[i].y = qlog(T.q * conj(b.q)).y * (T.wn_yaw * T.wn_yaw) + (T.w.y - b.w.y) * (2 * T.wn_yaw);
-            if (i <= Head) alpha[i] += up * round;
-        } else if (T.kind == Track::Relative && pi >= 0) {
-            const Body& p = h.b(pi);
-            Q r = conj(p.q) * b.q;
-            V3 wr = b.w - p.w;
-            V3 rel = rotate(p.q, qlog(T.q * conj(r))) * (T.wn * T.wn) + (rotate(p.q, T.w) - wr) * (2 * T.wn);
-            alpha[i] = alpha[pi] + cross(p.w, wr) + limit(rel, 900);
+        if (pass == 1) round = 10;
+        // Accelerations outward from the pelvis.
+        for (int i = 0; i < seg_count; ++i) {
+            const Body& b = h.b(i);
+            const SegTrack& T = t[i];
+            int pi = h.plan.seg[i].parent;
+            if (T.kind == Track::World) {
+                alpha[i] = limit(qlog(T.q * conj(b.q)) * (T.wn * T.wn) + (T.w - b.w) * (2 * T.wn), 900);
+                if (T.wn_yaw > 0)
+                    alpha[i].y = qlog(T.q * conj(b.q)).y * (T.wn_yaw * T.wn_yaw) + (T.w.y - b.w.y) * (2 * T.wn_yaw);
+                if (i <= Head) alpha[i] += up * round;
+            } else if (T.kind == Track::Relative && pi >= 0) {
+                const Body& p = h.b(pi);
+                Q r = conj(p.q) * b.q;
+                V3 wr = b.w - p.w;
+                V3 rel = rotate(p.q, qlog(T.q * conj(r))) * (T.wn * T.wn) + (rotate(p.q, T.w) - wr) * (2 * T.wn);
+                alpha[i] = alpha[pi] + cross(p.w, wr) + limit(rel, 900);
+            }
+            if (i == Pelvis) {
+                acc[i] = up * lift;
+                share[i] = 1;
+            } else if (T.kind == Track::Stance) {
+                share[i] = planted_share(i);
+                acc[i] = up * (lift * share[i]);
+                alpha[i] = {};
+            } else {
+                const Body& p = h.b(pi);
+                V3 r = rotate(p.q, h.plan.anchor_parent(i)), c = rotate(b.q, h.plan.anchor_child(i));
+                acc[i] = acc[pi] + cross(alpha[pi], r) + cross(p.w, cross(p.w, r)) - cross(alpha[i], c) -
+                         cross(b.w, cross(b.w, c));
+                share[i] = share[pi];
+            }
         }
-        if (i == Pelvis) {
-            acc[i] = up * lift;
-            share[i] = 1;
-        } else if (T.kind == Track::Stance) {
-            share[i] = planted_share(i);
-            acc[i] = up * (lift * share[i]);
-            alpha[i] = {};
-        } else {
-            const Body& p = h.b(pi);
-            V3 r = rotate(p.q, h.plan.anchor_parent(i)), c = rotate(b.q, h.plan.anchor_child(i));
-            acc[i] = acc[pi] + cross(alpha[pi], r) + cross(p.w, cross(p.w, r)) - cross(alpha[i], c) -
-                     cross(b.w, cross(b.w, c));
-            share[i] = share[pi];
+        // The horizontal acceleration that leaves no tipping moment about the
+        // centre of pressure.
+        V3 M{};
+        double S = 0;
+        for (int i = 0; i < seg_count; ++i) {
+            const Body& b = h.b(i);
+            double m = b.mass();
+            V3 il{1 / b.inv_inertia.x, 1 / b.inv_inertia.y, 1 / b.inv_inertia.z};
+            auto I = [&](const V3& v) { return rotate(b.q, mul(il, unrotate(b.q, v))); };
+            f[i] = (acc[i] + up * gravity) * m;
+            mo[i] = I(alpha[i]) + cross(b.w, I(b.w));
+            M += cross(b.x - P, f[i]) + mo[i];
+            S += m * share[i] * (b.x.y - P.y);
         }
-    }
-    // The horizontal acceleration that leaves no tipping moment about the
-    // centre of pressure.
-    V3 M{};
-    double S = 0;
-    for (int i = 0; i < seg_count; ++i) {
-        const Body& b = h.b(i);
-        double m = b.mass();
-        V3 il{1 / b.inv_inertia.x, 1 / b.inv_inertia.y, 1 / b.inv_inertia.z};
-        auto I = [&](const V3& v) { return rotate(b.q, mul(il, unrotate(b.q, v))); };
-        f[i] = (acc[i] + up * gravity) * m;
-        mo[i] = I(alpha[i]) + cross(b.w, I(b.w));
-        M += cross(b.x - P, f[i]) + mo[i];
-        S += m * share[i] * (b.x.y - P.y);
-    }
-    S = max2(S, 5.0);
-    ah = V3{M.z / S, 0, -M.x / S};
-    // No steeper than the soles can hold.
-    F = {};
-    double ms = 0;
-    for (int i = 0; i < seg_count; ++i) {
-        F += f[i];
-        ms += h.b(i).mass() * share[i];
-    }
-    F.y = max2(F.y, 0.0);
-    V3 fh = flat(F) + ah * ms;
-    V3 held = limit(fh, 0.72 * F.y);
-    ah += (held - fh) / max2(ms, 1.0);
-    F = held + up * F.y;
-    twist = 0;
-    for (int i = 0; i < seg_count; ++i) {
-        f[i] += ah * (h.b(i).mass() * share[i]);
-        twist += (cross(h.b(i).x - P, f[i]) + mo[i]).y;
-    }
-    double grip = twist_arm * F.y;  // A sole grips against turning only by its small size.
-    if (pass == 0) {
-        first = twist;
-        if (absd(twist) <= grip) break;
-    } else if (pass == 1) {
-        double slope = (twist - first) / round, want = clamp(first, -grip, grip) - first;
-        round = slope > 0.05 ? clamp(want / slope, -60, 60) : 0;
-    }
+        S = max2(S, 5.0);
+        ah = V3{M.z / S, 0, -M.x / S};
+        // No steeper than the soles can hold.
+        F = {};
+        double ms = 0;
+        for (int i = 0; i < seg_count; ++i) {
+            F += f[i];
+            ms += h.b(i).mass() * share[i];
+        }
+        F.y = max2(F.y, 0.0);
+        V3 fh = flat(F) + ah * ms;
+        V3 held = limit(fh, 0.72 * F.y);
+        ah += (held - fh) / max2(ms, 1.0);
+        F = held + up * F.y;
+        twist = 0;
+        for (int i = 0; i < seg_count; ++i) {
+            f[i] += ah * (h.b(i).mass() * share[i]);
+            twist += (cross(h.b(i).x - P, f[i]) + mo[i]).y;
+        }
+        double grip = twist_arm * F.y;  // A sole grips against turning only by its small size.
+        if (pass == 0) {
+            first = twist;
+            if (absd(twist) <= grip) break;
+        } else if (pass == 1) {
+            double slope = (twist - first) / round, want = clamp(first, -grip, grip) - first;
+            round = slope > 0.05 ? clamp(want / slope, -60, 60) : 0;
+        }
     }
     twist = clamp(twist, -twist_arm * F.y, twist_arm * F.y);
     floor_push = F;

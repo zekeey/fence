@@ -1,5 +1,5 @@
-// The controlled body: standing, holding against pushes, leaning, and the
-// parts of stage 1 not working yet (recorded as TODO, not hidden).
+// The controlled body: standing, holding against pushes, leaning, walking,
+// turning, crouching, and the parts of stage 1 not working yet (recorded as TODO, not hidden).
 // Writes contact sheets to docs/visual/ for a look by eye.
 #include <cstring>
 
@@ -64,16 +64,13 @@ static void pushes() {
         char what[120];
         std::snprintf(what, sizeof what, "a 100 N push for 0.1 s %s at the chest is held", names[i]);
         bool ok = push(dirs[i], 100, steps);
-        // Held in place, or with a step. To the left it is not yet: after a
-        // step he does not settle (see the status).
-        if (i == 3) check::todo(ok, what, "%.0f steps", steps);
-        else check::that(ok, what, "%.0f steps", steps);
+        check::that(ok, what, "%.0f steps", steps);
     }
     for (int i = 0; i < 4; ++i) {
         int steps = 0;
         char what[120];
-        std::snprintf(what, sizeof what, "a 300 N push %s is caught with a step or two", names[i]);
-        check::todo(push(dirs[i], 300, steps), what, "%.0f steps", steps);
+        std::snprintf(what, sizeof what, "a 300 N push %s is caught by stepping", names[i]);
+        check::that(push(dirs[i], 300, steps), what, "%.0f steps", steps);
     }
     int steps = 0;
     check::that(!push({0, 0, -1}, 1200, steps), "a 1200 N shove forward knocks him down");
@@ -97,13 +94,15 @@ static void leaning() {
     check::that(lowest_tilt > 0.08, "and the head really goes out to each side", "%.3f m", lowest_tilt);
 }
 
-static void not_yet(const char* what, void (*set)(Intent&, int)) {
+static void act(const char* what, bool hard, void (*set)(Intent&, int)) {
     Rig r;
     for (int t = 0; t < 240 * 8; ++t) {
         set(r.in, t);
         r.tick();
     }
-    check::todo(!r.fell, what, "%.0f steps", r.c.steps);
+    bool ok = !r.fell && r.c.mode == Mode::Stand;
+    if (hard) check::that(ok, what, "%.0f steps", r.c.steps);
+    else check::todo(ok, what, "%.0f steps", r.c.steps);
 }
 
 static uint64_t controlled_digest() {
@@ -119,12 +118,15 @@ int main() {
     quiet_standing();
     pushes();
     leaning();
-    not_yet("walks forward at 0.6 m/s for 4 s and stops", [](Intent& in, int t) {
+    act("walks forward at 0.6 m/s for 4 s and stops", true, [](Intent& in, int t) {
         in.move = t > 240 && t < 240 * 5 ? V3{0, 0, -0.6} : V3{};
     });
-    not_yet("turns to face 90 degrees left by stepping round", [](Intent& in, int t) { in.face = t > 240 ? 1.5 : 0; });
-    not_yet("crouches and stands again", [](Intent& in, int t) { in.crouch = t > 240 && t < 240 * 4 ? 1 : 0; });
-    not_yet("goes down on one knee and gets up", [](Intent& in, int t) { in.kneel = t > 240 && t < 240 * 4; });
+    act("walks forward at 1.2 m/s for 4 s and stops", false, [](Intent& in, int t) {
+        in.move = t > 240 && t < 240 * 5 ? V3{0, 0, -1.2} : V3{};
+    });
+    act("turns to face 90 degrees left by stepping round", true, [](Intent& in, int t) { in.face = t > 240 ? 1.5 : 0; });
+    act("crouches and stands again", true, [](Intent& in, int t) { in.crouch = t > 240 && t < 240 * 4 ? 1 : 0; });
+    act("goes down on one knee and gets up", false, [](Intent& in, int t) { in.kneel = t > 240 && t < 240 * 4; });
     check::that(controlled_digest() == controlled_digest(), "a controlled run is deterministic, bit for bit");
     {
         Rig r;
