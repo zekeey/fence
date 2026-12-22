@@ -61,6 +61,7 @@ struct Controller {
     Mode mode = Mode::Stand;
     double time_in_mode = 0;
     double yaw = 0;               // Trunk heading being commanded.
+    double hips_turned = 0;       // The hips turned from it toward the way he walks, rad.
     // Stepping.
     int swing = -1;               // Swinging foot's side.
     int last_swing = 1;

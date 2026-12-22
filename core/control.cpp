@@ -21,6 +21,8 @@ constexpr double walk_brake = 2.19;      // Slowing or reversing, m/s^2.
 constexpr double armed_ease = 0.4;     // An arm with a sword in it, not striking, seeks its place this much less briskly.
 constexpr double lunge_time = 0.5, lunge_most = 0.5;  // The step of a lunge, s, and how far out it goes, m.
 constexpr double lunge_carry = 0.6;    // How far along it his weight has got when the foot lands.
+constexpr double hips_aslant = 0.45;    // How far the hips turn toward the way he goes, at most, rad, and
+constexpr double hips_rate = 1.5;       // how fast, rad/s.
 constexpr double walk_out = 0.2;        // Told to stop, he goes on stepping while faster than this, m/s.
 constexpr double walk_turn = 1.01;       // Turning while walking, rad/s.
 constexpr double speed_learn = 0.22;     // Correction per step toward the speed asked for.
@@ -373,7 +375,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         double base = mode == Mode::Step && swing >= 0 ? (swing ? y0 : y1) : y0 + 0.5 * wrap_angle(y1 - y0);
         // On one knee he keeps the way he faces; he turns once he is up.
         double want = mode == Mode::Kneel ? 0 : wrap_angle(in.face - yaw);
-        double lead = wrap_angle(yaw - base);
+        double lead = wrap_angle(yaw + hips_turned - base);
         // Slower while walking: each step can bring the feet round only so far.
         double rate = len(flat(in.move)) > 0.1 ? walk_turn : 3.0;
         // What he holds out from himself has to be swung round too.
@@ -393,10 +395,21 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         yaw = wrap_angle(yaw + step);
         // Thrown round by something, he takes his heading from where he is
         // and turns back from there, rather than against his own spin.
-        double body = heading(pel.q);
+        double body = wrap_angle(heading(pel.q) - hips_turned);
         yaw = wrap_angle(body + clamp(wrap_angle(yaw - body), -0.7, 0.7));
     }
-    const Q Qy = yaw_q(yaw);
+    // Going aslant, he turns his hips and feet toward the way he goes (or away
+    // from it, going backward), and keeps his chest and head facing front.
+    {
+        double v = len(walk_v), s2 = 0;
+        if (v > 0.05) {
+            V3 u = unrotate(yaw_q(yaw), walk_v) / v;
+            s2 = 2 * u.x * u.z * min2(1, v / 0.4);  // The sine of twice the angle, + to the left.
+        }
+        hips_turned = move_to(hips_turned, mode == Mode::Kneel ? 0 : s2 * hips_aslant, hips_rate * dt);
+    }
+    const double hips = wrap_angle(yaw + hips_turned);  // The way his hips, and so his feet, are to face.
+    const Q Qy = yaw_q(hips), Qf = yaw_q(yaw);
     const V3 fwd = rotate(Qy, {0, 0, -1}), right = rotate(Qy, {1, 0, 0});
 
     // Once he is steady, wanting to stay on the knee is kneeling on purpose.
@@ -438,7 +451,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         lean = lean_now;
         double turn_was = turn_now;
         turn_now = move_to(turn_now, clamp(in.turn, -chest_turn, chest_turn), 8 * dt);
-        const Q Qa = Qy * axis_angle(axis_y, turn_now * 0.4), Qc = Qy * axis_angle(axis_y, turn_now);
+        const Q Qa = Qy * axis_angle(axis_y, turn_now * 0.4 - hips_turned * 0.5), Qc = Qf * axis_angle(axis_y, turn_now);
         auto hold = [&](int seg, const Q& q, double wn) {
             wb.t[seg].kind = Track::World;
             // Just up from the floor, he straightens from where he is.
@@ -452,8 +465,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         hold(Thorax, Qt, hold_as.trunk_wn);
         wb.t[Abdomen].w = up * ((turn_now - turn_was) * 0.4 / dt);
         wb.t[Thorax].w = up * ((turn_now - turn_was) / dt);
-        hold(Neck, qslerp(Qt, Qy, 0.5), 14);
-        hold(Head, Qy, 14);
+        hold(Neck, qslerp(Qt, Qf, 0.5), 14);
+        hold(Head, Qf, 14);
         for (int s = 0; s < 2; ++s)
             for (int k = 0; k < 8; ++k) {
                 V3 want = in.arms_set ? in.arm[s][k] : (s ? guard_left[k] : guard_right[k]);
@@ -593,7 +606,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         swing_heel = clamp(-dasin(clamp(rotate(h.b(foot(side)).q, {0, 0, -1}).y, -1, 1)), 0, 1);
         heel_up = 0;
         swing_yaw_start = foot_yaw(h, side);
-        swing_yaw = yaw;
+        swing_yaw = hips;
         reach_known = false;
         settle_step = false;
         crossover = false;
@@ -620,7 +633,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     switch (mode) {
     case Mode::Stand: {
         carriage(0.06 + 0.45 * smoothstep(crouch));
-        double align = max2(absd(wrap_angle(foot_yaw(h, 0) - yaw)), absd(wrap_angle(foot_yaw(h, 1) - yaw)));
+        double align = max2(absd(wrap_angle(foot_yaw(h, 0) - hips)), absd(wrap_angle(foot_yaw(h, 1) - hips)));
         double share0 = h.foot_load(0) / max2(h.foot_load(0) + h.foot_load(1), 1.0);
         bool stepping = false;
         // Step when the capture point reaches the edge of the support: the
@@ -687,7 +700,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             if (!stepping && pending < 0 && (speed <= 0.1 || spread) && len(flat(com_vel)) < 0.25 && idle[0] > 0.12) {
                 idle[0] = 0;
                 // The foot more out of place against the heading, else the lighter.
-                double e0 = absd(wrap_angle(foot_yaw(h, 0) - yaw)), e1 = absd(wrap_angle(foot_yaw(h, 1) - yaw));
+                double e0 = absd(wrap_angle(foot_yaw(h, 0) - hips)), e1 = absd(wrap_angle(foot_yaw(h, 1) - hips));
                 pending = absd(e0 - e1) > 0.15 ? (e0 > e1 ? 0 : 1) : (share0 < 0.5 ? 0 : 1);
                 pend_t = 0;
                 pend_why = 0;
@@ -969,7 +982,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             step_T = phase_t + best_T;
             swing_target = best_u;
             // Turning, the foot goes on ahead of the trunk.
-            swing_yaw = wrap_angle(yaw + clamp(wrap_angle(in.face - yaw), -0.45, 0.45));
+            swing_yaw = wrap_angle(hips + clamp(wrap_angle(in.face - yaw), -0.45, 0.45));
         }
         bool shifting = phase_t < shift_T;
         double ph = shifting ? 0 : (phase_t - shift_T) / max2(step_T - shift_T, 0.05);
