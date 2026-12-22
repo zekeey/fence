@@ -49,7 +49,7 @@ struct Walker {
         if (c.mode == Mode::Fall || c.mode == Mode::Down) fell = true;
     }
     // Still with the sword he was given, if any.
-    bool armed() const { return sword < 0 || h.holds(0) == m.weapon; }
+    bool armed() const { return sword < 0 || h.holds(0) == m.weapon || h.holds(1) == m.weapon; }
     bool stands() const { return !fell && c.mode == Mode::Stand && armed(); }
 };
 

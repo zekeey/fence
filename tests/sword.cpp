@@ -56,6 +56,8 @@ static double degrees_between(const V3& a, const V3& b) {
     return dacos(clamp(dot(normalize(a), normalize(b)), -1, 1)) / deg;
 }
 
+// In one hand at least: the other may be taking a better hold.
+static bool in_hand(const Fighter& f) { return f.h.holds(0) == f.m.weapon || f.h.holds(1) == f.m.weapon; }
 static bool both_on(const Fighter& f) {
     return f.h.holds(0) >= 0 && (sword_def(f.m.kind).off == 0 || f.h.holds(1) >= 0);
 }
@@ -78,7 +80,8 @@ static void guards() {
         R& o = r[k][g];
         for (int t = 0; t < 240 * 4; ++t) {
             f.think(w); w.step(); f.after(w);
-            if (!both_on(f) || on_himself(w, f)) o.good = false;
+            // (Hanging, the second hand may need a moment to close, as he is put there.)
+            if ((!both_on(f) && (g != static_cast<int>(Guard::Hanging) || t > 24)) || on_himself(w, f)) o.good = false;
             if (t < 480) continue;
             const Body &W = w.bodies[f.m.weapon], &T = f.h.b(Thorax);
             o.off = max2(o.off, degrees_between(rotate(W.q, axis_y), f.want.point));
@@ -93,7 +96,8 @@ static void guards() {
         for (int g = 0; g < guard_count; ++g) {
             const R& x = r[k][g];
             if (sword_def(static_cast<Sword>(k)).off != 0 && g == static_cast<int>(Guard::Hanging)) {
-                check::todo(x.good && x.off < 8 && x.place < 0.06, "holds a two-handed sword hanging with both hands", "point within %.0f degrees", x.off);
+                check::that(x.good && x.off < 8 && x.still < 0.25, "holds a two-handed sword hanging with both hands", "point within %.0f degrees", x.off);
+                check::todo(x.place < 0.06, "and as high as he means to", "%.2f m off", x.place);
                 continue;
             }
             off = max2(off, x.off); still = max2(still, x.still); place = max2(place, x.place); good = good && x.good; }
@@ -422,7 +426,7 @@ static void lunges() {
             if (k == 1 && out && t >= 240 && t % 20 == 0 && p < 14) sheet.panel(p++, w, {0, 0, -0.4});
         }
         reach[out][k] = far;
-        if (out) { fell[k] = f.fell; armed[k] = f.h.holds(0) == f.m.weapon; }
+        if (out) { fell[k] = f.fell; armed[k] = in_hand(f); }
     });
     sketch::write_png(sheet.im, "docs/visual/lunge.png");
     int down = 0, held = 0;
@@ -449,8 +453,8 @@ static void lunges() {
             f.m.effort(f.in, u > 0 && u < 1.1);
             f.think(w); w.step(); f.after(w);
         }
-        lost[i] = f.h.holds(0) != f.m.weapon;
-        stands[i] = !f.fell && f.c.mode == Mode::Stand && f.h.holds(0) == f.m.weapon;
+        lost[i] = !in_hand(f);
+        stands[i] = !f.fell && f.c.mode == Mode::Stand && in_hand(f);
     });
     int back_up[2] = {}, dropped[2] = {};  // With the greatsword, and with the others.
     for (int i = 0; i < m; ++i) { int g = i % 4 == static_cast<int>(Sword::Great) ? 0 : 1; back_up[g] += stands[i]; dropped[g] += lost[i]; }
@@ -481,7 +485,7 @@ static void lunges() {
 }
 
 static void seizing() {
-    constexpr int n = 16;
+    constexpr int n = 64;
     std::vector<int> got(n), fell(n);
     std::vector<double> drawn(n);
     sketch::Sheet sheet(14, 1, 170, 210, 80);
