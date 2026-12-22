@@ -282,7 +282,8 @@ BodyPlan make_body_plan(double scale) {
         shape(s, {0.108, 0.012, 0.05}, {0.123, 0.012, -0.13}, 0.012);
         shape(s, {0.09, 0.05, 0.03}, {0.092, 0.035, -0.10}, 0.03);  // The foot's body, clear of the floor.
         // X: dorsiflexion (+) / plantar flexion; Y: toe in (+) / out; Z: eversion (+) / inversion.
-        s.j = joint(dg(-50, -25, -30), dg(22, 25, 15), {170, 30, 45}, {55, 30, 40}, {16, 10, 10}, 1.5);
+        // (32 degrees up: with the knee bent and weight on the foot, as in a lunge.)
+        s.j = joint(dg(-50, -25, -30), dg(32, 25, 15), {170, 30, 45}, {55, 30, 40}, {16, 10, 10}, 1.5);
     }
     {
         auto& s = S[ToesR];

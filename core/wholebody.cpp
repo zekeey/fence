@@ -112,7 +112,9 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
         twist += (cross(h.b(i).x - P, f[i]) + mo[i]).y;
         mo[i] += cross(h.b(i).x, f[i]);  // About the world's origin from here on.
     }
-    twist = clamp(twist, -45, 45);
+    // A sole grips against turning only by its small size.
+    double grip = twist_arm * F.y;
+    twist = clamp(twist, -grip, grip);
     // The floor's part.
     for (int i = 0; i < n; ++i) {
         V3 Fi = F * s[i].share;

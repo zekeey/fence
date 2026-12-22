@@ -224,7 +224,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
 
     double crouch_to = clamp(in.crouch, 0, 1);
     crouch = move_to(crouch, crouch_to, 1.5 * dt);
-    const double stand_h = h.plan.seg[Pelvis].com.y - 0.03 - 0.22 * smoothstep(crouch);
+    const double stand_h = h.plan.seg[Pelvis].com.y - 0.03 - 0.16 * smoothstep(crouch);
 
     // ---- Pieces used by the upright modes. -----------------------------------
     WholeBody wb;
@@ -367,7 +367,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     // ---- Modes. ---------------------------------------------------------------
     switch (mode) {
     case Mode::Stand: {
-        carriage(0.06);
+        carriage(0.06 + 0.45 * smoothstep(crouch));
         double align = max2(absd(wrap_angle(foot_yaw(h, 0) - yaw)), absd(wrap_angle(foot_yaw(h, 1) - yaw)));
         double share0 = h.foot_load(0) / max2(h.foot_load(0) + h.foot_load(1), 1.0);
         bool stepping = false;
@@ -475,7 +475,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     }
     case Mode::Step:
     case Mode::Kneel: {
-        carriage(0.06);
+        carriage(0.06 + 0.45 * smoothstep(crouch));
         if (mode == Mode::Kneel && swing < 0) {
             // ---- Down on one knee, or up from it. -------------------------
             kneel_depth = move_to(kneel_depth, in.kneel ? 1 : 0, dt / 1.1);
