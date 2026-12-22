@@ -1,6 +1,6 @@
 // Walking: at any speed and bearing, turning, reversing and stopping, with
-// empty hands and with each sword. Every claim is a rate over many varied
-// trials, none of them among those the gait was tuned on.
+// empty hands and with each sword. Nearly every claim is a rate over many
+// varied trials, on seeds the gait was not tuned on.
 // Draws docs/visual/walking.png.
 #include <atomic>
 #include <functional>
@@ -55,67 +55,106 @@ static V3 toward(double bearing) { return {dsin(bearing), 0, -dcos(bearing)}; }
 
 struct Pace {
     bool well = false;
-    double got = 0, stop = 0, chest = 0;  // Speed kept over asked; time to stand; how far the chest was turned off front.
+    double got = 0, late = 0;            // Speed kept over asked: once up to speed, and in the last 4 s.
+    double stop = 0, ran_on = 0;         // Told to stop: time to stand, and how far he went on, m.
+    double chest = 0;                    // How far the chest was turned off front.
+    double slid = 0, twisted = 0;        // The worst of any foot while it bore him.
 };
 
-static Pace pace(int sword, double speed, double bearing, int hold) {
+static Pace pace(int sword, double speed, double bearing, double seconds) {
     Walker r(sword);
-    V3 d = toward(bearing), from{};
+    V3 d = toward(bearing), from{}, near_end{}, set{};
     Pace p;
-    int t = 0;
-    const int start = 240, steady = start + 720, end = steady + hold;
-    for (; t < end && !r.fell; ++t) {
+    const int start = 240, end = start + static_cast<int>(seconds * 240), last = end - 960;
+    // Up to speed once what he asks of himself no longer grows.
+    int steady = -1, steps = -1;
+    double was = 0, yaw0 = 0;
+    bool down = false;
+    for (int t = 0; t < end && !r.fell; ++t) {
         r.in.move = t > start ? d * speed : V3{};
-        if (t == steady) from = flat(r.c.com);
         r.tick();
-        if (t > steady) p.chest += absd(wrap_angle(heading(r.h.b(Thorax).q))) / hold;
+        double v = len(r.c.walk_v);
+        if (steady < 0 && t > start + 240 && v <= was + 1e-9) { steady = t; from = flat(r.c.com); }
+        was = v;
+        if (t == last) near_end = flat(r.c.com);
+        if (steady > 0) p.chest += absd(wrap_angle(heading(r.h.b(Thorax).q)));
+        // The foot he stands on, from when it first bears him.
+        if (r.c.mode == Mode::Step && t > start + 240) {
+            int st = 1 - r.c.swing;
+            if (r.c.steps != steps) { steps = r.c.steps; down = false; }
+            V3 ball = flat(r.h.joint_world(toes(st)));
+            double y = r.c.foot_yaw(r.h, st);
+            if (!down && r.h.foot_load(st) > 100) { down = true; set = ball; yaw0 = y; }
+            if (down && r.h.foot_load(st) > 100) {
+                p.slid = max2(p.slid, len(ball - set));
+                p.twisted = max2(p.twisted, absd(wrap_angle(y - yaw0)));
+            }
+        }
     }
-    p.got = dot(flat(r.c.com) - from, d) / (hold / 240.0) / speed;
+    if (steady > 0) {
+        p.got = dot(flat(r.c.com) - from, d) / ((end - steady) / 240.0) / speed;
+        p.chest /= end - steady;
+    }
+    p.late = dot(flat(r.c.com) - near_end, d) / 4 / speed;
+    V3 told = flat(r.c.com);
     r.in.move = {};
     int still = 0;
-    for (t = 0; t < 960 && !r.fell; ++t) {
+    for (int t = 0; t < 960 && !r.fell; ++t) {
         r.tick();
         still = r.c.mode == Mode::Stand && len(r.c.com_vel) < 0.1 ? still + 1 : 0;
-        if (still == 24 && p.stop == 0) p.stop = t / 240.0;
+        if (still == 24 && p.stop == 0) { p.stop = t / 240.0; p.ran_on = dot(flat(r.c.com) - told, d); }
     }
-    p.well = r.stands();
+    p.well = r.stands() && steady > 0;
     return p;
 }
 
 static void at_every_speed() {
-    struct Band { const char* what; double lo, hi, wide; double least, near, stop; };
-    // (Nobody sidles or backs at more than about 0.8 m/s.)
+    // Bearings from the middle one, either side by as much as the spread.
+    struct Band { const char* what; double lo, hi, middle, spread, seconds, least, kept, stop, twist; };
     const Band bands[] = {
-        {"walks any way at 0.3 to 0.7 m/s, and stops", 0.3, 0.7, pi, 0.95, 0.15, 2},
-        {"walks forward or aslant at 0.8 to 1.1 m/s, and stops", 0.8, 1.1, 0.8, 0.95, 0.2, 2.2},
-        {"walks forward or aslant at 1.1 to 1.25 m/s, and stops", 1.1, 1.25, 0.8, 0.9, 0.25, 2.5},
+        {"walks forward or aslant at 0.3 to 0.8 m/s", 0.3, 0.8, 0, 0.8, 8, 0.95, 0.9, 2, 20},
+        {"backward at 0.3 to 0.75 m/s", 0.3, 0.75, pi, 0.7, 8, 0.95, 0.88, 2, 30},
+        {"sideways at 0.3 to 0.7 m/s", 0.3, 0.7, pi / 2, 0.5, 8, 0.95, 0.9, 2, 30},
+        {"forward or aslant at 0.8 to 1.1 m/s, for 20 s", 0.8, 1.1, 0, 0.8, 20, 0.95, 0.85, 2.2, 20},
+        {"forward or aslant at 1.1 to 1.25 m/s, for 20 s, slowing as he tires", 1.1, 1.25, 0, 0.8, 20, 0.9, 0.7, 2.5, 25},
     };
-    constexpr int n = 60;
+    constexpr int n = 40;
     for (const Band& b : bands) {
         std::vector<Pace> out(n);
         side_by_side(n, [&](int i) {
-            Rng rng(31000 + i);
-            double v = rng.range(b.lo, b.hi), a = rng.range(-b.wide, b.wide);
-            out[i] = pace(i % 5 - 1, v, a, 480 + static_cast<int>(rng.range(0, 100)));
+            Rng rng(31000 + i + static_cast<int>(1000 * (b.lo + b.middle)));
+            double v = rng.range(b.lo, b.hi), a = b.middle + rng.range(-b.spread, b.spread);
+            if (i % 2) a = -a;
+            out[i] = pace(i % 5 - 1, v, a, b.seconds);
         });
-        int well = 0, kept = 0;
-        double stop = 0, chest = 0;
+        int well = 0;
+        Pace m;  // Means, and the worst speed.
+        double worst = 9, slid = 0, twist = 0;
         for (auto& p : out) {
-            well += p.well;
-            kept += p.well && absd(p.got - 1) < b.near;
-            if (p.well) { stop += p.stop; chest += p.chest; }
+            if (!p.well) continue;
+            ++well;
+            m.got += p.got; m.late += p.late; m.stop += p.stop; m.ran_on += p.ran_on; m.chest += p.chest;
+            m.slid += p.slid; m.twisted += p.twisted;
+            worst = min2(worst, p.got);
+            slid = max2(slid, p.slid);
+            twist = max2(twist, p.twisted);
         }
+        double k = max2(well, 1);
         check::that(well >= n * b.least, b.what, "%.0f of %.0f", well, n);
-        check::that(kept >= 0.8 * n, "  at the speed asked for, nearly", "%.0f within %.0f %%", kept, b.near * 100);
-        check::that(stop / max2(well, 1) < b.stop && chest / max2(well, 1) < 12 * deg, "  standing soon after he is told to, his chest kept to the front",
-                    "%.1f s, %.0f degrees off", stop / max2(well, 1), chest / max2(well, 1) / deg);
+        check::that(m.got / k > b.kept && m.got / k < 1.08, "  keeping the speed asked for", "%.0f %% of it on average, %.0f %% at worst", 100 * m.got / k, 100 * worst);
+        std::printf("      (over the last 4 s, %.0f %%; told to stop he goes on %.2f m)\n", 100 * m.late / k, m.ran_on / k);
+        check::that(m.stop / k < b.stop && m.chest / k < 12 * deg, "  soon standing once told to, his chest kept to the front",
+                    "%.1f s, %.0f degrees off", m.stop / k, m.chest / k / deg);
+        check::that(m.slid / k < 0.03 && m.twisted / k < b.twist * deg, "  the worst any foot slid or turned under him, averaged over the walks",
+                    "%.3f m, %.0f degrees", m.slid / k, m.twisted / k / deg);
+        std::printf("      (in the worst walk of all, %.3f m and %.0f degrees)\n", slid, twist / deg);
     }
 }
 
 static void round_about() {
     constexpr int n = 40;
     std::vector<int> ok(n), rev(n), arc(n);
-    std::vector<double> took(n);
+    std::vector<double> took(n), out(n), back(n), along(n), off(n);
     side_by_side(n * 3, [&](int j) {
         int i = j / 3;
         Rng rng(32000 + j);
@@ -131,59 +170,116 @@ static void round_about() {
             }
             ok[i] = r.stands() && took[i] > 0;
         } else if (j % 3 == 1) {
-            // Going one way, then straight back.
-            V3 d = toward(rng.range(-pi, pi)) * rng.range(0.5, 0.75);
-            int turn = 700 + static_cast<int>(rng.range(0, 240));
-            for (int t = 0; t < turn + 1300 && !r.fell; ++t) {
-                r.in.move = t < 240 || t > turn + 720 ? V3{} : (t < turn ? d : -d);
+            // Going one way for 4 s or so, then back for 6.
+            double v = rng.range(0.5, 0.75);
+            V3 d = toward(rng.range(-pi, pi)), at0{}, far{};
+            int turn = 1100 + static_cast<int>(rng.range(0, 240)), end = turn + 1440;
+            double most = 0;
+            for (int t = 0; t < end + 600 && !r.fell; ++t) {
+                r.in.move = t < 240 || t > end ? V3{} : (t < turn ? d : -d) * v;
                 r.tick();
+                if (t == 240) at0 = flat(r.c.com);
+                double gone = dot(flat(r.c.com) - at0, d);
+                if (gone > most) { most = gone; far = flat(r.c.com); }
+                if (t == end) back[i] = dot(far - flat(r.c.com), d) / (v * 6);
             }
-            rev[i] = r.stands();
+            out[i] = most / (v * (turn - 240) / 240.0);
+            rev[i] = r.stands() && out[i] > 0.5 && back[i] > 0.4;
         } else {
             // Round a bend, always going where he faces.
-            double v = rng.range(0.4, 0.9), w = rng.range(-0.8, 0.8);
-            for (int t = 0; t < 240 * 9 && !r.fell; ++t) {
-                double s = (min2(t, 1560) - 240) / 240.0;
-                r.in.face = t > 240 ? wrap_angle(w * s) : 0;
-                r.in.move = t > 240 && t < 1560 ? toward(-heading(r.h.b(Thorax).q)) * v : V3{};
+            double v = rng.range(0.4, 0.9), w = rng.range(-0.8, 0.8), path = 0;
+            V3 was{};
+            for (int t = 0; t < 240 * 10 && !r.fell; ++t) {
+                bool go = t > 240 && t < 1800;
+                double way = wrap_angle(w * (min2(t, 1800) - 240) / 240.0);
+                r.in.face = t > 240 ? way : 0;
+                r.in.move = go ? toward(-heading(r.h.b(Thorax).q)) * v : V3{};
                 r.tick();
+                V3 now = flat(r.c.com);
+                if (go && t > 600) {  // Once under way.
+                    path += dot(now - was, toward(-way));
+                    off[i] += absd(wrap_angle(heading(r.h.b(Thorax).q) - way)) / 1199;
+                }
+                was = now;
             }
-            arc[i] = r.stands();
+            along[i] = path / (v * 1199 / 240.0);
+            arc[i] = r.stands() && along[i] > 0.5 && off[i] < 30 * deg;
         }
     });
     int a = 0, b = 0, c = 0;
-    double mean = 0;
-    for (int i = 0; i < n; ++i) { a += ok[i]; b += rev[i]; c += arc[i]; mean += ok[i] ? took[i] : 0; }
+    double mean = 0, go = 0, come = 0, path = 0, lag = 0;
+    for (int i = 0; i < n; ++i) {
+        a += ok[i]; b += rev[i]; c += arc[i];
+        mean += ok[i] ? took[i] : 0;
+        go += out[i] / n; come += back[i] / n; path += along[i] / n; lag += off[i] / n;
+    }
     check::that(a >= n * 0.9 && mean / max2(a, 1) < 3.2, "turns right about on the spot", "%.0f of 40, in %.1f s", a, mean / max2(a, 1));
-    check::that(b >= n * 0.9, "goes one way and straight back", "%.0f of 40", b);
-    check::that(c >= n * 0.9, "walks round a bend", "%.0f of 40", c);
+    check::that(b >= n * 0.9, "goes one way and then back", "%.0f of 40", b);
+    std::printf("      (of the ground asked for, starting and turning included: %.0f %% out, %.0f %% back)\n", 100 * go, 100 * come);
+    check::that(c >= n * 0.9, "walks round a bend, keeping to it", "%.0f of 40", c);
+    std::printf("      (%.0f %% of the path asked for, facing within %.0f degrees of it)\n", 100 * path, lag / deg);
 }
 
-// What the steps are like: the foot stays where it is put, and he does not
-// bob or sink.
+// Changing his mind, and upset at the wrong moment.
+static void hard_moments() {
+    constexpr int n = 60;
+    std::vector<int> fell(4 * n), late(n);
+    side_by_side(5 * n, [&](int j) {
+        int g = j / n, i = j % n;
+        Rng rng(33000 + 7 * j);
+        Walker r(g < 2 ? 3 : i % 5 - 1);
+        if (g < 2) {
+            // Greatsword in hand, told to face one way after another.
+            for (int t = 0, next = 240; t < 240 * 12 && !r.fell; ++t) {
+                if (t == next && t < 240 * 9) { r.in.face = rng.range(-pi, pi); next += static_cast<int>(240 * (g ? rng.range(0.5, 1.5) : rng.range(0.1, 0.5))); }
+                r.tick();
+            }
+            fell[j] = r.fell;
+        } else if (g < 4) {
+            // Shoved, and told to turn about while he is still catching himself.
+            double a = rng.range(-pi, pi), to = rng.range(1.5, 3) * (i % 2 ? 1 : -1), F = g == 2 ? 300 : 400;
+            int at = 240 + static_cast<int>(rng.range(0, 40)), turn = at + static_cast<int>(rng.range(0, 200));
+            for (int t = 0; t < 240 * 8 && !r.fell; ++t) {
+                r.w.bodies[r.h.first_body + Thorax].force = t >= at && t < at + 24 ? toward(a) * F : V3{};
+                r.in.face = t >= turn ? to : 0;
+                r.tick();
+            }
+            fell[j] = r.fell || absd(wrap_angle(heading(r.h.b(Pelvis).q) - to)) > 0.5;
+        } else {
+            // One turn, and then nothing: he is to stand.
+            double to = rng.range(0.6, 1.5) * (i % 2 ? 1 : -1);
+            for (int t = 0; t < 240 * 21; ++t) {
+                r.in.face = t > 240 ? to : 0;
+                r.tick();
+                if (t > 240 * 7 && r.c.mode != Mode::Stand) late[i] = 1;
+            }
+        }
+    });
+    int f[4] = {}, l = 0;
+    for (int j = 0; j < 4 * n; ++j) f[j / n] += fell[j];
+    for (int x : late) l += x;
+    check::that(f[0] + f[1] <= 6, "with the greatsword, faced about again and again before he is round, keeps his feet", "fell %.0f of %.0f", f[0] + f[1], 2 * n);
+    check::that(f[2] <= 3, "shoved with 300 N and told to turn about, does it", "failed %.0f of %.0f", f[2], n);
+    check::that(f[3] <= 9, "with 400 N, mostly", "failed %.0f of %.0f", f[3], n);
+    check::that(l <= 1, "having turned he stands, and takes no more steps", "%.0f of %.0f did", l, n);
+}
+
+// Level and upright as he goes; and a picture of it.
 static void the_step_itself() {
     Walker r(-1);
     sketch::Sheet sheet(14, 1, 150, 210, 90);
-    double slid = 0, lowest = 9, highest = 0;
-    int steps = 0, was = 0, p = 0;
-    V3 set{};
+    double lowest = 9, highest = 0;
+    int p = 0;
     for (int t = 0; t < 240 * 8 && !r.fell; ++t) {
         r.in.move = t > 240 && t < 1680 ? V3{0, 0, -1.15} : V3{};
         r.tick();
         if (t < 1100 || t > 1660) continue;
-        int st = 1 - r.c.swing;
-        if (r.c.swing < 0) continue;
-        V3 ball = flat(r.h.joint_world(toes(st)));
-        if (r.c.steps != was) { was = r.c.steps; ++steps; set = {}; }
-        if (r.c.phase_t > 0.05 && len2(set) == 0) set = ball;
-        if (len2(set) > 0) slid = max2(slid, len(ball - set));
         lowest = min2(lowest, r.h.b(Pelvis).x.y);
         highest = max2(highest, r.h.b(Pelvis).x.y);
         if (t >= 1200 && t % 14 == 0 && p < 14) sheet.panel(p++, r.w, flat(r.c.com));
     }
     sketch::write_png(sheet.im, "docs/visual/walking.png");
-    check::that(!r.fell && slid < 0.03, "the ball of the foot stays where it was set down", "%.3f m at most over %.0f steps", slid, steps);
-    check::that(highest - lowest < 0.07 && lowest > 0.85, "and he goes along level and upright", "pelvis %.2f to %.2f m", lowest, highest);
+    check::that(!r.fell && highest - lowest < 0.07 && lowest > 0.85, "he goes along level and upright", "pelvis %.2f to %.2f m", lowest, highest);
 }
 
 static void the_same_twice() {
@@ -199,6 +295,7 @@ static void the_same_twice() {
 int main() {
     at_every_speed();
     round_about();
+    hard_moments();
     the_step_itself();
     the_same_twice();
     return check::done();

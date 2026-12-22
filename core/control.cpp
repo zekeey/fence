@@ -9,30 +9,31 @@ constexpr double gravity = 9.81;
 
 // Gait and stance, found by searching for reliability over many varied
 // trials (tests/robust.cpp), not for any one scenario.
-constexpr double stride_time = 0.375;   // Swing time of a slow step, s.
-constexpr double cadence_gain = 0.0282;  // How much shorter per m/s above 0.4 m/s, s.
-constexpr double side_quick = 0.102, back_quick = 0.0846;  // The same per m/s sideways and backward, s.
-constexpr double handover = 0.0122;     // Both feet down between walking steps, s.
-constexpr double track_width = 0.139;   // Between the lines of the two feet, m; narrow, so that the
-                                        // swinging leg turns the body less.
+constexpr double stride_time = 0.37;   // Swing time of a slow step, s.
+constexpr double cadence_gain = 0.0256;  // How much shorter per m/s above 0.4 m/s, s.
+constexpr double side_quick = 0.102, back_quick = 0.0624;  // The same per m/s sideways and backward, s.
+constexpr double handover = 0.00784;     // Both feet down between walking steps, s.
+constexpr double track_width = 0.149;   // Between the lines of the two feet, as he plans it, m. (They land some 20 cm
+                                        // apart: he sways more than the plan reckons.)
 constexpr double least_width = 0.086;   // The feet never closer than this side to side, m.
-constexpr double walk_accel = 0.3;      // Gathering and losing walking speed, m/s^2.
-constexpr double walk_start = 0.967;    // And this much more per m/s below half a metre a second, 1/s.
-constexpr double walk_brake = 1.54;     // Slowing or reversing, m/s^2.
+constexpr double walk_accel = 0.313;      // Gathering and losing walking speed, m/s^2.
+constexpr double walk_start = 1.34;    // And this much more per m/s below half a metre a second, 1/s.
+constexpr double walk_brake = 1.75;     // Slowing or reversing, m/s^2.
 constexpr double armed_ease = 0.4;      // An arm with a sword in it, not striking, seeks its place this much less briskly.
 constexpr double lunge_time = 0.5, lunge_most = 0.5;  // The step of a lunge, s, and how far out it goes, m.
 constexpr double lunge_carry = 0.6;     // How far along it his weight has got when the foot lands.
-constexpr double hips_aslant = 0.6;     // How far the hips turn toward the way he goes, at most, rad, and
-constexpr double hips_rate = 1;         // how fast, rad/s.
+constexpr double hips_aslant = 0.59;     // How far the hips turn toward the way he goes, at most, rad, and
+constexpr double hips_rate = 1.13;         // how fast, rad/s.
 constexpr double walk_out = 0.2;        // Told to stop, he goes on stepping while faster than this, m/s.
 constexpr double far_round = 0.45;      // Farther than this to turn, he steps round; less, he only tidies his feet, rad.
-constexpr double top_speed = 1.3, tire_slow = 1;  // The most he walks at when fresh, m/s, and how much less as his hips tire.
-constexpr double next_leg = 1;
-constexpr double walk_turn = 1.17;      // Turning while walking, rad/s.
-constexpr double spin_turn = 2.47;      // The same stepping round on the spot, rad/s.
-constexpr double speed_learn = 0.252;   // Correction per step toward the speed asked for.
+constexpr double top_speed = 1.25, tire_slow = 0.8;  // The most he walks at when fresh, m/s, and how much less as his hips tire.
+constexpr double next_leg = 0.774;       // Of what his leg will do so in the step after this, how much he reckons with.
+constexpr double walk_turn = 0.979;      // Turning while walking, rad/s.
+constexpr double spin_turn = 1.66;      // The same stepping round on the spot, rad/s.
+constexpr double speed_learn = 0.129;   // Correction per step toward the speed asked for.
+constexpr double foot_carry = 0.07;     // How high a foot is carried over the floor, m.
 constexpr double foot_slip = 0.05;      // Twist of a planted foot taken as its new heading beyond this, rad.
-constexpr double leg_swing = 0.027;     // How much a leg swung forward carries the capture point with it, m per m/s.
+constexpr double leg_swing = 0.0383;     // How much a leg swung forward carries the capture point with it, m per m/s.
 // How firmly he holds himself: walking, and otherwise (standing, catching his
 // balance, kneeling).
 struct Hold {
@@ -40,7 +41,8 @@ struct Hold {
     double leg_full;        // Of a leg's length, how much is used at most.
     double height_gain;     // Holding the pelvis at its height, 1/s^2,
     double height_damp;     // and 1/s.
-    double foot_clear;      // How high a foot is swung, m.
+    double foot_clear;      // How sharply a foot is lifted: the top of its curve, m. (Then it is carried
+                            // at foot_carry till it is nearly there.)
     double swing_peak;      // The swinging foot is never moved harder than this, m/s^2.
     double drop_speed;      // How fast a foot is set down, m/s.
     double pelvis_wn;       // How briskly each part is held to its course, rad/s:
@@ -52,7 +54,7 @@ struct Hold {
     double stance_damp;     // damping of the stance leg.
     double floor_grip;      // See WholeBody.
 };
-constexpr Hold walking_hold = {0.016, 1, 60, 29.4, 0.0443, 43.4, 1.28, 16, 4.67, 9.29, 15.3, 41.5, 0.094, 0.0544, 0.6};
+constexpr Hold walking_hold = {0.0174, 1, 56.8, 24.2, 0.0413, 44.2, 1.17, 15.7, 1.4, 4.53, 21.4, 35.5, 0.0862, 0.0808, 0.634};
 constexpr Hold steady_hold = {0.026, 0.975, 90, 17, 0.075, 80, 1.0, 13, 16.6, 11, 19, 32, 0.12, 0.058, 0.72};
 // How he kneels: on purpose, down onto the knee and up from it; and coming off
 // the floor, through a low lunge that need not rest on the knee. Each set was
@@ -982,7 +984,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         double lift = ph < 0.88 ? hold_as.foot_clear * dsin(pi * dsqrt(min2(ph / 0.88, 1))) : -0.05 * min2(1, (ph - 0.88) / 0.15);
         double to_go = len(swing_target - sole(h, swing));
         // Kept clear of the floor until it is nearly over its spot.
-        if (ph > 0.1 && ph < 1.0) lift = max2(lift, min2(0.07, 0.5 * (to_go - 0.02)));
+        if (ph > 0.1 && ph < 1.0) lift = max2(lift, min2(foot_carry, 0.5 * (to_go - 0.02)));
         // Never lowered faster than a foot is set down.
         swing_lift = max2(lift, swing_lift - hold_as.drop_speed * dt);
         lift = swing_lift;
@@ -1032,7 +1034,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             plant_yaw[swing] = fy;
             ++steps;
             int other = 1 - swing;
-            // (Told to stop, he walks on till he has slowed: a step or two.)
+            // (Told to stop, he walks on till he has slowed: some three steps
+            // from 0.4 m/s, five or six from 1 m/s.)
             bool on = walking && margin < 0.3 && (max2(speed, len(mv)) > 0.1 || absd(to_face) > 0.1 || len(flat(com_vel)) > walk_out);
             // Learn how fast these steps really go, and lean the next ones.
             if (on) {

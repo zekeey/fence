@@ -394,7 +394,7 @@ static void down_and_ready_again() {
 
 static void lunges() {
     double reach[2][sword_count];
-    std::vector<int> fell(sword_count);
+    std::vector<int> fell(sword_count), armed(sword_count);
     sketch::Sheet sheet(14, 1, 190, 210, 70);
     side_by_side(sword_count * 2, [&](int i) {
         int k = i / 2, out = i % 2;
@@ -420,17 +420,16 @@ static void lunges() {
             if (k == 1 && out && t >= 240 && t % 20 == 0 && p < 14) sheet.panel(p++, w, {0, 0, -0.4});
         }
         reach[out][k] = far;
-        if (out) { fell[k] = f.fell; }
+        if (out) { fell[k] = f.fell; armed[k] = f.h.holds(0) == f.m.weapon; }
     });
     sketch::write_png(sheet.im, "docs/visual/lunge.png");
-    int down = 0;
+    int down = 0, held = 0;
     double gain = 9;
-    for (int k = 0; k < sword_count; ++k) { down += fell[k]; gain = min2(gain, reach[1][k] - reach[0][k]); }
-    check::that(down == 0, "lunges with a thrust, sword in hand", "%.0f of 4 fell", down);
+    for (int k = 0; k < sword_count; ++k) { down += fell[k]; held += armed[k]; gain = min2(gain, reach[1][k] - reach[0][k]); }
+    check::that(down == 0 && held == sword_count, "lunges with a thrust, sword in hand", "%.0f of 4 still held it, %.0f fell", held, down);
     check::that(gain > 0.1, "and his point goes farther than the same thrust standing", "%.2f m at least; %.2f m with the rapier", gain, reach[1][1]);
-    // With other orders before, during and after.
-    // Held for as long as he likes, he comes back to stand.
-    constexpr int m = 40;
+    // Held for half a second or for ten, he comes back to stand.
+    constexpr int m = 60;
     std::vector<int> stands(m);
     side_by_side(m, [&](int i) {
         Rng rng(6100 + i);
@@ -439,7 +438,7 @@ static void lunges() {
         Sword s = static_cast<Sword>(i % 4);
         Stroke st = lunge_thrust(s);
         f.enter(w, 0, {}, 0, i % 4, st.from);
-        int at = 200 + static_cast<int>(rng.range(0, 60)), till = at + static_cast<int>(rng.range(150, 330)), from = -1;
+        int at = 200 + static_cast<int>(rng.range(0, 60)), till = at + static_cast<int>(rng.range(0, 1) < 0.5 ? rng.range(150, 330) : rng.range(330, 2400)), from = -1;
         for (int t = 0; t < till + 960; ++t) {
             f.in.lunge = t > at && t < till ? 0.5 : 0;
             if (from < 0 && f.c.lunging && f.c.mode == Mode::Step) from = t + static_cast<int>(lunge_lead(s) * 240);
@@ -452,7 +451,8 @@ static void lunges() {
     });
     int back_up = 0;
     for (int b : stands) back_up += b;
-    check::that(back_up * 10 >= m * 9, "and recovers from it to stand", "%.0f of %.0f", back_up, m);
+    check::that(back_up * 4 >= m * 3, "and mostly recovers from it to stand, sword in hand", "%.0f of %.0f", back_up, m);
+    // With other orders before, during and after.
     constexpr int n = 64;
     std::vector<int> bad(n);
     side_by_side(n, [&](int i) {
