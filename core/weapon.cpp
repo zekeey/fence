@@ -51,7 +51,7 @@ constexpr double take_near = 0.01, take_wait = 0.4;
 // A hold is worked back to its place once it has slipped this far across or along, m, or tilted so far, rad; not
 // while the sword is being moved faster than this, rad/s, or more than this share of
 // the hold is in use, standing and stepping.
-constexpr double seat_out = 0.005, seat_slid = 0.01, seat_tilt = 0.15, seat_moving = 3, seat_strain = 0.35, seat_step = 0.2;
+constexpr double seat_out = 0.005, seat_slid = 0.01, seat_tilt = 0.15, seat_moving = 3, seat_strain = 0.35, seat_step = 0.2, seat_second = 4;
 constexpr double regain_after = 1, regain_time = 1.2;  // A hand off this long, he moves the sword where it can take hold, in so long, s.
 constexpr double near_enough = 0.35;   // The sword's balance this near over his middle, m, is close enough to turn with.
 constexpr double floor_ease = 0.4;    // How soon after a stroke he lifts it off, s.
@@ -578,6 +578,23 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
         // A free hand goes to its place on the handle, if it is near.
         const V3 want = unrotate(T.q, W.point(V3{0, other ? d.off : d.lead, 0} - d.com) - T.x);
         reach(other, want, conj(T.q) * W.q * conj(in_hand(d)), rotate(in_hand(d), axis_y), on_feet ? 0.5 : 0, passes, at2, q2);
+        // An arm that has worked itself into a corner tries again from the easy
+        // position it hangs in.
+        if (miss[other] > 0.1 && w.tick % 24 == 0) {
+            const V3 was[4] = {arm[other][0], arm[other][1], arm[other][2], arm[other][3]};
+            const double short_of = miss[other];
+            const V3 at_was = at2;
+            const Q q_was = q2;
+            static const V3 easy[4] = {{0, 0, 0.05}, {0.6, 0.1, 0.2}, {1.0, 0.1, 0}, {-0.1, 0, 0}};
+            for (int k = 0; k < 4; ++k) arm[other][k] = easy[k];
+            reach(other, want, conj(T.q) * W.q * conj(in_hand(d)), rotate(in_hand(d), axis_y), on_feet ? 0.5 : 0, 20, at2, q2);
+            if (miss[other] > short_of - 0.03) {
+                for (int k = 0; k < 4; ++k) arm[other][k] = was[k];
+                miss[other] = short_of;
+                at2 = at_was;
+                q2 = q_was;
+            }
+        }
         // Just out of its reach, the sword, once still, is brought to it.
         if (upright && moving < 0.3 && miss[other] < 0.2) bring += clamp_len(at2 - want, 0.05) * (4 * dt);
         bring = clamp_len(bring, 0.12);
@@ -619,7 +636,10 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
             const V3 off = g.at_weapon - g.nominal_at;
             const double slid = dot(off, g.axis), out = len(off - g.axis * slid);
             const double tilt = dacos(clamp(dot(rotate(g.rest, g.axis), rotate(g.nominal, g.axis)), -1, 1));
-            const double bad = max2(out / seat_out, max2(absd(slid) / seat_slid, tilt / seat_tilt));
+            // (Of two hands the second takes the handle as the first gives it to
+            // it; put quite right, it would push the sword askew.)
+            const double leave = hold[0] && hold[1] && &g == hold[other] ? seat_second : 1;
+            const double bad = max2(out / seat_out, max2(absd(slid) / seat_slid, tilt / seat_tilt)) / leave;
             if (bad > ill) { ill = bad; worst = &g; }
         }
         if (!quiet) {
