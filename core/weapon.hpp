@@ -73,7 +73,7 @@ struct Stroke {
 enum class Cut { Down, RightDown, LeftDown, RightLevel, LeftLevel, Rising, Thrust };
 constexpr int cut_count = 7;
 const char* cut_name(Cut c);
-Stroke cut_stroke(Cut c, bool two_handed);
+Stroke cut_stroke(Cut c, Sword s);
 // From where the sword is into the way of that stroke, coming from a man of
 // one's own height at striking distance.
 Stroke parry_stroke(Cut against, const SwordPose& from);
@@ -96,6 +96,7 @@ struct Swordsman {
     static constexpr int late = 24;  // a tenth of a second after it is felt.
     bool felt[late] = {};
     int now = 0;
+    V3 bring;                  // How far the sword is moved to where a free hand can take it.
     Q asked;                   // The turn asked of the sword last tick.
     double moving = 0;         // How fast it is being asked to turn, rad/s, eased.
     double miss[2] = {0, 0};   // How far the arms fall short of the pose asked, m.

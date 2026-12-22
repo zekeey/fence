@@ -187,6 +187,7 @@ private:
     struct Near { int a, b, sa, sb; V3 side; double gap = 1; };
     std::vector<Near> near_, near_was_;
     bool may_touch(int a, int b) const;
+    bool of_that_arm(const Grip& g, const Body& flesh) const;
     void find_near();
     void find_touches(double h);
     void solve_touches(double h);

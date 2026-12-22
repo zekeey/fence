@@ -85,6 +85,12 @@ struct Controller {
     double straighten = 1;        // The trunk coming upright, 0..1, from
     Q lean_from[5];               // how it was, pelvis to head.
     double knee_lean = 1;         // 1 with the weight inside foot, knee and toes; 0 over the line of the feet.
+    bool must_rest = false;
+    double rest_t = 0;
+    double knee_feel = 0;         // How much lower than planned he has gone to find the floor with it, m.
+    double drawn = 0;             // What he adds to have the pressure under him where he means it, m.
+    V3 meant;                     // Where he last meant it.
+    bool meant_known = false;
     double off_line = 0;          // How far off that line it is, m.
     double rise_wait = 0;
     double knee_load = 0;         // Share of the back leg's load that its knee takes.

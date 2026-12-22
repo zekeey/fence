@@ -57,6 +57,12 @@ bool World::held(int weapon) const {
     return false;
 }
 
+// The hand of this hold, or the forearm behind it.
+bool World::of_that_arm(const Grip& g, const Body& flesh) const {
+    const Body& H = bodies[g.hand];
+    return H.owner == flesh.owner && (flesh.seg == H.seg || flesh.seg == H.seg - 1);
+}
+
 bool World::may_touch(int i, int j) const {
     const Body &a = bodies[i], &b = bodies[j];
     if (a.inv_mass <= 0 && b.inv_mass <= 0) return false;
@@ -69,11 +75,8 @@ bool World::may_touch(int i, int j) const {
     // which always lies against it.
     const Body& flesh = a.steel ? b : a;
     int blade = a.steel ? i : j;
-    for (const auto& g : grips) {
-        if (!g.on || g.weapon != blade || bodies[g.hand].owner != flesh.owner) continue;
-        int hand_seg = bodies[g.hand].seg;
-        if (flesh.seg == hand_seg || flesh.seg == hand_seg - 1) return false;
-    }
+    for (const auto& g : grips)
+        if (g.on && g.weapon == blade && of_that_arm(g, flesh)) return false;
     return true;
 }
 
@@ -99,8 +102,15 @@ void World::find_near() {
             if (len2(d) > 4.0 * 4.0) continue;
             double reach_ab = size(a) + size(b) + room;
             if (len2(d) > reach_ab * reach_ab || !may_touch(i, j)) continue;
+            // An open hand that has its place on this handle closes round it
+            // or slides along it; it does not knock against it.
+            bool palm = false;
+            if (a.steel != b.steel)
+                for (const auto& g : grips)
+                    palm = palm || (g.weapon == (a.steel ? i : j) && of_that_arm(g, a.steel ? b : a));
             for (int sa = 0; sa < static_cast<int>(a.shapes.size()); ++sa)
                 for (int sb = 0; sb < static_cast<int>(b.shapes.size()); ++sb) {
+                    if (palm && (a.steel ? a.shapes[sa] : b.shapes[sb]).half_a <= 0) continue;
                     Near q{i, j, sa, sb, {}, 1};
                     auto before = [](const Near& x, const Near& y) {
                         if (x.a != y.a) return x.a < y.a;

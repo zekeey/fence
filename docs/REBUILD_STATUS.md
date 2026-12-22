@@ -8,9 +8,15 @@ there for reference measurements only.
 
 Stage 1 of 9 (the articulated human body) is **mostly built**: he stands, takes
 pushes, steps, walks slowly, turns, leans, crouches, kneels on one knee and
-rises, and gets up from the floor after a fall; he cannot yet walk fast. Nothing from stages
-2-9 (swords, damage, blood, organs, controls, AI, game) exists yet, and there
-is no playable game or Godot project on this branch.
+rises, and gets up from the floor after a fall; he cannot yet walk fast.
+
+Stage 2 (swords in the hands) is **mostly built**: four swords, a grip that
+slips and fails, steel on steel and on bodies, guards, cuts, thrusts, parries
+and disarms. Picking a sword up again and seizing a blade are not done.
+
+Nothing from stages 3-9 (damage, blood, organs, controls, AI, game) exists
+yet: a cut that lands pushes, it does not wound. There is no playable game or
+Godot project on this branch.
 
 ### Works, with tests (`tools/test.sh`)
 
@@ -22,6 +28,10 @@ is no playable game or Godot project on this branch.
 | Human in the world: spawn, pose, centre of mass, floor loads, support points, fatigue and strength scaling | `core/human.*` | `tests/solver.cpp`, `tests/body.cpp` |
 | Whole-body coordination: from the wanted motion of every segment and the chosen centre of pressure, the joint torques that go with them (inverse dynamics of a floating body). The feet's grip bounds what is asked; twist beyond it is taken up by the upper body | `core/wholebody.*` | through everything below |
 | Balance and gait: capture-point standing, recovery steps planned each tick, walking, turning, crouching, leaning, kneeling, getting up | `core/control.*` | `tests/body.cpp` (hard checks), `tests/score.cpp`, `tests/robust.cpp` |
+| Four swords (longsword, rapier, scimitar, greatsword): mass, balance and inertia from their parts; a blade has a true edge, a flat and a width | `core/weapon.*` | `tests/steel.cpp` |
+| Contact between blades, bodies and floor, with friction and a little ring of steel; no blade passes through another | `core/touch.cpp` | `tests/steel.cpp` |
+| The grip: friction of the fist, with limits along, across, about and against the handle, that share one budget; beyond them it slips and is lost. Its strength is the fingers' and forearm's | `core/touch.cpp`, `core/human.cpp` | `tests/steel.cpp`, `tests/sword.cpp` |
+| Arms that take a sword to a wanted place (inverse kinematics), one hand or two; guards, seven strokes, a parry for each | `core/weapon.*` | `tests/sword.cpp` |
 | Software renderer for checks (capsules to PNG contact sheets) | `tests/sketch.hpp` | `docs/visual/*.png` |
 
 Performance: one body costs about 0.18 ms a tick on an M6 (two fighters: about
