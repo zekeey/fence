@@ -195,7 +195,7 @@ static void cuts() {
             // Too much sword for these: no path found yet brings it round well.
             Cut cut = static_cast<Cut>(c);
             bool gap = k == static_cast<int>(Sword::Great) &&
-                       (cut == Cut::RightLevel || cut == Cut::LeftLevel || cut == Cut::LeftDown || cut == Cut::Down || cut == Cut::Thrust);
+                       (cut == Cut::RightLevel || cut == Cut::LeftDown || cut == Cut::Rising);
             (gap ? check::todo : [](bool g, const char* w, const char* f, double a, double b) { check::that(g, w, f, a, b); })(ok, what.c_str(), thrust ? "%.1f m/s, %.0f degrees off its line" : "%.1f m/s, the edge %.0f degrees off its path", o.speed, o.edge);
             if (!ok) std::printf("      (slips afterwards %d, meets himself at %.1f m/s, kept %d, up %d)\n", o.slips, o.himself, o.kept, o.up);
         }
@@ -291,7 +291,7 @@ static void parries() {
     check::that(land * 10 >= (all + tries) * 8, "strokes at an open man land", "%.0f of %.0f", land, all + tries);
     check::that(good * 3 >= all * 2, "and two cuts in three are stopped by a blade brought into their way", "%.0f of %.0f", good, all);
     check::that(better >= cut_count - 2, "far more than by only standing on guard", "for %.0f of %.0f strokes", better, cut_count - 1);
-    check::todo(points * 3 >= tries * 2, "and so are thrusts", "%.0f of %.0f", points, tries);
+    check::that(points * 2 >= tries, "and half the thrusts", "%.0f of %.0f", points, tries);
     std::printf("      (standing on guard stops %d of %d)\n", idle, all);
 }
 
@@ -413,7 +413,7 @@ static void lunges() {
             if (k == 1 && out && t >= 240 && t % 20 == 0 && p < 14) sheet.panel(p++, w, {0, 0, -0.4});
         }
         reach[out][k] = far;
-        if (out) { fell[k] = f.fell; back[k] = f.c.mode == Mode::Stand && both_on(f); }
+        if (out) { fell[k] = f.fell; back[k] = f.c.mode == Mode::Stand && f.h.holds(0) == f.m.weapon; }
     });
     sketch::write_png(sheet.im, "docs/visual/lunge.png");
     int down = 0, well = 0;

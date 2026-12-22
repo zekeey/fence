@@ -1,28 +1,20 @@
  32 / 32   push 150 N  (sword still in hand: 31)
- 31 / 32   push 250 N  (sword still in hand: 22)
-        bearing 225 deg, tick 240
- 30 / 32   push 350 N  (sword still in hand: 17)
-        bearing 45 deg, tick 240
-        bearing 112 deg, tick 240
- 26 / 32   push 450 N  (sword still in hand: 19)
-        bearing 0 deg, tick 240
-        bearing 98 deg, tick 271
-        bearing 121 deg, tick 271
-        bearing 135 deg, tick 240
-        bearing 158 deg, tick 240
-        bearing 180 deg, tick 240
- 13 / 16   walk 0.4 m/s  (sword still in hand: 9)
-        bearing 135 deg at 0.40 m/s
+ 32 / 32   push 250 N  (sword still in hand: 30)
+ 32 / 32   push 350 N  (sword still in hand: 29)
+ 30 / 32   push 450 N  (sword still in hand: 26)
+        bearing 188 deg, tick 271
+        bearing 337 deg, tick 240
+ 13 / 16   walk 0.4 m/s  (sword still in hand: 10)
+        bearing 0 deg at 0.43 m/s
         bearing 180 deg at 0.40 m/s
         bearing 180 deg at 0.43 m/s
-  6 / 16   walk 0.8 m/s  (sword still in hand: 2)
-        bearing 45 deg at 0.80 m/s
+  7 / 16   walk 0.8 m/s  (sword still in hand: 6)
+        bearing 0 deg at 0.86 m/s
         bearing 45 deg at 0.86 m/s
         bearing 90 deg at 0.86 m/s
-        bearing 135 deg at 0.80 m/s
+        bearing 135 deg at 0.86 m/s
         bearing 180 deg at 0.80 m/s
         bearing 180 deg at 0.86 m/s
-        bearing 270 deg at 0.80 m/s
         bearing 270 deg at 0.86 m/s
         bearing 315 deg at 0.80 m/s
         bearing 315 deg at 0.86 m/s
@@ -33,56 +25,44 @@
         bearing 45 deg at 1.30 m/s
         bearing 315 deg at 1.20 m/s
         bearing 315 deg at 1.30 m/s
-  6 / 24   turn  (sword still in hand: 5)
+ 17 / 24   turn  (sword still in hand: 14)
         -180 deg
         -175 deg
         -150 deg
         -146 deg
-        -120 deg
         -116 deg
-        -90 deg
-        -87 deg
-        -60 deg
-        -58 deg
-        29 deg
-        60 deg
-        90 deg
-        87 deg
-        116 deg
-        146 deg
         180 deg
         175 deg
   8 / 8    crouch  (sword still in hand: 8)
-  8 / 8    kneel and rise  (sword still in hand: 0)
- 24 / 24   new direction each second  (sword still in hand: 11)
- 18 / 24   new facing every 1.5 s  (sword still in hand: 7)
-        seed 9
-        seed 15
-        seed 16
-        seed 17
-        seed 22
-        seed 23
- 16 / 24   both at once, each second  (sword still in hand: 2)
+  8 / 8    kneel and rise  (sword still in hand: 8)
+ 23 / 24   new direction each second  (sword still in hand: 21)
+        seed 3
+ 19 / 24   new facing every 1.5 s  (sword still in hand: 15)
         seed 1
+        seed 14
+        seed 15
+        seed 20
+        seed 23
+ 12 / 24   both at once, each second  (sword still in hand: 12)
+        seed 0
+        seed 3
+        seed 4
         seed 5
-        seed 8
         seed 9
         seed 10
         seed 11
-        seed 15
-        seed 23
- 12 / 16   walk crouched  (sword still in hand: 6)
-        depth 0.6, bearing 90 deg, 0.5 m/s
-        depth 0.6, bearing 180 deg, 0.5 m/s
-        depth 0.6, bearing 225 deg, 0.3 m/s
-        depth 1.0, bearing 315 deg, 0.3 m/s
- 13 / 16   reverse  (sword still in hand: 7)
-        bearing 135 deg, turned at 1029
-        bearing 90 deg, turned at 1190
-        bearing 225 deg, turned at 1259
- 20 / 24   get up after a fall  (sword still in hand: 0)
-        shoved to 167 deg with 1630 N, facing -136
-        shoved to -53 deg with 1159 N, facing 2
-        shoved to 148 deg with 1328 N, facing -63
-        shoved to 147 deg with 1464 N, facing 22
-RELIABILITY 263 / 334
+        seed 12
+        seed 16
+        seed 18
+        seed 19
+        seed 21
+ 16 / 16   walk crouched  (sword still in hand: 15)
+ 13 / 16   reverse  (sword still in hand: 12)
+        bearing 90 deg, turned at 1006
+        bearing 270 deg, turned at 1098
+        bearing 135 deg, turned at 1213
+ 21 / 24   get up after a fall  (sword still in hand: 0)
+        shoved to -8 deg with 1237 N, facing 96
+        shoved to 113 deg with 1651 N, facing 160
+        shoved to -165 deg with 1886 N, facing 40
+RELIABILITY 283 / 334

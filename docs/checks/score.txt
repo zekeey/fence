@@ -26,6 +26,6 @@ PASS  turn round 180 deg             mode stand, fell 0, steps 5, com (-0.03, -0
 PASS  crouch and stand               mode stand, fell 0, steps 0, com (0.00, -0.06)
 PASS  walk while turning             mode stand, fell 0, steps 12, com (-1.28, 0.41)
 PASS  kneel on one knee, then rise   mode stand, fell 0, steps 2, com (0.05, -0.06)
-PASS  kneel and hold 3 s             mode kneel, pelvis 0.460331
-PASS  get up after a fall            mode stand, pelvis 0.94
-SCORE 28 / 30   (0.231 ms per tick for one body)
+PASS  kneel and hold 3 s             mode kneel, pelvis 0.460330
+PASS  get up after a fall            mode stand, pelvis 0.93
+SCORE 28 / 30   (0.194 ms per tick for one body)

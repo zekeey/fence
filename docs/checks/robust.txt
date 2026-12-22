@@ -44,7 +44,6 @@
         bearing 135 deg, turned at 1029
         bearing 0 deg, turned at 1144
         bearing 225 deg, turned at 1259
- 22 / 24   get up after a fall
-        shoved to 75 deg with 1159 N, facing -66
+ 23 / 24   get up after a fall
         shoved to -53 deg with 1159 N, facing 2
-RELIABILITY 301 / 334
+RELIABILITY 302 / 334

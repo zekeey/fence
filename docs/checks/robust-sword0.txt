@@ -1,27 +1,21 @@
- 31 / 32   push 150 N  (sword still in hand: 31)
-        bearing 180 deg, tick 240
- 27 / 32   push 250 N  (sword still in hand: 26)
-        bearing 76 deg, tick 271
-        bearing 112 deg, tick 240
-        bearing 158 deg, tick 240
-        bearing 270 deg, tick 240
+ 32 / 32   push 150 N  (sword still in hand: 32)
+ 32 / 32   push 250 N  (sword still in hand: 32)
+ 31 / 32   push 350 N  (sword still in hand: 31)
         bearing 292 deg, tick 240
- 28 / 32   push 350 N  (sword still in hand: 25)
-        bearing 45 deg, tick 240
-        bearing 68 deg, tick 240
-        bearing 278 deg, tick 271
-        bearing 315 deg, tick 240
- 31 / 32   push 450 N  (sword still in hand: 24)
+ 28 / 32   push 450 N  (sword still in hand: 28)
+        bearing 0 deg, tick 240
         bearing 135 deg, tick 240
- 15 / 16   walk 0.4 m/s  (sword still in hand: 15)
-        bearing 225 deg at 0.43 m/s
-  8 / 16   walk 0.8 m/s  (sword still in hand: 6)
-        bearing 0 deg at 0.80 m/s
-        bearing 0 deg at 0.86 m/s
-        bearing 45 deg at 0.80 m/s
+        bearing 225 deg, tick 240
+        bearing 301 deg, tick 271
+ 14 / 16   walk 0.4 m/s  (sword still in hand: 14)
+        bearing 180 deg at 0.40 m/s
+        bearing 180 deg at 0.43 m/s
+  9 / 16   walk 0.8 m/s  (sword still in hand: 8)
         bearing 45 deg at 0.86 m/s
+        bearing 90 deg at 0.80 m/s
+        bearing 135 deg at 0.86 m/s
+        bearing 180 deg at 0.80 m/s
         bearing 180 deg at 0.86 m/s
-        bearing 270 deg at 0.86 m/s
         bearing 315 deg at 0.80 m/s
         bearing 315 deg at 0.86 m/s
   0 / 6    walk 1.2 m/s  (sword still in hand: 0)
@@ -31,46 +25,27 @@
         bearing 45 deg at 1.30 m/s
         bearing 315 deg at 1.20 m/s
         bearing 315 deg at 1.30 m/s
- 22 / 24   turn  (sword still in hand: 22)
-        -120 deg
-        30 deg
+ 24 / 24   turn  (sword still in hand: 24)
   8 / 8    crouch  (sword still in hand: 8)
   8 / 8    kneel and rise  (sword still in hand: 8)
- 22 / 24   new direction each second  (sword still in hand: 18)
-        seed 12
+ 23 / 24   new direction each second  (sword still in hand: 21)
         seed 21
- 17 / 24   new facing every 1.5 s  (sword still in hand: 13)
-        seed 2
-        seed 4
-        seed 6
-        seed 8
-        seed 15
+ 22 / 24   new facing every 1.5 s  (sword still in hand: 22)
+        seed 5
+        seed 13
+ 17 / 24   both at once, each second  (sword still in hand: 16)
+        seed 3
+        seed 9
+        seed 10
         seed 16
+        seed 19
         seed 20
- 19 / 24   both at once, each second  (sword still in hand: 14)
-        seed 7
-        seed 14
-        seed 15
-        seed 16
-        seed 23
- 15 / 16   walk crouched  (sword still in hand: 11)
-        depth 1.0, bearing 90 deg, 0.5 m/s
-  8 / 16   reverse  (sword still in hand: 6)
+        seed 22
+ 15 / 16   walk crouched  (sword still in hand: 15)
+        depth 1.0, bearing 0 deg, 0.5 m/s
+ 14 / 16   reverse  (sword still in hand: 13)
         bearing 90 deg, turned at 1006
-        bearing 135 deg, turned at 1029
-        bearing 270 deg, turned at 1098
-        bearing 0 deg, turned at 1144
-        bearing 90 deg, turned at 1190
-        bearing 225 deg, turned at 1259
-        bearing 270 deg, turned at 1282
         bearing 315 deg, turned at 1305
- 16 / 24   get up after a fall  (sword still in hand: 0)
-        shoved to -13 deg with 1103 N, facing 2
-        shoved to 146 deg with 1756 N, facing -124
-        shoved to -25 deg with 1751 N, facing -167
-        shoved to -21 deg with 1760 N, facing -77
-        shoved to 113 deg with 1651 N, facing 160
-        shoved to -53 deg with 1159 N, facing 2
-        shoved to 56 deg with 1614 N, facing -119
-        shoved to -160 deg with 1105 N, facing 154
-RELIABILITY 275 / 334
+ 23 / 24   get up after a fall  (sword still in hand: 1)
+        shoved to -165 deg with 1886 N, facing 40
+RELIABILITY 300 / 334
