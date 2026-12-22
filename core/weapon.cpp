@@ -183,7 +183,7 @@ SwordPose guard_pose(Guard g, Sword s) {
             {{0.04, -0.45, -0.33}, {0.00, -0.44, -0.90}, {0.00, -0.90, 0.44}},
             {{0.18, 0.02, -0.26}, {-0.10, 0.97, 0.21}, {0.08, 0.22, -0.97}},
             {{-0.12, 0.02, -0.30}, {-0.04, 0.98, 0.17}, {-0.04, 0.17, -0.98}},
-            {{-0.03, 0.41, -0.45}, {0.05, -0.94, -0.34}, {0.27, 0.34, -0.90}},
+            {{-0.003, 0.358, -0.633}, {-0.117, -0.928, -0.354}, {0.269, 0.313, -0.911}},
         },
         {
             {{0.08, -0.23, -0.45}, {-0.11, 0.58, -0.81}, {-0.05, -0.81, -0.58}},
@@ -191,13 +191,26 @@ SwordPose guard_pose(Guard g, Sword s) {
             {{0.11, -0.36, -0.48}, {-0.49, -0.02, -0.87}, {0.04, -1.00, 0.00}},
             {{0.17, 0.04, -0.31}, {-0.09, 0.97, 0.21}, {0.06, 0.21, -0.97}},
             {{-0.13, 0.03, -0.32}, {-0.04, 0.99, 0.16}, {-0.06, 0.16, -0.99}},
-            {{-0.01, 0.49, -0.40}, {-0.29, -0.72, -0.64}, {0.57, 0.40, -0.71}},
+            {{-0.197, 0.503, -0.479}, {0.211, -0.822, -0.529}, {0.168, 0.563, -0.809}},
         },
     };
     // One hand alone reaches a flatter hanging guard than two.
     static const SwordPose one_handed_hanging = {{0.13, 0.33, -0.48}, {-0.36, -0.49, -0.80}, {0.52, 0.60, -0.60}};
     if (g == Guard::Hanging && sword_def(s).off == 0) return one_handed_hanging;
     return p[s == Sword::Great][static_cast<int>(g)];
+}
+
+// With both hands the sword goes into the hanging guard, and out of it, over
+// the head: the way was found by search. One hand opens on it for a moment.
+Stroke guard_change(Guard from, Guard to, Sword s) {
+    const bool great = s == Sword::Great, two = sword_def(s).off != 0;
+    const SwordPose a = guard_pose(from, s), b = guard_pose(to, s);
+    if (two && (from == Guard::Hanging) != (to == Guard::Hanging)) {
+        static const SwordPose over[2] = {{{-0.013, 0.317, -0.330}, {-0.992, -0.027, 0.119}, {-0.108, 0.655, -0.748}},
+                                          {{-0.010, 0.554, -0.538}, {-0.949, 0.049, 0.312}, {-0.140, 0.820, -0.555}}};
+        return {a, over[great], b, great ? 1.8 : 1.1};
+    }
+    return {a, between(a, b, 0.5), b, great ? 1.6 : 0.7};
 }
 
 SwordPose Stroke::at(double t) const {

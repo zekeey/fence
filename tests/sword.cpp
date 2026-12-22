@@ -111,11 +111,11 @@ static void guards() {
         if (a == b) return;
         Sword s = static_cast<Sword>(k);
         SwordPose from = guard_pose(static_cast<Guard>(a), s), to = guard_pose(static_cast<Guard>(b), s);
-        Stroke move{from, between(from, to, 0.5), to, s == Sword::Great ? 1.6 : 0.7};
+        Stroke move = guard_change(static_cast<Guard>(a), static_cast<Guard>(b), s);
         World w;
         Fighter f;
         f.enter(w, 0, {}, 0, k, from);
-        for (int t = 0; t < 720; ++t) {
+        for (int t = 0; t < 840; ++t) {
             f.want = move.at((t - 24) / 240.0);
             f.think(w); w.step(); f.after(w);
             if (f.h.holds(0) < 0) lost[i] = 1;

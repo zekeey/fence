@@ -68,6 +68,7 @@ struct Stroke {
     double time;                // Seconds from first to last.
     SwordPose at(double t) const;
 };
+Stroke guard_change(Guard from, Guard to, Sword s);
 // The plain strokes, named by where they start: from above, from the right
 // or left shoulder downward, level from either side, rising from the right,
 // and the thrust.
