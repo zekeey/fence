@@ -32,7 +32,8 @@ struct Intent {
     // the left is mirrored here. Unset: a plain guard.
     bool arms_set = false;
     std::array<V3, 8> arm[2];
-    double arm_stiffness = 0.6;
+    double arm_stiffness = 0.6;   // How firmly the arms hold it, 0 loose .. 1 rigid.
+    double grip = 0.6;            // The same for the fingers.
 };
 
 enum class Mode { Stand, Step, Fall, Down, Rise, Kneel };

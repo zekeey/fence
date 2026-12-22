@@ -105,6 +105,54 @@ static void act(const char* what, bool hard, void (*set)(Intent&, int)) {
     else check::todo(ok, what, "%.0f steps", r.c.steps);
 }
 
+// A new round in a used world, with a used controller, is the same round.
+static void fresh_start() {
+    auto play = [](World& w, Human& h, Controller& c) {
+        h.fatigue.fill(0);
+        for (int i = 1; i < seg_count; ++i) { h.j(i).drive = Drive{}; h.j(i).rel_w = {}; }
+        h.pose(standing_guard(), {}, 0);
+        c.reset(h);
+        Intent in;
+        for (int t = 0; t < 720; ++t) {
+            in.move = t > 100 ? V3{0.2, 0, -0.5} : V3{};
+            c.update(h, in, w.params.dt);
+            w.step();
+            h.update_muscles(w.params.dt);
+        }
+        return w.hash();
+    };
+    World w;
+    Human h = Human::spawn(w, make_body_plan(), {}, 0, 0);
+    Controller c;
+    uint64_t first = play(w, h, c), again = play(w, h, c);
+    check::that(first == again, "a second round in the same world repeats the first, bit for bit");
+}
+
+static void slack_moment() {
+    Rig r;
+    for (int t = 0; t < 240 * 5; ++t) {
+        r.h.limp = t >= 480 && t < 492;  // 50 ms.
+        r.tick();
+    }
+    check::that(!r.fell && r.c.mode == Mode::Stand, "a 50 ms loss of all muscle does not put a standing man down");
+}
+
+static void arm_firmness() {
+    double give[2];
+    for (int k = 0; k < 2; ++k) {
+        Rig r;
+        r.in.arm_stiffness = k ? 1.0 : 0.2;
+        V3 at{};
+        for (int t = 0; t < 480; ++t) {
+            if (t == 240) at = r.h.b(HandR).x - r.h.b(Thorax).x;
+            r.h.b(HandR).force = t >= 240 ? V3{0, -30, 0} : V3{};
+            r.tick();
+        }
+        give[k] = len(r.h.b(HandR).x - r.h.b(Thorax).x - at);
+    }
+    check::that(give[1] < 0.6 * give[0], "a firm arm gives less than a loose one", "%.3f m against %.3f m", give[1], give[0]);
+}
+
 static uint64_t controlled_digest() {
     Rig r;
     for (int t = 0; t < 240 * 3; ++t) {
@@ -115,6 +163,9 @@ static uint64_t controlled_digest() {
 }
 
 int main() {
+    fresh_start();
+    slack_moment();
+    arm_firmness();
     quiet_standing();
     pushes();
     leaning();

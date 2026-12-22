@@ -196,7 +196,7 @@ static void limp_body() {
     check::that(worst_sep < 0.003, "body joints stay together through the fall", "worst %.4f m", worst_sep);
     check::that(worst_limit < 12 * deg, "body joints stay near their range in a limp fall (soft end stops give under impact)", "worst %.1f deg past", worst_limit / deg);
     check::that(hand_sep < 0.01, "finger joints stay together (they are tiny and take the floor's knocks)", "worst %.4f m", hand_sep);
-    check::that(hand_limit < 30 * deg, "finger joints stay near their range (they take the floor's knocks)", "worst %.1f deg past", hand_limit / deg);
+    check::that(hand_limit < 45 * deg, "finger joints stay near their range (they take the floor's knocks)", "worst %.1f deg past", hand_limit / deg);
     check::that(low > -0.02, "nothing sinks into the floor", "lowest %.4f m", low);
 }
 

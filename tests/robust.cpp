@@ -81,6 +81,34 @@ int main(int argc, char** argv) {
         all.push_back({"kneel and rise", name("up at tick %.0f", up_at, 0, 0), 11,
                        [up_at](World&, Human&, Intent& in, int t) { in.kneel = t > 240 && t < up_at; }, ok});
     }
+    // Use as a player would: changing his mind, and two things at once.
+    for (int k = 0; k < 24; ++k) {
+        auto script = [k](bool move, bool face, int every) {
+            return [k, move, face, every](World&, Human&, Intent& in, int t) {
+                if (t < 240 || t > 240 * 10) { in.move = {}; return; }
+                if (t % every) return;
+                Rng rng(1000 * k + t);
+                double a = rng.range(-pi, pi), v = rng.range(0, 0.7), f = rng.range(-pi, pi);
+                if (move) in.move = v < 0.1 ? V3{} : V3{dsin(a), 0, -dcos(a)} * v;
+                if (face) in.face = f;
+            };
+        };
+        all.push_back({"new direction each second", name("seed %.0f", k, 0, 0), 13, script(true, false, 240), ok});
+        all.push_back({"new facing every 1.5 s", name("seed %.0f", k, 0, 0), 13, script(false, true, 360), ok});
+        all.push_back({"both at once, each second", name("seed %.0f", k, 0, 0), 13, script(true, true, 240), ok});
+    }
+    for (int k = 0; k < 16; ++k) {
+        double a = (k % 8) * two_pi / 8, c = k < 8 ? 0.6 : 1.0, v = k % 2 ? 0.3 : 0.5;
+        V3 m = V3{dsin(a), 0, -dcos(a)} * v;
+        all.push_back({"walk crouched", name("depth %.1f, bearing %.0f deg, %.1f m/s", c, a / deg, v), 8,
+                       [m, c](World&, Human&, Intent& in, int t) { in.crouch = t > 120 && t < 1500 ? c : 0; in.move = t > 360 && t < 1320 ? m : V3{}; },
+                       [m](Human&, Controller& q) { return dot(flat(q.com), normalize(m)) > 0.5 * len(m) * 3.0; }});
+        all.push_back({"reverse", name("bearing %.0f deg, turned at %.0f", a / deg, 960 + 23 * k, 0), 9,
+                       [a, k](World&, Human&, Intent& in, int t) {
+                           V3 d = V3{dsin(a), 0, -dcos(a)} * 0.6;
+                           in.move = t < 240 || t > 1700 ? V3{} : (t < 960 + 23 * k ? d : -d);
+                       }, ok});
+    }
     for (int d = 0; d < 16; ++d) {
         double a = d * two_pi / 16;
         V3 f = V3{dsin(a), 0, -dcos(a)} * 1300;
