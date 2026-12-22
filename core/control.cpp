@@ -25,6 +25,9 @@ constexpr double lunge_carry = 0.6;     // How far along it his weight has got w
 constexpr double hips_aslant = 0.6;     // How far the hips turn toward the way he goes, at most, rad, and
 constexpr double hips_rate = 1;         // how fast, rad/s.
 constexpr double walk_out = 0.2;        // Told to stop, he goes on stepping while faster than this, m/s.
+constexpr double far_round = 0.45;      // Farther than this to turn, he steps round; less, he only tidies his feet, rad.
+constexpr double top_speed = 1.3, tire_slow = 1;  // The most he walks at when fresh, m/s, and how much less as his hips tire.
+constexpr double next_leg = 1;
 constexpr double walk_turn = 1.17;      // Turning while walking, rad/s.
 constexpr double spin_turn = 2.47;      // The same stepping round on the spot, rad/s.
 constexpr double speed_learn = 0.252;   // Correction per step toward the speed asked for.
@@ -371,7 +374,9 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         double want = mode == Mode::Kneel ? 0 : wrap_angle(in.face - yaw);
         double lead = wrap_angle(yaw + hips_turned - base);
         // Slower while walking: each step can bring the feet round only so far.
-        double rate = len(flat(in.move)) > 0.1 ? walk_turn : (mode == Mode::Step && walk_step ? spin_turn : 3.0);
+        // With far to turn he goes round with his steps, and does not wind
+        // himself up before the first.
+        double rate = len(flat(in.move)) > 0.1 ? walk_turn : (mode == Mode::Step && walk_step ? spin_turn : (mode == Mode::Stand && absd(want) > far_round && in.lunge <= 0 && !in.kneel ? 0.0 : 3.0));
         // What he holds out from himself has to be swung round too.
         {
             double own = 1.2, held = 0;  // kg m^2 about the upright through him.
@@ -592,7 +597,9 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     // made of quicker steps more than of longer ones.
     {
         // He pulls up faster than he sets off.
-        V3 change = flat(in.move) - walk_v;
+        // Never faster than his legs are good for.
+        double tired = max2(h.fatigue[ThighR], h.fatigue[ThighL]);
+        V3 change = clamp_len(flat(in.move), top_speed - tire_slow * tired) - walk_v;
         walk_v += clamp_len(change, (dot(change, walk_v) < 0 ? walk_brake : walk_accel + walk_start * max2(0, 0.5 - len(walk_v))) * dt);
     }
     if (mode == Mode::Stand && pending < 0 && len(flat(in.move)) < 0.1) walk_v = {};
@@ -660,7 +667,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             pend_why = 3;
         }
         // (Out in a lunge he recovers his feet before he goes anywhere.)
-        const bool goes = speed > 0.1, spins = !goes && absd(to_face) > 0.45 && !in.kneel && in.lunge <= 0;
+        const bool goes = speed > 0.1, settled = len(flat(com_vel)) < 0.15 && time_in_mode > 0.3,
+                   spins = !goes && settled && absd(to_face) > far_round && !in.kneel && in.lunge <= 0;
         if (!stepping && pending < 0 && (goes || spins) && !lunging && !spread && time_in_mode > 0.04) {
             double lat = goes ? dot(flat(in.move), right) : -to_face;  // Turning, the foot on that side first.
             pending = !goes || absd(lat) > 0.5 * speed ? (lat > 0 ? 0 : 1) : (share0 < 0.5 ? 0 : 1);
@@ -672,7 +680,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         {
             V3 d = sole(h, 0) - sole(h, 1);
             double wide = dot(d, right), longi = absd(dot(d, fwd));
-            bool odd = wide > 0.34 || wide < 0.12 || longi > 0.2 || align > 0.35;
+            bool odd = wide > 0.34 || wide < 0.12 || longi > 0.1 || align > 0.35;
             idle[0] = odd && !lunging ? idle[0] + dt : 0;
             if (!stepping && pending < 0 && (speed <= 0.1 || spread) && len(flat(com_vel)) < 0.25 && idle[0] > 0.12) {
                 idle[0] = 0;
@@ -913,7 +921,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             } else if (walking) {
                 double Tn = stride_T + handover, E = dexp(omega0 * Tn);
                 // (Of the step after this one too, his leg will do a part.)
-                V3 d = ((mv + walk_trim) * Tn - mv * (2 * Tn * leg_swing * omega0 * dexp(0.5 * omega0 * Tn))) * (1 / (E - 1));
+                V3 d = ((mv + walk_trim) * Tn - mv * (next_leg * 2 * Tn * leg_swing * omega0 * dexp(0.5 * omega0 * Tn))) * (1 / (E - 1));
                 u = xT - d + right * (sg * track_width / (1 + E));
             } else {
                 V3 out = flat(xT - p_st);

@@ -123,7 +123,8 @@ int main(int argc, char** argv) {
                               // The knee itself: either side of the joint.
                               r.h.knee_force(1) + r.h.floor_force(ThighL) > 50;
                    }});
-    all.push_back({"get up after a fall", 14,
+    // (Time enough to step round to where he was facing, once he is up.)
+    all.push_back({"get up after a fall", 16,
                    [](Rig& r, int t) {
                        r.w.bodies[r.h.first_body + Thorax].force = (t >= 240 && t < 264) ? V3{0, 0, 1} * 1500 : V3{};
                    },
