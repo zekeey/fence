@@ -83,6 +83,7 @@ void Human::place_held(Grip& g) {
     W.x = H.point(g.at_hand) - rotate(W.q, g.at_weapon);
     W.w = H.w;
     W.v = H.velocity_at(W.x);
+    world->forget_contacts(g.weapon, 1);
 }
 
 int Human::support_points(SupportPoint* out, int max, double tolerance) const {
@@ -104,6 +105,10 @@ void Human::update_muscles(double dt) {
     for (int i = 1; i < seg_count; ++i) {
         Joint& J = j(i);
         double e = min2(1, max2(J.drive.effort.x, max2(J.drive.effort.y, J.drive.effort.z)));
+        // Holding on tires the fingers, hanging on more.
+        for (const auto& g : world->grips)
+            if (g.on && !limp && g.hand == first_body + plan.seg[i].parent && (i == FingersR || i == FingersL))
+                e = max2(e, g.close * (0.3 + 0.7 * min2(1, g.strain)));
         double F = fatigue[i];
         // Hard work tires a muscle over some seconds; rest restores it more
         // slowly. A fully spent muscle keeps a little over half its torque.
@@ -114,13 +119,11 @@ void Human::update_muscles(double dt) {
         J.drive.on = !limp;
     }
     // A fist is as strong as the fingers that close it, and the forearm that
-    // moves them; holding on tires it, hanging on more.
+    // moves them.
     for (auto& g : world->grips) {
         for (int s = 0; s < 2; ++s) {
             if (g.hand != first_body + hand(s)) continue;
-            double& F = fatigue[fingers(s)];
-            double e = g.on && !limp ? g.close * (0.3 + 0.7 * min2(1, g.strain)) : 0;
-            F = clamp(F + dt * (0.10 * e * e * (1 - F) - 0.05 * (1 - e) * F), 0, 1);
+            double F = fatigue[fingers(s)];
             double force = limp ? 0 : clamp(g.close, 0, 1) * vigor * limb_strength[fingers(s)] * limb_strength[hand(s)] *
                                           limb_strength[forearm(s)] * (1 - 0.45 * F);
             g.pull = 380 * force;    // A fist round a handle: some 40 kg along it,

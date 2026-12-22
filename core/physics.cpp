@@ -379,7 +379,10 @@ void World::step() {
     double h = params.dt / n;
     for (auto& b : bodies) { b.floor_force = 0; b.floor_point = {}; }
     for (auto& J : joints) { J.torque_acc = {}; J.effort_acc = {}; }
-    for (auto& g : grips) g.strain = 0;
+    for (auto& g : grips) {
+        g.strain = 0;
+        if (!g.on) g.free_for += params.dt;
+    }
     touches.clear();
     find_near();
     for (int s = 0; s < n; ++s) {

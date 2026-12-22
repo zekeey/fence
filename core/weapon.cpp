@@ -97,6 +97,7 @@ int give_sword(World& w, Human& h, Sword s) {
         g.rest = g.nominal = in_hand(d);
         g.axis = axis_y;
         g.on = side == 0;
+        g.free_for = 9;
         w.grips.push_back(g);
     }
     for (auto& g : w.grips)
@@ -106,8 +107,12 @@ int give_sword(World& w, Human& h, Sword s) {
 
 bool take_hold(World& w, Human& h, Grip& g) {
     if (g.on) return true;
+    // A hand beaten open does not close again at once, nor on a handle flying past.
+    if (g.free_for < 0.2) return false;
     const Body &H = w.bodies[g.hand], &W = w.bodies[g.weapon];
     int side = H.seg == HandL;
+    V3 at = H.point(g.at_hand);
+    if (len(W.velocity_at(at) - H.velocity_at(at)) > 1.0) return false;
     if (h.limp || h.j(fingers(side)).drive.strength.z < 0.1) return false;
     V3 off = unrotate(W.q, H.point(g.at_hand) - W.x) - g.nominal_at;
     double along = dot(off, g.axis);
@@ -137,16 +142,29 @@ const char* guard_name(Guard g) {
     static const char* n[guard_count] = {"middle", "high", "low", "right", "left", "hanging"};
     return n[static_cast<int>(g)];
 }
-SwordPose guard_pose(Guard g) {
-    static const SwordPose p[guard_count] = {
-        {{0.06, -0.22, -0.40}, {-0.05, 0.47, -0.88}, {0.00, -0.88, -0.47}},
-        {{0.14, 0.26, -0.21}, {-0.10, 0.76, 0.64}, {-0.02, 0.64, -0.77}},
-        {{0.04, -0.45, -0.33}, {0.00, -0.44, -0.90}, {0.00, -0.90, 0.44}},
-        {{0.18, 0.02, -0.26}, {-0.10, 0.97, 0.21}, {0.08, 0.22, -0.97}},
-        {{-0.12, 0.02, -0.30}, {-0.04, 0.98, 0.17}, {-0.04, 0.17, -0.98}},
-        {{0.13, 0.38, -0.51}, {-0.18, -0.79, -0.59}, {0.33, 0.52, -0.79}},
+SwordPose guard_pose(Guard g, Sword s) {
+    static const SwordPose p[2][guard_count] = {
+        {
+            {{0.06, -0.22, -0.40}, {-0.05, 0.47, -0.88}, {0.00, -0.88, -0.47}},
+            {{0.14, 0.26, -0.21}, {-0.10, 0.76, 0.64}, {-0.02, 0.64, -0.77}},
+            {{0.04, -0.45, -0.33}, {0.00, -0.44, -0.90}, {0.00, -0.90, 0.44}},
+            {{0.18, 0.02, -0.26}, {-0.10, 0.97, 0.21}, {0.08, 0.22, -0.97}},
+            {{-0.12, 0.02, -0.30}, {-0.04, 0.98, 0.17}, {-0.04, 0.17, -0.98}},
+            {{-0.03, 0.41, -0.45}, {0.05, -0.94, -0.34}, {0.27, 0.34, -0.90}},
+        },
+        {
+            {{0.08, -0.23, -0.45}, {-0.11, 0.58, -0.81}, {-0.05, -0.81, -0.58}},
+            {{0.14, 0.26, -0.22}, {-0.10, 0.71, 0.70}, {-0.02, 0.70, -0.72}},
+            {{0.11, -0.36, -0.48}, {-0.49, -0.02, -0.87}, {0.04, -1.00, 0.00}},
+            {{0.17, 0.04, -0.31}, {-0.09, 0.97, 0.21}, {0.06, 0.21, -0.97}},
+            {{-0.13, 0.03, -0.32}, {-0.04, 0.99, 0.16}, {-0.06, 0.16, -0.99}},
+            {{0.05, 0.48, -0.60}, {-0.62, -0.60, -0.50}, {0.18, 0.52, -0.84}},
+        },
     };
-    return p[static_cast<int>(g)];
+    // One hand alone reaches a flatter hanging guard than two.
+    static const SwordPose one_handed_hanging = {{0.13, 0.29, -0.47}, {-0.37, -0.48, -0.80}, {0.53, 0.60, -0.60}};
+    if (g == Guard::Hanging && sword_def(s).off == 0) return one_handed_hanging;
+    return p[s == Sword::Great][static_cast<int>(g)];
 }
 
 SwordPose Stroke::at(double t) const {
@@ -283,83 +301,113 @@ void Swordsman::effort(Intent& in, bool striking) const {
 void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& p, Intent& in) {
     const SwordDef& d = sword_def(kind);
     const Body& T = h.b(Thorax);
-    Q Qy = yaw_q(c.yaw);
-    // Everything in the chest's own frame, as it is now.
-    V3 lead = unrotate(T.q, rotate(Qy, p.at));
-    Q sword = conj(T.q) * Qy * p.rotation();
+    const Body& W = w.bodies[weapon];
+    const Q Qy = yaw_q(c.yaw);
+    const bool upright = c.mode == Mode::Stand || c.mode == Mode::Step || c.mode == Mode::Kneel;
+    const Grip* hold[2] = {nullptr, nullptr};
+    for (auto& g : w.grips)
+        for (int s = 0; s < 2; ++s)
+            if (g.weapon == weapon && g.hand == h.first_body + hand(s) && g.on) hold[s] = &g;
+    if (!hold[0] && !hold[1]) {
+        // It is out of his hands. Picking it up is something to decide on,
+        // not something the arms do by themselves.
+        in.arms_set = false;
+        in.turn = in.grip_reflex = tight = 0;
+        for (auto& f : felt) f = false;
+        known = false;
+        miss[0] = miss[1] = 0;
+        return;
+    }
+    for (auto& g : w.grips)
+        for (int s = 0; s < 2; ++s)
+            if (g.weapon == weapon && g.hand == h.first_body + hand(s) && !g.on && upright && take_hold(w, h, g)) hold[s] = &g;
     if (!known)
         for (int s = 0; s < 2; ++s)
             for (int k = 0; k < 4; ++k) arm[s][k] = c.arm_cmd[s][k];
-    int passes = known ? 2 : 20;
-    static const V3 closed[4] = {{0, 0, -1.25}, {0, 0, -1.35}, {0.3, 0, -0.6}, {0, 0, -0.6}};
     in.arms_set = true;
-    V3 got = lead, lead_at = V3{0, d.lead, 0} - d.com;  // Where the leading hand brings the sword.
-    Q got_sword = sword;
     in.turn = p.turn;
-    for (int s = 0; s < 2; ++s) {
-        if (s && d.off == 0) {
-            // The free hand keeps back, out of the way.
-            static const V3 back[8] = {{0, 0, 0}, {0.1, 0.5, 0.35}, {1.5, 0.3, 0}, {0, 0, -0.1},
-                                       {0, 0, -0.4}, {0, 0, -0.3}, {0.1, 0, -0.2}, {0, 0, -0.2}};
-            for (int k = 0; k < 8; ++k) in.arm[1][k] = back[k];
-            continue;
-        }
+    // Everything in the chest's own frame, as it is now.
+    V3 lead = unrotate(T.q, rotate(Qy, p.at));
+    const V3 lead_at = V3{0, d.lead, 0} - d.com;
+    const Q sword = conj(T.q) * Qy * p.rotation();
+    const int first = hold[0] ? 0 : 1, other = 1 - first;  // The hand that leads the sword, and
+    const bool two = d.off != 0;                            // whether there is place for another.
+    auto reach = [&](int s, V3 want, Q turn, V3 axis, double roll, int passes, V3& at, Q& q) {
+        if (s) { want = mirror_v(want); turn = mirror_q(turn); axis = mirror_v(axis); }
+        miss[s] = arm_reach(h.plan, fist(0), want, turn, axis, roll, arm[s], passes, &at, &q);
+        if (s) { at = mirror_v(at); q = mirror_q(q); }
+    };
+    for (int round = 0; round < 2; ++round) {
+        int passes = round ? 1 : (known ? 2 : 20);
         // He aims by how he really holds it, felt in the palm, not by how he meant to.
-        const Grip* hold = nullptr;
-        for (auto& g : w.grips)
-            if (g.weapon == weapon && g.hand == h.first_body + hand(s)) {
-                if (s) take_hold(w, h, g);
-                if (g.on) hold = &g;
+        V3 at, at2;
+        Q q, q2;
+        reach(first, lead + rotate(sword, hold[first]->at_weapon - lead_at), sword * conj(hold[first]->rest),
+              rotate(hold[first]->rest, axis_y), 1, passes, at, q);
+        if (!two && other == 1) break;
+        if (hold[other]) {
+            // Both holding, they drive it to the one place, which is where
+            // the leading arm can really bring it.
+            const Q got = q * hold[first]->rest;
+            const V3 want = at + rotate(got, hold[other]->at_weapon - hold[first]->at_weapon);
+            reach(other, want, got * conj(hold[other]->rest), rotate(hold[other]->rest, axis_y), 0.3, passes, at2, q2);
+            // Out of the other's reach, the sword comes nearer to it; and
+            // where its wrist cannot follow at all, that hand opens rather
+            // than wrench the sword from both. It takes hold again later.
+            V3 a = rotate(got, axis_y), b = rotate(q2 * hold[other]->rest, axis_y);
+            if (known && (miss[other] > 0.06 || dot(a, b) < 0.80) && round) {
+                for (auto& g : w.grips)
+                    if (&g == hold[other]) { g.on = false; g.free_for = 0; }
+                break;
             }
-        V3 want = lead;
-        Q turn = sword * conj(hold ? hold->rest : in_hand(d));
-        V3 axis = rotate(hold ? hold->rest : in_hand(d), axis_y);
-        double roll = 1;
-        if (s) {
-            // The other hand goes where the handle is, not where it should be.
-            const Body& W = w.bodies[weapon];
-            want = unrotate(T.q, W.point(V3{0, d.off, 0} - d.com) - T.x);
-            turn = conj(T.q) * W.q * conj(in_hand(d));
-            roll = 0;
-            if (hold) {
-                // Holding it, he drives it with both arms to the one place
-                // (where the leading arm can really bring it).
-                want = got + rotate(got_sword, hold->at_weapon - lead_at);
-                turn = got_sword * conj(hold->rest);
-                roll = 0.3;
-            }
-            want = mirror_v(want);
-            turn = mirror_q(turn);
-            axis = mirror_v(axis);
+            if (miss[other] < 0.01 && dot(a, b) > 0.9) break;
+            lead -= want - at2;
+        } else {
+            // A free hand goes to its place on the handle, if it is near.
+            const V3 want = unrotate(T.q, W.point(V3{0, other ? d.off : d.lead, 0} - d.com) - T.x);
+            reach(other, want, conj(T.q) * W.q * conj(in_hand(d)), rotate(in_hand(d), axis_y), 0, passes, at2, q2);
+            break;
         }
-        V3 reached;
-        Q turned;
-        miss[s] = arm_reach(h.plan, fist(0), want, turn, axis, roll, arm[s], passes, &reached, &turned);
-        if (!s) {
-            got = reached;
-            got_sword = turned * (hold ? hold->rest : in_hand(d));
-            if (hold) lead_at = hold->at_weapon;
-        }
-        for (int k = 0; k < 4; ++k) in.arm[s][k] = arm[s][k];
-        for (int k = 0; k < 4; ++k) in.arm[s][k + 4] = closed[k];
+    }
+    static const V3 closed[4] = {{0, 0, -1.25}, {0, 0, -1.35}, {0.3, 0, -0.6}, {0, 0, -0.6}};
+    static const V3 back[8] = {{0, 0, 0}, {0.1, 0.5, 0.35}, {1.5, 0.3, 0}, {0, 0, -0.1},
+                               {0, 0, -0.4}, {0, 0, -0.3}, {0.1, 0, -0.2}, {0, 0, -0.2}};
+    for (int s = 0; s < 2; ++s) {
+        // A hand with no place on the handle keeps back, out of the way.
+        bool idle = s && !two && !hold[1];
+        if (idle) miss[1] = 0;
+        for (int k = 0; k < 8; ++k) in.arm[s][k] = idle ? back[k] : (k < 4 ? arm[s][k] : closed[k - 4]);
     }
     // A fist closes by reflex on a handle it feels slipping, but a tenth of a
     // second late: it cannot save a sword from a sudden beat.
-    double felt = 0;
+    bool slips = false;
     for (const auto& g : w.grips)
-        if (g.weapon == weapon && g.on) felt = max2(felt, g.strain);
-    tight = move_to(tight, felt > 0.7 ? 1 : 0, (felt > 0.7 ? 8 : 1.5) * w.params.dt);
-    in.grip = max2(in.grip, tight);
+        if (g.weapon == weapon && g.on && h.first_body <= g.hand && g.hand < h.first_body + seg_count) slips = slips || g.strain > 0.7;
+    bool then = felt[now];
+    felt[now] = slips;
+    now = (now + 1) % late;
+    tight = move_to(tight, then ? 1 : 0, (then ? 8 : 1.5) * w.params.dt);
+    // And he takes a firmer hold before he moves the sword fast, as anyone
+    // does with a thing he is about to swing.
+    double rate = known ? len(qlog(p.rotation() * conj(asked))) / w.params.dt : 0;
+    asked = p.rotation();
+    moving += (min2(rate, 30) - moving) * min2(1, (rate > moving ? 40 : 4) * w.params.dt);
+    in.grip_reflex = max2(tight, min2(1, moving / 5));
     known = true;
 }
 
 void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 at, double yaw, Intent& in) {
     for (auto& g : w.grips)
-        if (g.weapon == weapon) g.on = g.hand == h.first_body + HandR;
+        if (g.weapon == weapon) {
+            g.on = g.hand == h.first_body + HandR;
+            g.free_for = 9;
+        }
     auto a = standing_guard();
     h.pose(a, at, yaw);
     c.reset(h);
     known = false;
+    tight = moving = in.grip_reflex = miss[0] = miss[1] = 0;
+    for (auto& f : felt) f = false;
     // The lead hand first, then the other to where that puts the handle.
     for (int pass = 0; pass < 3; ++pass) {
         aim(w, h, c, p, in);

@@ -38,6 +38,12 @@ bool digit(int seg) {
     return (seg >= FingersR && seg <= ThumbtipR) || (seg >= FingersL && seg <= ThumbtipL);
 }
 
+// Of a limit shared by two loads, what one leaves for the other (0..1).
+double left(double used, double limit) {
+    if (limit <= 0) return 0;
+    return dsqrt(max2(0, 1 - sqr(used / limit)));
+}
+
 V3 clamp_len(V3 v, double m) {
     double l = len(v);
     return l > m ? v * (m / l) : v;
@@ -124,7 +130,8 @@ void World::find_touches(double h) {
         // is, not of its middle line, so a touch on the flat pushes squarely
         // off the flat. (Two blades crossing meet by their outlines instead.)
         V3 offa{}, offb{};
-        bool strip = !(A.steel && B.steel) && (ca.half_a > 0 || cb.half_a > 0);
+        bool crossed = s > 0 && s < 1 && t > 0 && t < 1;
+        bool strip = (ca.half_a > 0) != (cb.half_a > 0) && !(A.steel && B.steel && crossed);
         if (strip) {
             const Body& S = ca.half_a > 0 ? A : B;
             const Capsule& cs = ca.half_a > 0 ? ca : cb;
@@ -265,8 +272,27 @@ void World::solve_grips(double h) {
     for (auto& g : grips) {
         if (!g.on) continue;
         Body &H = bodies[g.hand], &W = bodies[g.weapon];
-        // Turning first: the weapon toward its place in the hand.
+        // The place first: most of a load's leverage goes with it.
         V3 along = rotate(W.q, g.axis);
+        V3 rh = rotate(H.q, g.at_hand), rw = rotate(W.q, g.at_weapon);
+        V3 d = H.x + rh - W.x - rw;
+        double l = len(d);
+        if (l > 1e-9) {
+            V3 n = d / l;
+            double w = point_weight(H, rh, n) + point_weight(W, rw, n);
+            V3 want = g.lam + n * (l / w);
+            double tw = dot(g.ang, along), lv = len(g.ang - along * tw);
+            double f1 = g.pull * h2 * left(tw, g.twist * h2), f2 = g.across * h2 * left(lv, g.lever * h2);
+            double al = clamp(dot(want, along), -f1, f1);
+            V3 ac = clamp_len(want - along * dot(want, along), f2);
+            want = along * al + ac;
+            V3 more = want - g.lam;
+            apply_position(H, rh, more, -1);
+            apply_position(W, rw, more, +1);
+            g.lam = want;
+        }
+        // Then what turning is left.
+        along = rotate(W.q, g.axis);
         V3 e = rotate(H.q, qlog(g.rest * conj(conj(H.q) * W.q)));
         double t = len(e);
         if (t > 1e-9) {
@@ -275,27 +301,16 @@ void World::solve_grips(double h) {
             V3 want = g.ang + n * (t / w);
             double tw = dot(want, along);
             V3 lv = want - along * tw;
-            tw = clamp(tw, -g.twist * h2, g.twist * h2);
-            want = along * tw + clamp_len(lv, g.lever * h2);
+            // Skin that already holds the handle from sliding has that much
+            // less to hold it from turning; and so for the palm's pressure.
+            double al = dot(g.lam, along), ac = len(g.lam - along * al);
+            double t1 = g.twist * h2 * left(al, g.pull * h2), t2 = g.lever * h2 * left(ac, g.across * h2);
+            tw = clamp(tw, -t1, t1);
+            want = along * tw + clamp_len(lv, t2);
             V3 more = want - g.ang;
             apply_rotation(H, more, -1);
             apply_rotation(W, more, +1);
             g.ang = want;
-        }
-        V3 rh = rotate(H.q, g.at_hand), rw = rotate(W.q, g.at_weapon);
-        V3 d = H.x + rh - W.x - rw;
-        double l = len(d);
-        if (l > 1e-9) {
-            V3 n = d / l;
-            double w = point_weight(H, rh, n) + point_weight(W, rw, n);
-            V3 want = g.lam + n * (l / w);
-            double al = clamp(dot(want, along), -g.pull * h2, g.pull * h2);
-            V3 ac = clamp_len(want - along * dot(want, along), g.across * h2);
-            want = along * al + ac;
-            V3 more = want - g.lam;
-            apply_position(H, rh, more, -1);
-            apply_position(W, rw, more, +1);
-            g.lam = want;
         }
     }
 }
@@ -310,24 +325,29 @@ void World::settle_grips(double h) {
         double tw = absd(dot(g.ang, along)), lv = len(g.ang - along * dot(g.ang, along));
         double a = g.pull > 0 ? al / (g.pull * h2) : 1, b = g.across > 0 ? ac / (g.across * h2) : 1;
         double c = g.twist > 0 ? tw / (g.twist * h2) : 1, d = g.lever > 0 ? lv / (g.lever * h2) : 1;
-        double use = max2(max2(a, b), max2(c, d));
+        double use = dsqrt(max2(a * a + c * c, b * b + d * d));
         g.strain = max2(g.strain, use);
         Q now = conj(H.q) * W.q;
         if (use > 0.999) {
             // Slipping: what the hand could not hold back it has let through.
             g.at_weapon = unrotate(W.q, H.x + rotate(H.q, g.at_hand) - W.x);
             g.rest = now;
-        } else if (use < 0.5) {
-            // Held easily, the hand works the handle back to where it wants it.
-            g.rest = qslerp(g.rest, g.nominal, min2(1, 4 * h));
-            g.at_weapon += clamp_len(g.nominal_at - g.at_weapon, 0.15 * h);
+        } else if (use < 0.1) {
+            // Bearing next to nothing, the fingers can work the handle back
+            // to where it belongs, slowly. Under any real load they cannot:
+            // a slip stays.
+            g.rest = qslerp(g.rest, g.nominal, min2(1, 1.0 * h));
+            g.at_weapon += clamp_len(g.nominal_at - g.at_weapon, 0.04 * h);
         }
         V3 off = g.at_weapon - g.nominal_at;
         double slid = dot(off, g.axis), out = len(off - g.axis * slid);
         // Spun about its own length the handle is still in the fist; levered
         // out of the fingers it is not.
         double turned = dacos(clamp(dot(rotate(g.rest, g.axis), rotate(g.nominal, g.axis)), -1, 1));
-        if (absd(slid) > g.half_length || out > 0.03 || turned > 65 * deg) g.on = false;
+        if (absd(slid) > g.half_length || out > 0.03 || turned > 65 * deg) {
+            g.on = false;
+            g.free_for = 0;
+        }
     }
 }
 

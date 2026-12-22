@@ -139,6 +139,7 @@ struct Grip {
     double pull = 200, across = 400;  // forces, N, along the handle and across it;
     double twist = 5, lever = 12;     // moments, N m, about the handle and across it.
     bool on = true;
+    double free_for = 0;      // Since the hand lost it, s.
     // Over the last tick.
     double strain = 0;        // Greatest share of its hold used, 1 when slipping.
     // Scratch.

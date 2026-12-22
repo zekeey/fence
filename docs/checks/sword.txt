@@ -1,47 +1,55 @@
-PASS  holds six guards with the longsword, steady on his feet  (the point within 6 degrees, turning 0.06 rad/s)
-PASS  holds six guards with the rapier, steady on his feet  (the point within 7 degrees, turning 0.10 rad/s)
-PASS  holds six guards with the scimitar, steady on his feet  (the point within 1 degrees, turning 0.09 rad/s)
-PASS  holds six guards with the greatsword, steady on his feet  (the point within 7 degrees, turning 0.02 rad/s)
-PASS  longsword: downward cut  (28.3 m/s, the edge 1 degrees off its path)
-PASS  longsword: diagonal cut from the right  (22.1 m/s, the edge 0 degrees off its path)
-PASS  longsword: diagonal cut from the left  (20.5 m/s, the edge 11 degrees off its path)
-PASS  longsword: level cut from the right  (17.0 m/s, the edge 16 degrees off its path)
-PASS  longsword: level cut from the left  (15.3 m/s, the edge 4 degrees off its path)
-PASS  longsword: rising cut  (12.1 m/s, the edge 13 degrees off its path)
-PASS  longsword: thrust  (4.0 m/s, 21 degrees off its line)
-PASS  rapier: downward cut  (35.3 m/s, the edge 0 degrees off its path)
+PASS  holds six guards with the longsword, every hand on it, clear of himself  (point within 3 degrees, hand within 0.015 m)
+PASS  holds six guards with the rapier, every hand on it, clear of himself  (point within 7 degrees, hand within 0.010 m)
+FAIL  holds six guards with the scimitar, every hand on it, clear of himself  (point within 8 degrees, hand within 0.011 m)
+FAIL  holds six guards with the greatsword, every hand on it, clear of himself  (point within 5 degrees, hand within 0.062 m)
+      longsword: 30 ways, sword lost 0, a hand still off 4, fell 0, worst 24 degrees
+FAIL  goes from any guard to any other with the longsword
+      rapier: 30 ways, sword lost 0, a hand still off 0, fell 0, worst 7 degrees
+PASS  goes from any guard to any other with the rapier
+      scimitar: 30 ways, sword lost 0, a hand still off 0, fell 0, worst 8 degrees
+PASS  goes from any guard to any other with the scimitar
+      greatsword: 30 ways, sword lost 3, a hand still off 5, fell 0, worst 22 degrees
+FAIL  goes from any guard to any other with the greatsword
+PASS  longsword: downward cut  (28.2 m/s, the edge 1 degrees off its path)
+PASS  longsword: diagonal cut from the right  (20.2 m/s, the edge 3 degrees off its path)
+FAIL  longsword: diagonal cut from the left  (19.4 m/s, the edge 12 degrees off its path)
+PASS  longsword: level cut from the right  (14.2 m/s, the edge 15 degrees off its path)
+PASS  longsword: level cut from the left  (12.2 m/s, the edge 9 degrees off its path)
+PASS  longsword: rising cut  (12.5 m/s, the edge 10 degrees off its path)
+PASS  longsword: thrust  (4.2 m/s, 25 degrees off its line)
+PASS  rapier: downward cut  (35.1 m/s, the edge 1 degrees off its path)
 PASS  rapier: diagonal cut from the right  (29.3 m/s, the edge 1 degrees off its path)
-PASS  rapier: diagonal cut from the left  (28.8 m/s, the edge 7 degrees off its path)
-PASS  rapier: level cut from the right  (19.3 m/s, the edge 2 degrees off its path)
-PASS  rapier: level cut from the left  (26.1 m/s, the edge 2 degrees off its path)
-PASS  rapier: rising cut  (16.8 m/s, the edge 12 degrees off its path)
-PASS  rapier: thrust  (4.4 m/s, 8 degrees off its line)
-PASS  scimitar: downward cut  (30.5 m/s, the edge 0 degrees off its path)
-PASS  scimitar: diagonal cut from the right  (23.9 m/s, the edge 4 degrees off its path)
-PASS  scimitar: diagonal cut from the left  (24.4 m/s, the edge 1 degrees off its path)
-PASS  scimitar: level cut from the right  (16.1 m/s, the edge 1 degrees off its path)
+PASS  rapier: diagonal cut from the left  (28.7 m/s, the edge 9 degrees off its path)
+PASS  rapier: level cut from the right  (19.3 m/s, the edge 1 degrees off its path)
+PASS  rapier: level cut from the left  (26.7 m/s, the edge 5 degrees off its path)
+PASS  rapier: rising cut  (16.8 m/s, the edge 13 degrees off its path)
+PASS  rapier: thrust  (4.4 m/s, 6 degrees off its line)
+PASS  scimitar: downward cut  (30.4 m/s, the edge 2 degrees off its path)
+PASS  scimitar: diagonal cut from the right  (24.2 m/s, the edge 4 degrees off its path)
+PASS  scimitar: diagonal cut from the left  (24.3 m/s, the edge 1 degrees off its path)
+PASS  scimitar: level cut from the right  (15.8 m/s, the edge 1 degrees off its path)
 PASS  scimitar: level cut from the left  (22.1 m/s, the edge 6 degrees off its path)
-PASS  scimitar: rising cut  (13.8 m/s, the edge 3 degrees off its path)
-PASS  scimitar: thrust  (4.2 m/s, 22 degrees off its line)
-PASS  greatsword: downward cut  (24.8 m/s, the edge 0 degrees off its path)
-PASS  greatsword: diagonal cut from the right  (20.1 m/s, the edge 4 degrees off its path)
-PASS  greatsword: diagonal cut from the left  (19.5 m/s, the edge 0 degrees off its path)
-PASS  greatsword: level cut from the right  (14.7 m/s, the edge 21 degrees off its path)
-PASS  greatsword: level cut from the left  (15.0 m/s, the edge 2 degrees off its path)
-PASS  greatsword: rising cut  (12.2 m/s, the edge 2 degrees off its path)
-PASS  greatsword: thrust  (3.3 m/s, 17 degrees off its line)
-      downward cut                 open  10.1 N s on the body; parried   0.5, stopped 6 of 8
-      diagonal cut from the right  open   7.9 N s on the body; parried   0.6, stopped 6 of 8
-      diagonal cut from the left   open  16.1 N s on the body; parried   0.0, stopped 8 of 8
-      level cut from the right     open  11.2 N s on the body; parried   1.0, stopped 6 of 8
-      level cut from the left      open   3.8 N s on the body; parried   2.6, stopped 6 of 8
-      rising cut                   open   7.3 N s on the body; parried   0.1, stopped 8 of 8
-      thrust                       open  27.3 N s on the body; parried  10.9, stopped 3 of 8
-PASS  strokes at an open man land  (56 of 56)
-PASS  and are stopped by a blade brought into their way  (43 of 56)
-PASS  a hard beat knocks a sword from a loose hand  (13 of 22 times)
-PASS  far less often from a firm one  (3 of 22 times)
+PASS  scimitar: rising cut  (13.8 m/s, the edge 4 degrees off its path)
+PASS  scimitar: thrust  (4.1 m/s, 21 degrees off its line)
+FAIL  greatsword: downward cut  (21.3 m/s, the edge 25 degrees off its path)
+PASS  greatsword: diagonal cut from the right  (18.6 m/s, the edge 10 degrees off its path)
+FAIL  greatsword: diagonal cut from the left  (15.8 m/s, the edge 11 degrees off its path)
+FAIL  greatsword: level cut from the right  (0.0 m/s, the edge 0 degrees off its path)
+FAIL  greatsword: level cut from the left  (0.0 m/s, the edge 0 degrees off its path)
+FAIL  greatsword: rising cut  (12.5 m/s, the edge 0 degrees off its path)
+FAIL  greatsword: thrust  (3.8 m/s, 14 degrees off its line)
+      downward cut                 open   8.7 N s on the body; parried   4.6, stopped 0 of 8
+      diagonal cut from the right  open   4.5 N s on the body; parried   1.5, stopped 3 of 8
+      diagonal cut from the left   open   6.3 N s on the body; parried   0.0, stopped 7 of 8
+      level cut from the right     open   3.9 N s on the body; parried   0.9, stopped 3 of 8
+      level cut from the left      open   2.5 N s on the body; parried   0.4, stopped 5 of 8
+      rising cut                   open   4.8 N s on the body; parried   0.3, stopped 8 of 8
+      thrust                       open   0.7 N s on the body; parried   5.0, stopped 5 of 8
+PASS  strokes at an open man land  (47 of 56)
+FAIL  and are stopped by a blade brought into their way  (31 of 56)
+PASS  a hard beat knocks a sword from a loose hand  (15 of 18 times)
+PASS  far less often from a firm one  (2 of 18 times)
 PASS  with the forearms spent the sword falls from both hands  (it lies 0.02 m up)
 PASS  and he stays on his feet without it
 PASS  the same fight comes out the same
-all passed
+12 FAILED

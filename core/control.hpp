@@ -35,6 +35,7 @@ struct Intent {
     std::array<V3, 8> arm[2];
     double arm_stiffness = 0.6;   // How firmly the arms hold it, 0 loose .. 1 rigid.
     double grip = 0.6;            // The same for the fingers, and their hold on a handle.
+    double grip_reflex = 0;       // The fist closing by itself on a handle that slips (Swordsman).
     double arm_pace = 0;          // How fast the arms may be asked to move, rad/s; 0: an easy movement.
 };
 

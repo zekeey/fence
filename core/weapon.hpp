@@ -52,12 +52,12 @@ struct SwordPose {
 };
 SwordPose between(const SwordPose& a, const SwordPose& b, double t);
 
-// Guards both arms can reach (one table serves every sword; found by looking
-// for the nearest reachable pose to each).
+// Guards both arms can reach with the handle clear of the body (found by
+// looking for the nearest such pose to each). A long handle needs its own.
 enum class Guard { Middle, High, Low, Right, Left, Hanging };
 constexpr int guard_count = 6;
 const char* guard_name(Guard g);
-SwordPose guard_pose(Guard g);
+SwordPose guard_pose(Guard g, Sword s = Sword::Long);
 
 // A cut or thrust as a path for the sword: from one pose, through another,
 // to a third, quickest in the middle. Only a wish: the arms follow as well
@@ -92,7 +92,12 @@ struct Swordsman {
     Sword kind = Sword::Long;
     V3 arm[2][4];
     bool known = false;
-    double tight = 0;          // The fist closing by reflex on a handle that slips.
+    double tight = 0;          // The fist closing by reflex on a handle that slips,
+    static constexpr int late = 24;  // a tenth of a second after it is felt.
+    bool felt[late] = {};
+    int now = 0;
+    Q asked;                   // The turn asked of the sword last tick.
+    double moving = 0;         // How fast it is being asked to turn, rad/s, eased.
     double miss[2] = {0, 0};   // How far the arms fall short of the pose asked, m.
     // The arms' effort: firm and quick while striking, easy otherwise.
     void effort(Intent& in, bool striking) const;

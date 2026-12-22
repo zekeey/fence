@@ -310,7 +310,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     };
     for (int i = 1; i < seg_count; ++i) h.j(i).drive.torque_ff = {};
     for (auto& g : h.world->grips)
-        if (g.hand == h.first_body + HandR || g.hand == h.first_body + HandL) g.close = clamp(in.grip, 0, 1);
+        if (g.hand == h.first_body + HandR || g.hand == h.first_body + HandL) g.close = clamp(max2(in.grip, in.grip_reflex), 0, 1);
     if (h.limp) {
         // Without muscles there is nothing to do; but only a body that has
         // really gone down is down. A moment's slackness is not a fall.
@@ -399,7 +399,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 T.w = qlog(T.q * conj(joint_rotation(mirror_angles(was, s), tw))) / dt;
                 double firm = clamp(in.arm_stiffness, 0, 1.5) / 0.6;
                 T.wn = 16 * dsqrt(max2(firm, 0.1));
-                T.servo = k >= 4 ? in.grip * 0.8 : 0.2 * firm;
+                T.servo = k >= 4 ? max2(in.grip, in.grip_reflex) * 0.8 : 0.2 * firm;
                 T.torque = k < 4;
             }
         for (int s = 0; s < 2; ++s) {

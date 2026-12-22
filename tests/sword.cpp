@@ -56,25 +56,75 @@ static double degrees_between(const V3& a, const V3& b) {
     return dacos(clamp(dot(normalize(a), normalize(b)), -1, 1)) / deg;
 }
 
+static bool both_on(const Fighter& f) {
+    return f.h.holds(0) >= 0 && (sword_def(f.m.kind).off == 0 || f.h.holds(1) >= 0);
+}
+// The sword leaning on his own trunk.
+static bool on_himself(const World& w, const Fighter& f) {
+    for (const auto& e : w.touches) {
+        int o = e.a == f.m.weapon ? e.b : (e.b == f.m.weapon ? e.a : -1);
+        if (o >= f.h.first_body && o <= f.h.first_body + Head) return true;
+    }
+    return false;
+}
+
 static void guards() {
-    struct R { double off = 0, still = 0; bool good = false; } r[sword_count][guard_count];
+    struct R { double off = 0, still = 0, place = 0; bool good = true; } r[sword_count][guard_count];
     side_by_side(sword_count * guard_count, [&](int i) {
         int k = i / guard_count, g = i % guard_count;
         World w;
         Fighter f;
-        f.enter(w, 0, {}, 0, k, guard_pose(static_cast<Guard>(g)));
-        for (int t = 0; t < 240 * 4; ++t) { f.think(w); w.step(); f.after(w); }
-        const Body& W = w.bodies[f.m.weapon];
-        r[k][g].off = degrees_between(rotate(W.q, axis_y), f.want.point);
-        r[k][g].still = len(W.w);
-        r[k][g].good = !f.fell && f.c.steps == 0 && f.h.holds(0) >= 0;
+        f.enter(w, 0, {}, 0, k, guard_pose(static_cast<Guard>(g), static_cast<Sword>(k)));
+        R& o = r[k][g];
+        for (int t = 0; t < 240 * 4; ++t) {
+            f.think(w); w.step(); f.after(w);
+            if (!both_on(f) || on_himself(w, f)) o.good = false;
+            if (t < 480) continue;
+            const Body &W = w.bodies[f.m.weapon], &T = f.h.b(Thorax);
+            o.off = max2(o.off, degrees_between(rotate(W.q, axis_y), f.want.point));
+            o.still = max2(o.still, len(W.w));
+            o.place = max2(o.place, len(f.h.b(HandR).point({-0.03, -0.028, 0}) - T.x - f.want.at));
+        }
+        o.good = o.good && !f.fell && f.c.steps == 0;
     });
     for (int k = 0; k < sword_count; ++k) {
-        double off = 0, still = 0;
+        double off = 0, still = 0, place = 0;
         bool good = true;
-        for (auto& x : r[k]) { off = max2(off, x.off); still = max2(still, x.still); good = good && x.good; }
-        std::string what = std::string("holds six guards with the ") + sword_def(static_cast<Sword>(k)).name + ", steady on his feet";
-        check::that(good && off < 8 && still < 0.2, what.c_str(), "the point within %.0f degrees, turning %.2f rad/s", off, still);
+        for (auto& x : r[k]) { off = max2(off, x.off); still = max2(still, x.still); place = max2(place, x.place); good = good && x.good; }
+        std::string what = std::string("holds six guards with the ") + sword_def(static_cast<Sword>(k)).name + ", every hand on it, clear of himself";
+        check::that(good && off < 8 && still < 0.25 && place < 0.06, what.c_str(), "point within %.0f degrees, hand within %.3f m", off, place);
+    }
+    // From guard to guard, every one to every other. A hand that cannot
+    // follow may open on the way, but not the leading one, and both are on
+    // the handle again soon after.
+    constexpr int ways = guard_count * guard_count;
+    std::vector<int> lost(sword_count * ways), slow(sword_count * ways), fell(sword_count * ways);
+    std::vector<double> miss(sword_count * ways);
+    side_by_side(sword_count * ways, [&](int i) {
+        int k = i / ways, a = i % ways / guard_count, b = i % guard_count;
+        if (a == b) return;
+        Sword s = static_cast<Sword>(k);
+        SwordPose from = guard_pose(static_cast<Guard>(a), s), to = guard_pose(static_cast<Guard>(b), s);
+        Stroke move{from, between(from, to, 0.5), to, s == Sword::Great ? 1.2 : 0.7};
+        World w;
+        Fighter f;
+        f.enter(w, 0, {}, 0, k, from);
+        for (int t = 0; t < 720; ++t) {
+            f.want = move.at((t - 24) / 240.0);
+            f.think(w); w.step(); f.after(w);
+            if (f.h.holds(0) < 0) lost[i] = 1;
+        }
+        slow[i] = !both_on(f);
+        fell[i] = f.fell;
+        miss[i] = lost[i] ? 0 : degrees_between(rotate(w.bodies[f.m.weapon].q, axis_y), to.point);
+    });
+    for (int k = 0; k < sword_count; ++k) {
+        int l = 0, sl = 0, fe = 0;
+        double worst = 0;
+        for (int i = k * ways; i < (k + 1) * ways; ++i) { l += lost[i]; sl += slow[i]; fe += fell[i]; worst = max2(worst, miss[i]); }
+        std::string what = std::string("goes from any guard to any other with the ") + sword_def(static_cast<Sword>(k)).name;
+        std::printf("      %s: 30 ways, sword lost %d, a hand still off %d, fell %d, worst %.0f degrees\n", sword_def(static_cast<Sword>(k)).name, l, sl, fe, worst);
+        check::that(l == 0 && fe == 0 && sl <= 2, what.c_str());
     }
 }
 
@@ -111,7 +161,7 @@ static void cuts() {
             }
             if (k == 0 && t >= 60 && (t - 60) % 12 == 0 && (t - 60) / 12 < 12) sheet.panel(ci * 12 + (t - 60) / 12, w, flat(f.c.com));
         }
-        o.kept = f.h.holds(0) >= 0;
+        o.kept = both_on(f);
         o.up = !f.fell;
     });
     sketch::write_png(sheet.im, "docs/visual/cuts.png");
@@ -154,7 +204,8 @@ static Meeting meet(int sword, Cut cut, int defence, double grip, double apart, 
         for (const auto& e : w.touches) {
             if (e.a != a.m.weapon && e.b != a.m.weapon) continue;
             int o = e.a == a.m.weapon ? e.b : e.a;
-            if (u > s.time + 0.2) continue;  // The blow is over; what follows is leaning.
+            // Only the blow: what comes after its first moment is leaning.
+            if (u > min2(m.body_at, s.time + 0.1) + 0.05) continue;
             if (b.armed && o == b.m.weapon) { m.steel += e.impulse; m.steel_at = min2(m.steel_at, u); }
             else if (w.bodies[o].owner == 1) { m.body += e.impulse; m.body_at = min2(m.body_at, u); }
         }
@@ -219,7 +270,7 @@ static void disarms() {
         firm += !y.defender_holds;
     });
     check::that(n >= 12 && loose * 4 >= n, "a hard beat knocks a sword from a loose hand", "%.0f of %.0f times", loose, n);
-    check::that(firm * 3 <= loose, "far less often from a firm one", "%.0f of %.0f times", firm, n);
+    check::that(loose > 3 && firm * 3 <= loose, "far less often from a firm one", "%.0f of %.0f times", firm, n);
 }
 
 static void let_go() {
@@ -237,16 +288,17 @@ static void let_go() {
 
 static void same_twice() {
     uint64_t h[2];
+    int met = 0;
     for (auto& x : h) {
         World w;
         Fighter a, b;
         Stroke s = cut_stroke(Cut::RightDown, true);
         a.enter(w, 0, {}, 0, 0, s.from);
         b.enter(w, 1, {0, 0, -1.3}, pi, 3, guard_pose(Guard::Left));
-        for (int t = 0; t < 300; ++t) { a.want = s.at(t / 240.0); a.think(w); b.think(w); w.step(); a.after(w); b.after(w); }
+        for (int t = 0; t < 300; ++t) { a.want = s.at(t / 240.0); a.think(w); b.think(w); w.step(); a.after(w); b.after(w); met += !w.touches.empty(); }
         x = w.hash();
     }
-    check::that(h[0] == h[1], "the same fight comes out the same");
+    check::that(h[0] == h[1] && met > 0, "the same fight comes out the same");
 }
 
 int main() {

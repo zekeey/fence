@@ -140,7 +140,7 @@ int main(int argc, char** argv) {
             c.reset(h);
             Intent in;
             Swordsman m;
-            SwordPose guard = guard_pose(Guard::Middle);
+            SwordPose guard = guard_pose(Guard::Middle, static_cast<Sword>(max2(sword, 0)));
             if (sword >= 0) {
                 m.kind = static_cast<Sword>(sword);
                 m.weapon = give_sword(w, h, m.kind);
