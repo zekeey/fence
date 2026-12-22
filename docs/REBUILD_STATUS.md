@@ -7,8 +7,8 @@ there for reference measurements only.
 ## Where it stands
 
 Stage 1 of 9 (the articulated human body) is **mostly built**: he stands, takes
-pushes, steps, walks slowly, turns, leans, crouches, kneels on one knee and
-rises, and gets up from the floor after a fall; he cannot yet walk fast.
+pushes, steps, walks at up to 1.25 m/s, turns, leans, crouches, kneels on one
+knee and rises, and gets up from the floor after a fall.
 
 Stage 2 (swords in the hands) is **built, with gaps listed below**: four swords, a grip that
 slips and fails, steel on steel and on bodies, guards, cuts, thrusts, parries,
@@ -28,7 +28,7 @@ Godot project on this branch.
 | XPBD rigid-body solver at 240 Hz, 8 substeps, 2 passes: ball joints with swing-twist limits, muscle drives with torque caps, force–velocity, feed-forward torque, floor contact with persistent static-friction anchors and dynamic friction | `core/physics.*` | pendulum period within 0.5 %; a body rests on the floor and carries its weight; sliding stops where μ says; elbow stops at its range; a muscle too weak to hold a forearm lets it fall; a limp body falls and settles; bit-identical reruns |
 | Human in the world: spawn, pose, centre of mass, floor loads, support points, fatigue and strength scaling | `core/human.*` | `tests/solver.cpp`, `tests/body.cpp` |
 | Whole-body coordination: from the wanted motion of every segment and the chosen centre of pressure, the joint torques that go with them (inverse dynamics of a floating body). The feet's grip bounds what is asked; twist beyond it is taken up by the upper body | `core/wholebody.*` | through everything below |
-| Balance and gait: capture-point standing, recovery steps planned each tick, walking, turning, crouching, leaning, kneeling, getting up | `core/control.*` | `tests/body.cpp` (hard checks), `tests/score.cpp`, `tests/robust.cpp` |
+| Balance and gait: capture-point standing, recovery steps planned each tick, walking, turning, crouching, leaning, kneeling, getting up | `core/control.*` | `tests/body.cpp`, `tests/walk.cpp`, `tests/score.cpp`, `tests/robust.cpp` |
 | Four swords (longsword, rapier, scimitar, greatsword): mass, balance and inertia from their parts; a blade has a true edge, a flat and a width | `core/weapon.*` | `tests/steel.cpp` |
 | Contact between blades, bodies and floor, with friction and a little ring of steel; no blade passes through another | `core/touch.cpp` | `tests/steel.cpp` |
 | The grip: friction of the fist, with limits along, across, about and against the handle, that share one budget; beyond them it slips and is lost. Its strength is the fingers' and forearm's | `core/touch.cpp`, `core/human.cpp` | `tests/steel.cpp`, `tests/sword.cpp` |
@@ -41,9 +41,9 @@ Performance: one body costs about 0.18 ms a tick on an M6 (two fighters: about
 ### How reliable it is
 
 `tests/robust.cpp` tries each task many times with direction, size and timing
-varied. A single run of a chaotic system can be luck, so these rates are what
-the gait was tuned on, by a random search; there is no separate set of trials
-it was not tuned on, so expect somewhat less in new situations.
+varied. A single run of a chaotic system can be luck, so these are rates. The
+way he stands and catches himself was tuned on these very trials; the walk was
+tuned on others, drawn afresh each time, and `tests/walk.cpp` tries it on more.
 
 | Task | No sword | Longsword | Rapier | Scimitar | Greatsword |
 | --- | --- | --- | --- | --- | --- |
@@ -51,41 +51,44 @@ it was not tuned on, so expect somewhat less in new situations.
 | 250 N | 31 / 32 | 32 / 32 | 32 / 32 | 32 / 32 | 32 / 32 |
 | 350 N | 31 / 32 | 31 / 32 | 30 / 32 | 31 / 32 | 32 / 32 |
 | 450 N | 29 / 32 | 28 / 32 | 28 / 32 | 29 / 32 | 30 / 32 |
-| Walk at 0.4 m/s, 8 directions (at least 60 % of the distance) | 15 / 16 | 14 / 16 | 15 / 16 | 15 / 16 | 13 / 16 |
-| Walk at 0.8 m/s | 7 / 16 | 9 / 16 | 9 / 16 | 7 / 16 | 7 / 16 |
-| Walk at 1.2 m/s, forward and forward diagonals | 0 / 6 | 0 / 6 | 0 / 6 | 0 / 6 | 0 / 6 |
-| Walk crouched | 16 / 16 | 15 / 16 | 16 / 16 | 15 / 16 | 16 / 16 |
-| Turn, 30 to 180 degrees either way | 22 / 24 | 24 / 24 | 23 / 24 | 24 / 24 | 17 / 24 |
+| Walk at 0.4 m/s, 8 directions (at least 60 % of the distance) | 16 / 16 | 16 / 16 | 16 / 16 | 16 / 16 | 16 / 16 |
+| Walk at 0.8 m/s | 16 / 16 | 16 / 16 | 16 / 16 | 16 / 16 | 16 / 16 |
+| Walk at 1.2 m/s, forward and forward diagonals | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 |
+| Walk crouched | 15 / 16 | 16 / 16 | 14 / 16 | 15 / 16 | 16 / 16 |
+| Turn, 30 to 180 degrees either way | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 |
 | Crouch and stand | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 |
 | Kneel, the knee on the floor, and rise | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 |
-| A new walking direction each second for 9 s | 24 / 24 | 23 / 24 | 23 / 24 | 24 / 24 | 23 / 24 |
-| A new facing every 1.5 s for 9 s | 23 / 24 | 22 / 24 | 22 / 24 | 18 / 24 | 19 / 24 |
-| Both at once, each second | 21 / 24 | 17 / 24 | 17 / 24 | 15 / 24 | 12 / 24 |
-| Reverse from 0.6 m/s | 12 / 16 | 14 / 16 | 14 / 16 | 15 / 16 | 13 / 16 |
+| A new walking direction each second for 9 s | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 |
+| A new facing every 1.5 s for 9 s | 24 / 24 | 23 / 24 | 24 / 24 | 24 / 24 | 23 / 24 |
+| Both at once, each second | 24 / 24 | 22 / 24 | 23 / 24 | 22 / 24 | 20 / 24 |
+| Reverse from 0.6 m/s | 16 / 16 | 15 / 16 | 16 / 16 | 16 / 16 | 15 / 16 |
 | Get up after a fall: any direction, 1100 to 2000 N, facing anywhere | 23 / 24 | 23 / 24 | 23 / 24 | 23 / 24 | 21 / 24 |
-| Of those (falls apart), the sword still held as it should be | | 272 of 277 | 277 of 277 | 273 of 273 | 237 of 262 |
+| Of those (falls apart), the sword still held as it should be | | 294 of 301 | 301 of 301 | 303 of 303 | 252 of 302 |
 
 (With a sword: held in the middle guard throughout. `build/tests/robust --sword 0..3`.)
 
-The scorecard (`tests/score.cpp`, each scenario once) stands at 28 of 30. One body now costs about 0.2 ms a tick.
+The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One body now costs about 0.2 ms a tick.
 
 ### Not working yet
 
-- **Fast walking.** At 1.2 m/s he goes about 3 m and falls. The stance ankle
-  runs out of range late in a long step; the heel has to come up and the foot
-  roll over its ball, which the gait does not do.
-- **Changing direction and facing together**, and hard reversals, fall in about
-  a quarter to a third of trials.
+- **He walks like a fencer, not a stroller**: knees bent 30 to 40 degrees, feet flat,
+  short quick steps (a third of a second each). It tires his hips fast, so he
+  slows down: asked for 1.1 to 1.25 m/s he is at three quarters of that after 20 s. He
+  cannot run.
+- **He is slow to gather speed and to stop**: some 3 s to 1 m/s, and nearly
+  another metre when told to stop from there.
+- **A foot sometimes twists as it lands**, mostly going backward or sideways: 10 to 12 degrees
+  in a usual walk, more in the worst.
 - **Kneeling is slow**: about 3 s to the knee.
 - **Getting up is slow**: 10 to 12 s from going down to standing still, where a
   fit man takes 3 or 4.
-- **The greatsword is the weakest**: turning about with it fails about one time
-  in four, he takes it up from the floor only 4 times in 8, and three of its
-  seven strokes miss some mark: too slow, or a hand slips, or the blade meets
-  his own leg.
-- **Fetching a sword is slow**: some 25 s from standing a metre off, most of it
-  walking round to the hilt. A quarter of the tries fail, mostly by falling on
-  the way (he walks and turns no better there than elsewhere).
+- **The greatsword is the weakest.** Told to face one way after another without
+  pause, he drops it 31 times in 120, and after a lunge 9 times in 30 he is
+  not standing with it. This was so before the walk was mended, but no test
+  counted it. Three of its seven strokes miss some mark: too slow, or a hand
+  slips, or the blade meets his own leg.
+- **Fetching a sword is slow**: some 20 s from a metre off, half of it walking
+  to the hilt and half kneeling, taking it and rising.
 - **He lets go of his sword when he is thrown down**: he needs both hands to
   rise by.
 - **The diagonal cut from the left** is hardly ever parried (4 of 24).
@@ -105,8 +108,39 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 28 of 30. One bo
   12 to 19 in one step.
 - A sole holds little turning moment (about 20 N m at full weight). Asked for
   more, the planted foot spins; most falls while walking began so.
+- A leg swung forward carries him with it. That was why he fell when he walked
+  fast: the plan for where to step left it out. (This page used to blame the
+  stiff ankle and a heel that did not rise. Letting the heel rise was tried,
+  measured, and made no difference, so it is not in the code. Leaving the leg
+  out again fells him in 76 of 80 fast walks, against none.)
 - An upright trunk drives the ankles to their stop when crouching or lowering
   on one leg; the trunk has to come forward.
+
+### How he walks
+
+Each step is planned from where his weight will be when the foot lands, his
+own swinging leg reckoned in. Going aslant he turns his hips toward the way he goes
+and keeps his chest to the front. Told to turn far, he steps round on the
+spot. Told to stop, he takes the steps it needs (five or so).
+
+| `tests/walk.cpp`, empty hands and every sword | Still standing at the end | Speed kept, of that asked, mean (worst) | Goes on when told to stop |
+| --- | --- | --- | --- |
+| Walks forward or aslant at 0.3 to 0.8 m/s | 40 of 40 | 91 % (89 %) | 0.54 m |
+| Backward at 0.3 to 0.75 m/s | 40 of 40 | 90 % (88 %) | 0.43 m |
+| Sideways at 0.3 to 0.7 m/s | 40 of 40 | 98 % (91 %) | 0.37 m |
+| Forward or aslant at 0.8 to 1.1 m/s, for 20 s | 39 of 40 | 94 % (80 %) | 0.93 m |
+| Forward or aslant at 1.1 to 1.25 m/s, for 20 s, slowing as he tires | 40 of 40 | 81 % (70 %) | 0.91 m |
+
+(Aslant and sideways he cannot go as fast as forward: 0.9 m/s sideways at most.)
+
+- Turns right about on the spot 40 times in 40, in 2.1 s (it was some 4 s).
+- Goes one way and back 39 of 40; round a bend 40 of 40.
+- Asked for more speed than he has, he goes as fast as he can: 39 of 40 kept
+  their feet sideways, 39 of 40 any other way.
+- Facing a man who circles him he is behind by 14 degrees on average at 0.6 rad/s and
+  29 at 0.8, standing; 22 at 1 rad/s, walking.
+- Shoved and at once told to turn about, he fails 0 times in 60 at 300 N and
+  1 in 60 at 400 N.
 
 ### Swords
 
@@ -128,8 +162,8 @@ and the parries were found by search; muscles, grip and contact decide what
 comes of them.
 
 - **Parries**: a blade brought from the middle guard into the way of a stroke
-  as it starts stops 108 cuts in 144 and 20 lunging thrusts in 24, at distances and
-  offsets not searched on; merely standing in that guard stops 24 of the
+  as it starts stops 111 cuts in 144 and 20 lunging thrusts in 24, at distances and
+  offsets not searched on; merely standing in that guard stops 23 of the
   cuts and no thrust. The defender is told which stroke is coming; seeing it
   is for later.
 - **Disarms**: a stroke beaten into a loosely held sword knocks it from the
@@ -142,9 +176,9 @@ comes of them.
   out past the point, and can be torn free. What it costs the hand comes with
   the damage model.
 - **Fetching a sword**: he goes round to the hilt, kneels, takes it in the
-  fingers and draws it into the palm, and stands: 25 of 32 from random places.
+  fingers and draws it into the palm, and stands: 30 of 32 from random places.
   Thrown down with 1100 to 2000 N he rises, fetches it and is ready again
-  within a minute 20 times in 24.
+  within a minute 24 times in 24.
 - The grip holds at most 380 N along the handle, 650 N across it, 9 N m about
   it and 24 N m against levering, less when tired, hurt or loose. A fist
   tightens by reflex a tenth of a second after it feels a slip, and before a
@@ -199,7 +233,10 @@ Balance was measured again on the corrected physics; it did not depend on them.
 Three more reviews, of the swords, found 23 faults, each reproduced by a
 second reviewer and fixed, and two that checked the fixes found 12 more, since
 fixed or listed above. Two more, of falling, fetching, lunging and seizing,
-found 15: 13 confirmed by a second reviewer, two already mended, all fixed; `tests/steel.cpp` holds the physical ones: rubbing
+found 15: 13 confirmed by a second reviewer, two already mended, all fixed.
+Two rounds on the walk found 21, of which a second reviewer confirmed 20; those
+are fixed, or listed above. Several were tests that a man standing still, or
+one who had dropped his sword, would have passed; `tests/steel.cpp` holds the physical ones: rubbing
 harder than friction allows, flesh giving way without end under a man's
 weight, a fast-spinning sword gaining energy by itself, a slipped handle
 creeping back through the fist, a grip reflex with no delay.

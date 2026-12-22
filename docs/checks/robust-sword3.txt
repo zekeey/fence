@@ -4,65 +4,25 @@
  30 / 32   push 450 N  (sword still in hand: 26)
         bearing 188 deg, tick 271
         bearing 337 deg, tick 240
- 13 / 16   walk 0.4 m/s  (sword still in hand: 10)
-        bearing 0 deg at 0.43 m/s
-        bearing 180 deg at 0.40 m/s
-        bearing 180 deg at 0.43 m/s
-  7 / 16   walk 0.8 m/s  (sword still in hand: 6)
-        bearing 0 deg at 0.86 m/s
-        bearing 45 deg at 0.86 m/s
-        bearing 90 deg at 0.86 m/s
-        bearing 135 deg at 0.86 m/s
-        bearing 180 deg at 0.80 m/s
-        bearing 180 deg at 0.86 m/s
-        bearing 270 deg at 0.86 m/s
-        bearing 315 deg at 0.80 m/s
-        bearing 315 deg at 0.86 m/s
-  0 / 6    walk 1.2 m/s  (sword still in hand: 0)
-        bearing 0 deg at 1.20 m/s
-        bearing 0 deg at 1.30 m/s
-        bearing 45 deg at 1.20 m/s
-        bearing 45 deg at 1.30 m/s
-        bearing 315 deg at 1.20 m/s
-        bearing 315 deg at 1.30 m/s
- 17 / 24   turn  (sword still in hand: 14)
-        -180 deg
-        -175 deg
-        -150 deg
-        -146 deg
-        -116 deg
-        180 deg
-        175 deg
+ 16 / 16   walk 0.4 m/s  (sword still in hand: 14)
+ 16 / 16   walk 0.8 m/s  (sword still in hand: 12)
+  6 / 6    walk 1.2 m/s  (sword still in hand: 4)
+ 24 / 24   turn  (sword still in hand: 21)
   8 / 8    crouch  (sword still in hand: 8)
   8 / 8    kneel and rise  (sword still in hand: 8)
- 23 / 24   new direction each second  (sword still in hand: 21)
-        seed 3
- 19 / 24   new facing every 1.5 s  (sword still in hand: 15)
-        seed 1
-        seed 14
-        seed 15
-        seed 20
-        seed 23
- 12 / 24   both at once, each second  (sword still in hand: 12)
-        seed 0
-        seed 3
+ 24 / 24   new direction each second  (sword still in hand: 19)
+ 23 / 24   new facing every 1.5 s  (sword still in hand: 15)
         seed 4
+ 20 / 24   both at once, each second  (sword still in hand: 9)
         seed 5
         seed 9
-        seed 10
-        seed 11
-        seed 12
-        seed 16
+        seed 13
         seed 18
-        seed 19
-        seed 21
- 16 / 16   walk crouched  (sword still in hand: 15)
- 13 / 16   reverse  (sword still in hand: 12)
-        bearing 90 deg, turned at 1006
-        bearing 270 deg, turned at 1098
-        bearing 135 deg, turned at 1213
+ 16 / 16   walk crouched  (sword still in hand: 12)
+ 15 / 16   reverse  (sword still in hand: 14)
+        bearing 45 deg, turned at 1167
  21 / 24   get up after a fall  (sword still in hand: 0)
         shoved to -8 deg with 1237 N, facing 96
         shoved to 113 deg with 1651 N, facing 160
         shoved to -165 deg with 1886 N, facing 40
-RELIABILITY 283 / 334
+RELIABILITY 323 / 334

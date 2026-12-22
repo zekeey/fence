@@ -6,50 +6,20 @@
         bearing 0 deg, tick 240
         bearing 135 deg, tick 240
         bearing 225 deg, tick 240
- 15 / 16   walk 0.4 m/s  (sword still in hand: 15)
-        bearing 180 deg at 0.40 m/s
-  7 / 16   walk 0.8 m/s  (sword still in hand: 7)
-        bearing 45 deg at 0.80 m/s
-        bearing 45 deg at 0.86 m/s
-        bearing 90 deg at 0.80 m/s
-        bearing 90 deg at 0.86 m/s
-        bearing 180 deg at 0.86 m/s
-        bearing 225 deg at 0.80 m/s
-        bearing 270 deg at 0.80 m/s
-        bearing 270 deg at 0.86 m/s
-        bearing 315 deg at 0.86 m/s
-  0 / 6    walk 1.2 m/s  (sword still in hand: 0)
-        bearing 0 deg at 1.20 m/s
-        bearing 0 deg at 1.30 m/s
-        bearing 45 deg at 1.20 m/s
-        bearing 45 deg at 1.30 m/s
-        bearing 315 deg at 1.20 m/s
-        bearing 315 deg at 1.30 m/s
+ 16 / 16   walk 0.4 m/s  (sword still in hand: 16)
+ 16 / 16   walk 0.8 m/s  (sword still in hand: 16)
+  6 / 6    walk 1.2 m/s  (sword still in hand: 6)
  24 / 24   turn  (sword still in hand: 24)
   8 / 8    crouch  (sword still in hand: 8)
   8 / 8    kneel and rise  (sword still in hand: 8)
  24 / 24   new direction each second  (sword still in hand: 24)
- 18 / 24   new facing every 1.5 s  (sword still in hand: 18)
-        seed 9
-        seed 16
-        seed 17
-        seed 20
-        seed 22
-        seed 23
- 15 / 24   both at once, each second  (sword still in hand: 15)
-        seed 5
-        seed 7
-        seed 8
-        seed 9
+ 24 / 24   new facing every 1.5 s  (sword still in hand: 24)
+ 22 / 24   both at once, each second  (sword still in hand: 22)
         seed 10
-        seed 17
-        seed 20
-        seed 22
         seed 23
  15 / 16   walk crouched  (sword still in hand: 15)
-        depth 1.0, bearing 0 deg, 0.5 m/s
- 15 / 16   reverse  (sword still in hand: 15)
-        bearing 90 deg, turned at 1006
+        depth 1.0, bearing 45 deg, 0.3 m/s
+ 16 / 16   reverse  (sword still in hand: 16)
  23 / 24   get up after a fall  (sword still in hand: 2)
         shoved to 52 deg with 1190 N, facing -26
-RELIABILITY 296 / 334
+RELIABILITY 326 / 334
