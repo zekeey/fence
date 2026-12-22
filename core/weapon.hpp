@@ -111,6 +111,7 @@ struct Swordsman {
     bool resettling = false;   // The fingers rolling the handle round.
     double cramp = 0;          // How long the hands have wrung it between them, s.
     double ill_for = 0;        // How long a hand has sat ill on the handle in quiet, s.
+    Q told_was;                // The turn of the pose he was told last tick.
     Q asked;                   // The turn asked of the sword last tick.
     double moving = 0;         // How fast it is being asked to turn, rad/s, eased.
     double miss[2] = {0, 0};   // How far the arms fall short of the pose asked, m.

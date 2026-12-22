@@ -39,14 +39,16 @@ constexpr double bend_down = 1.15;     // How far he bends to the floor from one
 const V3 fist_axis{0, -0.5736, -0.8192};  // The way a handle lies in a fist, toward the thumb, hand's frame.
 // A long heavy sword is drawn in upright for turning about, once he has this
 // far to turn, rad, and wholly so with that much more; at these speeds, of the
-// whole way a second, in and out, and kept so for this long after, s.
-constexpr double draw_from = 0.25, draw_over = 0.5, draw_in = 1.2, draw_out = 0.8, draw_stay = 1;
+// whole way a second, in and out, and kept so for this long after, s,
+// unless the sword is wanted elsewhere: the pose he is told turning faster than this, rad/s.
+constexpr double draw_from = 0.25, draw_over = 0.5, draw_in = 1.2, draw_out = 0.8, draw_stay = 1, want_rate = 0.5;
 // A hand sits ill on the handle when it has slipped this far across, m, been
 // turned so far, rad, or slid so far along, m. It opens after so long in quiet, s,
 // with less than this share of its hold in use.
 constexpr double ill_out = 0.02, ill_turn = 0.7, ill_slid = 0.05, ill_wait = 0.2, ill_calm = 0.35;
 // Then it closes again this near its proper place, m, or when it has looked for it this long, s.
 constexpr double take_near = 0.01, take_wait = 0.4;
+constexpr double floor_room = 0.12;   // How near the floor he lets the point hang, m.
 constexpr double lead_turn = 0.4;     // rad.
 constexpr double over_thigh = -0.12;   // Of the hands, from the chest's middle, m.
 V3 clamp_len(const V3& v, double m) {
@@ -388,8 +390,13 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
     const SwordDef& d = sword_def(kind);
     // Turning about, a long heavy sword is drawn in upright, close to him.
     const double bulk = clamp((d.mass * d.blade - 1.2) / 2.0, 0, 1);
-    const double about = in.arm_stiffness > 1 ? 0 : clamp((absd(wrap_angle(in.face - c.yaw)) - draw_from) / draw_over, 0, 1);
-    keep_drawn = about > 0 ? draw_stay : max2(0, keep_drawn - w.params.dt);
+    const bool striking = in.arm_stiffness > 1;
+    const double about = striking ? 0 : clamp((absd(wrap_angle(in.face - c.yaw)) - draw_from) / draw_over, 0, 1);
+    // (Wanted elsewhere, it is not kept: he raises it for what is to come.)
+    const Q told = asked_pose.rotation();
+    const bool wanted = known && len(qlog(told * conj(told_was))) > want_rate * w.params.dt;
+    told_was = told;
+    keep_drawn = striking || wanted ? 0 : about > 0 ? draw_stay : max2(0, keep_drawn - w.params.dt);
     drawn_in = move_to(drawn_in, keep_drawn > 0 ? max2(drawn_in, bulk * about) : bulk * about, (about > 0 ? draw_in : draw_out) * w.params.dt);
     SwordPose p = asked_pose;
     if (drawn_in > 0) p = between(p, guard_pose(p.at.x < 0 ? Guard::Left : Guard::Right, kind), smoothstep(drawn_in));
@@ -399,6 +406,20 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
     // to face: only a little of that lead is for the arms to take up.
     const double chest = wrap_angle(heading(T.q) - c.turn_now);
     const Q Qy = yaw_q(chest + clamp(wrap_angle(c.yaw - chest), -lead_turn, lead_turn));
+    // Nor is the point ever let down onto the floor, but by a stroke: hanging,
+    // it swings forward as he sinks.
+    if (!striking && !fetching) {
+        const double hand = min2(T.x.y + p.at.y, W.point(V3{0, d.lead, 0} - d.com).y);
+        const double room = clamp((floor_room - hand) / (d.blade - d.lead), -1, 0.9);
+        V3 y = normalize(p.point);
+        if (y.y < room) {
+            V3 on = normalize(flat(y), {0, 0, -1});
+            V3 to = on * dsqrt(1 - room * room) + up * room;
+            Q q = from_to(y, to);
+            p.point = to;
+            p.edge = rotate(q, p.edge);
+        }
+    }
     const bool upright = c.mode == Mode::Stand || c.mode == Mode::Step || c.mode == Mode::Kneel;
     // Coming up off his knee with it he has enough to do: he keeps the hold he has.
     const bool on_feet = upright && c.mode != Mode::Kneel && !fetching;
