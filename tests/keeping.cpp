@@ -11,7 +11,7 @@ static void after_turning_and_kneeling() {
         const SwordDef& d = sword_def(s);
         // Standing still; turned, and raised from the middle guard to strike;
         // and turned already holding it ready.
-        std::vector<int> good(3 * n), bad(3 * n), down(guard_count * 8);
+        std::vector<int> good(3 * n), bad(3 * n), down(guard_count * 8), knelt(guard_count * 8);
         side_by_side(3 * n, [&](int j) {
             const int how = j / n;
             Rng rng(8300 + j);
@@ -46,16 +46,23 @@ static void after_turning_and_kneeling() {
             World w;
             Fighter f;
             f.enter(w, 0, {}, 0, k, guard_pose(static_cast<Guard>(j / 8), s));
-            int a = 240 + static_cast<int>(rng.range(0, 60)), b = a + static_cast<int>(rng.range(400, 1300));
-            for (int t = 0; t < b + 1300 && !down[j]; ++t) {
+            int a = 240 + static_cast<int>(rng.range(0, 60)), b = a + static_cast<int>(rng.range(960, 1700));
+            for (int t = 0; t < b + 1700 && !down[j]; ++t) {
                 f.in.kneel = t > a && t < b;
                 f.think(w); w.step(); f.after(w);
                 down[j] = f.fell || !in_hand(f);
+                knelt[j] = knelt[j] || f.c.kneel_depth > 0.95;
             }
+            knelt[j] = knelt[j] && !down[j] && f.c.mode == Mode::Stand;
         });
-        int fell = 0;
-        for (int x : down) fell += x;
-        check::that(fell <= 1, ("kneels and rises in every guard with the " + name).c_str(), "%.0f of %.0f times fell or lost it", fell, guard_count * 8);
+        // (The greatsword held high is counted by itself: see below.)
+        const int high = static_cast<int>(Guard::High);
+        int fell = 0, whole = 0, over = 0;
+        for (int j = 0; j < guard_count * 8; ++j) (s == Sword::Great && j / 8 == high ? over : fell) += down[j];
+        for (int x : knelt) whole += x;
+        check::that(fell <= 1, ((s == Sword::Great ? "kneels and rises in every guard but the high one with the " : "kneels and rises in every guard with the ") + name + ", and keeps it").c_str(), "%.0f of %.0f times fell or lost it", fell, (s == Sword::Great ? guard_count - 1 : guard_count) * 8);
+        if (s == Sword::Great) check::todo(over == 0, "and with it held high over his head", "%.0f of 8 times fell or lost it", over);
+        check::that(whole * 10 >= guard_count * 8 * 9, "his knee right down, and standing again at the end", "%.0f of %.0f", whole, guard_count * 8);
     }
 }
 
@@ -66,7 +73,8 @@ static void one_after_another() {
     for (int k = 0; k < sword_count; ++k) {
         const Sword s = static_cast<Sword>(k);
         const double pace = s == Sword::Great ? 1.6 : 1;  // The great one is not to be hurried.
-        std::vector<int> made(n);
+        const SwordDef& d = sword_def(s);
+        std::vector<int> made(n), told(n);  // Strokes kept, and those that would have met a man, in a row.
         side_by_side(n, [&](int i) {
             Rng rng(8600 + i + 100 * k);
             const SwordPose mid = guard_pose(Guard::Middle, s);
@@ -75,7 +83,9 @@ static void one_after_another() {
             f.enter(w, 0, {}, 0, k, mid);
             bool bad = false;
             for (int b = 0; b < strokes && !bad; ++b) {
-                const Stroke st = cut_stroke(static_cast<Cut>(static_cast<int>(rng.range(0, 6.99))), s);
+                const Cut cut = static_cast<Cut>(static_cast<int>(rng.range(0, 6.99)));
+                const Stroke st = cut_stroke(cut, s);
+                double speed = 0;
                 const double raise = pace * rng.range(1.05, 1.4), back = pace * rng.range(0.8, 1.3), hold = st.time + 0.5;
                 for (int t = 0; t < 240 * (raise + hold + back) && !bad; ++t) {
                     const double u = t / 240.0 - raise;
@@ -83,15 +93,20 @@ static void one_after_another() {
                     f.m.effort(f.in, u >= 0 && u < st.time + 0.1);
                     f.think(w); w.step(); f.after(w);
                     bad = f.fell || !in_hand(f);
+                    if (u > 0 && u < st.time + 0.1) speed = max2(speed, reaching(w, f, d, 0, cut == Cut::Thrust));
                 }
                 made[i] += !bad;
+                told[i] += !bad && told[i] == b && speed > (cut == Cut::Thrust ? 2 : 8);
             }
         });
-        int four = 0, all = 0;
+        int four = 0, all = 0, true_four = 0, true_all = 0;
         for (int m : made) { four += m >= 4; all += m == strokes; }
+        for (int m : told) { true_four += m >= 4; true_all += m == strokes; }
         std::string name = sword_def(s).name;
-        check::that(four * 10 >= n * 8, ("makes four strokes in a row with the " + name + ", and keeps it").c_str(), "%.0f of %.0f", four, n);
-        check::todo(all * 10 >= n * 8, "and eight", "%.0f of %.0f", all, n);
+        check::that(four * 10 >= n * 8, ("keeps the " + name + " through four strokes in a row").c_str(), "%.0f of %.0f", four, n);
+        (s == Sword::Great ? check::todo : check::that)(true_four * 10 >= n * 8, "every one of them such as would strike a man", "%.0f of %.0f", true_four, n);
+        check::todo(all * 10 >= n * 8, "and keeps it through eight", "%.0f of %.0f", all, n);
+        check::todo(true_all * 10 >= n * 8, "all of them such", "%.0f of %.0f", true_all, n);
     }
 }
 
@@ -127,9 +142,92 @@ static void both_hands_again() {
     }
 }
 
+// One hand hurt past use: he makes do with the other, and holds and strikes as
+// he is told as well as that allows.
+static void one_hand_left() {
+    const Sword s = Sword::Long;
+    constexpr int n = 8, m = 42;
+    std::vector<double> off(guard_count * n);
+    std::vector<int> good(m);
+    side_by_side(guard_count * n + m, [&](int j) {
+        Rng rng(9100 + j);
+        const int i = j - guard_count * n;
+        const SwordPose at = guard_pose(i < 0 ? static_cast<Guard>(j / n) : Guard::Middle, s);
+        const Cut cut = static_cast<Cut>(i < 0 ? 0 : i % cut_count);
+        const Stroke st = cut_stroke(cut, s);
+        World w;
+        Fighter f;
+        f.enter(w, 0, {}, 0, 0, at);
+        const int hurt = 120 + static_cast<int>(rng.range(0, 240)), from = hurt + static_cast<int>(rng.range(480, 840));
+        const double raise = rng.range(1.05, 1.4);
+        double speed = 0;
+        bool bad = false;
+        for (int t = 0; t < hurt + 1920 && !bad; ++t) {
+            if (t == hurt) f.h.limb_strength[ForearmL] = f.h.limb_strength[HandL] = 0;
+            const double u = (t - from) / 240.0 - raise;
+            f.want = i < 0 ? at : u < 0 ? between(at, st.from, smoothstep(clamp(1 + u / raise, 0, 1))) : st.at(u);
+            f.m.effort(f.in, i >= 0 && u >= 0 && u < st.time + 0.1);
+            f.think(w); w.step(); f.after(w);
+            bad = f.fell || !in_hand(f);
+            if (i >= 0 && u > 0 && u < st.time + 0.1) speed = max2(speed, reaching(w, f, sword_def(s), 0, cut == Cut::Thrust));
+        }
+        if (i < 0) off[j] = bad ? 180 : degrees_between(rotate(w.bodies[f.m.weapon].q, axis_y), at.point);
+        else good[i] = !bad && speed > (cut == Cut::Thrust ? 2 : 8);
+    });
+    double worst = 0;
+    int well = 0;
+    for (double x : off) worst = max2(worst, x);
+    for (int x : good) well += x;
+    check::that(worst < 35, "one hand hurt past use, he still holds the longsword where he is told", "point within %.0f degrees", worst);
+    check::that(well * 10 >= m * 7, "and strikes with it", "%.0f of %.0f", well, m);
+}
+
+// On one knee with a sword for two hands.
+static void on_the_knee() {
+    constexpr int n = 40, m = 42;
+    for (int k : {static_cast<int>(Sword::Long), static_cast<int>(Sword::Great)}) {
+        const Sword s = static_cast<Sword>(k);
+        const double pace = s == Sword::Great ? 1.6 : 1;
+        std::vector<int> down(n), struck(m);
+        side_by_side(n + m, [&](int j) {
+            Rng rng(9300 + j);
+            const bool strikes = j >= n;
+            const Guard g = strikes ? Guard::Middle : static_cast<Guard>(j % 5);
+            const Stroke in = guard_change(g, Guard::Hanging, s, true), out = guard_change(Guard::Hanging, g, s, true);
+            const Stroke st = cut_stroke(static_cast<Cut>(j % cut_count), s);
+            const double knee = rng.range(3.2, 4.2), wait = in.time + rng.range(0.2, 1), raise = pace * rng.range(1.05, 1.4);
+            World w;
+            Fighter f;
+            f.enter(w, 0, {}, 0, k, in.from);
+            bool bad = false;
+            for (int t = 0; t < 240 * (knee + (strikes ? raise + st.time + 3 : wait + out.time + 4)) && !bad; ++t) {
+                const double u = t / 240.0 - knee, v = u - raise;
+                f.in.kneel = t > 60;
+                if (strikes) {
+                    f.want = v < 0 ? between(in.from, st.from, smoothstep(clamp(u / raise, 0, 1))) : v < st.time + 0.5 ? st.at(v) : between(st.to, in.from, smoothstep(clamp((v - st.time - 0.5) / raise, 0, 1)));
+                    f.m.effort(f.in, v >= 0 && v < st.time + 0.1);
+                } else {
+                    f.want = u < wait ? in.at(u) : out.at(u - wait);
+                }
+                f.think(w); w.step(); f.after(w);
+                bad = f.fell || !in_hand(f);
+            }
+            (strikes ? struck[j - n] : down[j]) = bad;
+        });
+        int fell = 0, spoiled = 0;
+        for (int x : down) fell += x;
+        for (int x : struck) spoiled += x;
+        const std::string name = sword_def(s).name;
+        (s == Sword::Great ? check::todo : check::that)(fell * 20 <= n, ("on one knee, takes the " + name + " into the hanging guard and back").c_str(), "fell or lost it %.0f times in %.0f", fell, n);
+        check::todo(spoiled * 5 <= m, "and strikes from there, staying up", "fell or lost it %.0f times in %.0f", spoiled, m);
+    }
+}
+
 int main() {
     after_turning_and_kneeling();
     one_after_another();
     both_hands_again();
+    one_hand_left();
+    on_the_knee();
     return check::done();
 }

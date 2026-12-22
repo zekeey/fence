@@ -91,12 +91,14 @@ static void lunges() {
 }
 
 static void seizing() {
+    // The second half do the same, but for drawing at it: how far does it go by itself?
     constexpr int n = 64;
-    std::vector<int> got(n), fell(n);
-    std::vector<double> drawn(n);
+    std::vector<int> got(2 * n), fell(2 * n);
+    std::vector<double> drawn(2 * n);
     sketch::Sheet sheet(14, 1, 170, 210, 80);
-    side_by_side(n, [&](int i) {
-        Rng rng(6100 + i);
+    side_by_side(2 * n, [&](int i) {
+        Rng rng(6100 + i % n);
+        const V3 pull = i < n ? V3{-1, 0, 0.3} : V3{};
         World w;
         Fighter a, b;
         double apart = rng.range(1.15, 1.45), aside = rng.range(-0.15, 0.15);
@@ -106,7 +108,7 @@ static void seizing() {
         for (int t = 0; t < 240 * 3; ++t) {
             a.m.aim(w, a.h, a.c, a.want, a.in);
             b.m.aim(w, b.h, b.c, b.want, b.in);
-            bool has = t > 120 && t < 480 && a.m.seize(w, a.h, b.m.weapon, Sword::Long, V3{-1, 0, 0.3}, a.in);
+            bool has = t > 120 && t < 480 && a.m.seize(w, a.h, b.m.weapon, Sword::Long, pull, a.in);
             if (t == 480) a.m.let_blade_go(w, a.h);
             a.c.update(a.h, a.in, w.params.dt);
             b.c.update(b.h, b.in, w.params.dt);
@@ -121,11 +123,67 @@ static void seizing() {
     });
     sketch::write_png(sheet.im, "docs/visual/seizing-a-blade.png");
     int caught = 0, down = 0;
-    double most = 0;
-    for (int i = 0; i < n; ++i) { caught += got[i]; down += fell[i]; most = max2(most, drawn[i]); }
+    int far[2] = {};
+    std::vector<double> how;
+    for (int i = 0; i < n; ++i) { caught += got[i]; down += fell[i]; if (got[i]) how.push_back(drawn[i]); }
+    for (int i = 0; i < 2 * n; ++i) far[i / n] += drawn[i] > 0.3;
+    std::sort(how.begin(), how.end());
     check::that(caught * 2 >= n, "seizes the other man's blade with his free hand", "%.0f of %.0f", caught, n);
-    check::that(most > 0.3, "and can draw it aside", "by up to %.2f m", most);
+    check::that(far[0] >= 8 && far[0] >= 3 * far[1], "and can sometimes draw it well aside", "more than 0.3 m %.0f times; %.0f when he does not try", far[0], far[1]);
+    check::todo(!how.empty() && how[how.size() / 2] > 0.3, "and mostly does", "half the time %.2f m or less", how.empty() ? 0 : how[how.size() / 2]);
     check::that(down * 4 <= n, "mostly keeping his feet in the struggle", "%.0f of %.0f fell", down, n);
+}
+
+// Fetched from the floor, is it then in his hands so that he can use it? One
+// stroke, as soon as he is ready.
+static void first_stroke_after() {
+    constexpr int n = 35;
+    for (int k : {static_cast<int>(Sword::Long), static_cast<int>(Sword::Great)}) {
+        const Sword s = static_cast<Sword>(k);
+        std::vector<int> had(n), good(n), lost(n);
+        side_by_side(n, [&](int i) {
+            Rng rng(5200 + i);
+            const Cut cut = static_cast<Cut>(i % cut_count);
+            const SwordPose mid = guard_pose(Guard::Middle, s);
+            const Stroke st = cut_stroke(cut, s);
+            World w;
+            Fighter f;
+            f.enter(w, 0, {}, 0, k, mid);
+            for (auto& g : w.grips) { g.on = false; g.free_for = 9; }
+            const double a = rng.range(-pi, pi), far = rng.range(0.6, 1.5), way = rng.range(-pi, pi);
+            Body& W = w.bodies[f.m.weapon];
+            W.q = yaw_q(way) * (i % 2 ? from_axes({0, -1, 0}, {0, 0, -1}, {1, 0, 0}) : from_axes({0, 1, 0}, {0, 0, -1}, {-1, 0, 0}));
+            W.x = {dsin(a) * far, 0.08, -dcos(a) * far};
+            W.v = W.w = {};
+            w.forget_contacts(f.m.weapon, 1);
+            bool busy = true;
+            for (int t = 0; t < 240 * 50 && busy && !f.fell; ++t) {
+                if (t >= 120) busy = f.m.fetch(w, f.h, f.c, mid, f.in);
+                else f.m.aim(w, f.h, f.c, mid, f.in);
+                f.c.update(f.h, f.in, w.params.dt);
+                w.step();
+                f.after(w);
+            }
+            if (busy || f.fell) return;
+            had[i] = 1;
+            const double raise = (s == Sword::Great ? 1.6 : 1) * rng.range(1.05, 1.3);
+            double speed = 0;
+            for (int t = 0; t < 240 * (raise + st.time + 1) && !lost[i]; ++t) {
+                const double u = t / 240.0 - raise;
+                f.want = u < 0 ? between(mid, st.from, smoothstep(1 + u / raise)) : st.at(u);
+                f.m.effort(f.in, u >= 0 && u < st.time + 0.1);
+                f.think(w); w.step(); f.after(w);
+                lost[i] = f.fell || !in_hand(f);
+                if (u > 0 && u < st.time + 0.1) speed = max2(speed, reaching(w, f, sword_def(s), f.in.face, cut == Cut::Thrust));
+            }
+            good[i] = !lost[i] && speed > (cut == Cut::Thrust ? 2 : 8);
+        });
+        int all = 0, well = 0, gone = 0;
+        for (int i = 0; i < n; ++i) { all += had[i]; well += good[i]; gone += lost[i]; }
+        const std::string what = std::string("strikes well with the ") + sword_def(s).name + " just taken up";
+        (s == Sword::Great ? check::todo : check::that)(well * 10 >= all * 8, what.c_str(), "%.0f of %.0f", well, all);
+        std::printf("      (sword or feet lost %d times)\n", gone);
+    }
 }
 
 // His sword on the floor somewhere about him, any way round, either side up:
@@ -203,6 +261,7 @@ int main() {
     lunges();
     seizing();
     picking_up();
+    first_stroke_after();
     down_and_ready_again();
     return check::done();
 }

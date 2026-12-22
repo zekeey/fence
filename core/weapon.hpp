@@ -68,7 +68,8 @@ struct Stroke {
     double time;                // Seconds from first to last.
     SwordPose at(double t) const;
 };
-Stroke guard_change(Guard from, Guard to, Sword s);
+// (On one knee the sword must not be hurried over his head: it topples him.)
+Stroke guard_change(Guard from, Guard to, Sword s, bool kneeling = false);
 // The plain strokes, named by where they start: from above, from the right
 // or left shoulder downward, level from either side, rising from the right,
 // and the thrust.
@@ -109,6 +110,8 @@ struct Swordsman {
     double off_floor = 1;      // How far he minds the floor again since his last stroke, 0..1.
     double one_for = 0;        // How long he has had but one hand on a sword for two, s.
     double regain = 0;         // How far he has moved it to where a hand that is off can take hold, 0..1.
+    double regain_for = 0;     // How long he has waited there, s,
+    int regains = 0;           // and how often he has gone, for the pose he is told.
     double keep_drawn = 0;     // How long he will keep it so, turning no more, s.
     double settled_for = 0, straight_for = 0;
     bool facing = false, arrived = false, seizing = false;
@@ -135,7 +138,7 @@ struct Swordsman {
     void leave_off(Intent& in);
     long fetched_at = -9;
     double drawing_t = 0;
-    int fetching = 0;          // 0 not, 1 going there, 2 down on a knee, 3 reaching, 4 coming up with it.
+    int fetching = 0;          // 0 not, 1 going there, 2 down on a knee, 3 reaching, 4 coming up with it, 5 setting it right in his fists.
     double fetch_t = 0;
     SwordPose lifted;          // How he held it when he had just taken it.
     // Place a fighter standing in a guard, both hands where they belong.

@@ -125,8 +125,11 @@ static Meeting meet(int sword, Cut cut, int defence, double grip, double apart, 
         for (const auto& e : w.touches) {
             if (e.a != a.m.weapon && e.b != a.m.weapon) continue;
             int o = e.a == a.m.weapon ? e.b : e.a;
-            // Only the blow: what comes after its first moment is leaning.
-            if (u > min2(m.body_at, (lunge ? 1.0 : s.time + 0.1)) + 0.05) continue;
+            // Only the blow: what comes after its first moment is leaning, and so
+            // is a blade that comes to rest on him after the stroke is over. One
+            // that still arrives with some speed then has struck him all the same.
+            const bool late = u > (lunge ? 1.0 : s.time + 0.1) + 0.05;
+            if (u > m.body_at + 0.05 || (late && m.body_at > 8 && (u > s.time + 0.8 || absd(dot(e.speed, e.n)) < 2))) continue;
             if (b.armed && o == b.m.weapon) { m.steel += e.impulse; m.steel_at = min2(m.steel_at, u); }
             else if (w.bodies[o].owner == 1) {
                 // Of a thrust only the point is a hit; a blade turned aside may lie along him.

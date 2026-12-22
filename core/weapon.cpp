@@ -53,7 +53,7 @@ constexpr double take_near = 0.01, take_wait = 0.4;
 // the hold is in use, standing and stepping.
 constexpr double seat_out = 0.005, seat_slid = 0.01, seat_tilt = 0.15, seat_moving = 3, seat_strain = 0.35, seat_step = 0.2, seat_second = 4;
 constexpr double restart_calm = 0.3;  // The sword's asked-for motion below which a cornered arm starts over.
-constexpr double regain_after = 1.5, regain_time = 1.2;  // A hand off this long, he moves the sword where it can take hold, in so long, s.
+constexpr double regain_after = 1.5, regain_time = 1.2, regain_stay = 3;  // A hand off this long, he moves the sword where it can take hold, in so long, s.
 constexpr double near_enough = 0.35;   // The sword's balance this near over his middle, m, is close enough to turn with.
 constexpr double floor_ease = 0.4;    // How soon after a stroke he lifts it off, s.
 constexpr double floor_room = 0.12;   // How near the floor he lets the point hang, m.
@@ -234,13 +234,13 @@ static SwordPose over_head(bool great, bool out) {
 
 // With both hands the sword goes into the hanging guard, and out of it, over
 // the head: the way was found by search. One hand opens on it for a moment.
-Stroke guard_change(Guard from, Guard to, Sword s) {
+Stroke guard_change(Guard from, Guard to, Sword s, bool kneeling) {
     const bool great = s == Sword::Great, two = sword_def(s).off != 0;
     const SwordPose a = guard_pose(from, s), b = guard_pose(to, s);
     if (two && (from == Guard::Hanging) != (to == Guard::Hanging)) {
         static const double time[2][2] = {{1.34, 0.95}, {2.04, 1.83}};
         const int out = from == Guard::Hanging;
-        return {a, over_head(great, out), b, time[great][out]};
+        return {a, over_head(great, out), b, time[great][out] * (kneeling ? 1.5 : 1)};
     }
     return {a, between(a, b, 0.5), b, great ? 1.6 : 0.7};
 }
@@ -407,6 +407,7 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
     const double far_out = len(flat(asked_pose.at + normalize(asked_pose.point) * (d.balance - d.lead)));
     const double bulk = clamp((d.mass * d.blade - 1.2) / 2.0, 0, 1) * clamp((far_out - near_enough) / 0.2, 0, 1);
     const bool striking = in.arm_stiffness > 1;
+    const bool coming = fetching && fetching < 5;  // On his way to it or up with it.
     const double about = striking ? 0 : clamp((absd(wrap_angle(in.face - c.yaw)) - draw_from) / draw_over, 0, 1);
     // (Wanted elsewhere, it is not kept: he raises it for what is to come.)
     const Q told = asked_pose.rotation();
@@ -420,14 +421,28 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
     // moves the sword where it can close again, and then goes back.
     if (d.off != 0) {
         int on = 0;
-        for (const auto& g : w.grips) on += g.weapon == weapon && g.on && g.hand >= h.first_body && g.hand < h.first_body + seg_count;
+        bool able = !seizing;  // (A hand hurt, or busy elsewhere, is not to be waited for.)
+        for (const auto& g : w.grips) {
+            if (g.weapon != weapon || g.hand < h.first_body || g.hand >= h.first_body + seg_count) continue;
+            on += g.on;
+            const int s = g.hand == h.first_body + HandL;
+            if (!g.on) able = able && min2(min2(h.limb_strength[upper_arm(s)], h.limb_strength[forearm(s)]), min2(h.limb_strength[hand(s)], h.limb_strength[fingers(s)])) > 0.3;
+        }
         // (A hold just taken and lost again is none.)
         one_for = on == 1 ? one_for + w.params.dt : max2(0, one_for - 3 * w.params.dt);
-        const bool may = known && !striking && !fetching && (c.mode == Mode::Stand || c.mode == Mode::Step);
-        if (!may) one_for = 0;
+        const bool may = known && !striking && !coming && (c.mode == Mode::Stand || c.mode == Mode::Step);
+        // He does it for a pose he is to stay in, and if twice has not served,
+        // or he has waited there in vain, he makes do with one hand.
+        if (!may || !able || wanted) one_for = 0;
+        if (wanted) regains = 0;
+        regain_for = regain >= 1 ? regain_for + w.params.dt : 0;
+        const bool vain = regain_for > regain_stay;
+        if (vain) regains = 2;
+        if (regains > 1 && (vain || regain_for == 0)) one_for = 0;
         const bool hangs = p.point.y < -0.4;
         const Stroke way = guard_change(Guard::High, Guard::Hanging, kind);
         regain = striking ? 0 : move_to(regain, one_for > regain_after ? 1 : 0, w.params.dt / (hangs ? way.time : regain_time));
+        if (regain >= 1 && regain_for == 0) ++regains;
         if (regain > 0 && hangs) {
             // The way it came down there, back up, and down again.
             Stroke back = way;
@@ -446,7 +461,7 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
     // Nor does he mean to let the point down onto the floor, but in a stroke:
     // hanging, it swings forward as he sinks. After a stroke that comes back
     // over him by and by.
-    off_floor = striking || fetching ? 0 : known ? min2(1, off_floor + w.params.dt / floor_ease) : 1;
+    off_floor = striking || coming ? 0 : known ? min2(1, off_floor + w.params.dt / floor_ease) : 1;
     if (off_floor > 0) {
         const double meant = T.x.y + p.at.y, hand = known ? min2(meant, W.point(V3{0, d.lead, 0} - d.com).y) : meant;
         const double room = clamp((floor_room - hand) / (d.blade - d.lead), -1, 0.9);
@@ -460,7 +475,7 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
     }
     const bool upright = c.mode == Mode::Stand || c.mode == Mode::Step || c.mode == Mode::Kneel;
     // Coming up off his knee with it he has enough to do: he keeps the hold he has.
-    const bool on_feet = upright && c.mode != Mode::Kneel && !fetching;
+    const bool on_feet = upright && c.mode != Mode::Kneel && !coming;
     const Grip* hold[2] = {nullptr, nullptr};
     for (auto& g : w.grips)
         for (int s = 0; s < 2; ++s)
@@ -617,7 +632,7 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
     for (auto& g : w.grips) {
         if (g.weapon != weapon || g.hand < h.first_body || g.hand >= h.first_body + seg_count) continue;
         g.roll = 0;
-        if (!g.on || g.in_fingers || fetching || in.arm_stiffness > 1 || tight > 0.2) continue;
+        if (!g.on || g.in_fingers || coming || in.arm_stiffness > 1 || tight > 0.2) continue;
         double e = rolled(g);
         if (absd(e) < (resettling ? 0.05 : 0.2)) continue;
         g.roll = clamp(-5 * e, -4, 4);
@@ -688,7 +703,8 @@ void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 
     cramp = 0;
     drawn_in = keep_drawn = settled_for = ill_for = 0;
     off_floor = 1;
-    regain = one_for = 0;
+    regain = one_for = regain_for = 0;
+    regains = 0;
     fetching = 0;
     resettling = false;
     tight = moving = in.grip_reflex = miss[0] = miss[1] = 0;
@@ -865,7 +881,19 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
         in.kneel = c.mode == Mode::Kneel && straight_for < 1.0;
         aim(w, h, c, between(lifted, then, smoothstep((fetch_t - 0.25) / lift_time)), in);
         if (!has) { go(1); return true; }
-        if (!in.kneel && c.mode == Mode::Stand && fetch_t > lift_time) { fetching = 0; return false; }
+        if (!in.kneel && c.mode == Mode::Stand && fetch_t > lift_time) go(5);
+        return true;
+    }
+    if (fetching == 5) {
+        // Taken as it lay, it may sit turned about in his fist, the edge
+        // astray: the fingers set it right before he is ready to use it.
+        if (!has) { go(1); return true; }
+        aim(w, h, c, then, in);
+        double astray = 0;
+        int on = 0;
+        for (const auto& g : w.grips)
+            if (g.on && g.weapon == weapon && g.hand >= h.first_body && g.hand < h.first_body + seg_count) { ++on; astray = max2(astray, absd(rolled(g))); }
+        if ((astray < 0.25 && on == (d.off != 0 ? 2 : 1)) || fetch_t > 8) { fetching = 0; return false; }
         return true;
     }
     // Where it lies: the place on the handle, and the way the blade points.

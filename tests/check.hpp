@@ -16,11 +16,12 @@ inline bool that(bool ok, const char* what, const char* fmt = nullptr, double a 
 // A claim the design makes that does not hold yet: printed, counted, and
 // not a failure of the suite. Each one is a known gap, listed in the status.
 inline int& todos() { static int t = 0; return t; }
-inline void todo(bool ok, const char* what, const char* fmt = nullptr, double a = 0, double b = 0) {
+inline bool todo(bool ok, const char* what, const char* fmt = nullptr, double a = 0, double b = 0) {
     std::printf("%s  %s", ok ? "PASS" : "TODO", what);
     if (fmt) { std::printf("  ("); std::printf(fmt, a, b); std::printf(")"); }
     std::printf("\n");
     if (!ok) ++todos();
+    return ok;
 }
 inline int done() {
     if (todos()) std::printf("%d known gaps (TODO)\n", todos());
