@@ -143,7 +143,7 @@ static void guards() {
 }
 
 static void cuts() {
-    struct R { double speed = 0, edge = 0, off = 9, himself = 0; int slips = 0; bool kept = false, up = false; } r[sword_count][cut_count];
+    struct R { double speed = 0, edge = 0, off = 9, himself = 0; int slips = 0; bool kept = false, up = false, gone = false; } r[sword_count][cut_count];
     sketch::Sheet sheet(12, cut_count, 150, 200, 70);
     side_by_side(sword_count * cut_count, [&](int i) {
         int k = i / cut_count, ci = i % cut_count;
@@ -160,7 +160,9 @@ static void cuts() {
             f.want = s.at(max2(u, 0));
             f.m.effort(f.in, u >= 0 && u < s.time + 0.1);
             f.think(w); w.step(); f.after(w);
-            // Held on to for seconds afterwards, and never into himself.
+            // Held on to for seconds afterwards, and never into himself. (A hand may
+            // open and take a better hold, once or twice, the other holding on.)
+            o.gone = o.gone || (f.h.holds(0) != f.m.weapon && f.h.holds(1) != f.m.weapon);
             if (u > s.time + 0.5) { bool now = both_on(f); o.slips += was && !now; was = now; }
             for (const auto& e : w.touches) {
                 int b = e.a == f.m.weapon ? e.b : e.a;
@@ -191,7 +193,7 @@ static void cuts() {
             const R& o = r[k][c];
             bool thrust = static_cast<Cut>(c) == Cut::Thrust;
             std::string what = std::string(sword_def(static_cast<Sword>(k)).name) + ": " + cut_name(static_cast<Cut>(c));
-            bool ok = o.kept && o.up && o.slips == 0 && o.himself < 1.5 && o.speed > (thrust ? 2.5 : 9) && o.edge < 25;
+            bool ok = o.kept && o.up && !o.gone && o.slips <= 2 && o.himself < 1.5 && o.speed > (thrust ? 2.5 : 9) && o.edge < 25;
             // Too much sword for these: no path found yet brings it round well.
             Cut cut = static_cast<Cut>(c);
             bool gap = k == static_cast<int>(Sword::Great) &&
