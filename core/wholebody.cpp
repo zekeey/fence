@@ -89,7 +89,7 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
                 alpha[i] = limit(qlog(T.q * conj(b.q)) * (T.wn * T.wn) + (T.w - b.w) * (2 * T.wn), 900);
                 if (T.wn_yaw > 0)
                     alpha[i].y = qlog(T.q * conj(b.q)).y * (T.wn_yaw * T.wn_yaw) + (T.w.y - b.w.y) * (2 * T.wn_yaw);
-                if (i <= Head) alpha[i] += up * round;
+                if (i <= Head) alpha[i] += up * (i == Pelvis ? round * hips_round : round);
             } else if (T.kind == Track::Relative && pi >= 0) {
                 const Body& p = h.b(pi);
                 Q r = conj(p.q) * b.q;

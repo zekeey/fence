@@ -69,6 +69,8 @@ struct Controller {
     V3 swing_start, swing_target; // Sole centres on the floor.
     V3 swing_pos, swing_vel;      // The swinging sole's commanded path over the floor, and its speed.
     double swing_lift = 0;        // Height commanded of the swinging sole.
+    double heel_up = 0;           // The stance heel raised, rolling over the foot in walking, rad.
+    double swing_heel = 0;        // How far the swinging foot's heel was up when it left the floor.
     double plant_yaw[2] = {0, 0}; // The heading each foot was set down at.
     double shift_T = 0;           // Double support at the start of a step, while the weight goes over.
     bool fixed_step = false;      // A step to a set place, not re-planned.

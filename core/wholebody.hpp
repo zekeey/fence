@@ -42,6 +42,7 @@ struct Support {
 struct WholeBody {
     SegTrack t[seg_count];
     double twist_arm = 0.008; // Turning moment the feet may be asked to hold, per newton of load, m.
+    double hips_round = 1;    // How much of the swing that takes up the rest the pelvis shares with the chest.
     double lift = 0;     // Wanted vertical acceleration of the pelvis.
     // Results.
     V3 floor_push;       // The whole push asked of the floor.
