@@ -35,6 +35,7 @@ struct Body {
     int owner = -1;           // Which human, or -1.
     int seg = -1;             // Which segment of that human.
     double friction = 0.8;
+    bool steel = false;       // A weapon, rather than flesh.
 
     V3 point(const V3& local) const { return x + rotate(q, local); }
     V3 velocity_at(const V3& world) const { return v + cross(w, world - x); }
@@ -94,6 +95,55 @@ struct Contact {
     bool sliding = false;
 };
 
+// Two shapes touching: a blade on a blade, a blade on a body, body on body.
+// Nothing holds them together: they push apart, and rub, as hard as mu times
+// the push allows.
+struct Touch {
+    int a, b;                 // Bodies.
+    int sa, sb;               // Shapes.
+    V3 la, lb;                // The point on each, in its own frame.
+    V3 n;                     // From a toward b.
+    double ta = 0, tb = 0;    // Where along each shape's centre line, 0..1.
+    double vn = 0;            // Speed apart before the solve.
+    double spare = 0;         // Overlap left to go more gently, m.
+    double lam_n = 0;
+    V3 lam_t;
+};
+
+// What a touch amounted to over a tick, for whoever judges it (damage, the
+// ear, the eye).
+struct TouchEvent {
+    int a, b, sa, sb;
+    V3 at, n;
+    double ta, tb;
+    double impulse = 0;       // Along n, N s.
+    V3 rub;                   // Friction impulse on b.
+    V3 speed;                 // Velocity of b's point relative to a's when they met.
+};
+
+// A hand closed on a handle. It is the friction of fingers and palm, so it
+// holds only so hard: along the handle, across it, against twisting in the
+// fist and against being levered out of it. Beyond that the handle slips,
+// and slipped far enough the hand has lost it.
+struct Grip {
+    int hand = -1, weapon = -1;
+    V3 at_hand;               // The middle of the fist, hand's frame.
+    V3 at_weapon;             // The point of the handle in it, weapon's frame.
+    V3 nominal_at;            // Where on the handle the hand means to hold.
+    Q rest, nominal;          // The weapon's rotation in the hand, now and as meant.
+    V3 axis;                  // The handle's direction, weapon's frame.
+    double half_length = 0.05;// How far along the handle the fist may slide before it is off.
+    double close = 0.6;       // How hard the hand is asked to squeeze, 0..1.
+    // What that holds, from the fingers' strength (Human::update_muscles):
+    double pull = 200, across = 400;  // forces, N, along the handle and across it;
+    double twist = 5, lever = 12;     // moments, N m, about the handle and across it.
+    bool on = true;
+    // Over the last tick.
+    double strain = 0;        // Greatest share of its hold used, 1 when slipping.
+    // Scratch.
+    V3 lam, ang;
+};
+
 struct WorldParams {
     double dt = 1.0 / 240;
     int substeps = 8;
@@ -101,6 +151,10 @@ struct WorldParams {
     V3 gravity{0, -9.81, 0};
     double static_friction = 0.85;
     double dynamic_friction = 0.7;
+    double steel_on_steel = 0.18;   // Friction of dry blades.
+    double steel_on_flesh = 0.35;   // Of a blade over cloth and skin.
+    double flesh_on_flesh = 0.5;
+    double steel_bounce = 0.35;     // Restitution of a clash, above a gentle touch.
 };
 
 class World {
@@ -108,6 +162,8 @@ public:
     WorldParams params;
     std::vector<Body> bodies;
     std::vector<Joint> joints;
+    std::vector<Grip> grips;
+    std::vector<TouchEvent> touches;     // Over the last tick.
     long tick = 0;
 
     int add_body(const Body& b) { bodies.push_back(b); return static_cast<int>(bodies.size()) - 1; }
@@ -116,12 +172,25 @@ public:
     void step();                         // Advance one tick.
     V3 joint_angles(int j) const;        // Child relative to parent, (x, twist, z).
     Q joint_relative(int j) const;
+    bool held(int weapon) const;         // By any hand.
     double kinetic_energy() const;
     uint64_t hash() const;               // Exact state digest for determinism checks.
     void forget_contacts(int first, int count);  // When bodies are placed anew.
 
 private:
     std::vector<Contact> contacts_, previous_;
+    std::vector<Touch> touch_;
+    // Pairs near enough to meet this tick, and for blades the side on which
+    // each lay, so that crossing in one substep is not missed.
+    struct Near { int a, b, sa, sb; V3 side; double gap = 1; };
+    std::vector<Near> near_, near_was_;
+    bool may_touch(int a, int b) const;
+    void find_near();
+    void find_touches(double h);
+    void solve_touches(double h);
+    void touch_velocities(double h);
+    void solve_grips(double h);
+    void settle_grips(double h);
     void integrate(double h);
     void solve_joints(double h);
     void solve_limits(double h);

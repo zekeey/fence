@@ -308,6 +308,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         if (nm != mode) { mode = nm; time_in_mode = 0; stage = 0; }
     };
     for (int i = 1; i < seg_count; ++i) h.j(i).drive.torque_ff = {};
+    for (auto& g : h.world->grips)
+        if (g.hand == h.first_body + HandR || g.hand == h.first_body + HandL) g.close = clamp(in.grip, 0, 1);
     if (h.limp) {
         // Without muscles there is nothing to do; but only a body that has
         // really gone down is down. A moment's slackness is not a fall.
@@ -382,7 +384,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 V3& c = arm_cmd[s][k];
                 V3 was = c;
                 // (Coming up, the hands stay on the floor until the trunk is on its way.)
-                double pace = straighten < 0.3 ? 0 : arm_speed;
+                double pace = straighten < 0.3 ? 0 : (in.arm_pace > 0 ? in.arm_pace : arm_speed);
                 for (int a = 0; a < 3; ++a) c[a] = move_to(c[a], want[a], pace * dt);
                 int seg = arm_segs[s][k];
                 SegTrack& T = wb.t[seg];

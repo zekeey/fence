@@ -1,0 +1,98 @@
+#pragma once
+// Swords: rigid bodies whose mass, balance and inertia follow from their
+// parts, and the hands' hold on them.
+//
+// A sword's own frame: +Y toward the point, -Z the way the true edge faces,
+// X through the flat. Lengths along Y are measured from the cross.
+#include "control.hpp"
+
+namespace misura {
+
+enum class Sword { Long, Rapier, Scimitar, Great };
+constexpr int sword_count = 4;
+
+struct SwordDef {
+    const char* name;
+    double blade;              // Length from cross to point, m.
+    double blade_mass, taper;  // kg; how much thinner in section it is at the point, 0..1.
+    double width0, width1;     // Half-widths at the cross and near the point.
+    double thick;              // Half-thickness.
+    double curve;              // How far the point lies back of the straight line.
+    double guard_mass, guard_half;  // The cross, or cup.
+    bool cup;                  // A guard round the hand, not only in the plane of the edge.
+    double grip_len, grip_mass, grip_r;
+    double pommel_mass, pommel_r;
+    double lead, off;          // Where each hand holds, from the cross (negative); off 0: one-handed.
+    double slant;              // How far the blade lies forward of square to the forearm, rad.
+    // Worked out.
+    double mass = 0, balance = 0;   // Balance point, from the cross toward the point.
+    V3 com{};                  // In the frame at the cross.
+    V3 inertia{};
+};
+const SwordDef& sword_def(Sword s);
+
+// A sword as a body, its centre of mass at the origin, ready to place.
+Body make_sword(Sword s);
+
+// Put a sword in a fighter's right hand (and the left's place on it, if it is
+// a two-handed one; that hand takes hold when it gets there). Returns the
+// body's index. Call before Human::pose, which places it.
+int give_sword(World& w, Human& h, Sword s);
+
+// A hand closes on a handle within reach of it. False if there is none there.
+bool take_hold(World& w, Human& h, Grip& g);
+
+// ---- Where the sword is wanted, and the arms that take it there. ---------
+struct SwordPose {
+    V3 at;      // The lead hand's place on the handle: right, up and back of the chest's centre (heading frame).
+    V3 point;   // The way the blade points, and
+    V3 edge;    // the way its true edge faces.
+    Q rotation() const;
+};
+SwordPose between(const SwordPose& a, const SwordPose& b, double t);
+
+// Guards both arms can reach (one table serves every sword; found by looking
+// for the nearest reachable pose to each).
+enum class Guard { Middle, High, Low, Right, Left, Hanging };
+constexpr int guard_count = 6;
+const char* guard_name(Guard g);
+SwordPose guard_pose(Guard g);
+
+// A cut or thrust as a path for the sword: from one pose, through another,
+// to a third, quickest in the middle. Only a wish: the arms follow as well
+// as their muscles can.
+struct Stroke {
+    SwordPose from, through, to;
+    double time;                // Seconds from first to last.
+    SwordPose at(double t) const;
+};
+// The plain strokes, named by where they start: from above, from the right
+// or left shoulder downward, level from either side, rising from the right,
+// and the thrust.
+enum class Cut { Down, RightDown, LeftDown, RightLevel, LeftLevel, Rising, Thrust };
+constexpr int cut_count = 7;
+const char* cut_name(Cut c);
+Stroke cut_stroke(Cut c, bool two_handed);
+
+// Joint angles that bring a hand to a place (thorax frame, right side's
+// convention). `a` holds shoulder girdle, upper arm, forearm and hand, and
+// starts from its present values. `roll` is how much turning about the
+// handle's axis matters. Returns the distance left over.
+double arm_reach(const BodyPlan& plan, const V3& at_hand, const V3& want, const Q& turn, const V3& axis_in_hand,
+                 double roll, V3 a[4], int passes);
+
+// A fighter's arms at work with a sword.
+struct Swordsman {
+    int weapon = -1;
+    Sword kind = Sword::Long;
+    V3 arm[2][4];
+    bool known = false;
+    double miss[2] = {0, 0};   // How far the arms fall short of the pose asked, m.
+    // The arms' effort: firm and quick while striking, easy otherwise.
+    void effort(Intent& in, bool striking) const;
+    void aim(World& w, Human& h, const Controller& c, const SwordPose& p, Intent& in);
+    // Place a fighter standing in a guard, both hands where they belong.
+    void ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 at, double yaw, Intent& in);
+};
+
+}  // namespace misura

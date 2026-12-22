@@ -1,0 +1,304 @@
+// Shapes meeting shapes, and hands holding handles.
+#include "physics.hpp"
+#include "solve.hpp"
+
+namespace misura {
+namespace {
+
+// Closest points of two segments; s and t in 0..1.
+void closest(const V3& p1, const V3& q1, const V3& p2, const V3& q2, double& s, double& t) {
+    V3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
+    double a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r);
+    if (a < 1e-12 && e < 1e-12) { s = t = 0; return; }
+    if (a < 1e-12) { s = 0; t = clamp(f / e, 0, 1); return; }
+    double c = dot(d1, r);
+    if (e < 1e-12) { t = 0; s = clamp(-c / a, 0, 1); return; }
+    double b = dot(d1, d2), den = a * e - b * b;
+    s = den > 1e-9 * a * e ? clamp((b * f - c * e) / den, 0, 1) : 0.5;
+    t = (b * s + f) / e;
+    if (t < 0) { t = 0; s = clamp(-c / a, 0, 1); }
+    else if (t > 1) { t = 1; s = clamp((b - c) / a, 0, 1); }
+}
+
+// How far a shape reaches from its centre line in a direction (world), and
+// the point of its surface there, relative to the line.
+double reach(const Capsule& c, const Q& q, double t, const V3& n, V3& at) {
+    double half = c.half_a + (c.half_b - c.half_a) * t;
+    if (half <= 0) { at = n * c.r; return c.r; }
+    // A lens: its thickness everywhere, and its width where n looks along it.
+    V3 w = rotate(q, c.wide);
+    double u = dot(n, w);
+    at = w * (sign(u) * half * min2(1, absd(u) * 8)) + n * c.r;
+    return absd(u) * half * min2(1, absd(u) * 8) + c.r;
+}
+
+constexpr double part_speed = 0.5;  // How fast overlapping shapes are drawn apart, m/s.
+
+bool digit(int seg) {
+    return (seg >= FingersR && seg <= ThumbtipR) || (seg >= FingersL && seg <= ThumbtipL);
+}
+
+V3 clamp_len(V3 v, double m) {
+    double l = len(v);
+    return l > m ? v * (m / l) : v;
+}
+
+}  // namespace
+
+bool World::held(int weapon) const {
+    for (const auto& g : grips)
+        if (g.on && g.weapon == weapon) return true;
+    return false;
+}
+
+bool World::may_touch(int i, int j) const {
+    const Body &a = bodies[i], &b = bodies[j];
+    if (a.inv_mass <= 0 && b.inv_mass <= 0) return false;
+    if (a.shapes.empty() || b.shapes.empty()) return false;
+    // Fingers are too slight to stop anything: the hand meets it.
+    if (digit(a.seg) || digit(b.seg)) return false;
+    if (!a.steel && !b.steel) return a.owner != b.owner;
+    if (a.steel && b.steel) return true;
+    // A blade meets any body, his own too, but not the arm it is held in,
+    // which always lies against it.
+    const Body& flesh = a.steel ? b : a;
+    int blade = a.steel ? i : j;
+    for (const auto& g : grips) {
+        if (!g.on || g.weapon != blade || bodies[g.hand].owner != flesh.owner) continue;
+        int hand_seg = bodies[g.hand].seg;
+        if (flesh.seg == hand_seg || flesh.seg == hand_seg - 1) return false;
+    }
+    return true;
+}
+
+void World::find_near() {
+    near_was_.swap(near_);
+    near_.clear();
+    int n = static_cast<int>(bodies.size());
+    bool any = false;
+    for (int i = 0; i < n && !any; ++i) any = bodies[i].steel || bodies[i].owner != bodies[0].owner;
+    if (!any) return;
+    size_t k = 0;
+    for (int i = 0; i < n; ++i) {
+        for (int j = i + 1; j < n; ++j) {
+            const Body &a = bodies[i], &b = bodies[j];
+            V3 d = b.x - a.x;
+            double room = 0.05 + (len(a.v - b.v) + len(a.w) + len(b.w)) * params.dt * 1.5;
+            // The longest half-extent about each centre of mass.
+            auto size = [](const Body& q) {
+                double m = 0;
+                for (const auto& c : q.shapes) m = max2(m, max2(len(c.a), len(c.b)) + max2(c.r, max2(c.half_a, c.half_b)));
+                return m;
+            };
+            if (len2(d) > 4.0 * 4.0) continue;
+            double reach_ab = size(a) + size(b) + room;
+            if (len2(d) > reach_ab * reach_ab || !may_touch(i, j)) continue;
+            for (int sa = 0; sa < static_cast<int>(a.shapes.size()); ++sa)
+                for (int sb = 0; sb < static_cast<int>(b.shapes.size()); ++sb) {
+                    Near q{i, j, sa, sb, {}, 1};
+                    auto before = [](const Near& x, const Near& y) {
+                        if (x.a != y.a) return x.a < y.a;
+                        if (x.b != y.b) return x.b < y.b;
+                        if (x.sa != y.sa) return x.sa < y.sa;
+                        return x.sb < y.sb;
+                    };
+                    while (k < near_was_.size() && before(near_was_[k], q)) ++k;
+                    if (k < near_was_.size() && !before(q, near_was_[k])) { q.side = near_was_[k].side; q.gap = near_was_[k].gap; }
+                    near_.push_back(q);
+                }
+        }
+    }
+}
+
+void World::find_touches(double h) {
+    touch_.clear();
+    for (auto& q : near_) {
+        const Body &A = bodies[q.a], &B = bodies[q.b];
+        const Capsule &ca = A.shapes[q.sa], &cb = B.shapes[q.sb];
+        V3 a0 = A.point(ca.a), a1 = A.point(ca.b), b0 = B.point(cb.a), b1 = B.point(cb.b);
+        double s, t;
+        closest(a0, a1, b0, b1, s, t);
+        V3 pa = vlerp(a0, a1, s), pb = vlerp(b0, b1, t), d = pb - pa;
+        double l = len(d);
+        V3 n = l > 1e-7 ? d / l : (q.gap < 1 ? q.side : up);
+        // Thin things can pass right through one another within a substep.
+        // They have if, close as they were, each is now on the other's far
+        // side; then the old side still counts.
+        bool inner = s > 0 && s < 1 && t > 0 && t < 1;
+        if (A.steel && B.steel && q.gap < 0.05 && inner && dot(n, q.side) < -0.2) {
+            n = -n;
+            l = -l;
+        }
+        V3 ra, rb;
+        double gap = l - reach(ca, A.q, s, n, ra) - reach(cb, B.q, t, -n, rb);
+        q.side = n;
+        q.gap = gap;
+        if (gap > 0.001) continue;
+        Touch c;
+        c.a = q.a; c.b = q.b; c.sa = q.sa; c.sb = q.sb;
+        c.ta = s; c.tb = t;
+        c.n = n;
+        c.la = unrotate(A.q, pa + ra - A.x);
+        c.lb = unrotate(B.q, pb + rb - B.x);
+        c.vn = dot(B.velocity_at(pb + rb) - A.velocity_at(pa + ra), n);
+        c.spare = max2(0, -gap - (max2(0, -c.vn) + part_speed) * h);
+        touch_.push_back(c);
+    }
+}
+
+void World::solve_touches(double h) {
+    for (auto& c : touch_) {
+        Body &A = bodies[c.a], &B = bodies[c.b];
+        V3 ra = rotate(A.q, c.la), rb = rotate(B.q, c.lb);
+        // What they closed by in this substep is stopped. Shapes that were
+        // already one inside the other part gently: overlap is not a spring.
+        double depth = -dot(B.x + rb - A.x - ra, c.n) - c.spare;
+        double w = point_weight(A, ra, c.n) + point_weight(B, rb, c.n);
+        if (w <= 0) continue;
+        if (depth > 0) {
+            // Flesh gives under a blade or a blow; steel does not.
+            double soft = A.steel && B.steel ? 0 : 1.5e-6 / (h * h);
+            double dl = (depth - soft * c.lam_n) / (w + soft);
+            dl = max2(dl, -c.lam_n);
+            c.lam_n += dl;
+            apply_position(A, ra, c.n * dl, -1);
+            apply_position(B, rb, c.n * dl, +1);
+        }
+        if (c.lam_n <= 0) continue;
+        double mu = A.steel && B.steel ? params.steel_on_steel : (A.steel || B.steel ? params.steel_on_flesh : params.flesh_on_flesh);
+        V3 slip = (B.x + rotate(B.q, c.lb) - B.x_prev - rotate(B.q_prev, c.lb)) -
+                  (A.x + rotate(A.q, c.la) - A.x_prev - rotate(A.q_prev, c.la));
+        slip -= c.n * dot(slip, c.n);
+        double l = len(slip);
+        V3 want = c.lam_t;
+        if (l > 1e-12) {
+            V3 t = slip / l;
+            want -= t * (l / (point_weight(A, ra, t) + point_weight(B, rb, t)));
+        }
+        want = clamp_len(want, mu * c.lam_n);
+        V3 more = want - c.lam_t;
+        apply_position(A, ra, more, -1);
+        apply_position(B, rb, more, +1);
+        c.lam_t = want;
+    }
+}
+
+void World::touch_velocities(double h) {
+    for (auto& c : touch_) {
+        Body &A = bodies[c.a], &B = bodies[c.b];
+        V3 ra = rotate(A.q, c.la), rb = rotate(B.q, c.lb);
+        double push = c.lam_n / h;
+        double w = point_weight(A, ra, c.n) + point_weight(B, rb, c.n);
+        double depth = -dot(B.x + rb - A.x - ra, c.n) - c.spare;
+        if (w <= 0 || (push <= 0 && depth < -1e-6)) continue;
+        V3 at = B.x + rb;
+        V3 rel = B.velocity_at(at) - A.velocity_at(A.x + ra);
+        double vn = dot(rel, c.n);
+        // Steel rings back a little from a clash; flesh does not.
+        double bounce = A.steel && B.steel && c.vn < -0.5 ? params.steel_bounce : 0;
+        double goal = max2(-bounce * c.vn, 0);
+        if (c.vn > 0) goal = c.vn;
+        double j = 0;
+        if (vn < goal && (bounce > 0 || vn < 0)) j = (goal - vn) / w;
+        else if (vn > goal && c.lam_n > 0) j = -min2((vn - goal) / w, max2(0, push - len(c.lam_t) / h));
+        apply_impulse(A, ra, c.n * j, -1);
+        apply_impulse(B, rb, c.n * j, +1);
+        push += j;
+        if (push <= 0) continue;
+        double mu = A.steel && B.steel ? params.steel_on_steel : (A.steel || B.steel ? params.steel_on_flesh : params.flesh_on_flesh);
+        V3 rub = c.lam_t / h;
+        rel = B.velocity_at(at) - A.velocity_at(A.x + ra);
+        V3 vt = rel - c.n * dot(rel, c.n);
+        double st = len(vt), room = mu * push - len(rub);
+        if (st > 1e-9 && room > 0) {
+            V3 t = vt / st;
+            double jt = min2(room, st / (point_weight(A, ra, t) + point_weight(B, rb, t)));
+            apply_impulse(A, ra, t * -jt, -1);
+            apply_impulse(B, rb, t * -jt, +1);
+            rub -= t * jt;
+        }
+        // One event a tick for each pair of shapes.
+        TouchEvent* e = nullptr;
+        for (auto& x : touches)
+            if (x.a == c.a && x.b == c.b && x.sa == c.sa && x.sb == c.sb) e = &x;
+        if (!e) {
+            touches.push_back({c.a, c.b, c.sa, c.sb, at, c.n, c.ta, c.tb, 0, {}, vt + c.n * c.vn});
+            e = &touches.back();
+        }
+        e->impulse += push;
+        e->rub += rub;
+    }
+}
+
+void World::solve_grips(double h) {
+    double h2 = h * h;
+    for (auto& g : grips) {
+        if (!g.on) continue;
+        Body &H = bodies[g.hand], &W = bodies[g.weapon];
+        // Turning first: the weapon toward its place in the hand.
+        V3 along = rotate(W.q, g.axis);
+        V3 e = rotate(H.q, qlog(g.rest * conj(conj(H.q) * W.q)));
+        double t = len(e);
+        if (t > 1e-9) {
+            V3 n = e / t;
+            double w = angular_weight(H, n) + angular_weight(W, n);
+            V3 want = g.ang + n * (t / w);
+            double tw = dot(want, along);
+            V3 lv = want - along * tw;
+            tw = clamp(tw, -g.twist * h2, g.twist * h2);
+            want = along * tw + clamp_len(lv, g.lever * h2);
+            V3 more = want - g.ang;
+            apply_rotation(H, more, -1);
+            apply_rotation(W, more, +1);
+            g.ang = want;
+        }
+        V3 rh = rotate(H.q, g.at_hand), rw = rotate(W.q, g.at_weapon);
+        V3 d = H.x + rh - W.x - rw;
+        double l = len(d);
+        if (l > 1e-9) {
+            V3 n = d / l;
+            double w = point_weight(H, rh, n) + point_weight(W, rw, n);
+            V3 want = g.lam + n * (l / w);
+            double al = clamp(dot(want, along), -g.pull * h2, g.pull * h2);
+            V3 ac = clamp_len(want - along * dot(want, along), g.across * h2);
+            want = along * al + ac;
+            V3 more = want - g.lam;
+            apply_position(H, rh, more, -1);
+            apply_position(W, rw, more, +1);
+            g.lam = want;
+        }
+    }
+}
+
+void World::settle_grips(double h) {
+    double h2 = h * h;
+    for (auto& g : grips) {
+        if (!g.on) continue;
+        Body &H = bodies[g.hand], &W = bodies[g.weapon];
+        V3 along = rotate(W.q, g.axis);
+        double al = absd(dot(g.lam, along)), ac = len(g.lam - along * dot(g.lam, along));
+        double tw = absd(dot(g.ang, along)), lv = len(g.ang - along * dot(g.ang, along));
+        double a = g.pull > 0 ? al / (g.pull * h2) : 1, b = g.across > 0 ? ac / (g.across * h2) : 1;
+        double c = g.twist > 0 ? tw / (g.twist * h2) : 1, d = g.lever > 0 ? lv / (g.lever * h2) : 1;
+        double use = max2(max2(a, b), max2(c, d));
+        g.strain = max2(g.strain, use);
+        Q now = conj(H.q) * W.q;
+        if (use > 0.999) {
+            // Slipping: what the hand could not hold back it has let through.
+            g.at_weapon = unrotate(W.q, H.x + rotate(H.q, g.at_hand) - W.x);
+            g.rest = now;
+        } else if (use < 0.5) {
+            // Held easily, the hand works the handle back to where it wants it.
+            g.rest = qslerp(g.rest, g.nominal, min2(1, 4 * h));
+            g.at_weapon += clamp_len(g.nominal_at - g.at_weapon, 0.15 * h);
+        }
+        V3 off = g.at_weapon - g.nominal_at;
+        double slid = dot(off, g.axis), out = len(off - g.axis * slid);
+        // Spun about its own length the handle is still in the fist; levered
+        // out of the fingers it is not.
+        double turned = dacos(clamp(dot(rotate(g.rest, g.axis), rotate(g.nominal, g.axis)), -1, 1));
+        if (absd(slid) > g.half_length || out > 0.03 || turned > 65 * deg) g.on = false;
+    }
+}
+
+}  // namespace misura

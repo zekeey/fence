@@ -3,16 +3,18 @@
 // The scorecard runs each scenario once, and one run of a chaotic system can
 // be luck; these rates are what to steer by. Always exits 0.
 //
-//   build/tests/robust [name-filter] [-v]     -v lists the failures
+//   build/tests/robust [name-filter] [-v] [--sword 0..3]     -v lists the failures;
+//                    --sword runs it all with that sword held in the middle guard
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <string>
 #include <thread>
 #include <vector>
 
-#include "control.hpp"
+#include "weapon.hpp"
 
 using namespace misura;
 
@@ -27,8 +29,10 @@ struct Trial {
 int main(int argc, char** argv) {
     bool verbose = false;
     const char* only = nullptr;
+    int sword = -1;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "-v")) verbose = true;
+        else if (!std::strcmp(argv[i], "--sword") && i + 1 < argc) sword = std::atoi(argv[++i]);
         else only = argv[i];
     }
     std::vector<Trial> all;
@@ -135,11 +139,20 @@ int main(int argc, char** argv) {
             Controller c;
             c.reset(h);
             Intent in;
+            Swordsman m;
+            SwordPose guard = guard_pose(Guard::Middle);
+            if (sword >= 0) {
+                m.kind = static_cast<Sword>(sword);
+                m.weapon = give_sword(w, h, m.kind);
+                m.ready(w, h, c, guard, {}, 0, in);
+            }
             bool fell = false;
             int n = static_cast<int>(T.seconds * 240);
             for (int t = 0; t < n && (T.may_fall || !fell); ++t) {
                 T.drive(w, h, in, t);
-                if (t == 0) c.reset(h);  // It may have placed him.
+                if (t == 0 && sword < 0) c.reset(h);  // It may have placed him.
+                if (t == 0 && sword >= 0) m.ready(w, h, c, guard, {}, heading(h.b(Pelvis).q), in);
+                if (sword >= 0) m.aim(w, h, c, guard, in);
                 c.update(h, in, w.params.dt);
                 w.step();
                 h.update_muscles(w.params.dt);

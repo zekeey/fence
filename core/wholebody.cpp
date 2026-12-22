@@ -41,9 +41,27 @@ void drive_angles(Human& h, int seg, const V3& a, double stiff, double tc, doubl
 }
 
 void WholeBody::solve(Human& h, const Support* s, int n) {
-    V3 alpha[seg_count], acc[seg_count];
-    double share[seg_count];  // Of the unknown horizontal acceleration.
-    V3 f[seg_count], mo[seg_count];
+    // What he holds is planned for as part of the hand that holds it (the
+    // right, if both do): two more parts after the segments.
+    constexpr int parts = seg_count + 2;
+    V3 alpha[parts], acc[parts];
+    double share[parts]{};  // Of the unknown horizontal acceleration.
+    V3 f[parts], mo[parts];
+    const Body* part[parts];
+    int by[2] = {0, 0}, np = seg_count;
+    bool both = false;
+    V3 at[2];
+    for (int i = 0; i < seg_count; ++i) part[i] = &h.b(i);
+    {
+        int a = h.holds(0), b = h.holds(1);
+        both = a >= 0 && a == b;
+        if (a >= 0) { by[np - seg_count] = HandR; part[np++] = &h.world->bodies[a]; }
+        if (b >= 0 && b != a) { by[np - seg_count] = HandL; part[np++] = &h.world->bodies[b]; }
+        for (const auto& g : h.world->grips)
+            if (g.on)
+                for (int k = 0; k < 2; ++k)
+                    if (g.hand == h.first_body + hand(k)) at[k] = h.b(hand(k)).point(g.at_hand);
+    }
     V3 P{};
     for (int i = 0; i < n; ++i) P += s[i].p * s[i].share;
 
@@ -87,12 +105,19 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
                 share[i] = share[pi];
             }
         }
+        for (int i = seg_count; i < np; ++i) {
+            int o = by[i - seg_count];
+            V3 d = part[i]->x - h.b(o).x;
+            alpha[i] = alpha[o];
+            acc[i] = acc[o] + cross(alpha[o], d) + cross(h.b(o).w, cross(h.b(o).w, d));
+            share[i] = share[o];
+        }
         // The horizontal acceleration that leaves no tipping moment about the
         // centre of pressure.
         V3 M{};
         double S = 0;
-        for (int i = 0; i < seg_count; ++i) {
-            const Body& b = h.b(i);
+        for (int i = 0; i < np; ++i) {
+            const Body& b = *part[i];
             double m = b.mass();
             V3 il{1 / b.inv_inertia.x, 1 / b.inv_inertia.y, 1 / b.inv_inertia.z};
             auto I = [&](const V3& v) { return rotate(b.q, mul(il, unrotate(b.q, v))); };
@@ -106,9 +131,9 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
         // No steeper than the soles can hold.
         F = {};
         double ms = 0;
-        for (int i = 0; i < seg_count; ++i) {
+        for (int i = 0; i < np; ++i) {
             F += f[i];
-            ms += h.b(i).mass() * share[i];
+            ms += part[i]->mass() * share[i];
         }
         F.y = max2(F.y, 0.0);
         V3 fh = flat(F) + ah * ms;
@@ -116,9 +141,9 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
         ah += (held - fh) / max2(ms, 1.0);
         F = held + up * F.y;
         twist = 0;
-        for (int i = 0; i < seg_count; ++i) {
-            f[i] += ah * (h.b(i).mass() * share[i]);
-            twist += (cross(h.b(i).x - P, f[i]) + mo[i]).y;
+        for (int i = 0; i < np; ++i) {
+            f[i] += ah * (part[i]->mass() * share[i]);
+            twist += (cross(part[i]->x - P, f[i]) + mo[i]).y;
         }
         double grip = twist_arm * F.y;  // A sole grips against turning only by its small size.
         if (pass == 0) {
@@ -133,12 +158,31 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
     floor_push = F;
     for (int i = 0; i < seg_count; ++i) { alpha_out[i] = alpha[i]; acc_out[i] = acc[i] + ah * share[i]; }
     accel = ah;
-    for (int i = 0; i < seg_count; ++i) mo[i] += cross(h.b(i).x, f[i]);  // About the world's origin from here on.
+    for (int i = 0; i < np; ++i) mo[i] += cross(part[i]->x, f[i]);  // About the world's origin from here on.
     // The floor's part.
     for (int i = 0; i < n; ++i) {
         V3 Fi = F * s[i].share;
         f[s[i].seg] -= Fi;
         mo[s[i].seg] -= cross(s[i].p, Fi) + up * (twist * s[i].share);
+    }
+    // The hands' part of the weapon. One hand bears it all. Two bear half
+    // each, and turn it by pushing one against the other along the handle's
+    // length, which takes far less from the wrists.
+    for (int i = seg_count; i < np; ++i) {
+        if (!both) {
+            f[by[i - seg_count]] += f[i];
+            mo[by[i - seg_count]] += mo[i];
+            continue;
+        }
+        V3 d = at[0] - at[1], mid = (at[0] + at[1]) * 0.5;
+        V3 M = mo[i] - cross(mid, f[i]);
+        V3 pair = cross(M, d) / max2(len2(d), 1e-4);
+        V3 rest = M - cross(d, pair);
+        for (int k = 0; k < 2; ++k) {
+            V3 Fk = f[i] * 0.5 + pair * (k ? -1.0 : 1.0);
+            f[hand(k)] += Fk;
+            mo[hand(k)] += cross(at[k], Fk) + rest * 0.5;
+        }
     }
     // Inward: each joint gives what its outer side needs.
     for (int i = seg_count - 1; i > 0; --i) {

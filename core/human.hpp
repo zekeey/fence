@@ -35,9 +35,9 @@ public:
     Joint& j(int seg) { return world->joints[first_joint + seg - 1]; }
     const Joint& j(int seg) const { return world->joints[first_joint + seg - 1]; }
 
-    V3 com() const;
+    V3 com() const;                      // Of the body and what it holds.
     V3 com_velocity() const;
-    double mass() const { return plan.total_mass; }
+    double mass() const;                 // With what he holds.
     // Where segment-local point lies in the world, e.g. a joint.
     V3 joint_world(int seg) const { return b(seg).point(plan.anchor_child(seg)); }
     V3 tip_world(int seg) const { return b(seg).point(plan.seg[seg].tip - plan.seg[seg].com); }
@@ -48,6 +48,10 @@ public:
 
     // Apply fatigue and strength to the drives; call once a tick after step.
     void update_muscles(double dt);
+    // A held weapon is put where the hand holds it, moving with the hand.
+    void place_held(Grip& g);
+    // Which weapon a hand holds, or -1.
+    int holds(int side) const;
     // Muscles off or on.
     void set_limp(bool on);
     // Place the body in a posture: joint angles for each segment (index 0

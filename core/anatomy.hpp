@@ -50,6 +50,11 @@ inline int toes(int s) { return s ? ToesL : ToesR; }
 struct Capsule {
     V3 a, b;      // Ends of the centre line, in the segment's frame (from its centre of mass).
     double r;
+    // A blade is no round bar: across the centre line it reaches half_a at
+    // the first end and half_b at the second, along `wide` (toward its true
+    // edge), and only r through the flat. Zero for everything round.
+    V3 wide{};
+    double half_a = 0, half_b = 0;
 };
 
 struct JointDef {

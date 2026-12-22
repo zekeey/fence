@@ -97,7 +97,16 @@ inline void bodies(Image& im, const View& v, const World& w) {
     for (const auto& b : w.bodies) {
         if (b.inv_mass <= 0) continue;
         const uint8_t* c = pal[b.owner >= 0 && b.owner < 2 ? b.owner : 2];
-        for (const auto& s : b.shapes) capsule(im, v, b.point(s.a), b.point(s.b), s.r, c[0], c[1], c[2]);
+        for (const auto& s : b.shapes) {
+            if (s.half_a <= 0) {
+                capsule(im, v, b.point(s.a), b.point(s.b), s.r, c[0], c[1], c[2]);
+                continue;
+            }
+            // A blade: a few lines side by side across its width, the true edge dark.
+            for (int k = -2; k <= 2; ++k)
+                capsule(im, v, b.point(s.a + s.wide * (s.half_a * k / 2)), b.point(s.b + s.wide * (s.half_b * k / 2)), 0.006,
+                        k == 2 ? 170 : 90, k == 2 ? 30 : 95, k == 2 ? 30 : 110);
+        }
     }
     floor_line(im, v);
     frame_box(im, v);

@@ -33,7 +33,8 @@ struct Intent {
     bool arms_set = false;
     std::array<V3, 8> arm[2];
     double arm_stiffness = 0.6;   // How firmly the arms hold it, 0 loose .. 1 rigid.
-    double grip = 0.6;            // The same for the fingers.
+    double grip = 0.6;            // The same for the fingers, and their hold on a handle.
+    double arm_pace = 0;          // How fast the arms may be asked to move, rad/s; 0: an easy movement.
 };
 
 enum class Mode { Stand, Step, Fall, Down, Rise, Kneel };

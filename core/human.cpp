@@ -37,26 +37,52 @@ Human Human::spawn(World& w, const BodyPlan& plan, V3 at, double yaw, int id) {
     return h;
 }
 
+namespace {
+// Everything the body carries itself with: its segments, and each weapon in
+// its hands, once.
+template <class F> void each_part(const Human& h, F f) {
+    for (int i = 0; i < seg_count; ++i) f(h.b(i));
+    int a = h.holds(0), b = h.holds(1);
+    if (a >= 0) f(h.world->bodies[a]);
+    if (b >= 0 && b != a) f(h.world->bodies[b]);
+}
+}  // namespace
+
+int Human::holds(int side) const {
+    for (const auto& g : world->grips)
+        if (g.on && g.hand == first_body + hand(side)) return g.weapon;
+    return -1;
+}
+
+double Human::mass() const {
+    double m = 0;
+    each_part(*this, [&](const Body& p) { m += p.mass(); });
+    return m;
+}
+
 V3 Human::com() const {
     V3 s{};
     double m = 0;
-    for (int i = 0; i < seg_count; ++i) {
-        double mi = b(i).mass();
-        s += b(i).x * mi;
-        m += mi;
-    }
+    each_part(*this, [&](const Body& p) { s += p.x * p.mass(); m += p.mass(); });
     return s / m;
 }
 
 V3 Human::com_velocity() const {
     V3 s{};
     double m = 0;
-    for (int i = 0; i < seg_count; ++i) {
-        double mi = b(i).mass();
-        s += b(i).v * mi;
-        m += mi;
-    }
+    each_part(*this, [&](const Body& p) { s += p.v * p.mass(); m += p.mass(); });
     return s / m;
+}
+
+void Human::place_held(Grip& g) {
+    const Body& H = world->bodies[g.hand];
+    Body& W = world->bodies[g.weapon];
+    g.at_weapon = g.nominal_at;
+    g.rest = g.nominal;
+    W.q = qnormalize(H.q * g.rest);
+    W.x = H.point(g.at_hand) - rotate(W.q, g.at_weapon);
+    W.w = H.w;
+    W.v = H.velocity_at(W.x);
 }
 
 int Human::support_points(SupportPoint* out, int max, double tolerance) const {
@@ -86,6 +112,22 @@ void Human::update_muscles(double dt) {
         double s = limp ? 0 : vigor * limb_strength[i] * (1 - 0.45 * fatigue[i]);
         J.drive.strength = {s, s, s};
         J.drive.on = !limp;
+    }
+    // A fist is as strong as the fingers that close it, and the forearm that
+    // moves them; holding on tires it, hanging on more.
+    for (auto& g : world->grips) {
+        for (int s = 0; s < 2; ++s) {
+            if (g.hand != first_body + hand(s)) continue;
+            double& F = fatigue[fingers(s)];
+            double e = g.on && !limp ? g.close * (0.3 + 0.7 * min2(1, g.strain)) : 0;
+            F = clamp(F + dt * (0.10 * e * e * (1 - F) - 0.05 * (1 - e) * F), 0, 1);
+            double force = limp ? 0 : clamp(g.close, 0, 1) * vigor * limb_strength[fingers(s)] * limb_strength[hand(s)] *
+                                          limb_strength[forearm(s)] * (1 - 0.45 * F);
+            g.pull = 380 * force;    // A fist round a handle: some 40 kg along it,
+            g.across = 650 * force;  // more across it,
+            g.twist = 9 * force;     // less against turning in it,
+            g.lever = 24 * force;    // and across the palm by its breadth.
+        }
     }
 }
 
@@ -119,6 +161,9 @@ void Human::pose(const std::array<V3, seg_count>& angles, V3 pelvis_xz, double y
         b(i).v = {};
         b(i).w = {};
     }
+    for (auto& g : world->grips)
+        if (g.on && g.hand == first_body + HandR) place_held(g);
+        else if (g.on && g.hand == first_body + HandL && holds(0) != g.weapon) place_held(g);
 }
 
 int hull_2d(const V3* in, int n, V3* out) {
