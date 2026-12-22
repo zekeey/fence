@@ -1,0 +1,56 @@
+ 32 / 32   push 150 N
+ 32 / 32   push 250 N
+ 31 / 32   push 350 N
+        bearing 76 deg, tick 271
+ 30 / 32   push 450 N
+        bearing 135 deg, tick 240
+        bearing 225 deg, tick 240
+ 13 / 16   walk 0.4 m/s
+        bearing 0 deg at 0.43 m/s
+        bearing 180 deg at 0.40 m/s
+        bearing 180 deg at 0.43 m/s
+  9 / 16   walk 0.8 m/s
+        bearing 0 deg at 0.86 m/s
+        bearing 45 deg at 0.80 m/s
+        bearing 45 deg at 0.86 m/s
+        bearing 90 deg at 0.80 m/s
+        bearing 90 deg at 0.86 m/s
+        bearing 270 deg at 0.80 m/s
+        bearing 315 deg at 0.86 m/s
+  0 / 6    walk 1.2 m/s
+        bearing 0 deg at 1.20 m/s
+        bearing 0 deg at 1.30 m/s
+        bearing 45 deg at 1.20 m/s
+        bearing 45 deg at 1.30 m/s
+        bearing 315 deg at 1.20 m/s
+        bearing 315 deg at 1.30 m/s
+ 24 / 24   turn
+  8 / 8    crouch
+  8 / 8    kneel and rise
+ 24 / 24   new direction each second
+ 20 / 24   new facing every 1.5 s
+        seed 6
+        seed 8
+        seed 16
+        seed 17
+ 17 / 24   both at once, each second
+        seed 1
+        seed 3
+        seed 5
+        seed 19
+        seed 20
+        seed 22
+        seed 23
+ 16 / 16   walk crouched
+ 14 / 16   reverse
+        bearing 0 deg, turned at 960
+        bearing 225 deg, turned at 1259
+ 17 / 24   get up after a fall
+        shoved to 73 deg with 1946 N, facing -126
+        shoved to 146 deg with 1756 N, facing -124
+        shoved to 124 deg with 1112 N, facing -44
+        shoved to 116 deg with 1476 N, facing 113
+        shoved to -21 deg with 1760 N, facing -77
+        shoved to 56 deg with 1614 N, facing -119
+        shoved to 148 deg with 1328 N, facing -63
+RELIABILITY 295 / 334

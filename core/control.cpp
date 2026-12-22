@@ -52,8 +52,8 @@ struct KneelWay {
     double stride;        // How far behind the front foot the back one goes, m.
     double deepest;       // How much lower he will go to find the floor, m.
 };
-thread_local KneelWay on_the_knee = {0.17, 3.3, 0.034, 0.35, 0.6, 0.45, 0.25, 0.002, 0.44, 0.35, 8, 0.04, 0.3, 3, 1, 0.35, 0.2, 0.09, 0.7, 0.9, 0.65, 0.25};
-constexpr KneelWay off_the_floor = {0.145, 3.47, 0.035648, 0.34109, 0.47874, 0.61422, 0.14128, 0.0019936, 0.57204, 0.39055, 7.9433, 0.038766, 0.078322, 4.16, 1.0308, 0.43659, 0.17974, 0.0785, 0.56547, 0.85725, 0.75, 0.0785};
+constexpr KneelWay on_the_knee = {0.06664, 3.389, 0.03637, 0.378, 0.4529, 0.3745, 0.2249, 0.002303, 0.3652, 0.2527, 10.56, 0.03235, 0.2547, 2.454, 1.153, 0.4394, 0.1664, 0.09843, 0.8212, 0.8259, 0.6602, 0.1997};
+constexpr KneelWay off_the_floor = {0.145, 3.47, 0.03565, 0.3411, 0.4787, 0.6142, 0.1413, 0.001994, 0.572, 0.3906, 7.943, 0.03877, 0.07832, 4.16, 1.031, 0.4366, 0.1797, 0.0785, 0.5655, 0.8572, 0.75, 0.0785};
 
 constexpr double crouch_drop = 0.10;    // As low as the ankles allow while still stepping, m.
 constexpr double chest_turn = 0.75;     // How far the chest can turn on the hips, rad.
@@ -81,7 +81,6 @@ const V3 slack_arm[8] = {{0, 0, 0},     {0.1, 0, 0.1}, {0.3, 0, 0},    {0, 0, -0
 
 }  // namespace
 
-double* kneel_way() { return &on_the_knee.side; }
 // Found by search from many real falls (each scored on how far it got him),
 // not drawn by hand: only the postures were searched, and the muscles and the
 // floor decide what comes of them.
