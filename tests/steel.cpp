@@ -158,8 +158,159 @@ static void steel_on_flesh() {
     check::that(gained == 0 && cone < 0.36, "without energy from nowhere, and with fair friction", "%.0f gained, friction %.2f", gained, cone);
 }
 
+// Spinning by itself a sword keeps what it has.
+static void spin() {
+    double worst = 0, turn = 0;
+    for (int k = 0; k < sword_count; ++k)
+        for (double fast : {50.0, 200.0, 300.0}) {
+            World w;
+            w.params.gravity = {};
+            Body s = make_sword(static_cast<Sword>(k));
+            place(s, {0, 50, 0}, Q{});
+            s.w = {3, fast, 3};
+            int id = w.add_body(s);
+            auto L = [&] {
+                const Body& b = w.bodies[id];
+                V3 l = unrotate(b.q, b.w);
+                return rotate(b.q, V3{l.x / b.inv_inertia.x, l.y / b.inv_inertia.y, l.z / b.inv_inertia.z});
+            };
+            double e = w.kinetic_energy(), l = len(L());
+            for (int t = 0; t < 240; ++t) w.step();
+            worst = max2(worst, absd(w.kinetic_energy() / e - 1));
+            turn = max2(turn, absd(len(L()) / l - 1));
+        }
+    check::that(worst < 0.01 && turn < 0.01, "a sword spinning at up to 300 rad/s keeps its energy and spin for a second", "off by %.4f and %.4f", worst, turn);
+}
+
+// Each substep a contact may take energy but never make it, and friction
+// keeps to its share of the push, with everything spinning and overlapping.
+static void many_clashes() {
+    double gain = 0, cone = 0;
+    int hits = 0, bad = 0;
+    for (int i = 0; i < 1500; ++i) {
+        Rng rng(9000 + i);
+        World w;
+        w.params.gravity = {};
+        Body a = make_sword(static_cast<Sword>(i % 4)), b = make_sword(static_cast<Sword>(i / 4 % 4));
+        auto any = [&] { return qexp(V3{rng.range(-2, 2), rng.range(-2, 2), rng.range(-2, 2)}); };
+        place(a, {0, 50, 0}, any());
+        place(b, {rng.range(-0.4, 0.4), 50 + rng.range(-0.4, 0.4), 0.4}, any());
+        b.v = {0, 0, -rng.range(2, 25)};
+        a.w = {rng.range(-20, 20), rng.range(-20, 20), rng.range(-20, 20)};
+        b.w = {rng.range(-20, 20), rng.range(-20, 20), rng.range(-20, 20)};
+        w.add_body(a);
+        w.add_body(b);
+        double e = w.kinetic_energy(), first = e;
+        for (int t = 0; t < 60; ++t) {
+            w.step();
+            double now = w.kinetic_energy();
+            if (!w.touches.empty()) {
+                ++hits;
+                if (now > e + 0.001 * first) ++bad;
+                gain = max2(gain, (now - e) / first);
+            }
+            for (const auto& x : w.touches)
+                if (x.impulse > 0.02) cone = max2(cone, len(x.rub) / x.impulse);
+            e = now;
+        }
+    }
+    check::that(hits > 300 && bad == 0, "in 1500 wild clashes no tick of contact makes energy", "at most %.5f of it, %.0f ticks over", gain, bad);
+    check::that(cone < 0.185, "nor rubs harder than steel can", "%.3f of the push", cone);
+}
+
+// Weight resting on flesh and on a blade is carried, not swallowed.
+static void leaning_weight() {
+    double worst = 0, slip = 0;
+    for (double force : {150.0, 800.0, 2000.0}) {
+        World w;
+        w.params.gravity = {};
+        Body still, man;
+        still.shapes.push_back({{-0.3, 0, 0}, {0.3, 0, 0}, 0.05});
+        still.owner = 0;
+        man.inv_mass = 1 / 30.0;
+        man.inv_inertia = {1, 1, 1};
+        man.shapes.push_back({{0, 0, -0.3}, {0, 0, 0.3}, 0.05});
+        man.owner = 1;
+        place(still, {0, 50, 0}, Q{});
+        place(man, {0, 50.1, 0}, Q{});
+        w.add_body(still);
+        int id = w.add_body(man);
+        w.bodies[id].force = {0, -force, 0};
+        for (int t = 0; t < 480; ++t) w.step();
+        worst = max2(worst, 50.1 - w.bodies[id].x.y);
+    }
+    check::that(worst < 0.001, "a man's weight on another is borne", "sinks %.4f m under 2000 N", worst);
+    // A sword sliding flat over a fixed limb slows as fast as its friction says.
+    World w;
+    w.params.gravity = {};
+    Body limb;
+    limb.shapes.push_back({{0, 0, -0.3}, {0, 0, 0.3}, 0.05});
+    limb.owner = 0;
+    Body s = make_sword(Sword::Long);
+    s.inv_inertia = {};
+    place(limb, {0, 50, 0}, Q{});
+    place(s, {0, 50.0525, 0}, from_axes({0, 1, 0}, {1, 0, 0}, {0, 0, -1}));
+    s.v = {2, 0, 0};
+    w.add_body(limb);
+    int id = w.add_body(s);
+    w.bodies[id].force = {0, -10, 0};
+    for (int t = 0; t < 24; ++t) w.step();
+    double lost = 2 - w.bodies[id].v.x, due = w.params.steel_on_flesh * 10 * w.bodies[id].inv_mass * 0.1;
+    slip = lost / due;
+    check::that(slip > 0.95 && slip < 1.05, "a blade drawn over flesh is slowed by just the friction due", "%.3f of it", slip);
+}
+
+// A round bar brought up to a blade: it is met at the edge or at the flat,
+// where they are, and pushed squarely off the flat wherever on it.
+static void blade_shape() {
+    auto met = [](V3 way, V3 aside, V3& n) {
+        World w;
+        w.params.gravity = {};
+        Body s = make_sword(Sword::Great), bar;
+        s.inv_mass = 0;
+        s.inv_inertia = {};
+        s.shapes.resize(1);
+        const SwordDef& d = sword_def(Sword::Great);
+        place(s, {0, 50, 0}, Q{});
+        bar.inv_mass = 1;
+        bar.inv_inertia = {1, 1, 1};
+        bar.owner = 0;
+        bar.shapes.push_back({{0, -0.05, 0}, {0, 0.05, 0}, 0.02});
+        double y = 0.4 - d.balance;
+        w.add_body(s);
+        int id = w.add_body(bar);
+        for (double g = 0.09; g > 0; g -= 0.0002) {
+            place(w.bodies[id], V3{0, 50 + y, 0} + way * g + aside, Q{});
+            w.bodies[id].v = w.bodies[id].w = {};
+            w.step();
+            if (!w.touches.empty() || len(w.bodies[id].x - (V3{0, 50 + y, 0} + way * g + aside)) > 1e-9) {
+                n = w.touches.empty() ? V3{} : w.touches[0].n;
+                return g - 0.02;
+            }
+        }
+        return 0.0;
+    };
+    V3 n;
+    const SwordDef& d = sword_def(Sword::Great);
+    double half = lerp(d.width0, d.width1, 0.4 / d.blade);
+    double edge = met({0, 0, -1}, {}, n), flat_on = met({1, 0, 0}, {}, n), off = met({1, 0, 0}, {0, 0, -0.012}, n);
+    check::that(absd(edge - half - d.thick) < 0.0015, "a blade is met at its edge edge-on", "%.4f m from its middle, half-width %.4f", edge, half);
+    check::that(absd(flat_on - d.thick) < 0.0015 && absd(off - d.thick) < 0.0015 && absd(n.x) > 0.99,
+                "and at its flat flat-on, squarely, off its middle too", "%.4f m, %.4f off the middle", flat_on, off);
+    // Standing on its edge a sword stands on its edge.
+    World w;
+    Body s = make_sword(Sword::Great);
+    s.shapes.resize(1);
+    s.inv_inertia = {};
+    place(s, {0, 0.1, 0}, from_axes({1, 0, 0}, {0, 0, -1}, {0, 1, 0}));
+    w.add_body(s);
+    for (int t = 0; t < 240; ++t) w.step();
+    double low = w.bodies[0].point(s.shapes[0].a + s.shapes[0].wide * s.shapes[0].half_a).y;
+    check::that(low > -0.001 && low < 0.006, "the floor meets a blade's edge, not its middle", "edge %.4f m up", low);
+}
+
 // A fixed hand on a longsword's handle, pulled and turned.
-static double held_for(V3 force, V3 torque, double close, double* slid = nullptr) {
+static double held_for(V3 force, V3 torque, double close, double* slid = nullptr, double* rolled = nullptr) {
     World w;
     w.params.gravity = {};
     Body post;
@@ -186,6 +337,7 @@ static double held_for(V3 force, V3 torque, double close, double* slid = nullptr
         if (!w.grips[0].on) return t / 240.0;
     }
     if (slid) *slid = len(w.grips[0].at_weapon - g.at_weapon);
+    if (rolled) *rolled = len(qlog(w.grips[0].rest * conj(g.rest)));
     return 1;
 }
 
@@ -196,6 +348,13 @@ static void grips() {
     check::that(held_for({0, 340, 0}, {}, 0.5) < 1, "and a loose one not 340 N", "gone in %.2f s", held_for({0, 340, 0}, {}, 0.5));
     check::that(held_for({}, {21, 0, 0}, 1) == 1, "it holds 21 N m levering at the blade");
     check::that(held_for({}, {28, 0, 0}, 1) < 1, "and is broken open by 28 N m", "in %.2f s", held_for({}, {28, 0, 0}, 1));
+    double r0 = 0, r1 = 0;
+    held_for({}, {0, 7, 0}, 1, nullptr, &r0);
+    held_for({}, {0, 11, 0}, 1, nullptr, &r1);
+    check::that(r0 < 0.01 && r1 > 0.5, "7 N m about the handle does not turn it in the fist, 11 N m does", "%.3f and %.1f rad", r0, r1);
+    check::that(held_for({580, 0, 0}, {}, 1) == 1 && held_for({720, 0, 0}, {}, 1) < 1, "580 N across the handle is held, 720 N is not");
+    check::that(held_for({0, 300, 0}, {0, 7, 0}, 1) < 1 && held_for({0, 300, 0}, {}, 1) == 1,
+                "pulled and twisted at once it gives sooner than by either");
     held_for({0, 0, 100}, {}, 1, &s1);
     check::that(s1 < 1e-3, "pushed sideways within its strength it does not creep", "%.4f m", s1);
 }
@@ -223,6 +382,10 @@ int main() {
     balance();
     steel_on_steel();
     steel_on_flesh();
+    spin();
+    many_clashes();
+    leaning_weight();
+    blade_shape();
     grips();
     dropped();
     return check::done();

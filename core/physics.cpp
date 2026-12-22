@@ -38,8 +38,19 @@ void World::integrate(double h) {
         V3 wl = unrotate(b.q, b.w);
         V3 I{b.inv_inertia.x > 0 ? 1 / b.inv_inertia.x : 0, b.inv_inertia.y > 0 ? 1 / b.inv_inertia.y : 0,
              b.inv_inertia.z > 0 ? 1 / b.inv_inertia.z : 0};
-        V3 tl = unrotate(b.q, b.torque + b.muscle_torque) - cross(wl, mul(I, wl));
-        wl += mul(b.inv_inertia, tl) * h;
+        // Taken at the middle of the step (the implicit midpoint rule), it
+        // neither makes nor loses energy however fast a sword spins.
+        wl += mul(b.inv_inertia, unrotate(b.q, b.torque + b.muscle_torque)) * h;
+        if (len2(wl) > 0) {
+            const V3 w0 = wl;
+            for (int k = 0; k < 6; ++k) {
+                V3 mid = (w0 + wl) * 0.5;
+                V3 next = w0 - mul(b.inv_inertia, cross(mid, mul(I, mid))) * h;
+                double change = len2(next - wl);
+                wl = next;
+                if (change < 1e-18 * len2(w0)) break;
+            }
+        }
         b.w = rotate(b.q, wl);
         Q dq = Q{0, b.w.x, b.w.y, b.w.z} * b.q;
         b.q = qnormalize({b.q.w + 0.5 * h * dq.w, b.q.x + 0.5 * h * dq.x, b.q.y + 0.5 * h * dq.y, b.q.z + 0.5 * h * dq.z});
@@ -183,9 +194,13 @@ void World::find_contacts() {
         if (b.inv_mass <= 0) continue;
         int end_index = 0;
         for (const auto& c : b.shapes) {
-            for (const V3* end : {&c.a, &c.b}) {
+            // A blade meets the floor with either edge at either end.
+            bool blade = c.half_a > 0;
+            const V3 ends[4] = {blade ? c.a + c.wide * c.half_a : c.a, blade ? c.b + c.wide * c.half_b : c.b,
+                                c.a - c.wide * c.half_a, c.b - c.wide * c.half_b};
+            for (int e = 0; e < (blade ? 4 : 2); ++e) {
                 int key = end_index++;
-                V3 p = b.point(*end);
+                V3 p = b.point(ends[e]);
                 if (p.y - c.r >= 0.002) continue;
                 V3 at = p - up * c.r;
                 Contact ct;
@@ -213,6 +228,15 @@ void World::forget_contacts(int first, int count) {
     for (const auto& c : contacts_)
         if (c.body < first || c.body >= first + count) contacts_[n++] = c;
     contacts_.resize(n);
+    auto moved = [&](const Near& q) {
+        return (q.a >= first && q.a < first + count) || (q.b >= first && q.b < first + count);
+    };
+    for (auto* list : {&near_, &near_was_}) {
+        size_t k = 0;
+        for (const auto& q : *list)
+            if (!moved(q)) (*list)[k++] = q;
+        list->resize(k);
+    }
 }
 
 void World::solve_contacts(double h, bool last) {
@@ -259,8 +283,8 @@ void World::update_velocities(double h) {
         if (b.inv_mass <= 0) continue;
         b.v = (b.x - b.x_prev) / h;
         Q dq = b.q * conj(b.q_prev);
-        V3 w = dq.v() * (2 / h);
-        b.w = dq.w >= 0 ? w : -w;
+        // The step turned q by (1, w h / 2), normalised: this undoes it exactly.
+        b.w = dq.v() * (2 / (h * (absd(dq.w) > 1e-3 ? dq.w : (dq.w < 0 ? -1e-3 : 1e-3))));
     }
 }
 

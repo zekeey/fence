@@ -104,7 +104,8 @@ struct Touch {
     V3 la, lb;                // The point on each, in its own frame.
     V3 n;                     // From a toward b.
     double ta = 0, tb = 0;    // Where along each shape's centre line, 0..1.
-    double vn = 0;            // Speed apart before the solve.
+    V3 met;                   // Velocity of b's point relative to a's before the solve,
+    double vn = 0;            // and its part along n: the speed apart.
     double spare = 0;         // Overlap left to go more gently, m.
     double lam_n = 0;
     V3 lam_t;

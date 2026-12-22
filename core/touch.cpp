@@ -120,6 +120,27 @@ void World::find_touches(double h) {
         closest(a0, a1, b0, b1, s, t);
         V3 pa = vlerp(a0, a1, s), pb = vlerp(b0, b1, t), d = pb - pa;
         double l = len(d);
+        // A blade against something round: the nearest point of the strip it
+        // is, not of its middle line, so a touch on the flat pushes squarely
+        // off the flat. (Two blades crossing meet by their outlines instead.)
+        V3 offa{}, offb{};
+        bool strip = !(A.steel && B.steel) && (ca.half_a > 0 || cb.half_a > 0);
+        if (strip) {
+            const Body& S = ca.half_a > 0 ? A : B;
+            const Capsule& cs = ca.half_a > 0 ? ca : cb;
+            V3& off = ca.half_a > 0 ? offa : offb;
+            V3 wide = rotate(S.q, cs.wide);
+            for (int k = 0; k < 3; ++k) {
+                V3 to = ca.half_a > 0 ? pb - (pa + offa) : pa - (pb + offb);
+                double half = lerp(cs.half_a, cs.half_b, ca.half_a > 0 ? s : t);
+                off = wide * clamp(dot(off + to, wide), -half, half);
+                closest(a0 + offa, a1 + offa, b0 + offb, b1 + offb, s, t);
+                pa = vlerp(a0, a1, s);
+                pb = vlerp(b0, b1, t);
+            }
+            d = pb + offb - pa - offa;
+            l = len(d);
+        }
         V3 n = l > 1e-7 ? d / l : (q.gap < 1 ? q.side : up);
         // Thin things can pass right through one another within a substep.
         // They have if, close as they were, each is now on the other's far
@@ -130,7 +151,14 @@ void World::find_touches(double h) {
             l = -l;
         }
         V3 ra, rb;
-        double gap = l - reach(ca, A.q, s, n, ra) - reach(cb, B.q, t, -n, rb);
+        double gap;
+        if (strip) {
+            ra = offa + n * ca.r;
+            rb = offb - n * cb.r;
+            gap = l - ca.r - cb.r;
+        } else {
+            gap = l - reach(ca, A.q, s, n, ra) - reach(cb, B.q, t, -n, rb);
+        }
         q.side = n;
         q.gap = gap;
         if (gap > 0.001) continue;
@@ -140,13 +168,16 @@ void World::find_touches(double h) {
         c.n = n;
         c.la = unrotate(A.q, pa + ra - A.x);
         c.lb = unrotate(B.q, pb + rb - B.x);
-        c.vn = dot(B.velocity_at(pb + rb) - A.velocity_at(pa + ra), n);
-        c.spare = max2(0, -gap - (max2(0, -c.vn) + part_speed) * h);
+        c.met = B.velocity_at(pb + rb) - A.velocity_at(pa + ra);
+        c.vn = dot(c.met, n);
+        // Already parting faster than that, they are left to part.
+        c.spare = c.vn > part_speed ? max2(0, -gap) : max2(0, -gap - (max2(0, -c.vn) + part_speed) * h);
         touch_.push_back(c);
     }
 }
 
 void World::solve_touches(double h) {
+    (void)h;
     for (auto& c : touch_) {
         Body &A = bodies[c.a], &B = bodies[c.b];
         V3 ra = rotate(A.q, c.la), rb = rotate(B.q, c.lb);
@@ -156,10 +187,7 @@ void World::solve_touches(double h) {
         double w = point_weight(A, ra, c.n) + point_weight(B, rb, c.n);
         if (w <= 0) continue;
         if (depth > 0) {
-            // Flesh gives under a blade or a blow; steel does not.
-            double soft = A.steel && B.steel ? 0 : 1.5e-6 / (h * h);
-            double dl = (depth - soft * c.lam_n) / (w + soft);
-            dl = max2(dl, -c.lam_n);
+            double dl = depth / w;
             c.lam_n += dl;
             apply_position(A, ra, c.n * dl, -1);
             apply_position(B, rb, c.n * dl, +1);
@@ -200,29 +228,31 @@ void World::touch_velocities(double h) {
         if (c.vn > 0) goal = c.vn;
         double j = 0;
         if (vn < goal && (bounce > 0 || vn < 0)) j = (goal - vn) / w;
-        else if (vn > goal && c.lam_n > 0) j = -min2((vn - goal) / w, max2(0, push - len(c.lam_t) / h));
+        else if (vn > goal && c.lam_n > 0) j = -min2((vn - goal) / w, push);  // More push than was needed goes back.
         apply_impulse(A, ra, c.n * j, -1);
         apply_impulse(B, rb, c.n * j, +1);
-        push += j;
-        if (push <= 0) continue;
+        push = max2(push + j, 0);
+        // And the rubbing is reckoned again, whole, for the push there
+        // really was: never more than mu times it.
         double mu = A.steel && B.steel ? params.steel_on_steel : (A.steel || B.steel ? params.steel_on_flesh : params.flesh_on_flesh);
-        V3 rub = c.lam_t / h;
+        V3 had = c.lam_t / h, rub = had;
         rel = B.velocity_at(at) - A.velocity_at(A.x + ra);
         V3 vt = rel - c.n * dot(rel, c.n);
-        double st = len(vt), room = mu * push - len(rub);
-        if (st > 1e-9 && room > 0) {
+        double st = len(vt);
+        if (st > 1e-9) {
             V3 t = vt / st;
-            double jt = min2(room, st / (point_weight(A, ra, t) + point_weight(B, rb, t)));
-            apply_impulse(A, ra, t * -jt, -1);
-            apply_impulse(B, rb, t * -jt, +1);
-            rub -= t * jt;
+            rub -= t * (st / (point_weight(A, ra, t) + point_weight(B, rb, t)));
         }
+        rub = clamp_len(rub, mu * push);
+        apply_impulse(A, ra, rub - had, -1);
+        apply_impulse(B, rb, rub - had, +1);
+        if (push <= 0) continue;
         // One event a tick for each pair of shapes.
         TouchEvent* e = nullptr;
         for (auto& x : touches)
             if (x.a == c.a && x.b == c.b && x.sa == c.sa && x.sb == c.sb) e = &x;
         if (!e) {
-            touches.push_back({c.a, c.b, c.sa, c.sb, at, c.n, c.ta, c.tb, 0, {}, vt + c.n * c.vn});
+            touches.push_back({c.a, c.b, c.sa, c.sb, at, c.n, c.ta, c.tb, 0, {}, c.met});
             e = &touches.back();
         }
         e->impulse += push;
