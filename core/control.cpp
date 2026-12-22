@@ -728,6 +728,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             V3 knee = flat(h.joint_world(shin(1)));
             // (Leant on only once it is felt to bear.)
             bool knee_down = h.knee_force(1) > 20;
+            bent = bent || bow_now > 0.02;
             knee_load = move_to(knee_load, stay && kneel_depth > 0.95 ? (knee_down ? way.share : (steadying && time_in_mode < way.trust ? knee_load : min2(knee_load, 0.05))) : 0, 0.7 * dt);
             // Where the ball of the foot came down: the leg is steered from
             // there, or it would follow its own slipping.
@@ -744,8 +745,10 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             // Down there he feels for the floor with the knee.
             if (stay && kneel_depth > 0.9 && !knee_down) knee_feel = min2(knee_feel + way.seek * dt, way.deepest);
             H -= knee_feel * k;
-            // On the knee he sinks no further: all his weight is then his to share out.
-            if (knee_down && stay && kneel_depth > 0.9) H = max2(H, pel.x.y - 0.004);
+            // Upright, he lets his weight settle on the knee. Bent forward, or just
+            // up from the floor, he sinks no further: all of it has to be his to
+            // share out, or he cannot keep his balance.
+            if (knee_down && stay && kneel_depth > 0.9 && (bent || from_floor)) H = max2(H, pel.x.y - 0.004);
             V3 hip = pel.x + rotate(pel.q, h.plan.anchor_parent(thigh(1)));
             Leg L = leg_ik(h, hip, ankle, fq);
             drive_rel(h, thigh(1), conj(pel.q) * L.thigh, way.back, 0.04);
@@ -980,6 +983,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 meant_known = false;
                 must_rest = false;
                 knee_load = 0;
+                bent = false;
                 knee_feel = 0;
                 kneel_aim = flat(xi);
                 target_point = V3{9, 0, 9};
@@ -1077,6 +1081,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 rise_known = false;
                 steadying = true;
                 from_floor = true;
+                bent = false;
                 knee_feel = off_the_floor.start;
                 drawn = 0;
                 meant_known = false;

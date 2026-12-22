@@ -16,7 +16,7 @@ PASS  a 300 N push to the left is caught by stepping  (5 steps)
 PASS  a 1200 N shove forward knocks him down
 PASS  Q and E lean the trunk both ways without a step  (0 steps)
 PASS  and the head really goes out to each side  (0.140 m)
-FAIL  kneels with the knee on the floor and keeps it there  (down 3.1 s after he is told to, 40 % of the time)
+PASS  kneels with the knee on the floor and keeps it there  (down 3.1 s after he is told to, 100 % of the time)
 PASS  and stands up again
 PASS  shoved over forward, he gets up again  (12.3 s after going down)
 PASS  shoved over backward, he gets up again  (12.2 s after going down)
@@ -28,4 +28,4 @@ PASS  crouches and stands again  (0 steps)
 PASS  goes down on one knee and gets up  (2 steps)
 PASS  a controlled run is deterministic, bit for bit
 1 known gaps (TODO)
-1 FAILED
+all passed

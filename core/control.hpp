@@ -92,6 +92,7 @@ struct Controller {
     bool from_floor = false;      // Up from the floor, not down from standing.
     bool must_rest = false;
     double rest_t = 0;
+    bool bent = false;            // He has bent down since he knelt.
     double knee_feel = 0;         // How much lower than planned he has gone to find the floor with it, m.
     double drawn = 0;             // What he adds to have the pressure under him where he means it, m.
     V3 meant;                     // Where he last meant it.
