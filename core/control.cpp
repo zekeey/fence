@@ -16,7 +16,7 @@ constexpr double handover = 0.0122;     // Both feet down between walking steps,
 constexpr double track_width = 0.139;   // Between the lines of the two feet, m; narrow, so that the
                                         // swinging leg turns the body less.
 constexpr double least_width = 0.086;   // The feet never closer than this side to side, m.
-constexpr double walk_accel = 0.201;    // Gathering and losing walking speed, m/s^2.
+constexpr double walk_accel = 0.3;      // Gathering and losing walking speed, m/s^2.
 constexpr double walk_start = 0.967;    // And this much more per m/s below half a metre a second, 1/s.
 constexpr double walk_brake = 1.54;     // Slowing or reversing, m/s^2.
 constexpr double armed_ease = 0.4;      // An arm with a sword in it, not striking, seeks its place this much less briskly.
@@ -49,7 +49,7 @@ struct Hold {
     double stance_damp;     // damping of the stance leg.
     double floor_grip;      // See WholeBody.
 };
-constexpr Hold walking_hold = {0.016, 1, 44.9, 29.4, 0.0443, 43.4, 1.28, 16, 4.67, 9.29, 15.3, 41.5, 0.094, 0.0544, 0.6};
+constexpr Hold walking_hold = {0.016, 1, 60, 29.4, 0.0443, 43.4, 1.28, 16, 4.67, 9.29, 15.3, 41.5, 0.094, 0.0544, 0.6};
 constexpr Hold steady_hold = {0.026, 0.975, 90, 17, 0.075, 80, 1.0, 13, 16.6, 11, 19, 32, 0.12, 0.058, 0.72};
 // How he kneels: on purpose, down onto the knee and up from it; and coming off
 // the floor, through a low lunge that need not rest on the knee. Each set was

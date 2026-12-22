@@ -40,10 +40,10 @@ PASS  greatsword: diagonal cut from the right  (23.0 m/s, the edge 2 degrees off
 TODO  greatsword: diagonal cut from the left  (15.1 m/s, the edge 5 degrees off its path)
       (slips afterwards 7, meets himself at 3.1 m/s, kept 0, up 1)
 TODO  greatsword: level cut from the right  (9.6 m/s, the edge 13 degrees off its path)
-      (slips afterwards 4, meets himself at 2.2 m/s, kept 1, up 1)
+      (slips afterwards 1, meets himself at 2.6 m/s, kept 0, up 1)
 PASS  greatsword: level cut from the left  (13.2 m/s, the edge 0 degrees off its path)
 TODO  greatsword: rising cut  (12.7 m/s, the edge 18 degrees off its path)
-      (slips afterwards 1, meets himself at 1.5 m/s, kept 0, up 1)
+      (slips afterwards 2, meets himself at 1.5 m/s, kept 0, up 1)
 PASS  greatsword: thrust  (3.2 m/s, 19 degrees off its line)
       downward cut                 open   8.1 N s on the body; parried   0.3, stopped 21 of 24 (holding the middle guard, 4)
       diagonal cut from the right  open   8.3 N s on the body; parried   0.6, stopped 21 of 24 (holding the middle guard, 19)
@@ -71,7 +71,7 @@ PASS  mostly keeping his feet in the struggle  (0 of 16 fell)
       up with it, of 8 each: longsword 8, rapier 8, scimitar 8, greatsword 7
 PASS  whichever sword it is  (7 of 8 at worst)
 PASS  takes his sword up from the floor and stands again with it  (31 of 32, in 20 s on average)
-PASS  thrown down, he rises, fetches his sword and is ready again within a minute  (22 of 24)
+PASS  thrown down, he rises, fetches his sword and is ready again within a minute  (24 of 24)
 PASS  made ready while he has hold of a blade, he leaves the other's sword be
       (bent 1, fell 0, stand, pelvis 0.94, holds 29)
 PASS  made ready while bent to the floor, he stands in guard
