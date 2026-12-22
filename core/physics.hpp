@@ -164,6 +164,21 @@ struct Grip {
     V3 lam, ang;
 };
 
+// The one place where the simulation helps. A man taking up a thing within
+// reach may draw it the last hand's breadths into his hand: a pull of limited
+// strength between the hand and the thing, that also turns it the way it is
+// held. It is a force like any other: what is in the way stops it, what weighs
+// on the thing holds it back, and he feels the whole of it himself, as if he
+// had lifted it. It lasts for one tick and has to be asked for again.
+struct Help {
+    int hand = -1, thing = -1;
+    int root = -1;            // The body that takes the turning moment: his trunk.
+    V3 at_hand, at_thing;     // What is brought together, in each one's own frame.
+    Q turn;                   // How the thing should come to be turned, world.
+    double force = 0;         // At most, N,
+    double torque = 0;        // and N m.
+};
+
 struct WorldParams {
     double dt = 1.0 / 240;
     int substeps = 8;
@@ -183,6 +198,7 @@ public:
     std::vector<Body> bodies;
     std::vector<Joint> joints;
     std::vector<Grip> grips;
+    std::vector<Help> helps;             // For the coming tick only.
     std::vector<TouchEvent> touches;     // Over the last tick.
     long tick = 0;
 
@@ -213,6 +229,7 @@ private:
     void solve_grips(double h);
     void settle_grips(double h);
     void integrate(double h);
+    void help(double h);
     void solve_joints(double h);
     void solve_limits(double h);
     void muscles(double h);

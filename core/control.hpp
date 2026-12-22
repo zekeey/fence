@@ -25,8 +25,10 @@ struct Intent {
     double face = 0;      // Wanted heading of the trunk, world yaw (0 faces -Z).
     double lean = 0;      // -1 left .. +1 right.
     double turn = 0;      // The chest turned on the hips, rad, + to the left.
-    double crouch = 0;    // 0 upright .. 1 deep.
+    double crouch = 0;    // 0 upright .. 1 deep; as far as 1.6 to stoop for something.
     double bow = 0;       // The trunk bent forward at the hips, rad.
+    double bow_pace = 0;  // How fast it bends and straightens, rad/s; 0: with care.
+    int reaching = -1;    // The side whose arm goes on reaching (arm, below) even as he falls.
     double lunge = 0;     // Step far out with the sword-side foot, this far from the other, m, and stay so while asked.
     bool kneel = false;   // Go down on one knee (the left), or stay there.
     bool rise = true;     // Get up when down.

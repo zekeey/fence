@@ -35,7 +35,6 @@ void work_out(SwordDef& d) {
 // its edge the way the knuckles face.
 Q in_hand(const SwordDef& d) { return axis_angle(axis_x, -(half_pi + d.slant)); }
 V3 fist(int side) { return {side ? 0.030 : -0.030, -0.028, 0}; }
-constexpr double bend_down = 1.15;     // How far he bends to the floor from one knee, rad.
 const V3 fist_axis{0, -0.5736, -0.8192};  // The way a handle lies in a fist, toward the thumb, hand's frame.
 // A long heavy sword is drawn in upright for turning about, once he has this
 // far to turn, rad, and wholly so with that much more; at these speeds, of the
@@ -52,6 +51,8 @@ constexpr double take_near = 0.01, take_wait = 0.4;
 // while the sword is being moved faster than this, rad/s, or more than this share of
 // the hold is in use, standing and stepping.
 constexpr double seat_out = 0.005, seat_slid = 0.01, seat_tilt = 0.15, seat_moving = 3, seat_strain = 0.35, seat_step = 0.2, seat_second = 4;
+// Taking a sword up, a handle this near his open hand, m, is helped into it, by at most so much, N and N m.
+constexpr double help_reach = 0.5, help_force = 90, help_torque = 20;
 constexpr double restart_calm = 0.3;  // The sword's asked-for motion below which a cornered arm starts over.
 constexpr double regain_after = 1.5, regain_time = 1.2, regain_stay = 3;  // A hand off this long, he moves the sword where it can take hold, in so long, s.
 constexpr double near_enough = 0.35;   // The sword's balance this near over his middle, m, is close enough to turn with.
@@ -59,10 +60,6 @@ constexpr double floor_ease = 0.4;    // How soon after a stroke he lifts it off
 constexpr double floor_room = 0.12;   // How near the floor he lets the point hang, m.
 constexpr double lead_turn = 0.4;     // rad.
 constexpr double over_thigh = -0.12;   // Of the hands, from the chest's middle, m.
-V3 clamp_len(const V3& v, double m) {
-    double l = len(v);
-    return l > m ? v * (m / l) : v;
-}
 V3 mirror_v(const V3& v) { return {-v.x, v.y, v.z}; }
 // How far a handle is rolled round in the fist from how it is best held.
 double rolled(const Grip& g) {
@@ -152,7 +149,7 @@ int give_sword(World& w, Human& h, Sword s) {
     return id;
 }
 
-bool take_hold(World& w, Human& h, Grip& g, bool by_fingers) {
+bool take_hold(World& w, Human& h, Grip& g) {
     if (g.on) return true;
     // A hand beaten open does not close again at once, nor on a handle flying past.
     if (g.free_for < 0.2) return false;
@@ -169,15 +166,7 @@ bool take_hold(World& w, Human& h, Grip& g, bool by_fingers) {
     if (dot(a, want) < 0.85) return false;
     V3 aside = off - g.axis * along;
     g.in_fingers = false;
-    if (absd(along) > 0.03 || len(aside) > 0.02) {
-        // The fingers reach some 7 cm beyond the palm, and only that way.
-        if (!by_fingers || along > min2(g.to_cross, 0.05) || along < -min2(g.to_pommel, 0.12)) return false;
-        V3 from_palm = -rotate(now, aside);  // Where the handle is from the palm, in the hand's frame.
-        bool toward_fingers = from_palm.y < 0.01 && from_palm.x * sign(g.at_hand.x) > -0.03;
-        if (len(aside) > 0.065 || !toward_fingers) return false;
-        if (len(W.velocity_at(at) - H.velocity_at(at)) > 0.4) return false;
-        g.in_fingers = true;
-    }
+    if (absd(along) > 0.03 || len(aside) > 0.02) return false;
     // A round handle can be taken at any turn about its own axis.
     g.at_weapon = unrotate(W.q, H.point(g.at_hand) - W.x);
     g.rest = now;
@@ -411,7 +400,7 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
     const double far_out = len(flat(asked_pose.at + normalize(asked_pose.point) * (d.balance - d.lead)));
     const double bulk = clamp((d.mass * d.blade - 1.2) / 2.0, 0, 1) * clamp((far_out - near_enough) / 0.2, 0, 1);
     const bool striking = in.arm_stiffness > 1;
-    const bool coming = fetching && fetching < 5;  // On his way to it or up with it.
+    const bool coming = fetching;  // Up with it from the floor.
     const double about = striking ? 0 : clamp((absd(wrap_angle(in.face - c.yaw)) - draw_from) / draw_over, 0, 1);
     // (Wanted elsewhere, it is not kept: he raises it for what is to come.)
     const Q told = asked_pose.rotation();
@@ -509,9 +498,10 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
         for (int s = 0; s < 2; ++s)
             for (int k = 0; k < 4; ++k) arm[s][k] = c.arm_cmd[s][k];
     if (!upright) {
-        // Falling, a hand clenches on what it holds. Down, he lets go: he
+        // Falling, a hand clenches on what it holds. To get up he lets go: he
         // needs both hands to rise by, and a sword under him is in the way.
-        if (c.mode != Mode::Fall)
+        // (Told to stay down, he keeps it.)
+        if (c.mode == Mode::Rise || (c.mode == Mode::Down && in.rise))
             for (auto& g : w.grips)
                 if (&g == hold[0] || &g == hold[1]) { g.on = false; g.free_for = 0; }
         in.grip_reflex = tight = 1;
@@ -706,7 +696,7 @@ void Swordsman::ready(World& w, Human& h, Controller& c, const SwordPose& p, V3 
     known = false;
     bring = give_at = give_turn = {};
     cramp = 0;
-    drawn_in = keep_drawn = settled_for = ill_for = 0;
+    drawn_in = keep_drawn = ill_for = 0;
     off_floor = 1;
     regain = one_for = regain_for = both_for = 0;
     regains = 0;
@@ -815,181 +805,240 @@ void Swordsman::let_blade_go(World& w, Human& h) {
 
 void Swordsman::leave_off(Intent& in) {
     fetching = 0;
-    fetch_t = drawing_t = settled_for = straight_for = 0;
-    facing = known = arrived = false;
+    fetch_t = close_for = balked = short_for = 0;
+    known = false;
     in.kneel = false;
-    in.bow = in.lean = 0;
+    in.bow = in.lean = in.crouch = in.bow_pace = 0;
+    in.reaching = -1;
     in.move = {};
     in.arm_stiffness = in.grip = 0.6;
     in.arm_pace = 0;
 }
 
-bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& then, Intent& in) {
+// Taking a sword up. There is no set way of doing it: every tick he looks at
+// where the handle is and where he is, and stoops, leans, steps and reaches by
+// as much as that asks for, with the same muscles and the same balance as in
+// everything else. Over the last hand's breadths a limited pull (Help, in
+// physics.hpp) brings the handle to his open hand.
+bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& then, Intent& in, const V3& going) {
     const SwordDef& d = sword_def(kind);
     const Body &W = w.bodies[weapon], &T = h.b(Thorax);
     const double dt = w.params.dt;
     // Left off for a while and taken up again, it begins from the beginning.
     if (fetching && w.tick != fetched_at + 1) leave_off(in);
     fetched_at = w.tick;
-    if (!fetching && h.holds(0) == weapon && c.mode == Mode::Stand) return false;  // He has it.
+    const bool on_feet = c.mode == Mode::Stand || c.mode == Mode::Step;
+    const bool has = h.holds(0) == weapon || h.holds(1) == weapon;
+    if (!fetching && has && on_feet) return false;  // He has it.
+    auto go = [&](int stage) { fetching = stage; fetch_t = 0; known = false; };
+    if (!fetching || (has && fetching == 1) || (!has && fetching == 2)) go(has ? 2 : 1);
     fetch_t += dt;
-    in.move = {};
-    in.lean = 0;
-    in.crouch = 0;
+    in.move = going;
+    in.kneel = false;
+    in.crouch = in.bow = in.lean = in.turn = 0;
+    in.bow_pace = 2.5;
+    in.reaching = -1;
     in.arm_stiffness = 0.6;
     in.arm_pace = 0;
     in.grip = 0.6;
-    auto go = [&](int stage) { fetching = stage; fetch_t = 0; };
-    const bool upright = c.mode == Mode::Stand || c.mode == Mode::Step || c.mode == Mode::Kneel;
-    const bool has = h.holds(0) == weapon || h.holds(1) == weapon;
-    if (!upright) { go(1); in.kneel = false; in.bow = 0; aim(w, h, c, then, in); return true; }  // Knocked down on the way: he starts over.
-    if (!fetching) go(1);
-    if (has && fetching < 4) { go(4); known = false; }
-    if (fetching == 4) {
-        const double lift_time = 1.4 + 0.8 * d.mass;  // A heavy sword comes up slower.
-        // Drawn into the palm before anything else; then he straightens, and
-        // then he is up; the sword comes to the guard meanwhile.
-        bool still = false;
-        for (const auto& g : w.grips) still = still || (g.on && g.weapon == weapon && g.in_fingers);
-        if (still || fetch_t < 0.25) {
-            if (still) fetch_t = 0;
-            in.kneel = true;
-            in.bow = bend_down;
-            // The arm stays as it was, soft: nothing is lifted by the fingertips.
-            in.arm_stiffness = 0.1;
-            in.arm_pace = 2;
-            in.grip = 1;
-            in.turn = 0;
-            // It will not come: he lets it lie and starts over.
-            drawing_t += dt;
-            if (drawing_t > 4) {
-                for (auto& g : w.grips)
-                    if (g.weapon == weapon && g.hand == h.first_body + HandR) { g.on = false; g.free_for = 0; }
-                go(1);
-            }
-            if (!has) go(1);
-            return true;
-        }
-        drawing_t = 0;
+    if (fetching == 2) {
+        // He has it: up, and on into the guard, from however he holds it now.
         if (!known) {
-            // His. How he has it now, seen as a pose, is where the lift begins.
-            V3 at = h.b(HandR).point(fist(0)) - T.x;
-            Q Qy = yaw_q(c.yaw);
+            const int s = h.holds(0) == weapon ? 0 : 1;
+            const Q Qy = yaw_q(c.yaw);
             Q as = W.q;
             for (const auto& g : w.grips)
-                if (g.on && g.weapon == weapon && g.hand == h.first_body + HandR) as = h.b(HandR).q * hold_of(g);
-            lifted = {unrotate(Qy, at), unrotate(Qy, rotate(as, axis_y)), unrotate(Qy, rotate(as, -axis_z))};
+                if (g.on && g.weapon == weapon && g.hand == h.first_body + hand(s)) as = h.b(hand(s)).q * hold_of(g);
+            // (The pose is told by the leading hand's place, whichever hand has it.)
+            const V3 at = h.b(hand(s)).point(fist(s)) + rotate(as, V3{0, s ? d.lead - d.off : 0, 0});
+            lifted = {unrotate(Qy, at - T.x), unrotate(Qy, rotate(as, axis_y)), unrotate(Qy, rotate(as, -axis_z))};
         }
+        const double lift_time = 0.45 + 0.25 * d.mass;  // A heavy sword comes up slower.
         in.grip = 0.9;
-        in.bow = 0;
-        straight_for = c.bow_now > 0.03 ? 0 : straight_for + dt;
-        in.kneel = c.mode == Mode::Kneel && straight_for < 1.0;
-        aim(w, h, c, between(lifted, then, smoothstep((fetch_t - 0.25) / lift_time)), in);
-        if (!has) { go(1); return true; }
-        if (!in.kneel && c.mode == Mode::Stand && fetch_t > lift_time) go(5);
-        return true;
-    }
-    if (fetching == 5) {
-        // Taken as it lay, it may sit turned about in his fist, the edge
-        // astray: the fingers set it right before he is ready to use it.
-        if (!has) { go(1); return true; }
-        aim(w, h, c, then, in);
-        double astray = 0;
-        bool every = true;  // Every hand on it that can be.
-        for (const auto& g : w.grips) {
-            if (g.weapon != weapon || g.hand < h.first_body || g.hand >= h.first_body + seg_count) continue;
-            if (g.on) astray = max2(astray, absd(rolled(g)));
-            else if (can_hold(h, g.hand == h.first_body + HandL)) every = false;
+        aim(w, h, c, between(lifted, then, smoothstep(fetch_t / lift_time)), in);
+        double astray = 9;
+        for (const auto& g : w.grips)
+            if (g.on && g.weapon == weapon) astray = min2(astray, absd(rolled(g)));
+        if (on_feet && fetch_t > lift_time && (astray < 0.35 || fetch_t > lift_time + 1.5)) {
+            fetching = 0;
+            in.bow_pace = 0;
+            return false;
         }
-        if ((astray < 0.25 && every) || fetch_t > 8) { fetching = 0; return false; }
         return true;
     }
-    // Where it lies: the place on the handle, and the way the blade points.
-    const V3 G = W.point(V3{0, d.lead, 0} - d.com);
-    const V3 b = normalize(flat(rotate(W.q, axis_y)), {0, 0, -1}), side = cross(b, up);
-    const double face = datan2(-b.x, -b.z);
-    // He comes up behind the pommel, facing along the blade, so that kneeling
-    // the handle is beside and just ahead of his front foot.
-    const V3 stand = flat(G) - b * 0.17 - side * (0.20 + 0.095);
+    // On his way up from the floor his balance is all he can see to, and he
+    // needs his hands for it; he reaches as soon as his feet are under him.
+    if (c.mode == Mode::Kneel || c.mode == Mode::Rise || (c.mode == Mode::Down && in.rise)) {
+        in.arms_set = false;
+        in.face = c.yaw;
+        known = false;
+        return true;
+    }
+    // Which hand: the nearer of those that can take it.
+    const Grip* place[2] = {nullptr, nullptr};
+    double near_by[2] = {1e9, 1e9};
+    bool another = false;  // Someone else has hold of it: then it is his strength against theirs, unhelped.
+    for (const auto& g : w.grips) {
+        if (g.weapon != weapon) continue;
+        for (int s = 0; s < 2; ++s)
+            if (g.hand == h.first_body + hand(s) && !g.on_blade && can_hold(h, s)) {
+                place[s] = &g;
+                near_by[s] = len(W.point(g.nominal_at) - h.b(upper_arm(s)).x) - (fetch_t > 2 * dt ? (s == with ? 0.25 : 0) : (s == 0 ? 0.15 : 0));
+            }
+        if (g.on && (g.hand < h.first_body || g.hand >= h.first_body + seg_count)) another = true;
+    }
+    if (!place[0] && !place[1]) { leave_off(in); return false; }  // Neither hand is fit for it.
+    with = near_by[1] < near_by[0] ? 1 : 0;
+    const double way_out = with ? -1 : 1;  // To the right with the right hand.
+    const Grip& g = *place[with];
+    const Body& H = h.b(hand(with));
+    const V3 G = W.point(g.nominal_at), palm = H.point(g.at_hand), b = rotate(W.q, axis_y);
     const V3 mid = (c.sole(h, 0) + c.sole(h, 1)) * 0.5;
-    in.arms_set = false;
-    in.turn = in.grip_reflex = 0;
-    if (fetching == 1) {
-        in.bow = 0;
-        straight_for = c.bow_now > 0.03 ? 0 : straight_for + dt;
-        in.kneel = c.mode == Mode::Kneel && straight_for < 1.0;  // Never up while still bent over.
-        if (in.kneel) { in.face = c.yaw; settled_for = 0; return true; }
-        // Where he would come to rest, going as he goes.
-        const V3 at = mid + c.walk_v * 0.5;
-        V3 to = stand;
-        const double ahead = dot(mid - G, b), off = dot(mid - G, side);
-        // From the far side, not over the sword but round behind the pommel.
-        if (off > -0.15 && ahead > -d.grip_len - 0.4) {
-            double s = off < 0 ? -1 : 1;
-            to = absd(off) < 0.45 && ahead > -d.grip_len - 0.15 ? mid + side * (s * 0.6) : flat(G) - b * (d.grip_len + 0.7) + side * (s * 0.45);
+    // How the blade lies to a man facing that way, + to the left; and how much of
+    // that his wrist cannot follow, so that the sword must turn instead.
+    auto lies = [&](double yaw) {
+        const V3 l = rotate(yaw_q(-yaw), flat(b));
+        return len(l) > 0.2 ? datan2(-l.x, -l.z) : 0;
+    };
+    auto beyond = [&](double a) { a *= way_out; return max2(0, max2(a - 1.3, -0.8 - a)); };
+    // The sword on the floor, as a line his feet should keep off.
+    const V3 s0 = flat(W.point(V3{0, -d.grip_len, 0} - d.com)), s1 = flat(W.point(V3{0, d.blade, 0} - d.com));
+    auto clear_of = [&](const V3& p) {
+        const V3 l = s1 - s0;
+        return len(p - (s0 + l * clamp(dot(p - s0, l) / max2(len2(l), 1e-6), 0, 1)));
+    };
+    const bool low = W.x.y < 0.25;
+    auto place_for = [&](double yaw) { return flat(G) - rotate(yaw_q(yaw), V3{0.20 * way_out, 0, -0.30}); };
+    const double gap = len(G - palm);
+    // Once it comes to his hand he stands, and rises with it.
+    const double coming = on_feet ? smoothstep((0.30 - gap) / 0.2) : 0;
+    if (on_feet && len(going) < 0.05 && coming > 0) {
+        in.face = c.yaw;
+    } else if (on_feet && len(going) < 0.05) {
+        // Left to himself he goes where the handle comes to hand, by the way that costs least:
+        // walking, turning, treading on the sword and wringing it round all count.
+        // Near enough to stoop for it he keeps his feet where they are, a sword among
+        // them trips him; only if he is down and it is still out of reach does he shift.
+        short_for = c.crouch > 1.2 && gap > help_reach ? short_for + dt : max2(0, short_for - dt);
+        const double slack = short_for > 0.25 ? 0.08 : 0.30;
+        const V3 l = s1 - s0;
+        auto over = [&](const V3& p) { return low && cross(l, mid - s0).y * cross(l, p - s0).y < 0 && cross(p - mid, s0 - mid).y * cross(p - mid, s1 - mid).y < 0; };
+        double least = 1e9, pick = yaw_wanted;
+        for (int k = 0; k <= 16; ++k) {
+            // (What he has set about he does not leave for a trifle.)
+            const bool same = k == 16;
+            if (same && fetch_t < 2 * dt) break;
+            const double yaw = same ? yaw_wanted : c.yaw + k * two_pi / 16, a = wrap_angle(yaw - c.yaw);
+            const V3 p = place_for(yaw);
+            const double cost = 1.6 * max2(0, len(p - mid) - slack) + (over(p) ? 0.4 : 0) + 0.35 * absd(a) + 0.25 * beyond(lies(yaw)) +
+                                (low ? 0.6 * clamp(1 - clear_of(p) / 0.2, 0, 1) : 0) - (same ? 0.5 : 0);
+            if (cost < least) { least = cost; pick = yaw; }
         }
-        const V3 way = to - at;
-        const double far = len(way);
-        // Standing over it, he steps clear before he turns or goes anywhere:
-        // a blade underfoot trips him.
-        const V3 s0 = flat(W.point(V3{0, -d.grip_len - 0.05, 0} - d.com)), s1 = flat(W.point(V3{0, d.blade, 0} - d.com));
-        const V3 near = s0 + (s1 - s0) * clamp(dot(mid - s0, s1 - s0) / max2(len2(s1 - s0), 1e-6), 0, 1);
-        const double room = len(mid - near);
-        if (room < 0.27 && len(stand - mid) > 0.15) {
-            V3 out = room > 0.02 ? (mid - near) / room : side * (off < 0 ? -1.0 : 1.0);
-            in.move = out * 0.35;
-            in.face = c.yaw;
-            settled_for = 0;
-            return true;
+        yaw_wanted = wrap_angle(pick);
+        const V3 left = place_for(yaw_wanted) - mid;
+        const double far = len(left);
+        // A long way he walks facing where he goes.
+        in.face = far > 1.2 ? datan2(-left.x, -left.z) : yaw_wanted;
+        if (far > slack) {
+            const double ahead = dot(left / far, rotate(yaw_q(c.yaw), {0, 0, -1}));
+            in.move = left * (min2(ahead > 0.7 ? 1.2 : 0.7, 3 * far) / far);
         }
-        // A long way he walks facing where he goes; near it, as he will kneel.
-        const double turned = absd(wrap_angle(heading(h.b(Pelvis).q) - face)), left = len(to - mid);
-        facing = left < (facing ? 1.0 : 0.8);
-        in.face = facing ? face : datan2(-(to - mid).x, -(to - mid).z);
-        // Near enough, he stops, and does not shuffle about for the last inch.
-        arrived = len(stand - mid) < (arrived ? 0.12 : 0.07);
-        in.move = !arrived && far > 0.03 ? way * (min2(0.7, max2(1.6 * far, 0.12)) / far) : V3{};
-        settled_for = arrived && turned < 0.25 && c.mode == Mode::Stand ? settled_for + dt : 0;
-        if (settled_for > 0.4) go(2);
-        return true;
+    } else {
+        yaw_wanted = c.yaw;
+        // Told where to walk he walks there, but as he comes by it he bears
+        // a little to the side that brings it to his hand, and takes the time to stoop.
+        if (on_feet) {
+            const double pace = len(going);
+            const V3 ahead = going / pace, aside = cross(ahead, up), to = place_for(c.yaw) - mid;
+            const double on = dot(to, ahead);
+            if (on > -0.3 && on < 2) {
+                in.move += aside * clamp(dot(to, aside) * 1.5, -0.3, 0.3);
+                if (on < 0.4) in.move -= ahead * max2(0, pace - 0.35);
+            }
+        }
     }
-    if (len(stand - mid) > 0.4) { go(1); return true; }  // It is not where it was.
-    in.face = face;
-    in.kneel = true;
-    if (fetching == 2) {
-        in.bow = 0;
-        if (c.mode == Mode::Kneel && c.kneel_depth >= 1 && (h.knee_force(1) > 10 || fetch_t > 5)) { go(3); known = false; }
-        if (fetch_t > 9) go(1);
-        return true;
+    // Standing on it, he cannot have it: off it, whichever way is nearer.
+    if (on_feet && low && len(G - palm) < 0.8)
+        for (int s = 0; s < 2; ++s) {
+            const V3 p = c.sole(h, s);
+            if (h.b(foot(s)).floor_force < 50 || clear_of(p) > 0.09) continue;
+            const V3 l = normalize(s1 - s0, {0, 0, -1}), out = cross(l, up);
+            in.move += out * (dot(mid - s0, out) < 0 ? -0.5 : 0.5);
+            break;
+        }
+    // Down to it as he comes near, as far as it is low; and over to its side.
+    const V3 from = flat(c.com) + rotate(yaw_q(c.yaw), V3{0.15 * way_out, 0, -0.2}), rest = flat(G) - from;
+    const V3 soon = flat(c.com_vel) * 0.7;  // (Going by, he has to begin before he is there.)
+    const double near = smoothstep((1.0 - len(rest - soon * clamp(dot(rest, soon) / max2(len2(soon), 1e-6), 0, 1))) / 0.6);
+    if (on_feet) {
+        const double deep = near * clamp((0.95 - G.y) / 0.6, 0, 1) * (1 - 0.8 * coming);
+        in.crouch = 1.5 * deep;
+        in.bow = 1.2 * deep;
+        in.lean = clamp(dot(flat(G - c.com), rotate(yaw_q(c.yaw), {1, 0, 0})) * 2, -1, 1) * deep;
     }
-    // Reaching: over it, then down onto it, the palm toward the floor.
-    in.bow = bend_down;
-    in.lean = 0.3;
-    in.arm_stiffness = 0.1;  // Softly: a stiff arm on the floor would push him over.
-    in.arm_pace = 2;
-    in.grip = 0.02;  // The fingers slack, to fold as the palm comes down.
-    if (!known)
-        for (int k = 0; k < 4; ++k) arm[0][k] = c.arm_cmd[0][k];
-    double down = smoothstep((fetch_t - 1.4) / 0.8);
-    V3 want = unrotate(T.q, G + up * (0.16 * (1 - down)) - T.x);
-    V3 bl = rotate(in_hand(d), axis_y), palm{-1, 0, 0};
-    V3 wb = rotate(W.q, axis_y), wp = normalize(-up * 0.5 - side * 0.6);
-    wp = normalize(wp - wb * dot(wp, wb));
-    // The hand that has its blade along the sword's and its palm down on it.
-    Q turn = from_axes(wb, wp, cross(wb, wp)) * conj(from_axes(bl, palm, cross(bl, palm)));
-    miss[0] = arm_reach(h.plan, fist(0), want, conj(T.q) * turn, bl, 0.25, arm[0], known ? 3 : 20);
-    known = true;
+    // It is at his hand and will not come round: the blade lies against him,
+    // or he stands in its way. He steps back from it.
+    balked = coming > 0.5 && on_feet ? balked + dt : max2(0, balked - 2 * dt);
+    if (balked > 0.5 && on_feet) {
+        const V3 off = flat(c.com) - flat(W.x);
+        if (len(going) < 0.05) in.move += normalize(off, rotate(yaw_q(c.yaw), {0, 0, 1})) * 0.5;
+        if (balked > 1.5) balked = 0;
+    }
+    // The hand goes to the handle, open, the blade along the sword's as nearly
+    // as his wrist allows; from far off it only starts that way.
     in.arms_set = true;
-    static const V3 open[4] = {{0, 0, -0.5}, {0, 0, -0.4}, {0.2, 0, 0.1}, {0, 0, 0}};
-    static const V3 rest[8] = {{0, 0, 0}, {0.3, 0.6, 0.4}, {1.9, 0.3, 0}, {0, 0, -0.1}, {0, 0, -0.4}, {0, 0, -0.3}, {0.1, 0, -0.2}, {0, 0, -0.2}};
+    in.reaching = with;
+    in.arm_stiffness = 0.5;
+    in.arm_pace = 12;
+    if (!known)
+        for (int s = 0; s < 2; ++s)
+            for (int k = 0; k < 4; ++k) arm[s][k] = c.arm_cmd[s][k];
+    const double chest = heading(T.q);
+    // (Come to hand, it is turned the way he can hold it: before him, the point up.)
+    const double turned = lerp(clamp(lies(chest) * way_out, -0.8, 1.3), 0.2, coming) * way_out;
+    const V3 along = normalize(rotate(yaw_q(chest + turned), {0, 0, -1}) + up * lerp(clamp(b.y, -0.6, 0.5), 0.4, coming));
+    const SwordPose lying{{}, along, V3{0, -1, 0}, 0};
+    // And it leads the sword out in front of him, clear of his legs, to turn there.
+    const V3 carry = T.x + rotate(yaw_q(chest), V3{0.26 * way_out, -0.28, -0.48});
+    V3 want = unrotate(T.q, vlerp(G + (W.velocity_at(G) - H.v) * 0.05, palm + clamp_len(carry - palm, 0.15), coming) - T.x), axis = rotate(in_hand(d), axis_y);
+    Q turn = conj(T.q) * lying.rotation() * conj(in_hand(d));
+    // First of all the hand has to get there; how it is turned matters when it does.
+    turn = qslerp(conj(T.q) * H.q, turn, 0.2 + 0.8 * smoothstep((0.7 - gap) / 0.4));
+    if (with) { want = mirror_v(want); turn = mirror_q(turn); axis = mirror_v(axis); }
+    miss[with] = arm_reach(h.plan, fist(0), want, turn, axis, 0.2, arm[with], known ? 3 : 12);
+    known = true;
+    static const V3 open[4] = {{0, 0, -0.35}, {0, 0, -0.3}, {0.2, 0, 0.1}, {0, 0, 0}};
+    static const V3 easy[8] = {{0, 0, 0}, {0.1, 0.2, 0.35}, {0.8, 0.2, 0}, {0, 0, -0.1}, {0, 0, -0.4}, {0, 0, -0.3}, {0.1, 0, -0.2}, {0, 0, -0.2}};
+    const double out = smoothstep((1.3 - len(G - T.x)) / 0.5);
     for (int k = 0; k < 8; ++k) {
-        in.arm[0][k] = k < 4 ? arm[0][k] : open[k - 4];
-        in.arm[1][k] = rest[k];
+        in.arm[with][k] = k < 4 ? vlerp(easy[k], arm[with][k], out) : open[k - 4];
+        in.arm[1 - with][k] = easy[k];
     }
-    if (down > 0.5)
-        for (auto& g : w.grips)
-            if (g.weapon == weapon && g.hand == h.first_body + HandR) take_hold(w, h, g, true);
-    if (fetch_t > 6) { go(1); known = false; }
+    // Within reach, the handle is helped to his hand.
+    if (another || h.limp || gap > help_reach) { close_for = 0; return true; }
+    Help e;
+    e.hand = h.first_body + hand(with);
+    e.thing = weapon;
+    e.root = h.first_body + Thorax;
+    e.at_hand = g.at_hand;
+    e.at_thing = g.nominal_at;
+    // Turned the way the hand is; but far from that, not straight through his own
+    // body: outward first, and round.
+    const Q held = H.q * in_hand(d);
+    const V3 to = rotate(held, axis_y), outward = normalize(flat(palm - T.x), rotate(yaw_q(chest), {way_out, 0, 0}));
+    const double wrong = smoothstep((0.6 - dot(b, to)) / 0.6);
+    const V3 by_way = normalize(to + (outward * 1.6 + up * 0.5) * wrong);
+    e.turn = wrong > 0 ? qslerp(held, from_to(b, by_way) * W.q, wrong) : held;
+    e.force = help_force * smoothstep((help_reach - gap) / 0.12);
+    e.torque = help_torque * smoothstep((help_reach - gap) / 0.3);
+    w.helps.push_back(e);
+    // Taken with its edge the right way, unless that will not come.
+    close_for = gap < 0.04 ? close_for + dt : 0;
+    Grip now = g;
+    now.rest = conj(H.q) * W.q;
+    if (absd(rolled(now)) < 0.3 || close_for > 0.4 || c.mode == Mode::Fall)
+        for (auto& x : w.grips)
+            if (&x == &g) take_hold(w, h, x);
     return true;
 }
 

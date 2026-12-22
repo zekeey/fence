@@ -275,4 +275,9 @@ struct Rng {
     double range(double a, double b) { return a + (b - a) * uniform(); }
 };
 
+inline V3 clamp_len(const V3& v, double m) {
+    double l = len(v);
+    return l > m ? v * (m / l) : v;
+}
+
 }  // namespace misura

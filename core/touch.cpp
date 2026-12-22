@@ -62,10 +62,6 @@ V3 palm_of(const Grip& g, const Body& H, const V3& along) {
     return normalize(p - along * dot(p, along), V3{});
 }
 
-V3 clamp_len(V3 v, double m) {
-    double l = len(v);
-    return l > m ? v * (m / l) : v;
-}
 
 }  // namespace
 

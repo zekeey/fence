@@ -40,8 +40,7 @@ Body make_sword(Sword s);
 int give_sword(World& w, Human& h, Sword s);
 
 // A hand closes on a handle within reach of it. False if there is none there.
-// Gently, off the floor, it may take it in the fingers first.
-bool take_hold(World& w, Human& h, Grip& g, bool by_fingers = false);
+bool take_hold(World& w, Human& h, Grip& g);
 
 // ---- Where the sword is wanted, and the arms that take it there. ---------
 struct SwordPose {
@@ -114,8 +113,7 @@ struct Swordsman {
     double regain_for = 0;     // How long he has waited there, s,
     int regains = 0;           // and how often he has gone, for the pose he is told.
     double keep_drawn = 0;     // How long he will keep it so, turning no more, s.
-    double settled_for = 0, straight_for = 0;
-    bool facing = false, arrived = false, seizing = false;
+    bool seizing = false;
     bool resettling = false;   // The fingers rolling the handle round.
     double cramp = 0;          // How long the hands have wrung it between them, s.
     double ill_for = 0;        // How long a hand has sat ill on the handle in quiet, s.
@@ -131,15 +129,20 @@ struct Swordsman {
     // aim, while he wants it; let_blade_go when he does not.
     bool seize(World& w, Human& h, int their_sword, Sword their_kind, const V3& pull, Intent& in);
     void let_blade_go(World& w, Human& h);
-    // Go to the sword where it lies, take it up from one knee and stand again
-    // with it: call each tick in place of aim, until it returns false. Sets
-    // where he goes and how he bends as well as his arms.
-    bool fetch(World& w, Human& h, const Controller& c, const SwordPose& then, Intent& in);
+    // Take the sword up from wherever it is: call each tick in place of aim,
+    // until it returns false. He stoops and reaches for it as he is, standing, walking or
+    // falling. `going` is where he is told to walk meanwhile, m/s; told nothing,
+    // he goes to it himself. Sets how he bends, turns and moves as well as his arms.
+    bool fetch(World& w, Human& h, const Controller& c, const SwordPose& then, Intent& in, const V3& going = {});
     // Give that up, whatever he was about.
     void leave_off(Intent& in);
     long fetched_at = -9;
-    double drawing_t = 0;
-    int fetching = 0;          // 0 not, 1 going there, 2 down on a knee, 3 reaching, 4 coming up with it, 5 setting it right in his fists.
+    int fetching = 0;          // 0 not, 1 reaching for it, 2 up with it.
+    int with = 0;              // The hand he reaches with.
+    double yaw_wanted = 0;     // The way he means to face to have it at hand.
+    double short_for = 0;      // How long he has been down to it and it out of reach, s.
+    double balked = 0;         // How long it has been at his hand and not come round to it, s.
+    double close_for = 0;      // How long it has been at his palm and not yet taken, s.
     double fetch_t = 0;
     SwordPose lifted;          // How he held it when he had just taken it.
     // Place a fighter standing in a guard, both hands where they belong.

@@ -252,10 +252,6 @@ void share_three(const V3* c, const V3& p, const double* usual, double most, dou
     out[2] = K;
 }
 
-V3 clamp_len(V3 v, double m) {
-    double l = len(v);
-    return l > m ? v * (m / l) : v;
-}
 
 }  // namespace
 
@@ -446,11 +442,11 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         if (tilt > tipped || pel.x.y < low || lost > 0.2) { set_mode(Mode::Fall); swing = -1; pending = -1; }
     }
 
-    double crouch_to = in.lunge > 0 ? 0 : clamp(in.crouch, 0, 1);
-    crouch = move_to(crouch, crouch_to, 1.5 * dt);
+    double crouch_to = in.lunge > 0 ? 0 : clamp(in.crouch, 0, 1.6);
+    crouch = move_to(crouch, crouch_to, (crouch_to > 1 || crouch > 1 ? 2.5 : 1.5) * dt);
     const bool walks = mode == Mode::Step && walk_step;
     const Hold& hold_as = walks ? walking_hold : steady_hold;
-    const double stand_h = h.plan.seg[Pelvis].com.y - 0.03 - crouch_drop * smoothstep(crouch);
+    const double stand_h = h.plan.seg[Pelvis].com.y - 0.03 - crouch_drop * (smoothstep(crouch) + max2(0, crouch - 1));
 
     // ---- Pieces used by the upright modes. -----------------------------------
     WholeBody wb;
@@ -461,9 +457,18 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         wb.t[i].kind = Track::Relative;
         wb.t[i].wn = hold_as.limb_wn;
     }
+    // Falling or lying he can still reach for something with one hand.
+    auto reach_on = [&](double stiff) {
+        if (in.reaching < 0 || !in.arms_set) return;
+        for (int k = 0; k < 8; ++k) {
+            V3& c = arm_cmd[in.reaching][k];
+            for (int a = 0; a < 3; ++a) c[a] = move_to(c[a], in.arm[in.reaching][k][a], max2(in.arm_pace, arm_speed) * dt);
+            drive_angles(h, arm_segs[in.reaching][k], mirror_angles(c, in.reaching), stiff);
+        }
+    };
     auto carriage = [&](double pitch) {
         double lean = clamp(in.lean, -1, 1);
-        bow_now = move_to(bow_now, clamp(in.bow, 0, 1.5), 0.7 * dt);
+        bow_now = move_to(bow_now, clamp(in.bow, 0, 1.5), (in.bow_pace > 0 ? in.bow_pace : 0.7) * dt);
         pitch += bow_now;
         straighten = min2(1, straighten + dt / way.straighten);
         lean_now = move_to(lean_now, lean, 4 * dt);
@@ -1123,6 +1128,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         drive_angles(h, Neck, {-0.35, 0, 0}, 0.6);
         drive_angles(h, Head, {-0.2, 0, 0}, 0.6);
         pose_arms(h, brace_arm, brace_arm, 0.4);
+        reach_on(0.5);
         bool caught = loaded[0] && loaded[1] && tilt < 20 * deg && pel.x.y > 0.78 && margin < 0;
         if (caught && time_in_mode > 0.2) { set_mode(Mode::Stand); break; }
         if (time_in_mode > 0.5 && len(com_vel) < 0.35 && com.y < 0.6) set_mode(Mode::Down);
@@ -1141,6 +1147,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         drive_angles(h, Neck, {-0.1, 0, 0}, 0.3);
         drive_angles(h, Head, {0, 0, 0}, 0.3);
         pose_arms(h, slack_arm, slack_arm, 0.15);
+        reach_on(0.4);
         if (in.rise && time_in_mode > 1.0) { set_mode(Mode::Rise); rise_known = false; }
         break;
     }

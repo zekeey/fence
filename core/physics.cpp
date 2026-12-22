@@ -374,6 +374,33 @@ void World::solve_velocities(double h) {
     }
 }
 
+void World::help(double h) {
+    constexpr double soon = 0.03, most_v = 2.5, most_w = 9;  // How soon the wanted speed is sought, s; the greatest, m/s and rad/s.
+    for (const auto& e : helps) {
+        Body &H = bodies[e.hand], &T = bodies[e.thing], &R = bodies[e.root];
+        const V3 to = H.point(e.at_hand), at = T.point(e.at_thing), r = at - T.x;
+        // Drawn toward the hand, slower as it comes near, and its weight borne.
+        const V3 way = clamp_len((to - at) * 10, most_v), short_of = way - (T.velocity_at(at) - H.velocity_at(to));
+        const double by = len(short_of);
+        V3 f = up * (T.mass() * -params.gravity.y);
+        if (by > 1e-9) f += short_of / (point_weight(T, r, short_of / by) * soon);
+        f = clamp_len(f, e.force);
+        // Turned the way it is held.
+        const V3 turn = clamp_len(qlog(e.turn * conj(T.q)) * 10, most_w) - (T.w - H.w);
+        const double tw = len(turn);
+        V3 m = -cross(r, f);  // (Held at one end, it would hang.)
+        if (tw > 1e-9) m += turn / (angular_weight(T, turn / tw) * soon);
+        m = clamp_len(m, e.torque);
+        // Every newton of it he bears himself, and every newton metre: nothing
+        // is moved but against him.
+        T.v += f * (T.inv_mass * h);
+        T.w += T.inv_inertia_world(cross(r, f) + m) * h;
+        H.v -= f * (H.inv_mass * h);
+        H.w -= H.inv_inertia_world(cross(to - H.x, f)) * h;
+        R.w -= R.inv_inertia_world(m + cross(at - to, f)) * h;
+    }
+}
+
 void World::step() {
     int n = params.substeps;
     double h = params.dt / n;
@@ -387,6 +414,7 @@ void World::step() {
     find_near();
     for (int s = 0; s < n; ++s) {
         muscles(h);
+        help(h);
         integrate(h);
         find_contacts();
         find_touches(h);
@@ -414,6 +442,7 @@ void World::step() {
         J.drive.torque = J.torque_acc / n;
         J.drive.effort = J.effort_acc / n;
     }
+    helps.clear();
     ++tick;
 }
 
