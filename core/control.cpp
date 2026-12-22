@@ -1197,7 +1197,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 knee_load = off_the_floor.share;
                 swing = -1;
                 kneel_depth = 1;
-                yaw = faced = heading(pel.q);
+                yaw = heading(pel.q);
                 plant_yaw[0] = foot_yaw(h, 0);
                 plant_yaw[1] = yaw;
             }
