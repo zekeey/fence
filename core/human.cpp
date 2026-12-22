@@ -155,6 +155,7 @@ void Human::update_muscles(double dt) {
             g.lever = 24 * force;    // and across the palm by its breadth.
             // Flat steel between fingers that dare not close hard on its edges.
             if (g.on_blade) { g.pull *= 0.4; g.across *= 0.6; g.twist *= 0.8; g.lever *= 0.5; }
+            if (g.seating) { g.pull *= 0.4; g.across *= 0.4; g.twist *= 0.4; g.lever *= 0.4; }
             if (g.in_fingers) { g.pull *= 0.3; g.across *= 0.3; g.twist *= 0.3; g.lever *= 0.3; }
         }
     }

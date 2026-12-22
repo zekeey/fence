@@ -392,6 +392,17 @@ void World::settle_grips(double h) {
             else if (max2(a, b) < 0.6) g.at_weapon -= o * min2(1, 0.15 * h / l);
             loose = 3;
         }
+        // Worked back to its place by the fingers, on the same terms.
+        if (g.seating) {
+            V3 o = g.at_weapon - g.nominal_at;
+            const V3 is = rotate(g.rest, g.axis), to = rotate(g.nominal, g.axis);
+            const double l = len(o), tilt = dacos(clamp(dot(is, to), -1, 1));
+            if (g.on_blade || (l < 0.002 && tilt < 0.03)) g.seating = false;
+            else if (max2(max2(a, b), d) < 0.6) {
+                if (l > 1e-6) g.at_weapon -= o * min2(1, 0.1 * h / l);
+                if (tilt > 1e-6) g.rest = qnormalize(qslerp(Q{}, from_to(is, to), min2(1, 1.5 * h / tilt)) * g.rest);
+            }
+        }
         // Rolled by the fingers, while nothing much resists it.
         // (Pressed into the palm, it rubs there too.)
         double can = (g.finger_torque * min2(1, g.twist / 9 / max2(g.close, 0.05)) -
@@ -405,7 +416,7 @@ void World::settle_grips(double h) {
         // out of the fingers it is not.
         double turned = dacos(clamp(dot(rotate(g.rest, g.axis), rotate(g.nominal, g.axis)), -1, 1));
         if (slid > (g.on_blade ? g.to_cross : max2(g.half_length, g.to_cross)) || slid < -min2(g.to_pommel + 0.03, 1e8) || (g.to_pommel > 1e8 && slid < -g.half_length) || out > 0.03 * loose || turned > 65 * deg) {
-            g.on = false;
+            g.on = g.seating = false;
             g.free_for = 0;
         }
     }

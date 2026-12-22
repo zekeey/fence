@@ -150,6 +150,10 @@ struct Grip {
     // Taken up in the fingers, not yet in the palm: they draw it in, and
     // hold the less the farther out it still is.
     bool in_fingers = false;
+    // Slipped in the fist, a handle can be worked back to where it belongs: the
+    // hand loosens to its fingers, and they draw it there, and no harder than
+    // they can. Asked for by the holder; it ends by itself.
+    bool seating = false;
     // The fingers can roll a handle about its length, slowly and with little
     // force: how fast that is asked for, rad/s, and is now going.
     double roll = 0, rolling = 0;

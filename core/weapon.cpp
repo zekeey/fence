@@ -48,6 +48,10 @@ constexpr double draw_from = 0.25, draw_over = 0.5, draw_in = 1.2, draw_out = 0.
 constexpr double ill_out = 0.02, ill_turn = 0.7, ill_slid = 0.05, ill_wait = 0.2, ill_calm = 0.35;
 // Then it closes again this near its proper place, m, or when it has looked for it this long, s.
 constexpr double take_near = 0.01, take_wait = 0.4;
+// A hold is worked back to its place once it has slipped this far across or along, m, or tilted so far, rad; not
+// while the sword is being moved faster than this, rad/s, or more than this share of
+// the hold is in use, standing and stepping.
+constexpr double seat_out = 0.005, seat_slid = 0.01, seat_tilt = 0.15, seat_moving = 3, seat_strain = 0.35, seat_step = 0.2;
 constexpr double regain_after = 1, regain_time = 1.2;  // A hand off this long, he moves the sword where it can take hold, in so long, s.
 constexpr double near_enough = 0.35;   // The sword's balance this near over his middle, m, is close enough to turn with.
 constexpr double floor_ease = 0.4;    // How soon after a stroke he lifts it off, s.
@@ -174,6 +178,7 @@ bool take_hold(World& w, Human& h, Grip& g, bool by_fingers) {
     g.rest = now;
     g.nominal = qnormalize(from_to(a, want) * now);
     g.on = true;
+    g.seating = false;
     return true;
 }
 
@@ -601,6 +606,28 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
         in.grip_most = 0.4;
     }
     resettling = in.grip_most < 1;
+    // And one that has slipped they work back to its place, a hand at a time,
+    // whenever the sword is not in use.
+    {
+        Grip* worst = nullptr;
+        double ill = 1;
+        bool quiet = on_feet && in.arm_stiffness < 1 && moving < seat_moving && tight < 0.5, busy = false;
+        for (auto& g : w.grips) {
+            if (g.weapon != weapon || g.hand < h.first_body || g.hand >= h.first_body + seg_count || !g.on || g.in_fingers) continue;
+            if (g.strain > (c.mode == Mode::Step ? seat_step : seat_strain)) quiet = false;
+            if (g.seating) busy = true;
+            const V3 off = g.at_weapon - g.nominal_at;
+            const double slid = dot(off, g.axis), out = len(off - g.axis * slid);
+            const double tilt = dacos(clamp(dot(rotate(g.rest, g.axis), rotate(g.nominal, g.axis)), -1, 1));
+            const double bad = max2(out / seat_out, max2(absd(slid) / seat_slid, tilt / seat_tilt));
+            if (bad > ill) { ill = bad; worst = &g; }
+        }
+        if (!quiet) {
+            if (in.arm_stiffness > 1 || moving > 2 * seat_moving || tight > 0.5)
+                for (auto& g : w.grips)
+                    if (g.weapon == weapon) g.seating = false;
+        } else if (worst && !busy) worst->seating = true;
+    }
     // A fist closes by reflex on a handle it feels slipping, but a tenth of a
     // second late: it cannot save a sword from a sudden beat.
     bool slips = false;
