@@ -1,0 +1,16 @@
+PASS  walks any way at 0.3 to 0.7 m/s, and stops  (60 of 60)
+PASS    at the speed asked for, nearly  (60 within 15 %)
+PASS    standing soon after he is told to, his chest kept to the front  (1.3 s, 3 degrees off)
+PASS  walks forward or aslant at 0.8 to 1.1 m/s, and stops  (60 of 60)
+PASS    at the speed asked for, nearly  (53 within 20 %)
+PASS    standing soon after he is told to, his chest kept to the front  (1.8 s, 5 degrees off)
+PASS  walks forward or aslant at 1.1 to 1.25 m/s, and stops  (60 of 60)
+FAIL    at the speed asked for, nearly  (25 within 25 %)
+PASS    standing soon after he is told to, his chest kept to the front  (2.0 s, 5 degrees off)
+PASS  turns right about on the spot  (40 of 40, in 2.1 s)
+PASS  goes one way and straight back  (40 of 40)
+PASS  walks round a bend  (40 of 40)
+PASS  the ball of the foot stays where it was set down  (0.016 m at most over 8 steps)
+PASS  and he goes along level and upright  (pelvis 0.90 to 0.92 m)
+PASS  the same walk comes out the same, bit for bit
+1 FAILED

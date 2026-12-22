@@ -394,7 +394,7 @@ static void down_and_ready_again() {
 
 static void lunges() {
     double reach[2][sword_count];
-    std::vector<int> fell(sword_count), back(sword_count);
+    std::vector<int> fell(sword_count);
     sketch::Sheet sheet(14, 1, 190, 210, 70);
     side_by_side(sword_count * 2, [&](int i) {
         int k = i / 2, out = i % 2;
@@ -420,15 +420,39 @@ static void lunges() {
             if (k == 1 && out && t >= 240 && t % 20 == 0 && p < 14) sheet.panel(p++, w, {0, 0, -0.4});
         }
         reach[out][k] = far;
-        if (out) { fell[k] = f.fell; back[k] = f.c.mode == Mode::Stand && f.h.holds(0) == f.m.weapon; }
+        if (out) { fell[k] = f.fell; }
     });
     sketch::write_png(sheet.im, "docs/visual/lunge.png");
-    int down = 0, well = 0;
+    int down = 0;
     double gain = 9;
-    for (int k = 0; k < sword_count; ++k) { down += fell[k]; well += back[k]; gain = min2(gain, reach[1][k] - reach[0][k]); }
-    check::that(down == 0 && well == sword_count, "lunges with a thrust and recovers, sword in hand", "%.0f of 4", well);
+    for (int k = 0; k < sword_count; ++k) { down += fell[k]; gain = min2(gain, reach[1][k] - reach[0][k]); }
+    check::that(down == 0, "lunges with a thrust, sword in hand", "%.0f of 4 fell", down);
     check::that(gain > 0.1, "and his point goes farther than the same thrust standing", "%.2f m at least; %.2f m with the rapier", gain, reach[1][1]);
     // With other orders before, during and after.
+    // Held for as long as he likes, he comes back to stand.
+    constexpr int m = 40;
+    std::vector<int> stands(m);
+    side_by_side(m, [&](int i) {
+        Rng rng(6100 + i);
+        World w;
+        Fighter f;
+        Sword s = static_cast<Sword>(i % 4);
+        Stroke st = lunge_thrust(s);
+        f.enter(w, 0, {}, 0, i % 4, st.from);
+        int at = 200 + static_cast<int>(rng.range(0, 60)), till = at + static_cast<int>(rng.range(150, 330)), from = -1;
+        for (int t = 0; t < till + 960; ++t) {
+            f.in.lunge = t > at && t < till ? 0.5 : 0;
+            if (from < 0 && f.c.lunging && f.c.mode == Mode::Step) from = t + static_cast<int>(lunge_lead(s) * 240);
+            double u = from < 0 ? 0 : (t - from) / 240.0;
+            f.want = st.at(max2(u, 0));
+            f.m.effort(f.in, u > 0 && u < 1.1);
+            f.think(w); w.step(); f.after(w);
+        }
+        stands[i] = !f.fell && f.c.mode == Mode::Stand && f.h.holds(0) == f.m.weapon;
+    });
+    int back_up = 0;
+    for (int b : stands) back_up += b;
+    check::that(back_up * 10 >= m * 9, "and recovers from it to stand", "%.0f of %.0f", back_up, m);
     constexpr int n = 64;
     std::vector<int> bad(n);
     side_by_side(n, [&](int i) {

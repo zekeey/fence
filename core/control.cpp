@@ -29,18 +29,11 @@ constexpr double walk_turn = 1.17;      // Turning while walking, rad/s.
 constexpr double spin_turn = 2.47;      // The same stepping round on the spot, rad/s.
 constexpr double speed_learn = 0.252;   // Correction per step toward the speed asked for.
 constexpr double foot_slip = 0.05;      // Twist of a planted foot taken as its new heading beyond this, rad.
-// Rolling over the foot, at walk_full m/s and in proportion below: the
-// pressure under the stance foot goes from this far behind its middle to this
-// far ahead, m, and the heel comes up once the shin leans this far over it.
-constexpr double walk_full = 1.2, roll_back = 0.0394, roll_ahead = 0.0648;
-constexpr double leg_swing = 0.0242;    // How much a leg swung forward carries the capture point with it, m per m/s.
-constexpr double shin_lean = 0.573, heel_most = 0.6, heel_rate = 6.59;  // rad, rad, rad/s.
-// How firmly he holds himself: walking, where he goes with the movement, and
-// otherwise (standing, catching his balance, kneeling), where he resists it.
+constexpr double leg_swing = 0.027;     // How much a leg swung forward carries the capture point with it, m per m/s.
+// How firmly he holds himself: walking, and otherwise (standing, catching his
+// balance, kneeling).
 struct Hold {
     double sole_twist;      // Turning moment a sole is trusted with, per newton, m.
-    double stance_flow;     // How far the stance leg's servos go along with his passing over it, 0..1.
-    double hips_round;      // See WholeBody.
     double leg_full;        // Of a leg's length, how much is used at most.
     double height_gain;     // Holding the pelvis at its height, 1/s^2,
     double height_damp;     // and 1/s.
@@ -54,9 +47,10 @@ struct Hold {
     double swing_wn;        // and the swinging leg.
     double hip_servo;       // Stiffness of the stance hip beneath that, and
     double stance_damp;     // damping of the stance leg.
+    double floor_grip;      // See WholeBody.
 };
-constexpr Hold walking_hold = {0.016, 0.258, 0.0773, 1, 44.9, 29.4, 0.0443, 43.4, 1.28, 16, 4.67, 9.29, 15.3, 41.5, 0.094, 0.0544};
-constexpr Hold steady_hold = {0.026, 0, 1, 0.975, 90, 17, 0.075, 80, 1.0, 13, 16.6, 11, 19, 32, 0.12, 0.058};
+constexpr Hold walking_hold = {0.016, 1, 44.9, 29.4, 0.0443, 43.4, 1.28, 16, 4.67, 9.29, 15.3, 41.5, 0.094, 0.0544, 0.6};
+constexpr Hold steady_hold = {0.026, 0.975, 90, 17, 0.075, 80, 1.0, 13, 16.6, 11, 19, 32, 0.12, 0.058, 0.72};
 // How he kneels: on purpose, down onto the knee and up from it; and coming off
 // the floor, through a low lunge that need not rest on the knee. Each set was
 // found together, by a search over many trials with every sword and none.
@@ -429,14 +423,14 @@ void Controller::update(Human& h, const Intent& in, double dt) {
 
     double crouch_to = in.lunge > 0 ? 0 : clamp(in.crouch, 0, 1);
     crouch = move_to(crouch, crouch_to, 1.5 * dt);
+    const bool walks = mode == Mode::Step && walk_step;
+    const Hold& hold_as = walks ? walking_hold : steady_hold;
     const double stand_h = h.plan.seg[Pelvis].com.y - 0.03 - crouch_drop * smoothstep(crouch);
 
     // ---- Pieces used by the upright modes. -----------------------------------
     WholeBody wb;
-    const bool walks = mode == Mode::Step && walk_step;
-    const Hold& hold_as = walks ? walking_hold : steady_hold;
     wb.twist_arm = hold_as.sole_twist;
-    wb.hips_round = hold_as.hips_round;
+    wb.floor_grip = hold_as.floor_grip;
     for (int i = 0; i < seg_count; ++i) {
         // Unless told otherwise a segment holds its place on its parent.
         wb.t[i].kind = Track::Relative;
@@ -497,14 +491,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
     };
     // A leg that bears weight: its torques come from the floor's push; the
     // servo beneath only keeps the knee over the foot and the sole flat.
-    // With a pitch, the heel is up and he bears on the ball of the foot.
-    auto heel_up_ankle = [&](int side, double pitch) {
-        if (pitch <= 0) return floor_ankle(side);
-        V3 from_ball = h.plan.seg[foot(side)].joint - h.plan.seg[toes(side)].joint;
-        V3 b = flat(h.joint_world(toes(side))) + up * h.plan.seg[toes(side)].joint.y;
-        return b + rotate(yaw_q(foot_yaw(h, side)) * axis_angle(axis_x, -pitch), from_ball);
-    };
-    auto plant = [&](int side, double pitch = 0) {
+    auto plant = [&](int side) {
         for (int seg : {thigh(side), shin(side), foot(side), toes(side)}) wb.t[seg].kind = Track::Stance;
         // The way the foot was set down, not the way it has been twisted
         // since: the hip pulls a foot that has slipped round back again.
@@ -512,23 +499,11 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         plant_yaw[side] = wrap_angle(foot_yaw(h, side) - clamp(slip, -foot_slip, foot_slip));
         Q fq = yaw_q(plant_yaw[side]);
         V3 hip = pel.x + rotate(pel.q, h.plan.anchor_parent(thigh(side)));
-        // (Rolling, from where the ankle has got to: the heel rises when it will.)
-        const V3 ankle = pitch > 0 ? h.joint_world(foot(side)) : floor_ankle(side);
-        Leg L = leg_ik(h, hip, ankle, fq);
+        Leg L = leg_ik(h, hip, floor_ankle(side), fq);
         drive_rel(h, thigh(side), conj(pel.q) * L.thigh, hold_as.hip_servo, hold_as.stance_damp);
         drive_rel(h, shin(side), conj(L.thigh) * L.shin, 0.12, hold_as.stance_damp);
-        drive_rel(h, foot(side), conj(L.shin) * fq * axis_angle(axis_x, -pitch), 0.12, hold_as.stance_damp);
-        drive_angles(h, toes(side), {pitch, 0, 0}, 0.5);
-        // As he passes over it the joints turn of themselves: their damping is
-        // against any other speed than that.
-        if (mode == Mode::Step) {
-            const double e = 0.01;
-            Leg N = leg_ik(h, hip + pel.v * e, ankle, fq);
-            Q was[3] = {conj(pel.q) * L.thigh, conj(L.thigh) * L.shin, conj(L.shin) * fq};
-            Q will[3] = {conj(pel.q) * N.thigh, conj(N.thigh) * N.shin, conj(N.shin) * fq};
-            const int seg[3] = {thigh(side), shin(side), foot(side)};
-            for (int k = 0; k < 3; ++k) h.j(seg[k]).drive.target_w = clamp_len(qlog(will[k] * conj(was[k])) / e, 6) * (k ? hold_as.stance_flow : 0);
-        }
+        drive_rel(h, foot(side), conj(L.shin) * fq, 0.12, hold_as.stance_damp);
+        drive_angles(h, toes(side), {0, 0, 0}, 0.5);
     };
     // A leg in the air: its segments follow the orientations that put the
     // foot on its path, with the speed of those orientations.
@@ -603,8 +578,6 @@ void Controller::update(Human& h, const Intent& in, double dt) {
         swing_pos = swing_start;
         swing_vel = {};
         swing_lift = 0;
-        swing_heel = clamp(-dasin(clamp(rotate(h.b(foot(side)).q, {0, 0, -1}).y, -1, 1)), 0, 1);
-        heel_up = 0;
         swing_yaw_start = foot_yaw(h, side);
         swing_yaw = hips;
         reach_known = false;
@@ -928,16 +901,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             V3 there = s_c + flat(swing_target - s_c) * lunge_carry;
             p_st = inside(core, nc, (there - flat(xi) * e) * (1 / (1 - e)));
         }
-        // Walking, he rolls over the foot: the pressure goes from its heel
-        // toward its ball as he passes over it (the other way, backward).
-        const V3 along = rotate(yaw_q(foot_yaw(h, st)), {0, 0, -1});
-        const double pace = walking ? clamp(dot(mv, along) / walk_full, -0.6, 1.1) : 0;
-        const double r_from = -roll_back * pace, r_to = roll_ahead * pace;
-        const double r_now = lerp(r_from, r_to, clamp(phase_t / max2(step_T, 0.05), 0, 1));
-        if (walking) p_st = s_c + along * r_now;
         auto plan_at = [&](double Tr, double& cost) {
-            V3 roll = along * ((r_to - r_now) / max2(Tr, 0.02) / omega0);
-            V3 xT = p_st + along * (r_to - r_now) + roll + (flat(xi - p_st) - roll) * dexp(omega0 * Tr);
+            V3 xT = p_st + flat(xi - p_st) * dexp(omega0 * Tr);
             // The leg itself, thrown forward and stopped again, takes him with it.
             if (walking) xT += (flat(swing_target - swing_pos) * (omega0 * dexp(0.5 * omega0 * Tr)) - swing_vel * dexp(omega0 * Tr)) * leg_swing;
             V3 u;
@@ -947,9 +912,8 @@ void Controller::update(Human& h, const Intent& in, double dt) {
                 u = s_c + right * (sg * 0.19);
             } else if (walking) {
                 double Tn = stride_T + handover, E = dexp(omega0 * Tn);
-                V3 r = along * ((r_to - r_from) / Tn / omega0);
-                V3 d = ((mv + walk_trim) * Tn - along * (r_to - r_from * E)) * (1 / (E - 1)) + r;
-                d -= mv * (2 * Tn * leg_swing * omega0 * dexp(0.5 * omega0 * Tn) / (E - 1));
+                // (Of the step after this one too, his leg will do a part.)
+                V3 d = ((mv + walk_trim) * Tn - mv * (2 * Tn * leg_swing * omega0 * dexp(0.5 * omega0 * Tn))) * (1 / (E - 1));
                 u = xT - d + right * (sg * track_width / (1 + E));
             } else {
                 V3 out = flat(xT - p_st);
@@ -1025,33 +989,18 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             V3 ball = sole_at + rotate(fq, to_ankle - from_ball);
             return ball + rotate(fq * axis_angle(axis_x, -pitch), from_ball);
         };
-        double heel_now = heel > 0 ? heel * smoothstep(ph * 1.3) : swing_heel * (1 - smoothstep(ph * 1.6));
+        double heel_now = heel * smoothstep(ph * 1.3);
         V3 ankle = ankle_at(swing_pos, heel_now) + up * lift;
         target_point = swing_target;
-        // The heel rises when the shin leans as far over the foot as it well
-        // can, or the leg would be too short to keep him up.
-        {
-            double need = 0;
-            if (r_now > 0.02 && !shifting) {
-                V3 hip = pel.x + rotate(pel.q, h.plan.anchor_parent(thigh(st)));
-                for (; need < heel_most; need += 0.03) {
-                    V3 a = heel_up_ankle(st, need);
-                    Leg L = leg_ik(h, hip, a, yaw_q(plant_yaw[st]));
-                    double lean = dasin(clamp(dot(rotate(L.shin, up), along), -1, 1));
-                    if (lean - need < shin_lean && reach_height(st, a) > stand_h - 0.02) break;
-                }
-            }
-            heel_up = move_to(heel_up, need, heel_rate * dt);
-        }
-        plant(st, heel_up);
+        plant(st);
         V3 a_t = ankle_at(swing_target, heel);
-        double H = min2(stand_h, reach_height(st, heel_up_ankle(st, heel_up)));
+        double H = min2(stand_h, reach_height(st, floor_ankle(st)));
         // Come down only as far as the landing needs, and only as it nears.
         H = lerp(H, min2(H, reach_height(swing, a_t, max2(step_T - phase_t, 0))), smoothstep(ph * 1.5));
         hold_height(max2(H, stand_h - 0.18));
         if (shifting) {
             // Double support: the weight goes over to the new stance foot.
-            plant(swing, swing_heel);
+            plant(swing);
             double w = phase_t / shift_T;
             V3 c2[8];
             int n2 = foot_core(swing, 0.008, 0.02, c2);
@@ -1060,7 +1009,7 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             solve(s, 2);
         } else {
             reach(swing, ankle, fq, hold_as.swing_wn);
-            if (heel_now > 0) {
+            if (heel > 0) {
                 wb.t[foot(swing)].q = fq * axis_angle(axis_x, -heel_now);
                 wb.t[toes(swing)].q = joint_rotation({heel_now, 0, 0}, 0);
             }

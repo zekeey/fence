@@ -1,5 +1,5 @@
 // The controlled body: standing, holding against pushes, leaning, walking,
-// turning, crouching, and the parts of stage 1 not working yet (recorded as TODO, not hidden).
+// turning, crouching, kneeling and getting up. (Walking has its own: walk.cpp.)
 // Writes contact sheets to docs/visual/ for a look by eye.
 #include <cstring>
 
@@ -214,7 +214,7 @@ int main() {
     act("walks forward at 0.6 m/s for 4 s and stops", true, [](Intent& in, int t) {
         in.move = t > 240 && t < 240 * 5 ? V3{0, 0, -0.6} : V3{};
     });
-    act("walks forward at 1.2 m/s for 4 s and stops", false, [](Intent& in, int t) {
+    act("walks forward at 1.2 m/s for 4 s and stops", true, [](Intent& in, int t) {
         in.move = t > 240 && t < 240 * 5 ? V3{0, 0, -1.2} : V3{};
     });
     act("turns to face 90 degrees left by stepping round", true, [](Intent& in, int t) { in.face = t > 240 ? 1.5 : 0; });
