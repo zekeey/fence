@@ -6,7 +6,9 @@ there for reference measurements only.
 
 ## Where it stands
 
-Stage 1 of 9 (the articulated human body) is **partly built**. Nothing from
+Stage 1 of 9 (the articulated human body) is **mostly built**: he stands, takes
+pushes, steps, walks slowly, turns, leans and crouches; he cannot yet walk fast,
+kneel or get up. Nothing from
 stages 2–9 (swords, damage, blood, organs, controls, AI, game) exists yet, and
 there is no playable game or Godot project on this branch.
 
@@ -18,30 +20,56 @@ there is no playable game or Godot project on this branch.
 | Body plan: 29 segments (pelvis, abdomen, thorax, neck, head; shoulder girdle, upper arm, forearm, hand, fingers in two segments, thumb in two; thigh, shin, foot, toes), de Leva masses and inertia for a 75 kg, 1.78 m man, anatomical ranges and peak torques per axis, left side mirrored from the right | `core/anatomy.*` | `tests/solver.cpp` |
 | XPBD rigid-body solver at 240 Hz, 8 substeps, 2 passes: ball joints with swing-twist limits, muscle drives with torque caps, force–velocity, feed-forward torque, floor contact with persistent static-friction anchors and dynamic friction | `core/physics.*` | pendulum period within 0.5 %; a body rests on the floor and carries its weight; sliding stops where μ says; elbow stops at its range; a muscle too weak to hold a forearm lets it fall; a limp body falls and settles; bit-identical reruns |
 | Human in the world: spawn, pose, centre of mass, floor loads, support points, fatigue and strength scaling | `core/human.*` | `tests/solver.cpp`, `tests/body.cpp` |
-| Standing balance: stance legs push the pelvis along the line from each foot's centre of pressure (Jacobian transpose), weight shared to place the overall centre of pressure from the capture point; trunk and head held upright in the world; arms in a guard, moving at a limited speed | `core/control.*` | stands 10 s, feet do not creep (0.7 mm), centre of mass within 3 cm of the middle of the feet |
-| Pushes held in place | | 100 N for 0.1 s forward, backward and to the right; 1200 N knocks him down |
-| Q/E leaning | | both ways without a step, head 8+ cm out (`docs/visual/lean.png`) |
+| Whole-body coordination: from the wanted motion of every segment and the chosen centre of pressure, the joint torques that go with them (inverse dynamics of a floating body). The feet's grip bounds what is asked; twist beyond it is taken up by the upper body | `core/wholebody.*` | through everything below |
+| Balance and gait: capture-point standing, recovery steps planned each tick, walking, turning, crouching, leaning | `core/control.*` | `tests/body.cpp` (hard checks), `tests/score.cpp`, `tests/robust.cpp` |
 | Software renderer for checks (capsules to PNG contact sheets) | `tests/sketch.hpp` | `docs/visual/*.png` |
 
-Performance: one body costs about 0.5 ms a tick on an M6 at these settings
-(two fighters ≈ 25 % of one core at 240 Hz) before any swords or damage.
+Performance: one body costs about 0.18 ms a tick on an M6 (two fighters: about
+9 % of one core at 240 Hz) before any swords or damage.
 
-### Built but not working yet (`TODO` lines in `docs/checks/body.txt`)
+### How reliable it is
 
-- **Recovery stepping.** The capture-point step is placed and the foot lands
-  where aimed, but after the step he does not settle: the weight rocks between
-  the feet and further steps make it worse. Pushes of 300 N fall in every
-  direction; 100 N to the left falls after four steps (to the right one step
-  holds it).
-- **Walking** (steps toward a wanted velocity): about ten steps, then a fall.
-- **Turning by stepping round**, **crouching**, **kneeling on one knee and
-  rising**, **getting up from the floor** (roll, hands and knees, kneel, rise):
-  the code paths exist in `core/control.cpp` and all end in a fall or never
-  complete.
+`tests/robust.cpp` tries each task many times with direction, size and timing
+varied. A single run of a chaotic system can be luck, so these rates are what
+the gait was tuned on, by a random search; there is no separate set of trials
+it was not tuned on, so expect somewhat less in new situations.
 
-The next work is the step: what happens in the first 0.3 s after touchdown
-(weight transfer to the new foot, the trailing foot's unloading), then
-walking on top of it, then the rest of the list above.
+| Task | Ends standing |
+| --- | --- |
+| Push at the chest for 0.1 s, 150 N, 16 directions | 32 / 32 |
+| 250 N | 31 / 32 |
+| 350 N | 32 / 32 |
+| 450 N | 27 / 32 |
+| Walk at 0.4 m/s, 8 directions (at least 60 % of the distance) | 12 / 16 |
+| Walk at 0.8 m/s | 10 / 16 |
+| Walk at 1.2 m/s, forward and forward diagonals | 0 / 6 |
+| Turn, 30 to 180 degrees either way | 24 / 24 |
+| Crouch and stand | 8 / 8 |
+| Kneel on one knee and rise | 0 / 8 |
+| Get up after a fall | 0 / 16 |
+
+The scorecard (`tests/score.cpp`, each scenario once) stands at 24 of 30.
+
+### Not working yet
+
+- **Fast walking.** At 1.2 m/s he goes about 3 m and falls. The stance ankle
+  runs out of range late in a long step; the heel has to come up and the foot
+  roll over its ball, which the gait does not do.
+- **Kneeling.** He steps back onto the ball of the foot and goes most of the
+  way down, then topples, about 4 s after setting out. The knee does not quite
+  reach the floor, so the legs never brace on it. Rising is untested.
+- **Getting up from the floor** (roll, hands and knees, kneel, rise): old code,
+  never completes. It needs the kneel first.
+
+### What was learned about the body
+
+- Pushing with one leg while swinging the other cannot be done leg by leg: the
+  swinging leg's reaction has to be anticipated. This took the scorecard from
+  12 to 19 in one step.
+- A sole holds little turning moment (about 20 N m at full weight). Asked for
+  more, the planted foot spins; most falls while walking began so.
+- An upright trunk drives the ankles to their stop when crouching or lowering
+  on one leg; the trunk has to come forward.
 
 ### Measured limits of the solver
 
