@@ -49,6 +49,8 @@ struct Controller {
     bool recovery = false;
     V3 swing_start, swing_target; // Sole centres on the floor.
     V3 swing_pos, swing_vel;      // The swinging sole's commanded path over the floor, and its speed.
+    double swing_lift = 0;        // Height commanded of the swinging sole.
+    double plant_yaw[2] = {0, 0}; // The heading each foot was set down at.
     double shift_T = 0;           // Double support at the start of a step, while the weight goes over.
     bool fixed_step = false;      // A step to a set place, not re-planned.
     Q reach_was[3];               // The swinging leg's last commanded orientations, for their speed.
@@ -69,6 +71,11 @@ struct Controller {
     double margin = 0;            // Signed distance of xi from the support polygon (+ outside).
     double omega0 = 3.2;
     int steps = 0;
+    std::array<V3, seg_count> plan_alpha{}, plan_acc{};  // From the whole-body solve, for checks.
+    V3 plan_push;
+    V3 walk_v;                    // The walking velocity being asked for, eased.
+    V3 walk_trim, walk_from;      // Correction to the walking speed, and where the last step began.
+    double walk_since = 9;
     double idle[2] = {0, 0};       // How long each foot has borne almost nothing.
     double lost = 0;              // How long the capture point has been out of reach.
     // Arm angles being commanded; they move toward the wanted ones at the

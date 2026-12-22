@@ -47,6 +47,14 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
     V3 P{};
     for (int i = 0; i < n; ++i) P += s[i].p * s[i].share;
 
+    // Turning the sole's grip cannot hold is taken up by the whole upper
+    // body swinging round together, as the shoulders swing against the legs
+    // in walking. Everything is linear in that swing, so one trial tells how
+    // much of it is needed.
+    V3 F{}, ah{};
+    double twist = 0, round = 0, first = 0;
+    for (int pass = 0; pass < 3; ++pass) {
+    if (pass == 1) round = 10;
     // Accelerations outward from the pelvis.
     for (int i = 0; i < seg_count; ++i) {
         const Body& b = h.b(i);
@@ -54,6 +62,9 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
         int pi = h.plan.seg[i].parent;
         if (T.kind == Track::World) {
             alpha[i] = limit(qlog(T.q * conj(b.q)) * (T.wn * T.wn) + (T.w - b.w) * (2 * T.wn), 900);
+            if (T.wn_yaw > 0)
+                alpha[i].y = qlog(T.q * conj(b.q)).y * (T.wn_yaw * T.wn_yaw) + (T.w.y - b.w.y) * (2 * T.wn_yaw);
+            if (i <= Head) alpha[i] += up * round;
         } else if (T.kind == Track::Relative && pi >= 0) {
             const Body& p = h.b(pi);
             Q r = conj(p.q) * b.q;
@@ -91,9 +102,9 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
         S += m * share[i] * (b.x.y - P.y);
     }
     S = max2(S, 5.0);
-    V3 ah{M.z / S, 0, -M.x / S};
+    ah = V3{M.z / S, 0, -M.x / S};
     // No steeper than the soles can hold.
-    V3 F{};
+    F = {};
     double ms = 0;
     for (int i = 0; i < seg_count; ++i) {
         F += f[i];
@@ -104,17 +115,25 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
     V3 held = limit(fh, 0.72 * F.y);
     ah += (held - fh) / max2(ms, 1.0);
     F = held + up * F.y;
-    floor_push = F;
-    accel = ah;
-    double twist = 0;
+    twist = 0;
     for (int i = 0; i < seg_count; ++i) {
         f[i] += ah * (h.b(i).mass() * share[i]);
         twist += (cross(h.b(i).x - P, f[i]) + mo[i]).y;
-        mo[i] += cross(h.b(i).x, f[i]);  // About the world's origin from here on.
     }
-    // A sole grips against turning only by its small size.
-    double grip = twist_arm * F.y;
-    twist = clamp(twist, -grip, grip);
+    double grip = twist_arm * F.y;  // A sole grips against turning only by its small size.
+    if (pass == 0) {
+        first = twist;
+        if (absd(twist) <= grip) break;
+    } else if (pass == 1) {
+        double slope = (twist - first) / round, want = clamp(first, -grip, grip) - first;
+        round = slope > 0.05 ? clamp(want / slope, -60, 60) : 0;
+    }
+    }
+    twist = clamp(twist, -twist_arm * F.y, twist_arm * F.y);
+    floor_push = F;
+    for (int i = 0; i < seg_count; ++i) { alpha_out[i] = alpha[i]; acc_out[i] = acc[i] + ah * share[i]; }
+    accel = ah;
+    for (int i = 0; i < seg_count; ++i) mo[i] += cross(h.b(i).x, f[i]);  // About the world's origin from here on.
     // The floor's part.
     for (int i = 0; i < n; ++i) {
         V3 Fi = F * s[i].share;
@@ -125,7 +144,9 @@ void WholeBody::solve(Human& h, const Support* s, int n) {
     for (int i = seg_count - 1; i > 0; --i) {
         int pi = h.plan.seg[i].parent;
         V3 pj = h.joint_world(i);
-        h.j(i).drive.torque_ff = t[i].torque ? mo[i] - cross(pj, f[i]) : V3{};
+        // And what the joint's own tissue takes in moving.
+        V3 drag = (h.b(i).w - h.b(pi).w) * h.j(i).def.damping;
+        h.j(i).drive.torque_ff = t[i].torque ? mo[i] - cross(pj, f[i]) + drag : V3{};
         mo[pi] += mo[i];
         f[pi] += f[i];
     }

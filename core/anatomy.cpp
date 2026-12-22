@@ -262,8 +262,9 @@ BodyPlan make_body_plan(double scale) {
         s.tip = {0.09, 0.08, 0};
         s.inertia = gyration(s.mass, 0.434, 0.255, 0.249, 0.103);
         shape(s, {0.09, 0.46, 0.005}, {0.09, 0.12, 0.01}, 0.05);
-        // X: flexion (-); a little rotation once bent.
-        s.j = joint(dg(-150, -12, -2), dg(2, 12, 2), {130, 30, 100}, {260, 30, 100}, {20, 8, 8}, 2);
+        // X: flexion (-); a little rotation once bent. Across the hinge (Y and
+        // Z) the torques are what ligament and bone brace, not muscle alone.
+        s.j = joint(dg(-150, -12, -2), dg(2, 12, 2), {130, 80, 140}, {260, 80, 140}, {20, 8, 8}, 2);
         s.j.twist = 0;
     }
     {

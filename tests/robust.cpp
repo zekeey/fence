@@ -15,6 +15,7 @@
 #include "control.hpp"
 
 using namespace misura;
+namespace misura { extern double tune[24]; }
 
 struct Trial {
     std::string group, what;
@@ -26,6 +27,7 @@ struct Trial {
 
 int main(int argc, char** argv) {
     bool verbose = false;
+    if (const char* e = std::getenv("TUNE")) { int i, n; double v; while (std::sscanf(e, "%d=%lf%n", &i, &v, &n) == 2) { tune[i] = v; e += n; if (*e == ',') ++e; } }
     const char* only = nullptr;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "-v")) verbose = true;

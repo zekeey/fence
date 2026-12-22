@@ -28,6 +28,7 @@ struct SegTrack {
     Q q;                 // Wanted rotation (relative or world, by kind).
     V3 w;                // Its speed: in the parent's frame, or world.
     double wn = 14;      // How briskly it is sought, rad/s.
+    double wn_yaw = 0;   // The same about the vertical, if different (0: the same).
     double servo = 0.12; // Stiffness of the position servo beneath, as a fraction (see drive_rel).
     bool torque = true;  // Give it a computed torque; off for the digits, which the servo holds.
 };
@@ -44,6 +45,7 @@ struct WholeBody {
     double lift = 0;     // Wanted vertical acceleration of the pelvis.
     // Results.
     V3 floor_push;       // The whole push asked of the floor.
+    V3 alpha_out[seg_count], acc_out[seg_count];  // The accelerations planned, per segment.
     V3 accel;            // Horizontal acceleration of the pelvis that goes with it.
 
     void solve(Human& h, const Support* s, int n);
