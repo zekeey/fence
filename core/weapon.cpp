@@ -149,14 +149,14 @@ int give_sword(World& w, Human& h, Sword s) {
     return id;
 }
 
-bool take_hold(World& w, Human& h, Grip& g) {
+bool take_hold(World& w, Human& h, Grip& g, bool snatched) {
     if (g.on) return true;
     // A hand beaten open does not close again at once, nor on a handle flying past.
     if (g.free_for < 0.2) return false;
     const Body &H = w.bodies[g.hand], &W = w.bodies[g.weapon];
     int side = H.seg == HandL;
     V3 at = H.point(g.at_hand);
-    if (len(W.velocity_at(at) - H.velocity_at(at)) > 1.0) return false;
+    if (len(W.velocity_at(at) - H.velocity_at(at)) > (snatched ? 3.5 : 1.0)) return false;
     if (h.limp || h.j(fingers(side)).drive.strength.z < 0.1) return false;
     V3 off = unrotate(W.q, H.point(g.at_hand) - W.x) - g.nominal_at;
     double along = dot(off, g.axis);
@@ -165,8 +165,8 @@ bool take_hold(World& w, Human& h, Grip& g) {
     V3 a = rotate(now, g.axis), want = rotate(g.nominal, g.axis);
     if (dot(a, want) < 0.85) return false;
     V3 aside = off - g.axis * along;
-    g.in_fingers = false;
-    if (absd(along) > 0.03 || len(aside) > 0.02) return false;
+    if (absd(along) > 0.03 || len(aside) > (snatched ? 0.045 : 0.02)) return false;
+    g.in_fingers = len(aside) > 0.02;  // Drawn into the palm from there.
     // A round handle can be taken at any turn about its own axis.
     g.at_weapon = unrotate(W.q, H.point(g.at_hand) - W.x);
     g.rest = now;
@@ -395,6 +395,8 @@ void Swordsman::effort(Intent& in, bool striking) const {
 
 void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& asked_pose, Intent& in) {
     const SwordDef& d = sword_def(kind);
+    // Told no more to take it up, he straightens and goes on as before.
+    if (fetching && w.tick != fetched_at) leave_off(in);
     // Turning about, a long heavy sword is drawn in upright, close to him.
     // (What he already holds close and upright needs no drawing in.)
     const double far_out = len(flat(asked_pose.at + normalize(asked_pose.point) * (d.balance - d.lead)));
@@ -805,10 +807,10 @@ void Swordsman::let_blade_go(World& w, Human& h) {
 
 void Swordsman::leave_off(Intent& in) {
     fetching = 0;
-    fetch_t = close_for = balked = short_for = 0;
+    fetch_t = close_for = balked = short_for = let_drop = 0;
     known = false;
     in.kneel = false;
-    in.bow = in.lean = in.crouch = in.bow_pace = 0;
+    in.bow = in.lean = in.crouch = in.bow_pace = in.lunge = 0;
     in.reaching = -1;
     in.move = {};
     in.arm_stiffness = in.grip = 0.6;
@@ -835,7 +837,7 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
     fetch_t += dt;
     in.move = going;
     in.kneel = false;
-    in.crouch = in.bow = in.lean = in.turn = 0;
+    in.crouch = in.bow = in.lean = in.turn = in.lunge = 0;
     in.bow_pace = 2.5;
     in.reaching = -1;
     in.arm_stiffness = 0.6;
@@ -982,8 +984,14 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
     if (balked > 0.5 && on_feet) {
         const V3 off = flat(c.com) - flat(W.x);
         if (len(going) < 0.05) in.move += normalize(off, rotate(yaw_q(c.yaw), {0, 0, 1})) * 0.5;
-        if (balked > 1.5) balked = 0;
+        // Still not: he lets it drop and tries again, with the other hand if it can.
+        if (balked > 1.6) {
+            balked = 0;
+            let_drop = 0.7;
+            if (place[1 - with]) with = 1 - with;
+        }
     }
+    let_drop = max2(0, let_drop - dt);
     // The hand goes to the handle, open, the blade along the sword's as nearly
     // as his wrist allows; from far off it only starts that way.
     in.arms_set = true;
@@ -1000,22 +1008,23 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
     const SwordPose lying{{}, along, V3{0, -1, 0}, 0};
     // And it leads the sword out in front of him, clear of his legs, to turn there.
     const V3 carry = T.x + rotate(yaw_q(chest), V3{0.26 * way_out, -0.28, -0.48});
-    V3 want = unrotate(T.q, vlerp(G + (W.velocity_at(G) - H.v) * 0.05, palm + clamp_len(carry - palm, 0.15), coming) - T.x), axis = rotate(in_hand(d), axis_y);
+    V3 want = unrotate(T.q, vlerp(vlerp(G + (W.velocity_at(G) - H.v) * 0.05, palm, on_feet ? 0 : smoothstep((0.25 - gap) / 0.15)), palm + clamp_len(carry - palm, 0.15), coming) - T.x), axis = rotate(in_hand(d), axis_y);
     Q turn = conj(T.q) * lying.rotation() * conj(in_hand(d));
     // First of all the hand has to get there; how it is turned matters when it does.
-    turn = qslerp(conj(T.q) * H.q, turn, 0.2 + 0.8 * smoothstep((0.7 - gap) / 0.4));
+    turn = qslerp(conj(T.q) * H.q, turn, on_feet ? 0.2 + 0.8 * smoothstep((0.7 - gap) / 0.4) : 1);
     if (with) { want = mirror_v(want); turn = mirror_q(turn); axis = mirror_v(axis); }
     miss[with] = arm_reach(h.plan, fist(0), want, turn, axis, 0.2, arm[with], known ? 3 : 12);
     known = true;
     static const V3 open[4] = {{0, 0, -0.35}, {0, 0, -0.3}, {0.2, 0, 0.1}, {0, 0, 0}};
     static const V3 easy[8] = {{0, 0, 0}, {0.1, 0.2, 0.35}, {0.8, 0.2, 0}, {0, 0, -0.1}, {0, 0, -0.4}, {0, 0, -0.3}, {0.1, 0, -0.2}, {0, 0, -0.2}};
+    static const V3 aside[8] = {{0, 0, 0}, {-0.35, 0.2, 0.55}, {0.5, 0.2, 0}, {0, 0, -0.1}, {0, 0, -0.4}, {0, 0, -0.3}, {0.1, 0, -0.2}, {0, 0, -0.2}};
     const double out = smoothstep((1.3 - len(G - T.x)) / 0.5);
     for (int k = 0; k < 8; ++k) {
         in.arm[with][k] = k < 4 ? vlerp(easy[k], arm[with][k], out) : open[k - 4];
-        in.arm[1 - with][k] = easy[k];
+        in.arm[1 - with][k] = aside[k];  // The other out of the way of the blade.
     }
     // Within reach, the handle is helped to his hand.
-    if (another || h.limp || gap > help_reach) { close_for = 0; return true; }
+    if (another || h.limp || gap > help_reach || let_drop > 0) { close_for = 0; return true; }
     Help e;
     e.hand = h.first_body + hand(with);
     e.thing = weapon;
@@ -1030,7 +1039,16 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
     const V3 by_way = normalize(to + (outward * 1.6 + up * 0.5) * wrong);
     e.turn = wrong > 0 ? qslerp(held, from_to(b, by_way) * W.q, wrong) : held;
     e.force = help_force * smoothstep((help_reach - gap) / 0.12);
+    if (c.mode == Mode::Fall) { e.force *= 2; e.haste *= 2; }  // There is little time.
     e.torque = help_torque * smoothstep((help_reach - gap) / 0.3);
+    // Two reaching for the same sword: it comes to the nearer hand.
+    for (auto& o : w.helps)
+        if (o.thing == weapon) {
+            const double theirs = len(w.bodies[o.hand].point(o.at_hand) - W.point(o.at_thing));
+            if (theirs <= gap) { close_for = 0; return true; }
+            o = e;
+            return true;
+        }
     w.helps.push_back(e);
     // Taken with its edge the right way, unless that will not come.
     close_for = gap < 0.04 ? close_for + dt : 0;
@@ -1038,7 +1056,7 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
     now.rest = conj(H.q) * W.q;
     if (absd(rolled(now)) < 0.3 || close_for > 0.4 || c.mode == Mode::Fall)
         for (auto& x : w.grips)
-            if (&x == &g) take_hold(w, h, x);
+            if (&x == &g) take_hold(w, h, x, c.mode == Mode::Fall);
     return true;
 }
 

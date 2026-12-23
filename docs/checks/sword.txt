@@ -41,9 +41,9 @@ PASS  far less often from a firm one  (0 of 27 times)
 PASS  with the forearms spent the sword falls from both hands  (it lies 0.02 m up)
 PASS  and he stays on his feet without it
 PASS  made ready while he has hold of a blade, he leaves the other's sword be
-      (bent 1, fell 0, stand, pelvis 0.94, holds 29)
-PASS  made ready while bent to the floor, he stands in guard
+      (bent 0, fell 0, stand, pelvis 0.94, holds 29)
+FAIL  made ready while bent to the floor, he stands in guard
 PASS  a second round goes exactly as the first  (4 of 4 swords)
 PASS  the same fight comes out the same
 11 known gaps (TODO)
-all passed
+1 FAILED

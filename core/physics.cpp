@@ -375,18 +375,18 @@ void World::solve_velocities(double h) {
 }
 
 void World::help(double h) {
-    constexpr double soon = 0.03, most_v = 2.5, most_w = 9;  // How soon the wanted speed is sought, s; the greatest, m/s and rad/s.
+    constexpr double soon = 0.03;  // How soon the wanted speed is sought, s.
     for (const auto& e : helps) {
         Body &H = bodies[e.hand], &T = bodies[e.thing], &R = bodies[e.root];
         const V3 to = H.point(e.at_hand), at = T.point(e.at_thing), r = at - T.x;
         // Drawn toward the hand, slower as it comes near, and its weight borne.
-        const V3 way = clamp_len((to - at) * 10, most_v), short_of = way - (T.velocity_at(at) - H.velocity_at(to));
+        const V3 way = clamp_len((to - at) * e.haste, 0.25 * e.haste), short_of = way - (T.velocity_at(at) - H.velocity_at(to));
         const double by = len(short_of);
         V3 f = up * (T.mass() * -params.gravity.y);
         if (by > 1e-9) f += short_of / (point_weight(T, r, short_of / by) * soon);
         f = clamp_len(f, e.force);
         // Turned the way it is held.
-        const V3 turn = clamp_len(qlog(e.turn * conj(T.q)) * 10, most_w) - (T.w - H.w);
+        const V3 turn = clamp_len(qlog(e.turn * conj(T.q)) * e.haste, 0.9 * e.haste) - T.w;
         const double tw = len(turn);
         V3 m = -cross(r, f);  // (Held at one end, it would hang.)
         if (tw > 1e-9) m += turn / (angular_weight(T, turn / tw) * soon);

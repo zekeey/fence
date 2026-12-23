@@ -32,7 +32,7 @@ Godot project on this branch.
 | Four swords (longsword, rapier, scimitar, greatsword): mass, balance and inertia from their parts; a blade has a true edge, a flat and a width | `core/weapon.*` | `tests/steel.cpp` |
 | Contact between blades, bodies and floor, with friction and a little ring of steel; no blade passes through another | `core/touch.cpp` | `tests/steel.cpp` |
 | The grip: friction of the fist, with limits along, across, about and against the handle, that share one budget; beyond them it slips and is lost. Its strength is the fingers' and forearm's | `core/touch.cpp`, `core/human.cpp` | `tests/steel.cpp`, `tests/sword.cpp` |
-| Arms that take a sword to a wanted place (inverse kinematics), one hand or two; guards, seven strokes for each sword, a parry for each | `core/weapon.*` | `tests/sword.cpp`, `tests/strokes.cpp`, `tests/keeping.cpp`, `tests/hands.cpp`, `tests/reach.cpp` |
+| Arms that take a sword to a wanted place (inverse kinematics), one hand or two; guards, seven strokes for each sword, a parry for each | `core/weapon.*` | `tests/sword.cpp`, `tests/strokes.cpp`, `tests/keeping.cpp`, `tests/hands.cpp`, `tests/reach.cpp`, `tests/taking.cpp` |
 | Software renderer for checks (capsules to PNG contact sheets) | `tests/sketch.hpp` | `docs/visual/*.png` |
 
 Performance: one body costs about 0.18 ms a tick on an M6 (two fighters: about
@@ -97,12 +97,10 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One bo
   both struck well and left him up with the sword in hand. With the greatsword
   he also falls 8 times in 40 taking it into the hanging guard and back there,
   and about 1 time in 6 when he rises with it held high.
-- **The greatsword just taken up from the floor** is not well in his hands: his first
-  stroke with it is good only 17 times in 33. (Longsword: 32 of 35.)
-- **Fetching a sword is slow**: some 20 s from a metre off, half of it walking
-  to the hilt and half kneeling, taking it and rising.
 - **He lets go of his sword when he is thrown down**: he needs both hands to
-  rise by.
+  rise by, and takes it up again once his feet are under him. Of the 16 s that
+  takes, some 12 are the getting up.
+- **A sword on the floor trips him** if he walks over it.
 - **Parries are narrow.** They were found for a longsword against a longsword
   from the middle guard. From other guards, or with or against another sword, they stop
   12 to 23 cuts in 48. Even at home the diagonal cut from the left is stopped
@@ -112,15 +110,12 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One bo
   askew in his fists.
 - **A free hand does not open before it takes the handle.** Its fingers stay shut,
   and the handle passes through them to the palm (fingers stop nothing in this model).
-  Opening them first was tried: he then failed to take his sword up from the
-  floor half the time, so it needs work of its own.
+  (Taking a sword up from the floor he does open it.)
 - **Drawing a seized blade aside** mostly moves it little: more than 0.3 m 10 times
   in 36.
 - **After a lunge** he is still shuffling his feet 4 s later 1 time in 10.
 - **The lunge is short**, half a metre: his weight cannot yet follow a longer
   one. Cuts are still made from where he stands.
-- A scimitar taken up lying edge backwards is rolled round by the fingers
-  only after he has stood up.
 
 ### What was learned about the body
 
@@ -201,11 +196,9 @@ longsword stroke lands on an open man at least 20 times in 24.
   times in 64 and can haul it aside. It holds less than a handle does, runs
   out past the point, and can be torn free. What it costs the hand comes with
   the damage model.
-- **Fetching a sword**: he goes round to the hilt, kneels, takes it in the
-  fingers and draws it into the palm, and stands: 30 of 32 from random places. If it sits turned
-  about in his fist, the fingers set it right before he is ready.
-  Thrown down with 1100 to 2000 N he rises, fetches it and is ready again
-  within a minute 22 times in 24.
+- **Taking a sword up**: told to, he stoops, leans, turns, steps and reaches by as
+  much as it needs from wherever he is, and rises with it. There is no fixed
+  sequence. See below.
 - The grip holds at most 380 N along the handle, 650 N across it, 9 N m about
   it and 24 N m against levering, less when tired, hurt or loose. A fist
   tightens by reflex a tenth of a second after it feels a slip, and before a
@@ -225,6 +218,25 @@ longsword stroke lands on an open man at least 20 times in 24.
   and its point is kept off the floor when he crouches or kneels. Before this he
   dropped the greatsword 31 times in 120 when told to face one way after
   another; now 0 in 120.
+
+### Taking up a sword, and the one help in the game
+
+Everything else here is done by muscles, grip and contact alone. Picking up a sword
+was too slow that way (20 s and more, kneeling), so by the owner's decision it has
+a help, and it alone. Once the handle is within half a metre of his open
+hand, a force of at most 90 N, and a turning moment of at most 20 N m, draw it
+there and turn it the way he holds it. It is a force like any other: he
+bears all of it himself, his legs and the floor stop the blade, and a sword that
+is stood on or that another man holds does not come. The stooping, reaching, balance
+and grip are the ordinary ones, worked out afresh each tick from where things are.
+
+| `tests/taking.cpp`, 48 tries each, all four swords | Has it in guard | Half of them within | Nine in ten within |
+| --- | --- | --- | --- |
+| Lying anywhere within 1.6 m | @S | | |
+| Lying between his feet | @O | | |
+| Lying by his way as he walks at 0.5 to 1.1 m/s, without stopping (from 3 s before he is there) | @P | | |
+| Thrown down: up from the floor, and has it again | @T | | |
+| Falling where it lies | @F | | |
 
 ### How he gets up
 

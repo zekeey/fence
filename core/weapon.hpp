@@ -40,7 +40,8 @@ Body make_sword(Sword s);
 int give_sword(World& w, Human& h, Sword s);
 
 // A hand closes on a handle within reach of it. False if there is none there.
-bool take_hold(World& w, Human& h, Grip& g);
+// Snatched at, it may be caught in passing, and by the fingers first.
+bool take_hold(World& w, Human& h, Grip& g, bool snatched = false);
 
 // ---- Where the sword is wanted, and the arms that take it there. ---------
 struct SwordPose {
@@ -142,6 +143,7 @@ struct Swordsman {
     double yaw_wanted = 0;     // The way he means to face to have it at hand.
     double short_for = 0;      // How long he has been down to it and it out of reach, s.
     double balked = 0;         // How long it has been at his hand and not come round to it, s.
+    double let_drop = 0;       // How much longer he lets it be, having let it drop, s.
     double close_for = 0;      // How long it has been at his palm and not yet taken, s.
     double fetch_t = 0;
     SwordPose lifted;          // How he held it when he had just taken it.

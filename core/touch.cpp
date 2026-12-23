@@ -94,6 +94,12 @@ bool World::may_touch(int i, int j) const {
     return true;
 }
 
+bool World::reached_for(const Grip& g) const {
+    for (const auto& e : helps)
+        if (e.hand == g.hand && e.thing == g.weapon) return true;
+    return false;
+}
+
 void World::find_near() {
     near_was_.swap(near_);
     near_.clear();
@@ -120,13 +126,16 @@ void World::find_near() {
             // does not knock against it. (Only the hand, only the handle,
             // and only when it is there and not flying past.)
             int round = -1;
+            bool takes = false;  // Or reaching for it: then neither cross nor pommel keeps it off.
             if (a.steel != b.steel)
                 for (const auto& g : grips) {
                     const Body &W = a.steel ? a : b, &H = a.steel ? b : a;
                     if (g.on || g.weapon != (a.steel ? i : j) || g.hand != (a.steel ? j : i) || g.handle_shape < 0) continue;
                     V3 palm = H.point(g.at_hand), off = unrotate(W.q, palm - W.x) - g.nominal_at;
+                    if (len(off) < 0.12 && reached_for(g)) takes = true;
                     if (len(off - g.axis * dot(off, g.axis)) < 0.07 && len(W.velocity_at(palm) - H.velocity_at(palm)) < 1.5) round = g.handle_shape;
                 }
+            if (takes) continue;
             for (int sa = 0; sa < static_cast<int>(a.shapes.size()); ++sa)
                 for (int sb = 0; sb < static_cast<int>(b.shapes.size()); ++sb) {
                     if (round >= 0 && (a.steel ? sa : sb) == round) continue;

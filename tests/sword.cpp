@@ -276,13 +276,12 @@ static void interrupted() {
     W.x = {0.4, 0.05, 2.4};
     W.q = from_axes({0, 1, 0}, {0, 0, -1}, {-1, 0, 0});
     W.v = W.w = {};
-    for (int t = 0; t < 240 * 20 && a.m.fetching != 3; ++t) {
+    for (int t = 0; t < 240 * 20 && a.c.bow_now < 0.6; ++t) {
         a.m.fetch(w, a.h, a.c, a.want, a.in);
         a.c.update(a.h, a.in, w.params.dt);
         both();
     }
-    bool bent = a.m.fetching == 3;
-    for (int t = 0; t < 200; ++t) { a.m.fetch(w, a.h, a.c, a.want, a.in); a.c.update(a.h, a.in, w.params.dt); both(); }
+    const bool bent = a.c.bow_now >= 0.6;
     a.m.ready(w, a.h, a.c, a.want, {0, 0, 3}, 0, a.in);
     a.fell = false;
     for (int t = 0; t < 480; ++t) { a.think(w); both(); }

@@ -177,6 +177,7 @@ struct Help {
     Q turn;                   // How the thing should come to be turned, world.
     double force = 0;         // At most, N,
     double torque = 0;        // and N m.
+    double haste = 10;        // How fast it closes the gap that is left, 1/s.
 };
 
 struct WorldParams {
@@ -223,6 +224,7 @@ private:
     bool may_touch(int a, int b) const;
     bool of_that_arm(const Grip& g, const Body& flesh) const;
     void find_near();
+    bool reached_for(const Grip& g) const;
     void find_touches(double h);
     void solve_touches(double h);
     void touch_velocities(double h);
