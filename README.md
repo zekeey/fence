@@ -41,8 +41,8 @@ the thin one your breath.
   for your next stroke is raised faster.
 - **A perfect parry**, begun just before the stroke lands, leaves him open longer. If he put all he had
   into it (a strong cut or a lunge) it also strikes the sword from his hand.
-- **Your sword stops a plain stroke from the side it is on**, for some breath. A strong cut, or a lunge
-  he has gathered himself for, breaks through.
+- **Your sword stops a plain stroke from the side it is on**, but it costs breath. A strong cut, or a lunge
+  he has gathered himself for, breaks through and leaves you open for a second. A parry costs next to nothing.
 - **Being hit** cuts short whatever you were doing.
 - **Where you point is where it goes in**: the heart, the lungs, the belly and the vessels each bleed as they should.
 

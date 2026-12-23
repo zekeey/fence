@@ -19,6 +19,7 @@ var coming_near=0.       # How near it is, 0..1.
 var coming=-1            # The side his stroke is to be parried on, or -1.
 var said=["",Color.WHITE,0.] # What has just come of a stroke.
 var raised=false         # He keeps a cut raised,
+var parried=0             # The side he is really parrying on.
 var parrying=false       # or a parry; asked for, not yet done.
 var banners=[]
 var show_help=true
@@ -175,15 +176,15 @@ func field(screen,me):
 		for k in range(1,SIDES.size()):
 			var s=SIDES[k]
 			wedge(c,R,R+wide*.45,s[1],s[2],Color(1,1,1,.16))
-		if parry and side>0:
-			wedge(c,R-2.,R+wide,SIDES[side][1],SIDES[side][2],GUARD)
+		if parry and parried>0:
+			wedge(c,R-2.,R+wide,SIDES[parried][1],SIDES[parried][2],GUARD)
 		elif parry:
 			draw_arc(c,R*.45,0,TAU,40,GUARD,5.,true)
 	if coming>=0:
 		# It fills as he draws back, and flares as it comes.
 		var now=coming_near>=1.
 		var red=Color("ff4f35") if now else Color("e2604c")
-		if parry and coming==side: red=GUARD
+		if parry and coming==parried: red=GUARD
 		if coming>0:
 			var s=SIDES[coming]
 			wedge(c,R,R+wide*1.5,s[1],s[2],Color(red,.25))

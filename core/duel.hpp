@@ -10,7 +10,8 @@
 //   a parry on the side of the stroke stops it, always, and leaves the striker open;
 //   one begun just before the stroke lands (`perfect`) leaves him open longer,
 //     and strikes the sword from his hand if he put all he had into it;
-//   standing in the guard on that side stops a plain cut, for some breath,
+//   having the sword on that side stops a plain stroke, but it costs breath, more than
+//     standing there gives back,
 //     and is broken by a strong one, or by any once he is out of breath;
 //   whatever is not stopped wounds, where the blade meets him, and
 //     cuts short what he was about.
@@ -64,11 +65,12 @@ constexpr double strike = 0.27, strike_lunge = 0.32;
 constexpr double recover = 0.30, recover_strong = 0.42, recover_lunge = 0.40;
 constexpr double parry = 0.09, parry_least = 0.22, parry_after = 0.14;
 constexpr double perfect = 0.13;        // A parry no older than this when the stroke lands.
-constexpr double beaten = 0.70, beaten_perfect = 0.96, blocked = 0.28, broken = 0.52;
+constexpr double beaten = 0.70, beaten_perfect = 0.96, blocked = 0.28, broken = 0.95;
 constexpr double hurt = 0.30, hurt_strong = 0.44;
 constexpr double charge = 0.60;         // Kept drawn back so long, a cut or a lunge has all he can put into it.
 constexpr double riposte = 0.80;        // After a parry he raises in 0.6 of the time, for so long.
 constexpr double loaded = 0.30;         // The last of the raising he is drawn back and still: the sign of what is coming.
+constexpr double shaken = 1.0;          // After a stroke on his guard no breath comes back for so long.
 constexpr double keep = 0.30;           // An order come too soon is remembered so long.
 }
 
@@ -97,6 +99,7 @@ struct Combatant {
     long refused_at = -999;
     double open_for = 0;           // How long he may still riposte, s.
     double numb = 0;               // How long his hands still smart from having the sword struck out of them, s.
+    double shaken = 0;             // Since his guard was last struck: for so long he gets no breath back, s.
     double tempo = 1;              // How much longer than others he takes to raise a stroke: a beginner shows his.
     double wind = 1;               // Breath: what is left for quick work, 0..1.
     bool in_him = false;           // His point is in the other man.
@@ -113,6 +116,7 @@ struct Combatant {
     // What the rules do to him.
     void stop(double seconds, const V3& push);      // His stroke is stopped, his sword thrown back.
     void wounded(double seconds, const V3& push);   // He is hit.
+    void gather_again();                            // Through his guard, he is quickly ready to go on.
     void disarm(World& w, const V3& push);
     double pace() const;           // How long he takes over things: 1 for a sound man with a longsword.
 
@@ -148,6 +152,8 @@ private:
     Act plan_ = Act::None;         // like this,
     long given_up_ = 0;            // and gives it up if he has not come near enough by then.
     bool feints_ = false, gathers_ = false;
+    int stopped_ = 0;              // How often of late a standing guard has stopped him: then he strikes through it.
+    Doing was_ = Doing::Guarding;
     int aims_ = Thorax;            // Where on him he means to thrust,
     V3 wide_;                      // and how far beside it he will be.
     long strike_at_ = 0;

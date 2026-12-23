@@ -242,6 +242,33 @@ static void pointing() {
     check::that(depth[1] > depth[0] * 1.3 && when[1] > when[0] + 100, "one he has gathered himself for goes deeper, and shows longer", "%.2f m against %.2f", depth[1], depth[0]);
 }
 
+static void moving_man() {
+    // Pointed at all the while, a man who walks aside is met by a thrust all the same.
+    int met = 0;
+    for (int i = 0; i < 24; ++i) {
+        const bool lunge = i % 2;
+        auto d = apart(static_cast<Sword>(i / 2 % 4), Sword::Long, (lunge ? 2.1 : 1.6) + sword_def(static_cast<Sword>(i / 2 % 4)).blade - 0.93);
+        d->order[1].guard = Guard::Low;
+        d->order[1].side = i / 8 % 2 ? 1 : -1;
+        for (int t = 0; t < 50; ++t) d->step();
+        Order o = stroke(lunge ? 7 : 6);
+        o.points = o.marked = true;
+        Came c;
+        for (int t = 0; t < 300; ++t) {
+            const V3 to = flat(d->man[1].p.root - d->man[0].p.root);
+            o.mark = d->man[1].h.b(Thorax).x;
+            o.turn = clamp(wrap_angle(datan2(-to.x, -to.z) - d->man[0].faces) * 6, -1, 1);
+            o.fwd = clamp((len(to) - (lunge ? 2.1 : 1.6)) * 5, -1, 1);
+            d->order[1].turn = clamp(wrap_angle(datan2(to.x, to.z) - d->man[1].faces) * 6, -1, 1);
+            d->order[0] = o;
+            d->step();
+            count(*d, c);
+        }
+        met += c.hits > 0;
+    }
+    check::that(met >= 20, "a thrust meets a man who walks aside, if he is pointed at", "%.0f of 24", met);
+}
+
 static void guards() {
     int blocked = 0, broken = 0;
     static const Guard against[7] = {Guard::High, Guard::Left, Guard::Right, Guard::Left, Guard::Right, Guard::Low, Guard::Middle};
@@ -304,8 +331,8 @@ static void hands() {
 // Nothing he does makes any part of him, or his blade, jump.
 static void no_easy_way() {
     // One trick alone does not beat a master: a cut kept raised; giving ground for ever; one stroke over and over.
-    constexpr int kinds = 6, n = 24;
-    static const char* name[kinds] = {"a cut kept raised", "backing away aslant", "nothing but lunges", "nothing but strong cuts", "nothing but one plain cut", "holding a parry"};
+    constexpr int kinds = 8, n = 24;
+    static const char* name[kinds] = {"a cut kept raised", "backing away aslant", "nothing but lunges", "nothing but strong cuts", "nothing but one plain cut", "holding a parry", "only standing in the way of every stroke", "walking round him for ever"};
     std::vector<int> won(kinds * n), hurt(kinds * n);
     side_by_side(kinds * n, [&](int i) {
         const int kind = i / n;
@@ -322,6 +349,16 @@ static void no_easy_way() {
             o.fwd = clamp((far - at) * 5, -1, 1);
             if (!A.armed()) { o.act = Act::TakeUp; o.hold = true; }
             else if (kind == 1) { o.act = Act::None; o.fwd = -1; o.side = 1; }
+            else if (kind == 7) { o.act = Act::None; o.fwd = 0; o.side = 1; }
+            else if (kind == 6) {
+                // His point goes to the side of each stroke a quarter of a second after it is begun; he does nothing else.
+                o.act = Act::None;
+                o.fwd = 0;
+                const bool strikes = B.doing == Doing::Raising || B.doing == Doing::Raised || B.doing == Doing::Striking || B.doing == Doing::Lunging;
+                if (!strikes) till = t + 60;
+                else if (t >= till)
+                    for (int g = 0; g < 5; ++g) if (guard_covers(static_cast<Guard>(g), B.cut)) o.guard = static_cast<Guard>(g);
+            }
             else if (kind == 5) { o.fwd = 0; if (t >= next) { o.act = Act::Parry; o.cut = static_cast<Cut>(r.range(0, 6.99)); o.hold = true; ++o.press; next = t + 240; } }
             else if (kind == 0) {
                 if (o.act == Act::TakeUp) { o.act = Act::None; o.hold = false; }
@@ -346,7 +383,7 @@ static void no_easy_way() {
         for (int i = 0; i < n; ++i) { w += won[k * n + i]; h += hurt[k * n + i]; }
         char what[96];
         std::snprintf(what, sizeof what, "a master is not beaten by %s", name[k]);
-        check::that(w * 2 <= n && h * 10 >= n * 9, what, "%.0f of %.0f won", w, n);
+        check::that(w * 2 <= n && h * 10 >= n * 9, what, "%.0f won, %.0f got hurt, of 24", w, h);
     }
 }
 
@@ -549,6 +586,7 @@ int main() {
     parries();
     reactions();
     pointing();
+    moving_man();
     guards();
     hands();
     no_easy_way();

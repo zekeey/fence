@@ -42,7 +42,10 @@ var drawing=false        # The left button is down: he is drawing a cut,
 var path=Vector2.ZERO    # so far;
 var drawn_from=0.        # and this high he began it.
 var drew=false           # It has been told, and is kept drawn back till he lets go.
-var charging=false       # Q: he gathers himself for a lunge.
+var charging=false       # Q: he gathers himself for a lunge,
+var began=false          # and has really begun to.
+var his_was=Vector3.ZERO # Where the other man was, and how fast he goes.
+var his_pace=Vector3.ZERO
 var clock=0.
 var stopped=0.          # A blow that tells holds everything still for a moment.
 var drawn_out=0.        # And the last one is seen slowly.
@@ -157,6 +160,8 @@ func begin(watch,seed_value=-1):
 	press=0
 	let_go()
 	last_word={}
+	his_was=Vector3.ZERO
+	his_pace=Vector3.ZERO
 	stopped=0.
 	drawn_out=0.
 	ended=0.
@@ -214,6 +219,8 @@ func give(what,which=0,keep_up=false,hard=false):
 		return
 	press+=1
 	gave=state.t
+	charging=what==3 and keep_up
+	began=false
 	dip=0.
 	act=what
 	cut=which
@@ -236,7 +243,8 @@ func aim():
 	var ahead=Vector3(-sin(f),0,-cos(f))
 	var right=Vector3(cos(f),0,-sin(f))
 	var chest=Vector3(m.com[0],1.36,m.com[2])
-	if m.armed:
+	# (Only while he is on guard: in a parry or a stroke the plane stays where it was.)
+	if m.armed and m.doing=="on guard":
 		deep=lerpf(deep,clampf((vec(m.tip)-chest).dot(ahead),.45,1.5),.25)
 	var screen=get_viewport().get_visible_rect().size
 	var at=screen*.5+cursor
@@ -249,9 +257,22 @@ func aim():
 	var him=men[1].bone(2).origin
 	var facing=Vector3(way.x,0,way.z).normalized()
 	mark=meets(from,way,him-facing*.10,facing)
+	# Pointing at him he means him, and he is moving: a little of the way he goes is added.
+	if Vector2(mark.x-him.x,mark.z-him.z).length()<.45:
+		mark+=his_pace*.10
 	var centre=chest+ahead*deep+Vector3.UP*-.05
 	middle=camera.unproject_position(centre)
 	span=maxf(camera.unproject_position(centre+right*.5).distance_to(middle)*2.,60.)
+	if (int(setup.view) if qa==null or qa.view<0 else qa.view)==2:
+		# From the side that plane is seen on edge: there the screen itself is the plane.
+		span=maxf(camera.unproject_position(centre+Vector3.UP*.5).distance_to(middle)*2.,60.)
+		point=Vector2(clampf((at.x-middle.x)/span,-.9,.9),clampf((middle.y-at.y)/span-.05,-1.,.85))
+	elif not drawing:
+		# The cursor goes no farther than the sword can, or it would have to come all the way back.
+		var seen=camera.unproject_position(chest+ahead*deep+right*point.x+Vector3.UP*point.y)-screen*.5
+		var over=cursor-seen
+		if over.length()>26. and not camera.is_position_behind(chest+ahead*deep):
+			cursor=seen+over.limit_length(26.)
 	side=side_at(point)
 
 func meets(from,way,on,normal):
@@ -325,6 +346,9 @@ func _input(e):
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				aim()
+				if charging:
+					act=0
+					hold=false
 				charging=false
 				drawing=true
 				drew=false
@@ -359,7 +383,6 @@ func gather():
 		hold=false
 		return
 	give(3,0,true)
-	charging=act==3
 
 # R: a thrust to where he points; or, drawn back for it, the lunge.
 func thrust():
@@ -383,7 +406,9 @@ func order():
 	var lean=key(KEY_X)-key(KEY_Z)
 	aim()
 	# (Put down for want of breath, or knocked out of it, he is not charging any more.)
-	if charging and not state.m[0].doing in ["raising","raised"] and state.t-gave>12:
+	var ready=state.m[0].doing in ["raising","raised"] and int(state.m[0].act)==3
+	began=began or charging and ready
+	if charging and (began and not ready or state.m[0].doing in ["hurt","beaten","unarmed","taking up his sword","down"] or state.m[0].refused!="" and state.m[0].refused_at>=gave):
 		charging=false
 		act=0
 		hold=false
@@ -454,6 +479,10 @@ func vec(a,k=0):
 	return Vector3(a[k],a[k+1],a[k+2])
 
 func frame_state(dt):
+	if dt>0.:
+		var here=vec(state.m[1].com)
+		if his_was!=Vector3.ZERO: his_pace=his_pace.lerp(((here-his_was)/dt).limit_length(3.),1.-exp(-dt*12.))
+		his_was=here
 	var gore=1. if setup.gore else 0.
 	var contacts=PackedVector4Array()
 	for i in 2:
@@ -489,6 +518,9 @@ func frame_state(dt):
 	hud.middle=middle
 	hud.span=span
 	hud.side=side
+	hud.parried=0
+	for k in SIDES.size():
+		if SIDES[k].parry==int(state.m[0].cut): hud.parried=k
 	hud.raised=drew and act==1
 	hud.charging=charging
 	hud.parrying=act==4
@@ -589,6 +621,10 @@ func follow(dt):
 		# Only when the other man leaves the middle does it ease round to him.
 		var to=b-a
 		var bearing=atan2(-to.x,-to.z)
+		if not setup.faces and not demo:
+			# Turning by hand he may turn right away; the view comes after him then, or he could not see his sword.
+			var turned=wrapf(float(state.m[0].faces)-view_yaw,-PI,PI)
+			bearing=view_yaw if absf(turned)<deg_to_rad(35.) else float(state.m[0].faces)
 		var off=wrapf(bearing-view_yaw,-PI,PI)
 		var most=deg_to_rad(12. if v==0 else 20.)
 		if absf(off)>most:

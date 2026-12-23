@@ -286,11 +286,13 @@ screen, "not instant but not slow". The window finds the place on that plane see
 cursor, and the simulation sends the point after it: a tenth of the way after 0.05 s, nine tenths after
 0.3 s, and within a centimetre in the end (`Drawn::point_at`: arm postures worked out on a 9 by 9 grid,
 and run between). A thrust or a lunge goes to the place on the other man seen under the cursor: in
-24 tried, with every sword, at chest, belly and head, 4 cm off at most. The brief says an earlier scheme of
+24 tried, with every sword, at chest, belly and head, 4 cm off at most. He sees to it for the first 0.4 of the
+stroke, so a man who walks aside is met too, if he is pointed at. In the view from the side the plane is seen on edge: there the
+point can match the cursor only up and down. The brief says an earlier scheme of
 this kind was disliked; this one keeps the drawn strokes for the cuts.
 
 **Rules** (`core/duel.*`). The blades and bodies say whether and where a stroke arrives; the rest is in the
-table. Times are for a longsword and a sound man; the greatsword takes 1.13 times as long, the rapier
+table. Times are for a longsword and a sound man; the greatsword takes 1.08 times as long, the rapier
 0.92, the scimitar 0.96. An apprentice takes 1.3 times as long to raise a stroke, a rival 1.12 times: they show
 what they are about.
 
@@ -318,10 +320,12 @@ Nothing else.
 
 **Measured** (`tests/duel.cpp`). A right parry stopped 768 strokes of 768, with every sword against every sword; on
 the wrong side none. The same stroke lands in the same place at the same tick every time. Between two
-masters half the duels end within 16 s, nine in ten within 23. Each sword wins 42 to 65 % of its duels against
-the others (the longsword most, the rapier least; 96 duels each, so some 5 % either way). A master beats an apprentice 46
+masters half the duels end within 15 s, nine in ten within 21. Each sword wins 42 to 57 % of its duels against
+the others (the longsword and the scimitar most, the rapier least; 144 duels each, so some 4 % either way). A master beats an apprentice 46
 times in 48, and is beaten at most 5 times in 24 by any one trick tried: a cut kept raised, giving ground for ever,
-only lunges, only strong cuts, one cut over and over, or a held parry.
+only lunges, only strong cuts, one cut over and over, a held parry, walking round him, or only holding the sword
+in the way of every stroke. (That last was a free and perfect defence till blocks were made to cost breath that does not
+come back for a second, and a broken guard to leave a man open for 0.95 s.)
 
 **Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
 `core/control.*` and `core/wholebody.*`, and the arms and grip of `Swordsman` in `core/weapon.*`. What is

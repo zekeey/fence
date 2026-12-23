@@ -176,6 +176,35 @@ func _ready():
 			fresh_duel(seed_value)
 			tap(KEY_Q,true); tap(KEY_Q,false); wait(500)
 			failed+=check(not game.charging and game.state.m[0].doing=="on guard","waited for too long, he has to put it down")
+			# Q, whenever it is pressed, comes as soon as it can.
+			var lost=[]
+			for when in range(0,70,5):
+				fresh_duel(seed_value)
+				button(MOUSE_BUTTON_LEFT,true); push(Vector2(0,12),8); button(MOUSE_BUTTON_LEFT,false)
+				wait(when)
+				tap(KEY_Q,true); tap(KEY_Q,false); wait(70)
+				if not (game.charging and int(game.state.m[0].act)==3): lost.append(when)
+			failed+=check(lost.is_empty(),"Q is never lost, in a stroke or after it %s" % [lost])
+			fresh_duel(seed_value)
+			tap(KEY_Q,true); tap(KEY_Q,false); wait(40)
+			button(MOUSE_BUTTON_LEFT,true); wait(2); button(MOUSE_BUTTON_LEFT,false); wait(40)
+			failed+=check(game.state.m[0].doing=="on guard","the left button takes him out of a gather")
+			# The cursor stops where the sword's reach does.
+			fresh_duel(seed_value)
+			point_to(Vector2(600,0)); wait(60)
+			var far_off=seen_tip().distance_to(cursor_at())
+			push(Vector2(-10,0),8); wait(20)
+			failed+=check(far_off<60. and seen_tip().distance_to(cursor_at())<30.,"the cursor does not run away from the sword: %.0f pixels" % far_off)
+			for k in 7:
+				fresh_duel(seed_value)
+				view=2
+				wait(40)
+				point_at_side(k)
+				button(MOUSE_BUTTON_RIGHT,true); wait(20)
+				var ok=int(game.state.m[0].cut)==game.SIDES[k].parry
+				button(MOUSE_BUTTON_RIGHT,false)
+				view=0
+				if not ok: failed+=check(false,"from the side, pointing %s: parries %s" % [game.hud.SIDES[k][0],game.hud.CUTS[int(game.state.m[0].cut)]])
 			for k in 7:
 				fresh_duel(seed_value)
 				wait(10)
