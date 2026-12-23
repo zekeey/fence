@@ -83,7 +83,7 @@ bool World::may_touch(int i, int j) const {
     if (a.shapes.empty() || b.shapes.empty()) return false;
     // Fingers are too slight to stop anything: the hand meets it.
     if (digit(a.seg) || digit(b.seg)) return false;
-    if (!a.steel && !b.steel) return a.owner != b.owner;
+    if (!a.steel && !b.steel) return a.owner != b.owner && !a.led && !b.led;
     if (a.steel && b.steel) return true;
     // A blade meets any body, his own too, but not the arm it is held in,
     // which always lies against it.
@@ -338,6 +338,16 @@ void World::find_touches(double h) {
         q.side = n;
         q.gap = gap;
         if (gap > 0.001) continue;
+        if (A.led || B.led) {
+            // Noted, once a tick, and let be.
+            bool noted = false;
+            for (const auto& x : touches) noted = noted || (x.a == q.a && x.b == q.b && x.sa == q.sa && x.sb == q.sb);
+            if (!noted) {
+                const V3 at = (pa + ra + pb + rb) * 0.5;
+                touches.push_back({q.a, q.b, q.sa, q.sb, at, n, s, t, 0, {}, B.velocity_at(at) - A.velocity_at(at)});
+            }
+            continue;
+        }
         if (A.steel != B.steel && (A.steel ? ca : cb).half_a > 0) {
             // A blade already in him does not touch his skin; and a point that
             // comes fast enough goes in there and then, before it is stopped.
@@ -456,7 +466,7 @@ static double leaving(const Grip& g) {
 void World::solve_grips(double h) {
     double h2 = h * h;
     for (auto& g : grips) {
-        if (!g.on) continue;
+        if (!g.on || bodies[g.hand].led) continue;
         Body &H = bodies[g.hand], &W = bodies[g.weapon];
         const double firm = 1 + 9 * smoothstep((g.fast ? leaving(g) : 0) * 2 - 0.8);
         const double pull_ = g.pull * firm, across_ = g.across * firm, twist_ = g.slack ? min2(0.5, g.twist) : g.twist * firm, lever_ = g.slack ? min2(0.5, g.lever) : g.lever * firm;
@@ -515,7 +525,7 @@ void World::solve_grips(double h) {
 void World::settle_grips(double h) {
     double h2 = h * h;
     for (auto& g : grips) {
-        if (!g.on) continue;
+        if (!g.on || bodies[g.hand].led) continue;
         Body &H = bodies[g.hand], &W = bodies[g.weapon];
         const double firm = 1 + 9 * smoothstep((g.fast ? leaving(g) : 0) * 2 - 0.8);
         const double pull_ = g.pull * firm, across_ = g.across * firm, twist_ = g.slack ? min2(0.5, g.twist) : g.twist * firm, lever_ = g.slack ? min2(0.5, g.lever) : g.lever * firm;

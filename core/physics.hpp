@@ -36,6 +36,10 @@ struct Body {
     int seg = -1;             // Which segment of that human.
     double friction = 0.8;
     bool steel = false;       // A weapon, rather than flesh.
+    // Moved by an authored movement (motion.hpp), exactly as it is told: `v` and
+    // `w` are given anew each tick, and nothing it meets turns it aside. What it
+    // meets is noted (World::touches), for the rules of the duel to judge.
+    bool led = false;
 
     V3 point(const V3& local) const { return x + rotate(q, local); }
     V3 velocity_at(const V3& world) const { return v + cross(w, world - x); }

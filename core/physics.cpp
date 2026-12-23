@@ -31,6 +31,11 @@ void World::integrate(double h) {
     for (auto& b : bodies) {
         b.x_prev = b.x;
         b.q_prev = b.q;
+        if (b.led) {
+            b.x += b.v * h;
+            b.q = qnormalize(qexp(b.w * h) * b.q);
+            continue;
+        }
         if (b.inv_mass <= 0) continue;
         b.v += (params.gravity + b.force * b.inv_mass) * h;
         b.x += b.v * h;
@@ -59,6 +64,7 @@ void World::integrate(double h) {
 
 void World::solve_joints(double /*h*/) {
     for (auto& J : joints) {
+        if (bodies[J.b].led) continue;
         Body& A = bodies[J.a];
         Body& B = bodies[J.b];
         V3 ra = rotate(A.q, J.ra), rb = rotate(B.q, J.rb);
@@ -77,6 +83,7 @@ void World::solve_joints(double /*h*/) {
 
 void World::solve_limits(double h) {
     for (auto& J : joints) {
+        if (bodies[J.b].led) continue;
         if (!J.limits) continue;
         Body& A = bodies[J.a];
         Body& B = bodies[J.b];
@@ -133,6 +140,7 @@ void World::muscles(double h) {
     (void)h;
     for (auto& b : bodies) b.muscle_torque = {};
     for (auto& J : joints) {
+        if (bodies[J.b].led) continue;
         J.ff_axes = J.most = J.least = {};
         J.stop[0].push = J.stop[1].push = 0;
         if (!J.drive.on) continue;
@@ -155,6 +163,7 @@ void World::muscles(double h) {
 void World::solve_drives(double h) {
     double h2 = h * h;
     for (auto& J : joints) {
+        if (bodies[J.b].led) continue;
         J.pos_torque = {};
         if (!J.drive.on) continue;
         Body& A = bodies[J.a];
@@ -191,7 +200,7 @@ void World::find_contacts() {
     size_t k = 0;
     for (int i = 0; i < static_cast<int>(bodies.size()); ++i) {
         const Body& b = bodies[i];
-        if (b.inv_mass <= 0) continue;
+        if (b.inv_mass <= 0 || b.led) continue;
         int end_index = 0;
         for (const auto& c : b.shapes) {
             // A blade meets the floor with either edge at either end.
@@ -306,7 +315,7 @@ void World::solve_contacts(double h, bool last) {
 
 void World::update_velocities(double h) {
     for (auto& b : bodies) {
-        if (b.inv_mass <= 0) continue;
+        if (b.inv_mass <= 0 || b.led) continue;
         b.v = (b.x - b.x_prev) / h;
         Q dq = b.q * conj(b.q_prev);
         // The step turned q by (1, w h / 2), normalised: this undoes it exactly.
@@ -357,6 +366,7 @@ void World::solve_velocities(double h) {
     }
     // End stops: they halt a joint, and give nothing back.
     for (auto& J : joints) {
+        if (bodies[J.b].led) continue;
         for (const auto& S : J.stop) {
             if (S.push <= 0) continue;
             Body& A = bodies[J.a];
@@ -372,6 +382,7 @@ void World::solve_velocities(double h) {
     // Joints: passive damping, and the muscles' damping within what is left
     // of their torque after holding position this substep.
     for (auto& J : joints) {
+        if (bodies[J.b].led) continue;
         Body& A = bodies[J.a];
         Body& B = bodies[J.b];
         for (int k = 0; k < 3; ++k) {
