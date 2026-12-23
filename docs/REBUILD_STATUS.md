@@ -15,13 +15,13 @@ slips and fails, steel on steel and on bodies, guards, cuts, thrusts, parries,
 disarms, the lunge, seizing a blade, and taking a sword up from the floor. A few
 movements still fall short, as listed below.
 
-There is a **first playable version**: one duel at a time against the computer, in a
-window, until one of them dies. For it the least that was needed was built of
+There is a **playable duel**: one at a time against the computer, in a
+window, until one of them dies, with animated fighters and fixed rules (see "The duel"). For it the least that was needed was built of
 later stages, ahead of their turn:
 
-- **Stage 3 (damage), in a first, plain form**: how deep a cut goes from the energy of the edge
-  and the toughness of what it meets; thrusts that go in and lodge; vessels and organs that a wound can
-  reach; bleeding, weakened limbs, senselessness and death.
+- **Stage 3 (damage), in a first, plain form**: how deep a cut goes from the energy behind it
+  and the toughness of what it meets; vessels and organs that a wound can
+  reach; bleeding, weakened limbs and death.
 - **Stage 7 (controls)**: guards and named cuts by the mouse, a camera that holds still.
 - **Stage 8 (opponent)**: a computer that uses the same orders as the player, at three levels.
 
@@ -83,19 +83,18 @@ with the greatsword, against 91 % with each before the latest work on swords.)
 
 The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One body now costs about 0.2 ms a tick.
 
-### Not working yet
+### Not working yet, in the duel
 
-- **The hand that holds on in a duel is a rule, not a finding.** Left to its strength alone
-  the hand lost the sword some 4 times in 40 seconds, and the player did not want that. See
-  "What takes the sword from his hand".
-- **Men still spend too long on the floor**: about a fifth of the time in 96 duels, and 9 times one
-  with sound legs lay longer than 20 s, 65 s at the longest. One in two tries at rising fails when
-  the other man is at him. (Muscles were made to tire at a third of the pace for this: before, it
-  was 28 % and 24 times.)
-- **Lunges spoil more often for that**: 32 in 720 end in a fall or, outside a duel, a lost sword; with
-  the old pace 7 did.
-- **A cut stops at the skin.** Its depth is reckoned, but the blade does not pass through
-  what it has cut.
+- **The figures are plain**, their faces still, and their clothes are paint.
+- **Blades pass through what a rule does not stop**: a cut goes on through the man it has wounded, and two
+  swords cross where neither man is parrying.
+- **The computer never truly learns the player**; its three levels differ in how late it sees, how well it
+  reads a stroke and how it answers.
+
+### Not working yet, in the simulated body
+
+(None of this is seen in the duel any more: there the fighters are animated.)
+
 - **He walks like a fencer, not a stroller**: knees bent 30 to 40 degrees, feet flat,
   short quick steps (a third of a second each). It tires his hips fast, so he
   slows down: asked for 1.1 to 1.25 m/s he is at some nine tenths of that after 20 s. He
@@ -120,9 +119,7 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One bo
   both struck well and left him up with the sword in hand. With the greatsword
   he also falls 8 times in 40 taking it into the hanging guard and back there,
   and about 1 time in 6 when he rises with it held high.
-- **Outside a duel he lets go of his sword when he is thrown down**, and takes it up again.
-  (In a duel he keeps it in a loose fist while he gets up. It lies flat under his hand then,
-  and does not touch his own body: with it in the way he hardly ever got up.)
+- **He lets go of his sword when he is thrown down**, and takes it up again.
 - **A sword on the floor trips him** if he walks over it: 18 falls in 48 taking up one between his feet.
 - **The greatsword just taken up**: his first stroke with it is good 26 times in 35 (longsword 32).
 - **Parries are narrow.** They were found for a longsword against a longsword
@@ -269,49 +266,53 @@ catches it in the air about every other time the handle comes within half a
 metre of his hand (13 of 28 here); in a hard one, 11 times in 76. To rise he has
 to let go of it again. The slow ones between his feet are those where he trips on it first.
 
-### Wounds and the duel
+### The duel: animated, and decided by rules
 
-A cut is judged by the energy the blade brings where it strikes (its speed and its mass
-there), by whether its edge leads its path, and by the work of the edge drawn
-along under pressure. That energy is spent layer by layer: some 7 kJ for each square metre of
-flesh, 60 for bone, and more to come through skull or ribs. The flat does not cut, nor does a
-blade laid on slowly. A point that comes fast enough goes in before the skin has
-stopped it, runs along its own line, is dragged on and held by the flesh around it, and
-tears the wound if it is levered. What a wound crosses (15 kinds of vessel and organ, placed in the body)
-sets the bleeding; how much of a limb is cut through sets its strength.
+After the first playable version the player asked for polished, animated movement and a competitive
+game without randomness, in place of motion worked out by muscles and balance. That overrides the brief
+(`REBUILD_PROMPT.md`: "physics decides everything", "not animated") for the fighters in the duel.
 
-He bleeds some three times as fast as a man would, so that a duel lasts half a minute and
-not five. A man who is senseless, or whose neck is cut to the spine, is dead four seconds later.
-His own sword, while he holds it, neither cuts nor pierces him. These are choices for the game, not
-measurements.
+**Movement** (`core/motion.*`). A fighter's whole body is drawn anew every tick from what he is
+doing. He is off and stopped again in about a tenth of a second; his feet step to keep up and
+stay where they are put; his trunk leans, turns and gives to a blow. Every posture of the sword arm
+(guards, the start, middle and end of each stroke, each parry) was drawn as a place for the
+sword and worked out once as joint angles; movements run through those angles. The handle may
+pivot in the fist, as a fencer's does, or no arm could lay the blade forward. His hand never
+leaves the sword and his limbs hang together to within a millimetre. Dead, he is let go and
+falls by the physics.
 
-Of 64 duels between two computers 63 ended within 90 s, half of them within 32 s; each had some 10
-wounds, 2.5 falls and 0.7 disarms (both men together). The three levels hardly differ against each other; against a simple
-scripted player the apprentice wins about half.
+**Rules** (`core/duel.*`). The blades and bodies say whether and where a stroke arrives; the rest is in the
+table. Times are for a longsword and a sound man; the greatsword takes 1.22 times as long, the rapier
+and scimitar about 0.93.
 
-### What takes the sword from his hand
+| | Raised in | Strikes for | From the order to the blow |
+| --- | --- | --- | --- |
+| Cut | 0.30 s | 0.25 s | 0.43 s |
+| Strong cut | 0.54 s | 0.25 s | 0.67 s |
+| Thrust | 0.27 s | 0.25 s | 0.45 s |
+| Lunge | 0.25 s | 0.30 s | 0.50 s at its farthest |
 
-In a duel, and only there, a blow on the blade and nothing else. The handle still slips and is
-worked back as before, but the nearer it comes to leaving the hand the harder that
-clenches, up to ten times its strength. What a blow does is reckoned from the clash itself: its
-impulse times how far from the hand it lands, so one near the point tells far more than one
-near the guard. His hands open past
+A parry is in the way 0.05 s after it is told, and is perfect if it is no older than 0.13 s when the
+stroke lands. Parried, a man is open for 0.46 s, perfectly parried for 0.66 s; the other raises
+his next stroke in 0.6 of the time.
 
-- 8 N m s when he is on guard, or coming out of a parry,
-- 4 in the middle of a stroke, raising it or getting over it,
-- 2.5 when that stroke has met a man in a parry,
-- and never while he is in a parry himself.
+**Wounds** go by what the stroke is: 70 J for a cut, 150 J for a strong one (more with the greatsword, less with the
+rapier), 10 cm for a thrust, 17 cm for a lunge. Where the blade meets him decides
+which organs and vessels are reached, and so the bleeding. Only a strong cut can kill at one
+blow. A hurt limb is slower, by a fifth at most; it never fails him.
 
-That is for the longsword; the greatsword's long handle bears 1.7 times as much, the rapier and the
-scimitar in one hand half. A hurt arm or little blood lowers these by up to 40 %. The sword then goes where the blow sends it, and
-for 0.9 s his hands will not close on it again. (`tests/duel.cpp`: thrown down 16 times he kept it
-16 times and rose with it 16 times; in 24 duels it left a living hand 21 times, each time on a clash;
-10 of 33 cuts that met a parry in time cost the cutter his sword.)
+**What the sword is knocked out by**: a strong cut or a lunge that meets a perfect parry; a strong cut into
+the guard of a man out of breath; a strong cut that hits a man whose own stroke has just been parried.
+Nothing else.
+
+**Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
+`core/control.*` and `core/wholebody.*`, and the arms and grip of `Swordsman` in `core/weapon.*`. What is
+said of them above and below describes that layer and its tests, not the fighters one sees.
 
 ### The edge of the court
 
-Four walls 5.78 m from the middle stop whatever comes to them, as the floor does; in the window they
-are an iron grille between the columns. He does not walk into them of himself.
+Four walls 5.78 m from the middle; in the window they are an iron grille between the columns. He stops
+short of them.
 
 ### How he gets up
 
