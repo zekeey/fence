@@ -3,6 +3,7 @@ extends Node
 # pictures. godot --path game -- --qa WHAT FOLDER [SEED]
 var game
 var plays=false
+var alone=false          # The other man stands still.
 var view=-1
 var words="0 0 0 0 0 0 0 0 0 0 0 0"
 func order(): return words
@@ -37,9 +38,9 @@ func _ready():
 			game.hud.visible=true
 			game.hud.show_help=false
 			game.menu.close()
-			for i in 24:
-				view=[0,2,1,3][i%4]
-				for k in 90:
+			for i in 40:
+				view=[0,2,0,2,1,3][i%6]
+				for k in 37:
 					game.advance(1./60.)
 				await shot("%s/duel_%02d.png" % [folder,i])
 				if game.state.over>=0:
@@ -60,21 +61,42 @@ func _ready():
 			plays=true
 			for k in 20: game.advance(1./60.)
 			await shot(folder+"/start.png")
+		"moves":
+			# Each movement, a few pictures of it, from the side.
+			alone=true
+			view=2
+			for part in [["cut",1,6],["level",3,6],["lunge",-1,6],["parry",1,3]]:
+				fresh_duel(seed_value)
+				if part[0]=="lunge": game.give(3)
+				elif part[0]=="parry": game.give(4,part[1],true)
+				else: game.give(1,part[1])
+				for k in part[2]:
+					wait(7)
+					await shot("%s/%s_%d.png" % [folder,part[0],k])
 		"mark":
-			fresh_duel(seed_value)
+			# What the player sees when a stroke comes at him, and what comes of parrying it.
+			game.begin(false,seed_value)
+			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+			game.mode="duel"
 			view=0
-			game.hud.show_help=true
-			await shot(folder+"/mark_0.png")
 			game.hud.show_help=false
-			push(Vector2(6,0)); wait(20)
-			await shot(folder+"/mark_right.png")
-			button(MOUSE_BUTTON_LEFT,true); wait(70)
-			await shot(folder+"/mark_raised.png")
-			button(MOUSE_BUTTON_LEFT,false); wait(100)
-			push(Vector2(-6,-4),24); button(MOUSE_BUTTON_RIGHT,true); wait(30)
-			await shot(folder+"/mark_parry.png")
-			button(MOUSE_BUTTON_RIGHT,false)
+			var shots=0
+			for k in 1500:
+				wait(1)
+				if game.hud.coming>=0 and game.state.m[1].doing=="striking" and shots<3:
+					await shot("%s/coming_%d.png" % [folder,shots])
+					shots+=1
+				if game.hud.coming>=0 and shots>=1:
+					game.stick=game.SIDES[game.hud.coming].way
+					game.side=game.hud.coming
+					if game.act!=4 and game.state.m[1].through>.5: button(MOUSE_BUTTON_RIGHT,true)
+				elif game.act==4: button(MOUSE_BUTTON_RIGHT,false)
+				if game.hud.said[0].contains("arr") and game.hud.said[2]>1.0 and shots>=1:
+					await shot(folder+"/parried_%d.png" % shots)
+					shots+=1
+				if shots>4: break
 		"hands":
+			alone=true
 			# The player's hand, as events, and what comes of each.
 			game.begin(false,seed_value)
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -122,10 +144,10 @@ func _ready():
 			failed+=check(kept and doings(40).has("striking"),"a cut kept raised goes over to another side, and falls when he lets go")
 			# (The view may ease round after the other man: so the same second is played with and without.)
 			fresh_duel(seed_value)
-			wait(60)
+			wait(24)
 			var before=game.view_yaw
 			fresh_duel(seed_value)
-			tap(KEY_Z,true); wait(60); tap(KEY_Z,false)
+			tap(KEY_Z,true); wait(24); tap(KEY_Z,false)
 			failed+=check(game.state.m[0].faces>.4 and absf(game.view_yaw-before)<.1,"Z turns him %.2f rad, the view %.2f" % [game.state.m[0].faces,game.view_yaw-before])
 			failed+=await faults(seed_value)
 			print("%d FAILED" % failed if failed else "all passed")

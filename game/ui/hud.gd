@@ -10,6 +10,8 @@ var bold=preload("res://art/fonts/DMSans_700Bold.ttf")
 var mono=preload("res://art/fonts/DMMono_400Regular.ttf")
 var state
 var side=0               # The side chosen: main.gd, SIDES.
+var coming=-1            # The side his stroke is to be parried on, or -1.
+var said=["",Color.WHITE,0.] # What has just come of a stroke.
 var raised=false         # He keeps a cut raised,
 var parrying=false       # or a parry; asked for, not yet done.
 var banners=[]
@@ -22,14 +24,16 @@ const FROM=["thrust","downward cut","slanting cut","level cut","rising cut","lev
 const CUTS=["Downward cut","Cut from the right","Cut from the left","Level cut from the right","Level cut from the left","Rising cut","Thrust"]
 const HELP=[
 	["Move the mouse","choose a side: the gold mark shows it"],
+	["Red mark","his stroke is coming there: parry on that side"],
 	["Left button","cut from that side; from the middle, thrust"],
 	["Hold left","keep the cut raised; let go to strike"],
-	["Hold right","parry on that side; middle against a thrust"],
+	["Hold right","parry on that side, then strike back at once"],
+	["Stand on a side","stops a plain cut from there, not a strong one"],
 	["F, or middle button","thrust, from any side"],
 	["Space","lunge"],
 	["Shift with left","a strong cut"],
 	["W A S D","step"],
-	["Z  X, or arrows","turn left, right"],
+	["Z  X, or arrows","turn; left alone, you face him"],
 	["Q  E","lean"],
 	["C   B","crouch, kneel"],
 	["Hold G","take up your sword"],
@@ -41,12 +45,16 @@ func _ready():
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter=MOUSE_FILTER_IGNORE
 
+func word(text,color):
+	said=[text,color,1.1]
+
 func say(text,color,big=false):
 	banners.push_front([text,color,3.4 if big else 2.4,big])
 	if banners.size()>6:
 		banners.pop_back()
 
 func _process(dt):
+	said[2]-=dt
 	for b in banners:
 		b[2]-=dt
 	banners=banners.filter(func(b): return b[2]>0)
@@ -113,7 +121,8 @@ func _draw():
 		doing="Your legs will not carry you" if minf(me.left[21],me.left[25])<.25 else "Getting up"
 	elif doing=="unarmed":
 		doing="Your sword is on the floor: hold G"
-	if doing in ["on guard","recovering","parrying"]: doing=""
+	if doing in ["on guard","recovering","parrying","beaten","hurt"]: doing=""
+	if me.open>0. and me.armed: doing="Strike back!"
 	text(sans,Vector2(W*.5-300,H-206),doing,18,INK,HORIZONTAL_ALIGNMENT_CENTER,600)
 	var since=(state.t-me.refused_at)/240.
 	if me.refused!="" and since<1.3:
@@ -171,6 +180,16 @@ func dial(c,me):
 		var tip=c+way*32.
 		draw_line(c-way*32.,tip-way*10.,tint,6.,true)
 		draw_colored_polygon(PackedVector2Array([tip,tip-way*17.+way.orthogonal()*11.,tip-way*17.-way.orthogonal()*11.]),tint)
+	if coming>0:
+		# (Outside the ring, so that it never hides what he has chosen.)
+		var s=SIDES[coming]
+		wedge(c,70.,82.,s[1],s[2],RED if not (parry and coming==side) else GUARD)
+	elif coming==0:
+		draw_arc(c,30.,0,TAU,32,RED,5.,true)
+	if said[2]>0.:
+		var col=said[1]
+		col.a=clampf(said[2]*2.,0.,1.)
+		text(bold,c+Vector2(-300,-118),said[0],24,col,HORIZONTAL_ALIGNMENT_CENTER,600)
 	var title=SIDES[side][0]
 	var under="Left button: %s      Right button: parry" % FROM[side]
 	if parry: under="Parrying: let go when it is over"

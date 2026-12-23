@@ -1,16 +1,27 @@
 #pragma once
-// A duel: two fighters, what each is told to do, and how it is carried out.
+// A duel: two fighters, what each is told to do, how it is carried out, and
+// what comes of it.
 //
 // A fighter is told the same few things whether a player or the computer
 // tells them: where to walk and turn, which guard to hold, and to cut, thrust,
-// lunge, parry or take up his sword. Those become wishes for his arms and
-// feet; his muscles, his grip and what the blades meet decide the rest.
-// Nothing here looks at the other man but the computer's own judgement
-// (Mind), which sees him as he was a reaction time ago.
+// lunge, parry or take up his sword. Each takes a set time and looks one way
+// (motion.hpp). What beats what is a matter of rules, not of chance:
+//
+//   a parry on the side of the stroke stops it, always, and leaves the striker open;
+//   one begun just before the stroke lands (`perfect`) leaves him open longer,
+//     and strikes the sword from his hand if he put all he had into it;
+//   standing in the guard on that side stops a plain cut, for some breath,
+//     and is broken by a strong one;
+//   whatever is not stopped wounds, where the blade meets him, and
+//     cuts short what he was about.
+//
+// Whether a stroke arrives at all is for the blades and bodies to say: it
+// has to reach him. There is no die rolled anywhere but in the computer's
+// own choices (Mind), which sees the other man as he was a reaction time ago.
 #include <string>
 
 #include "flesh.hpp"
-#include "weapon.hpp"
+#include "motion.hpp"
 
 namespace misura {
 
@@ -30,49 +41,73 @@ struct Order {
 };
 
 // What he is doing with his sword.
-enum class Doing { Guarding, Raising, Raised, Striking, Recovering, Parrying, Lunging, TakingUp, Unarmed, Down };
+enum class Doing { Guarding, Raising, Raised, Striking, Recovering, Parrying, Lunging, Beaten, Hurt, TakingUp, Unarmed, Down };
 const char* doing_name(Doing d);
 
 // Why he did not do what he was told, for the player to see.
-enum class Refused { No, NoSword, Down, Busy, Spent, NoHand, NoStep };
+enum class Refused { No, NoSword, Down, Busy, Spent };
 const char* refused_name(Refused r);
+
+// How long things take, in seconds; for a longsword and a sound man.
+namespace timing {
+constexpr double raise = 0.30, raise_strong = 0.54, raise_thrust = 0.27, raise_lunge = 0.25;
+constexpr double strike = 0.25, strike_lunge = 0.30;
+constexpr double recover = 0.30, recover_strong = 0.42, recover_lunge = 0.40;
+constexpr double parry = 0.09, parry_least = 0.22, parry_after = 0.14;
+constexpr double perfect = 0.13;        // A parry no older than this when the stroke lands.
+constexpr double beaten = 0.46, beaten_perfect = 0.66, blocked = 0.28, broken = 0.52;
+constexpr double hurt = 0.30, hurt_strong = 0.44;
+constexpr double riposte = 0.60;        // After a parry he raises in 0.6 of the time, for so long.
+constexpr double keep = 0.30;           // An order come too soon is remembered so long.
+}
 
 struct Combatant {
     Human h;
-    Controller c;
-    Intent in;
-    Swordsman m;
+    Performer p;
     Flesh flesh;
+    int weapon = -1;
     Sword sword = Sword::Long;
     double faces = 0;              // The way he means to face, world yaw.
-    SwordPose now, from;           // The sword as it is asked to be; and as it was when this began.
     Doing doing = Doing::Guarding;
     double t = 0;                  // How long he has been at it, s.
-    double takes = 0;              // How long raising or going back takes, s.
-    Stroke stroke;
+    double takes = 0;              // How long it takes, s.
+    ArmPose from, via;             // His arm when it began, and on the way back.
+    Swing swing;
     Act act = Act::None;
     Cut cut = Cut::Down;
-    bool strong = false, fresh = false;
+    bool strong = false;
+    bool spent = false;            // This stroke has met something: it is over.
     Guard guard = Guard::Middle;
     int pressed = 0;
-    bool waits = false;            // Told while still at the last act, and still told: he begins when he can.
     Refused refused = Refused::No;
     long refused_at = -999;
-    bool out_there = false;        // In a lunge, the foot is on its way.
-    double jarred = 0;             // The turn a blow on the blade has just given the handle in his hands, N m s.
-    double numb = 0;               // How long his hands still smart from having it struck out of them, s.
+    double open_for = 0;           // How long he may still riposte, s.
+    double numb = 0;               // How long his hands still smart from having the sword struck out of them, s.
     double wind = 1;               // Breath: what is left for quick work, 0..1.
+    bool in_him = false;           // His point is in the other man.
+    double in_deep = 0;
 
-    bool armed() const { return h.holds(0) == m.weapon || h.holds(1) == m.weapon; }
-    bool on_feet() const { return c.mode == Mode::Stand || c.mode == Mode::Step; }
+    bool armed() const { return has_; }
+    bool on_feet() const { return !flesh.out; }
+    // How far through the stroke he is, 0..1; -1 if in none.
+    double through() const { return doing == Doing::Striking || doing == Doing::Lunging ? t / takes : -1; }
+    V3 middle() const { return p.root + up; }
     void enter(World& w, int id, V3 at, double yaw, Sword s);
-    void think(World& w, const Order& o);
-    void after(World& w, bool parried);  // parried: the other man is in a parry.
+    void think(World& w, const Order& o, const Combatant& him);
+    void after(World& w);
+    // What the rules do to him.
+    void stop(double seconds, const V3& push);      // His stroke is stopped, his sword thrown back.
+    void wounded(double seconds, const V3& push);   // He is hit.
+    void disarm(World& w, const V3& push);
 
 private:
-    void jar(World& w, bool parried);
+    bool has_ = true;
+    int told_ = 0;                 // The order he is keeping for when he can,
+    double far_ = 9;               // How far the other man is, m.
+    double told_for_ = 0;          // and how long he has kept it, s.
     void begin(World& w, const Order& o, bool again);
     void go(Doing d, double seconds);
+    double pace() const;           // How long he takes over things: 1 for a sound man with a longsword.
 };
 
 // The computer's judgement: what to order, from what it can see.
@@ -80,26 +115,31 @@ struct Mind {
     int level = 1;                 // 0 apprentice, 1 rival, 2 master.
     Rng rng{1};
     Order order;
-    Order think(const World& w, const Combatant& me, const Combatant& him, long tick);
+    Order think(const Combatant& me, const Combatant& him, long tick);
 
 private:
-    struct Seen { V3 at, v; double faces; Doing doing; Cut cut; Act act; bool armed, down; int pressed; } seen_[96];
-    long next_ = 0;                // When he decides again.
+    struct Seen { V3 at, v; Doing doing; Cut cut; Act act; Guard guard; bool strong, armed; int pressed; double t, takes; } seen_[96];
+    long parry_at_ = -1;           // When the parry he has decided on is made.
+    Cut parry_ = Cut::Down;
+    long next_ = 0;                // When he next makes up his mind.
+    long parry_till_ = 0;
     int answered_ = 0;             // The attack of his he has already answered.
-    double want_ = 1.6, round_ = 0;
+    double want_ = 1.9, round_ = 0;
     long until_ = 0;
     bool means_ = false;           // He has made up his mind to attack,
     Act plan_ = Act::None;         // like this,
     long given_up_ = 0;            // and gives it up if he has not come near enough by then.
+    bool feints_ = false;
+    long strike_at_ = 0;
 };
 
 // Things that happened, for the eye and the ear.
 struct Event {
-    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died } kind;
+    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died, Parried, Perfect, Blocked, Broken } kind;
     long tick;
-    int who;                       // Whose sword, or who it befell.
+    int who;                       // Whose sword, or who it befell; who parried or blocked.
     V3 at;
-    double strength;               // Of a clash, N s.
+    double strength;               // Of a clash.
     Wound wound;                   // Of a hit.
 };
 
@@ -119,8 +159,12 @@ public:
     void step();
 
 private:
-    bool had_[2] = {true, true}, down_[2] = {false, false};
-    long clash_ = -99;
+    bool had_[2] = {true, true};
+    void meet();                   // What the strokes under way have met.
 };
+
+// Does a parry against `p` stop the stroke `c`? And does standing in guard `g`?
+bool parry_covers(Cut p, Cut c);
+bool guard_covers(Guard g, Cut c);
 
 }  // namespace misura

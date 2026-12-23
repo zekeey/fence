@@ -277,6 +277,49 @@ int Flesh::struck(World& w, Human& h) {
     return changed;
 }
 
+const Wound& Flesh::blow(World& w, Human& h, int seg, const V3& at, const V3& in, const V3& along, bool thrust, double force, bool deadly, double speed, int by) {
+    const Body& F = h.b(seg);
+    const Capsule* f = &F.shapes[0];
+    double near = 1e9;
+    const V3 here = unrotate(F.q, at - F.x);
+    for (const auto& c : F.shapes) {
+        const double d = from_line(here, c.a, c.b) - c.r;
+        if (d < near) { near = d; f = &c; }
+    }
+    Wound now;
+    now.seg = seg;
+    now.by = by;
+    now.tick = w.tick;
+    now.at = here;
+    now.in = unrotate(F.q, in);
+    now.along = unrotate(F.q, along);
+    now.speed = speed;
+    if (thrust) {
+        now.kind = Wound::Pierced;
+        now.depth = min2(force, 2 * f->r);
+        now.length = 0.03;
+    } else {
+        now.kind = Wound::Cut;
+        const double length = absd(dot(f->b - f->a, now.along)), round = 2 * f->r;
+        now.depth = max2(0.006, edge_depth(max2(force - shell(seg), 0) * round / (round + length), f->r, bone_of(seg), &now.bone));
+        const double under = min2(now.depth, f->r);
+        now.length = 2 * dsqrt(max2(0, 2 * f->r * under - under * under)) + length;
+    }
+    reach(now, h, f->r);
+    if (!deadly) now.parts &= ~(1u << static_cast<int>(Part::Brain) | 1u << static_cast<int>(Part::Spine));
+    now.bleeds *= 0.5;
+    now.pours *= 0.5;
+    // What it costs him at once: more in the trunk than in a limb, most in the head.
+    const bool head = seg == Head || seg == Neck, trunk = seg == Pelvis || seg == Abdomen || seg == Thorax;
+    const double hard = thrust ? now.depth / 0.10 : now.depth / 0.022;
+    blood = max2(0, blood - (head ? 0.088 : trunk ? 0.062 : 0.042) * clamp(0.55 + 0.45 * hard, 0.6, 1.9));
+    // A hurt limb is slower; it is not lost to him.
+    for (double& x : left) x = max2(x, 0.35);
+    int place = -1;
+    add(now, place, w.tick);
+    return wounds.back();
+}
+
 void Flesh::live(Human& h, long tick, double dt) {
     if (dead) return;
     blood = max2(0, blood - loses(tick) * dt);
@@ -295,8 +338,8 @@ void Flesh::live(Human& h, long tick, double dt) {
     for (int i = 1; i < seg_count; ++i) h.limb_strength[i] = move_to(h.limb_strength[i], left[i], 0.8 * dt);
     h.vigor = clamp((blood - 0.45) / 0.35, 0.25, 1) * (0.5 + 0.5 * breath);
     if (has(Part::Brain)) { dead = out = true; cause = 1u << static_cast<int>(Part::Brain); }
-    if (blood < 0.58 || neck) out = true;             // He knows no more (the cord cut in the neck, he does not breathe),
-    if (blood < 0.45) { dead = true; cause = cause ? cause : all; }  // and dies.
+    if (neck) out = true;             // He knows no more (the cord cut in the neck, he does not breathe),
+    if (blood < 0.45 || neck) { dead = out = true; cause = cause ? cause : all; }  // and dies.
     // (Senseless, he does not come to again: a few seconds, and it is over.)
     still = out ? still + dt : 0;
     if (still > 4 && !dead) { dead = true; cause = cause ? cause : all; }

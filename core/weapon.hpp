@@ -86,6 +86,14 @@ double lunge_lead(Sword s);  // How long after the foot leaves the floor it star
 // longsword. From elsewhere, or with or against another sword, it serves less well.
 Stroke parry_stroke(Cut against, const SwordPose& from);
 
+// ---- The same strokes as they are drawn for the duel (motion.hpp). ---------
+// There the arms go exactly where they are told, so these are drawn for their
+// form: a clear wind-up, one line through the middle, a tidy finish. `time` is 1.
+Stroke drawn_stroke(Cut c);
+Stroke drawn_lunge();
+// Where the blade stands to stop such a stroke of his.
+SwordPose drawn_parry(Cut against);
+
 // Joint angles that bring a hand to a place (thorax frame, right side's
 // convention). `a` holds shoulder girdle, upper arm, forearm and hand, and
 // starts from its present values. `roll` is how much turning about the

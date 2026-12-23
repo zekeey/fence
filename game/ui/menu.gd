@@ -77,9 +77,18 @@ func slider(name,key,from,to):
 	s.value_changed.connect(func(v): game.setup[key]=v; game.sound.volume=game.setup.volume; game.keep())
 	h.add_child(s)
 
+func tick(name,key,turned):
+	var h=row(name)
+	var c=CheckButton.new()
+	c.button_pressed=bool(game.setup[key])!=turned
+	c.toggled.connect(func(v): game.setup[key]=v!=turned; game.keep())
+	h.add_child(c)
+
 func settings():
 	slider("Mouse speed","sensitivity",.4,2.5)
 	slider("Sound","volume",0.,1.)
+	tick("Turn by hand (Z, X)","faces",true)
+	tick("Show where he strikes","warns",false)
 	var h=row("Blood")
 	var c=CheckButton.new()
 	c.button_pressed=game.setup.gore

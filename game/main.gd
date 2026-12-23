@@ -11,6 +11,8 @@ var blood
 var sound
 var men=[]
 var swords=[]
+var trails=[]
+var was_doing=["",""]
 var camera
 var hud
 var layer
@@ -20,7 +22,7 @@ var demo=false
 var ended=0.
 var debt=0.
 var slow=false
-var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0}
+var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true}
 # The player's hand.
 var stick=Vector2.ZERO   # Where his last movements have pushed: it only chooses the side.
 var side=0               # 0 the middle, then round from above: see SIDES.
@@ -31,6 +33,8 @@ var hold=false
 var strong=false
 var striking=false       # The left button is down: the cut is kept raised.
 var clock=0.
+var stopped=0.          # A blow that tells holds everything still for a moment.
+var drawn_out=0.        # And the last one is seen slowly.
 # The camera's own heading: it does not turn when he does.
 var view_yaw=0.
 var eye=Vector3.ZERO
@@ -80,6 +84,9 @@ func _ready():
 		var s=preload("res://view/sword.gd").new()
 		add_child(s)
 		swords.append(s)
+		var t=preload("res://view/trail.gd").new()
+		add_child(t)
+		trails.append(t)
 	camera=Camera3D.new()
 	camera.near=.03
 	camera.far=60.
@@ -127,17 +134,21 @@ func begin(watch,seed_value=-1):
 	var seed_now=seed_value if seed_value>=0 else randi()%1000000
 	var his=setup.his
 	var mine=setup.mine
-	state=ask("start %d %d %d %d %d" % [mine,his,setup.level,seed_now,1 if watch else 0])
+	state=ask("start %d %d %d %d %d" % [mine,his,setup.level,seed_now,1 if watch else 2 if qa!=null and qa.alone else 0])
 	shapes=ask("shapes")
 	for i in 2:
 		men[i].build(shapes,i,DRESS[i])
 		swords[i].build(shapes,i)
+		trails[i].clear()
+		was_doing[i]=""
 	blood.clear()
 	stick=Vector2.ZERO
 	side=0
 	press=0
 	let_go()
 	last_word={}
+	stopped=0.
+	drawn_out=0.
 	ended=0.
 	debt=0.
 	slow=false
@@ -270,6 +281,10 @@ func order():
 	var fwd=key(KEY_W)-key(KEY_S)
 	var across=key(KEY_D)-key(KEY_A)
 	var turn=key(KEY_Z)-key(KEY_X)+key(KEY_LEFT)-key(KEY_RIGHT)
+	if turn==0. and setup.faces and state.m[0].doing!="taking up his sword":
+		# He keeps his front to the other man, as quickly as he can turn.
+		var to=men[1].bone(0).origin-men[0].bone(0).origin
+		turn=clampf(wrapf(atan2(-to.x,-to.z)-state.m[0].faces,-PI,PI)*6.,-1.,1.)
 	var lean=key(KEY_E)-key(KEY_Q)
 	var guard=SIDES[side].guard
 	if taking_up():
@@ -294,13 +309,20 @@ func advance(dt):
 	clock+=dt
 	if mode=="paused":
 		return
-	debt+=dt*TICKS*(.25 if slow else 1.)
+	var pace=.25 if slow else 1.
+	if stopped>0.:
+		stopped-=dt
+		pace=0.
+	elif drawn_out>0.:
+		drawn_out-=dt
+		pace*=.3
+	debt+=dt*TICKS*pace
 	var n=int(debt)
 	debt-=n
 	if n>0:
 		var words=qa.order() if qa!=null and qa.plays else ("0 0 0 0 0 0 0 0 0 0 0 0" if demo else order())
 		state=ask("step %d %s" % [n,words])
-	frame_state(dt*(.25 if slow else 1.))
+	frame_state(dt*pace)
 	follow(dt)
 	if mode=="duel" and state.over>=0:
 		ended+=dt
@@ -330,6 +352,11 @@ func frame_state(dt):
 		men[i].place(state.b)
 		swords[i].place(state.b)
 		swords[i].update(state.t,gore)
+		var strikes=m.doing in ["striking","lunging"]
+		var tip=vec(m.tip)
+		trails[i].follow(tip.lerp(swords[i].global_position,.55),tip,strikes and m.through>.12,dt)
+		if strikes and not was_doing[i] in ["striking","lunging"]: sound.tone(1,.75 if m.strong else .45)
+		was_doing[i]=m.doing
 		men[i].wound(m.wounds,state.t,gore)
 		men[i].pale(m.blood)
 		for seg in [23,24,27,28,0,2]:
@@ -351,6 +378,12 @@ func frame_state(dt):
 	hud.side=side
 	hud.raised=striking and act in [1,2]
 	hud.parrying=act==4 and hold
+	# Where his stroke is coming from: the side to parry on.
+	hud.coming=-1
+	var his=state.m[1]
+	if setup.warns and not demo and his.doing in ["raising","raised","striking","lunging"] and men[1].bone(0).origin.distance_to(men[0].bone(0).origin)<3.2:
+		for k in SIDES.size():
+			if SIDES[k].parry==(int(his.cut) if int(his.act)==1 else 6): hud.coming=k
 	for e in state.e:
 		happen(e)
 	state.e=[]
@@ -376,6 +409,7 @@ func happen(e):
 			last_word[key_now]=state.t
 			if fresh:
 				sound.tone(2,clampf(.3+e[6]*8.,.3,.95))
+				stopped=.075 if e[6]>.03 else .05
 				if setup.gore and e[6]>.005:
 					blood.splash(at,(at-men[who].bone(2).origin).normalized(),clampf(e[6]*12.,.2,1.4))
 				swords[1-who].stain(clampf(.12+e[6]*2.,.1,.5),state.t)
@@ -406,7 +440,19 @@ func happen(e):
 		5:
 			hud.say("You are senseless" if who==0 else "He is senseless",hud.INK,true)
 		6:
+			drawn_out=.9
 			hud.say("You are dead" if who==0 else "He is dead",hud.INK,true)
+		7:
+			hud.word("Parried" if who==0 else "He parries",hud.GUARD if who==0 else hud.INK)
+		8:
+			stopped=.09
+			sound.tone(0,1.)
+			hud.word("Perfect parry" if who==0 else "He parries perfectly",hud.GOLD if who==0 else hud.INK)
+		9:
+			hud.word("Blocked" if who==0 else "He stands in your way",hud.INK)
+		10:
+			stopped=.06
+			hud.word("Your guard is broken" if who==0 else "His guard is broken",hud.RED if who==0 else hud.GOLD)
 
 # ---- The camera: it follows him, but holds still when he turns, cuts or leans. ----
 func follow(dt):

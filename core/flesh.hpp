@@ -52,6 +52,11 @@ struct Flesh {
     // After World::step: what every weapon did to him this tick. Returns how
     // many times a wound was added or deepened (Wound::grew says which).
     int struck(World& w, Human& h);
+    // One blow by the rules of the duel: a cut with so much energy behind it (J), or
+    // a thrust so deep (m), to the part `seg`, at that place, that way (world).
+    // Only a `deadly` one, with all a man has behind it, can kill outright.
+    // He loses some blood at once, and more by what it opens. The wound it made.
+    const Wound& blow(World& w, Human& h, int seg, const V3& at, const V3& in, const V3& along, bool thrust, double force, bool deadly, double speed, int by);
     // The course of it: blood, breath, strength, and in the end his life.
     void live(Human& h, long tick, double dt);
 

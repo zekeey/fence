@@ -3,7 +3,7 @@
 // it is told, as JSON. The window never changes anything but the orders of
 // the player's own fighter.
 //
-//   start A B LEVEL SEED [demo]   A and B are swords 0..3; demo: both by the computer
+//   start A B LEVEL SEED [demo]   A and B are swords 0..3; demo 1: both by the computer; 2: neither
 //   shapes                        what every body is made of, once after start
 //   step N FWD SIDE TURN LEAN CROUCH KNEEL GUARD ACT CUT HOLD PRESS STRONG
 //                                 N ticks of 1/240 s with these orders, then the state
@@ -57,7 +57,7 @@ class Session {
             const SwordDef& d = sword_def(duel->man[i].sword);
             char s[256];
             std::snprintf(s, sizeof s, "{\"name\":\"%s\",\"body\":%d,\"blade\":%.4f,\"width0\":%.4f,\"width1\":%.4f,\"thick\":%.4f,\"curve\":%.4f,\"guard\":%.4f,\"cup\":%d,\"grip\":%.4f,\"grip_r\":%.4f,\"pommel\":%.4f,\"com\":[%.4f,%.4f,%.4f]},",
-                          d.name, duel->man[i].m.weapon, d.blade, d.width0, d.width1, d.thick, d.curve, d.guard_half, d.cup ? 1 : 0, d.grip_len, d.grip_r, d.pommel_r, d.com.x, d.com.y, d.com.z);
+                          d.name, duel->man[i].weapon, d.blade, d.width0, d.width1, d.thick, d.curve, d.guard_half, d.cup ? 1 : 0, d.grip_len, d.grip_r, d.pommel_r, d.com.x, d.com.y, d.com.z);
             put(s);
         }
         close(']');
@@ -75,24 +75,20 @@ class Session {
         put(",\"m\":[");
         for (int i = 0; i < 2; ++i) {
             const Combatant& m = d.man[i];
-            const Body& W = d.w.bodies[m.m.weapon];
-            double tired = 0;
-            for (int k : {UpperArmR, ForearmR, HandR, ClavR}) tired += m.h.fatigue[k] / 4;
-            double in_him = 0;
-            for (const auto& l : d.w.lodged)
-                if (l.weapon == m.m.weapon) in_him = max2(in_him, l.depth);
+            const Body& W = d.w.bodies[m.weapon];
+            const double in_him = m.in_him ? m.in_deep : 0;
             std::snprintf(s, sizeof s,
-                          "{\"blood\":%.4f,\"loses\":%.5f,\"breath\":%.3f,\"wind\":%.3f,\"vigor\":%.3f,\"tired\":%.3f,\"doing\":\"%s\",\"mode\":\"%s\",\"cut\":%d,\"act\":%d,\"refused\":\"%s\",\"refused_at\":%ld,"
+                          "{\"blood\":%.4f,\"loses\":%.5f,\"breath\":%.3f,\"wind\":%.3f,\"vigor\":%.3f,\"doing\":\"%s\",\"open\":%.2f,\"strong\":%d,\"through\":%.2f,\"steps\":%d,\"cut\":%d,\"act\":%d,\"refused\":\"%s\",\"refused_at\":%ld,"
                           "\"armed\":%d,\"feet\":%d,\"out\":%d,\"dead\":%d,\"faces\":%.4f,\"yaw\":%.4f,\"guard\":%d,\"lodged\":%.3f,\"press\":%d,",
-                          m.flesh.blood, m.flesh.dead ? 0 : m.flesh.loses(d.w.tick), m.flesh.breath, m.wind, m.h.vigor, tired, doing_name(m.doing), mode_name(m.c.mode), static_cast<int>(m.cut),
-                          static_cast<int>(m.act), refused_name(m.refused), m.refused_at, m.armed() ? 1 : 0, m.on_feet() ? 1 : 0, m.flesh.out ? 1 : 0, m.flesh.dead ? 1 : 0, m.faces, m.c.yaw,
+                          m.flesh.blood, m.flesh.dead ? 0 : m.flesh.loses(d.w.tick), m.flesh.breath, m.wind, m.h.vigor, doing_name(m.doing), m.open_for, m.strong ? 1 : 0, clamp(m.t / max2(m.takes, 1e-3), 0, 1), m.p.steps, static_cast<int>(m.cut),
+                          static_cast<int>(m.act), refused_name(m.refused), m.refused_at, m.armed() ? 1 : 0, m.on_feet() ? 1 : 0, m.flesh.out ? 1 : 0, m.flesh.dead ? 1 : 0, m.faces, m.p.yaw,
                           static_cast<int>(m.guard), in_him, m.pressed);
             put(s);
             put("\"tip\":[");
             v3(W.point(V3{0, sword_def(m.sword).blade, 0} - sword_def(m.sword).com));
             close(']');
             put(",\"com\":[");
-            v3(m.c.com);
+            v3(m.middle());
             close(']');
             // Where he is weakened, for the figure and the words.
             put(",\"left\":[");
@@ -137,7 +133,8 @@ public:
             std::sscanf(line, "%*s %d %d %d %llu %d", &a, &b, &level, &seed, &demo);
             auto one = [](int k) { return static_cast<Sword>(k < 0 || k >= sword_count ? 0 : k); };
             duel->start(one(a), one(b), level < 0 ? 0 : level > 2 ? 2 : level, seed);
-            duel->minded[0] = demo != 0;
+            duel->minded[0] = demo == 1;
+            if (demo == 2) duel->minded[1] = false;
             started = true;
             return state();
         }
