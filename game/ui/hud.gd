@@ -10,6 +10,7 @@ var bold=preload("res://art/fonts/DMSans_700Bold.ttf")
 var mono=preload("res://art/fonts/DMMono_400Regular.ttf")
 var state
 var side=0               # The side chosen: main.gd, SIDES.
+var coming_near=0.       # How near it is, 0..1.
 var coming=-1            # The side his stroke is to be parried on, or -1.
 var said=["",Color.WHITE,0.] # What has just come of a stroke.
 var raised=false         # He keeps a cut raised,
@@ -185,9 +186,14 @@ func dial(c,me):
 	if coming>0:
 		# (Outside the ring, so that it never hides what he has chosen.)
 		var s=SIDES[coming]
-		wedge(c,70.,82.,s[1],s[2],RED if not (parry and coming==side) else GUARD)
+		# It fills outward as he draws back, and flares as it comes.
+		var red=Color("e2503c") if coming_near>=1. else RED
+		if parry and coming==side: red=GUARD
+		wedge(c,70.,86.,s[1],s[2],Color(red,.28))
+		wedge(c,70.,70.+16.*coming_near+.5,s[1],s[2]+(5. if coming_near>=1. else 0.),red)
 	elif coming==0:
-		draw_arc(c,30.,0,TAU,32,RED,5.,true)
+		draw_arc(c,30.,0,TAU,32,Color(RED,.3),6.,true)
+		draw_arc(c,30.,-PI*.5,-PI*.5+TAU*coming_near,32,Color("e2503c") if coming_near>=1. else RED,6.,true)
 	if said[2]>0.:
 		var col=said[1]
 		col.a=clampf(said[2]*2.,0.,1.)

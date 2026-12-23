@@ -50,14 +50,15 @@ const char* refused_name(Refused r);
 
 // How long things take, in seconds; for a longsword and a sound man.
 namespace timing {
-constexpr double raise = 0.30, raise_strong = 0.54, raise_thrust = 0.27, raise_lunge = 0.25;
-constexpr double strike = 0.25, strike_lunge = 0.30;
+constexpr double raise = 0.50, raise_strong = 0.84, raise_thrust = 0.48, raise_lunge = 0.48;
+constexpr double strike = 0.27, strike_lunge = 0.32;
 constexpr double recover = 0.30, recover_strong = 0.42, recover_lunge = 0.40;
 constexpr double parry = 0.09, parry_least = 0.22, parry_after = 0.14;
 constexpr double perfect = 0.13;        // A parry no older than this when the stroke lands.
-constexpr double beaten = 0.46, beaten_perfect = 0.66, blocked = 0.28, broken = 0.52;
+constexpr double beaten = 0.70, beaten_perfect = 0.96, blocked = 0.28, broken = 0.52;
 constexpr double hurt = 0.30, hurt_strong = 0.44;
-constexpr double riposte = 0.60;        // After a parry he raises in 0.6 of the time, for so long.
+constexpr double riposte = 0.80;        // After a parry he raises in 0.6 of the time, for so long.
+constexpr double loaded = 0.30;         // The last of the raising he is drawn back and still: the sign of what is coming.
 constexpr double keep = 0.30;           // An order come too soon is remembered so long.
 }
 
@@ -83,6 +84,7 @@ struct Combatant {
     long refused_at = -999;
     double open_for = 0;           // How long he may still riposte, s.
     double numb = 0;               // How long his hands still smart from having the sword struck out of them, s.
+    double tempo = 1;              // How much longer than others he takes to raise a stroke: a beginner shows his.
     double wind = 1;               // Breath: what is left for quick work, 0..1.
     bool in_him = false;           // His point is in the other man.
     double in_deep = 0;

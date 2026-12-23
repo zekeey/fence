@@ -342,6 +342,15 @@ func advance(dt):
 			mode="menu"
 			hud.visible=false
 
+# How near his stroke is to landing, 0 as he begins to raise it .. 1 as it comes.
+func his_near():
+	var his=state.m[1]
+	match his.doing:
+		"raising": return .75*his.through
+		"raised": return .75
+		"striking","lunging": return 1.
+	return 0.
+
 func vec(a,k=0):
 	return Vector3(a[k],a[k+1],a[k+2])
 
@@ -357,6 +366,7 @@ func frame_state(dt):
 		var tip=vec(m.tip)
 		trails[i].follow(tip.lerp(swords[i].global_position,.55),tip,strikes and m.through>.12,dt)
 		if strikes and not was_doing[i] in ["striking","lunging"]: sound.tone(1,.75 if m.strong else .45)
+		if m.doing=="raising" and was_doing[i]!="raising": sound.tone(1,.30 if m.strong else .20,.55)
 		was_doing[i]=m.doing
 		men[i].wound(m.wounds,state.t,gore)
 		men[i].pale(m.blood)
@@ -381,6 +391,7 @@ func frame_state(dt):
 	hud.parrying=act==4
 	# Where his stroke is coming from: the side to parry on.
 	hud.coming=-1
+	hud.coming_near=his_near()
 	var his=state.m[1]
 	if setup.warns and not demo and his.doing in ["raising","raised","striking","lunging"] and men[1].bone(0).origin.distance_to(men[0].bone(0).origin)<3.2:
 		for k in SIDES.size():

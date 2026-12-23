@@ -36,8 +36,8 @@ func _ready():
 		add_child(a)
 		channels.append(a)
 
-func tone(i,gain):
+func tone(i,gain,pitch=1.):
 	if volume>.001 and gain>.01:
 		channels[i].volume_db=linear_to_db(volume*gain)
-		channels[i].pitch_scale=randf_range(.92,1.08)
+		channels[i].pitch_scale=randf_range(.92,1.08)*pitch
 		channels[i].play()

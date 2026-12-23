@@ -59,7 +59,7 @@ static void strokes() {
         }
     check::that(land == all, "every stroke with every sword wounds a man standing open at its distance, once", "%.0f of %.0f", land, all);
     check::that(same, "and the same stroke lands in the same place at the same moment every time");
-    check::that(soonest > 0.33 && latest < 0.70, "slow enough to be seen, quick enough to matter", "%.2f to %.2f s from the order to the blow", soonest, latest);
+    check::that(soonest > 0.50 && latest < 0.85, "slow enough to be seen and answered, quick enough to matter", "%.2f to %.2f s from the order to the blow", soonest, latest);
 }
 
 // The rule the whole game rests on.
@@ -72,7 +72,7 @@ static void parries() {
         for (int w = 0; w < 2; ++w) {
             auto d = apart(a, b, reaches(a, k) - 0.12 * (how % 3));
             d->order[0] = stroke(k, how % 2 == 1 && k < 6);
-            for (int t = 0; t < 260; ++t) {
+            for (int t = 0; t < 360; ++t) {
                 const Combatant& A = d->man[0];
                 // Begun as the stroke itself begins, or well before it.
                 if (d->order[1].press == 0 && (how < 3 ? A.doing == Doing::Striking || A.doing == Doing::Lunging : A.doing == Doing::Raising && A.takes - A.t < 0.10)) {
@@ -131,6 +131,35 @@ static void parries() {
     check::that(fooled * 10 >= n * 9, "on the wrong side it does not help", "%.0f of %.0f got through", fooled, n);
 }
 
+// Whoever watches can answer: a man who sees a stroke begun, takes so long to
+// make out from where, and then moves his hand and presses.
+static void reactions() {
+    const int late[3] = {static_cast<int>(0.40 * 240), static_cast<int>(0.45 * 240), static_cast<int>(0.60 * 240)};
+    int stopped[3] = {0, 0, 0}, strong = 0;
+    for (int j = 0; j < 3; ++j)
+        for (int k = 0; k < 14; ++k) {
+            const bool heavy = k >= 8;
+            auto d = apart(Sword::Long, Sword::Long, reaches(Sword::Long, heavy ? k - 8 : k));
+            d->order[0] = stroke(heavy ? k - 8 : k, heavy);
+            int seen = -1;
+            Came c;
+            for (int t = 0; t < 320; ++t) {
+                if (seen < 0 && d->man[0].doing == Doing::Raising) seen = t;
+                if (seen >= 0 && t == seen + late[j]) {
+                    d->order[1].act = Act::Parry;
+                    d->order[1].cut = static_cast<Cut>(std::min(heavy ? k - 8 : k, 6));
+                    d->order[1].hold = true;
+                    d->order[1].press = 1;
+                }
+                d->step();
+                count(*d, c);
+            }
+            (heavy ? strong : stopped[j]) += c.hits == 0;
+        }
+    check::that(stopped[0] == 8 && stopped[1] == 8, "a stroke answered 0.45 s after it is begun is still parried, every kind of it", "%.0f of 8", stopped[1]);
+    check::that(strong == 18, "a strong cut even after 0.60 s", "%.0f of 18", strong);
+}
+
 static void guards() {
     int blocked = 0, broken = 0;
     static const Guard against[7] = {Guard::High, Guard::Left, Guard::Right, Guard::Left, Guard::Right, Guard::Low, Guard::Middle};
@@ -142,7 +171,7 @@ static void guards() {
                 for (int t = 0; t < 60; ++t) d->step();
                 d->order[0] = stroke(k, strong);
                 Came c;
-                for (int t = 0; t < 260; ++t) { d->step(); count(*d, c); }
+                for (int t = 0; t < 360; ++t) { d->step(); count(*d, c); }
                 if (strong) broken += c.broken == 1 && c.hits == 0;
                 else blocked += c.blocked == 1 && c.hits == 0;
             }
@@ -436,6 +465,7 @@ static void whole_duels() {
 int main() {
     strokes();
     parries();
+    reactions();
     guards();
     hands();
     no_easy_way();
