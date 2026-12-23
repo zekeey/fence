@@ -270,7 +270,8 @@ func _input(e):
 				striking=false
 				give(4,SIDES[side].parry,true)
 			elif act==4:
-				let_go()
+				# (Tapped, it is still made: the parry lasts its shortest time.)
+				hold=false
 		elif e.button_index==MOUSE_BUTTON_MIDDLE and e.pressed:
 			give(2)
 
@@ -377,7 +378,7 @@ func frame_state(dt):
 	hud.state=state
 	hud.side=side
 	hud.raised=striking and act in [1,2]
-	hud.parrying=act==4 and hold
+	hud.parrying=act==4
 	# Where his stroke is coming from: the side to parry on.
 	hud.coming=-1
 	var his=state.m[1]
@@ -449,7 +450,7 @@ func happen(e):
 			sound.tone(0,1.)
 			hud.word("Perfect parry" if who==0 else "He parries perfectly",hud.GOLD if who==0 else hud.INK)
 		9:
-			hud.word("Blocked" if who==0 else "He stands in your way",hud.INK)
+			hud.word("Blocked" if who==0 else "He blocks",hud.INK)
 		10:
 			stopped=.06
 			hud.word("Your guard is broken" if who==0 else "His guard is broken",hud.RED if who==0 else hud.GOLD)

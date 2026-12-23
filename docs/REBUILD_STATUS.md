@@ -283,7 +283,7 @@ falls by the physics.
 
 **Rules** (`core/duel.*`). The blades and bodies say whether and where a stroke arrives; the rest is in the
 table. Times are for a longsword and a sound man; the greatsword takes 1.22 times as long, the rapier
-and scimitar about 0.93.
+0.92, the scimitar 0.96.
 
 | | Raised in | Strikes for | From the order to the blow |
 | --- | --- | --- | --- |
@@ -304,6 +304,13 @@ blow. A hurt limb is slower, by a fifth at most; it never fails him.
 **What the sword is knocked out by**: a strong cut or a lunge that meets a perfect parry; a strong cut into
 the guard of a man out of breath; a strong cut that hits a man whose own stroke has just been parried.
 Nothing else.
+
+**Measured** (`tests/duel.cpp`; and between two masters, 48 duels a pairing). A right parry stopped 768 strokes
+of 768, with every sword against every sword; on the wrong side none. The same stroke lands in the same
+place at the same tick every time. Half the duels end within 21 s, nine in ten within 29. The swords are
+even: against the three others each wins 46 to 52 % of the time (the scimitar least, the rapier most). A master beats an apprentice
+42 times in 48, and is beaten at most 2 times in 24 by any one trick tried: a cut kept raised, giving ground for ever,
+only lunges, only strong cuts, one cut over and over, or a held parry.
 
 **Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
 `core/control.*` and `core/wholebody.*`, and the arms and grip of `Swordsman` in `core/weapon.*`. What is

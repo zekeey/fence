@@ -112,7 +112,7 @@ func open(which):
 	match which:
 		"start":
 			label("Misura",64,title)
-			label("A duel to the death. What the swords do is worked out, not acted.",15,null,Color(.95,.93,.88,.7))
+			label("A duel to the death. A right parry always holds; what gets past it wounds.",15,null,Color(.95,.93,.88,.7))
 			choice("Your sword","mine",game.SWORDS)
 			choice("His sword","his",game.SWORDS)
 			choice("Opponent","level",game.LEVELS)

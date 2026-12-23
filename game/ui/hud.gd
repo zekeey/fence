@@ -115,10 +115,12 @@ func _draw():
 	var doing=me.doing
 	if me.lodged>.01:
 		doing="your blade is in him, %d cm" % int(me.lodged*100.)
-	elif doing in ["raising","raised","striking"]:
+	elif doing in ["raising","raised","striking","lunging"]:
 		doing=CUTS[6] if int(me.act)==2 else CUTS[int(me.cut)] if int(me.act)==1 else "Lunge"
 	elif doing=="down":
-		doing="Your legs will not carry you" if minf(me.left[21],me.left[25])<.25 else "Getting up"
+		doing=""
+	elif doing=="taking up his sword":
+		doing="Taking up your sword"
 	elif doing=="unarmed":
 		doing="Your sword is on the floor: hold G"
 	if doing in ["on guard","recovering","parrying","beaten","hurt"]: doing=""

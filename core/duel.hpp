@@ -11,7 +11,7 @@
 //   one begun just before the stroke lands (`perfect`) leaves him open longer,
 //     and strikes the sword from his hand if he put all he had into it;
 //   standing in the guard on that side stops a plain cut, for some breath,
-//     and is broken by a strong one;
+//     and is broken by a strong one, or by any once he is out of breath;
 //   whatever is not stopped wounds, where the blade meets him, and
 //     cuts short what he was about.
 //
@@ -102,8 +102,8 @@ struct Combatant {
 
 private:
     bool has_ = true;
+    ArmPose rest_;                 // The guard he comes back to, going over as he chooses another.
     int told_ = 0;                 // The order he is keeping for when he can,
-    double far_ = 9;               // How far the other man is, m.
     double told_for_ = 0;          // and how long he has kept it, s.
     void begin(World& w, const Order& o, bool again);
     void go(Doing d, double seconds);

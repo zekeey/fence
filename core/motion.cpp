@@ -19,6 +19,12 @@ V3 mirror_bend(const V3& a) { return {a.x, -a.y, -a.z}; }
 Q mirror(const Q& q) { return {q.w, q.x, -q.y, -q.z}; }
 double ease(double from, double to, double per_second, double dt) { return from + (to - from) * (1 - dexp(-per_second * dt)); }
 
+// Toward `to` without overshooting, and without a jerk at the start: a spring damped just enough.
+void spring(double& x, double& v, double to, double stiff, double dt) {
+    v += ((to - x) * stiff - 2 * v) * stiff * dt;
+    x += v * dt;
+}
+
 // A limb of two bones from `a` to `b`, bending toward `bend`: where the joint between them comes.
 V3 bent(const V3& a, const V3& b, double l1, double l2, const V3& bend) {
     const V3 to = b - a;
@@ -162,6 +168,7 @@ void Performer::seize(const World& w, int weapon) {
     loose_x_ = w.bodies[weapon].x;
     loose_q_ = w.bodies[weapon].q;
     seized_ = 0;
+    lay_known_ = false;
 }
 
 void Performer::let_go(World& w, Human& h, int weapon) {
@@ -194,9 +201,9 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     crouch_ = ease(crouch_, clamp(in.crouch, 0, 1), 11, dt);
     lean_ = ease(lean_, clamp(in.lean, -1, 1), 11, dt);
     kneel_ = move_to(kneel_, in.kneel ? 1 : 0, dt / 0.32);
-    press_ = ease(press_, clamp(in.press, -1, 1), 16, dt);
-    reach_ = ease(reach_, clamp(in.reach, 0, 1), in.reach > reach_ ? 22 : 9, dt);
-    stoop_ = ease(stoop_, clamp(in.stoop, 0, 1), 12, dt);
+    spring(press_, press_v_, clamp(in.press, -1, 1), 28, dt);
+    spring(reach_, reach_v_, clamp(in.reach, 0, 1), in.reach > reach_ ? 38 : 12, dt);
+    spring(stoop_, stoop_v_, clamp(in.stoop, 0, 1), 19, dt);
     turn_ = in.armed && !fresh_ ? turn_ + clamp(in.arm.turn - turn_, -14 * dt, 14 * dt) : ease(turn_, in.armed ? clamp(in.arm.turn, -0.8, 0.8) : 0, 26, dt);
     // The trunk gives to a blow and comes back, once.
     sway_v += (sway_ * -190 - sway_v * 21) * dt;
@@ -244,15 +251,15 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         const double bears = speed > 0.3 ? 0.055 + 0.03 * speed : 0.045;
         int s = off[0] > off[1] ? 0 : 1;
         // Walking, they take turns.
-        if (speed > 0.3 && min2(off[0], off[1]) > 0.03) s = 1 - last_;
+        if (speed > 0.3 && min2(off[0], off[1]) > 0.03 && max2(off[0], off[1]) < 0.34) s = 1 - last_;
         // Out in a lunge only the front foot goes; the other stays and pushes.
         // (Till it would be dragged: then it is drawn up after him.)
-        if (lunging) s = off[1] > 0.55 ? 1 : 0;
+        if (lunging) s = off[1] > 0.46 ? 1 : 0;
         if (off[s] > bears) {
             Foot& f = foot_[s];
             f.air = true;
             f.t = 0;
-            f.takes = lunging ? 0.15 : takes;
+            f.takes = lunging || off[s] > 0.34 ? 0.15 : takes;
             f.from = f.at;
             f.turned_from = f.turned;
             f.to = home[s] + vel * (f.takes + 0.5 * takes * min2(1, speed));
@@ -262,11 +269,11 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     }
 
     // ---- The hips, as high as both legs reach. ------------------------------------
-    const double lean_ahead = clamp(dot(pace_, fwd) * 0.035 + dot(in.move - pace_, fwd) * 0.03, -0.12, 0.14);
-    const double bow = 0.05 + lean_ahead + 0.16 * reach_ + 0.10 * press_ + 0.14 * crouch_ + 0.10 * knelt + 0.95 * stoop_ + dot(sway_, fwd);
+    const double lean_ahead = clamp(dot(pace_, fwd) * 0.035 + dot(vel - pace_, fwd) * 0.03, -0.12, 0.14);
+    const double bow = 0.05 + lean_ahead + 0.16 * reach_ + 0.10 * press_ + 0.14 * crouch_ + 0.10 * knelt + 1.25 * stoop_ + dot(sway_, fwd);
     const double roll = 0.26 * lean_ + dot(sway_, right) + clamp(dot(pace_, right) * 0.03, -0.06, 0.06);
     const double stand = plan.seg[Pelvis].com.y - soft_knees;
-    double height = stand - 0.20 * crouch_ - 0.17 * reach_ - 0.40 * knelt - 0.30 * stoop_ - 0.012 * min2(1, speed);
+    double height = stand - 0.20 * crouch_ - 0.17 * reach_ - 0.40 * knelt - 0.42 * stoop_ - 0.012 * min2(1, speed);
     const V3 pel_at = centre + right * (0.07 * lean_) + fwd * (0.05 * press_) + flat(sway_) * 0.25 - fwd * (0.10 * stoop_);
     std::array<Q, seg_count> q;
     std::array<V3, seg_count> x;
@@ -290,19 +297,33 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         // The heel comes up when the leg would not reach, about the ball of the foot.
         const Q turned = yaw_q(f.turned);
         const V3 to_ankle = V3{0, plan.seg[foot(s)].joint.y, 0}, ball = V3{0, plan.seg[toes(s)].joint.y, plan.seg[toes(s)].joint.z - plan.seg[foot(s)].joint.z};
-        double pitch = f.air ? 0.35 * dsin(pi * clamp(f.t / f.takes, 0, 1)) * (s == 1 ? 1 : 0.4) : s == 1 ? 0.12 + 0.75 * knelt : 0;
-        for (int k = 0; k < 14; ++k) {
+        const double flat_on = f.air ? 0.35 * dsin(pi * clamp(f.t / f.takes, 0, 1)) * (s == 1 ? 1 : 0.4) : s == 1 ? 0.12 + 0.75 * knelt : 0;
+        auto lifted = [&](double pitch) {
             sole_q[s] = turned * axis_angle(axis_x, -pitch);
             ankle[s] = f.at + rotate(turned, ball) + rotate(sole_q[s], to_ankle - ball);
-            if (len(ankle[s] - hip_at(s, height)) < l1 + l2 - 0.012 || pitch > 0.95) break;
-            pitch += 0.06;
+        };
+        const double leg = l1 + l2 - 0.012;
+        const V3 hip = hip_at(s, height);
+        lifted(flat_on);
+        if (len(ankle[s] - hip) > leg) {
+            double lo = flat_on, hi = max2(flat_on, 0.95);
+            lifted(hi);
+            if (len(ankle[s] - hip) < leg)
+                for (int k = 0; k < 16; ++k) {
+                    const double mid = 0.5 * (lo + hi);
+                    lifted(mid);
+                    (len(ankle[s] - hip) > leg ? lo : hi) = mid;
+                }
+            lifted(hi);
         }
-        // And if that is not enough he sinks.
-        for (int k = 0; k < 40 && len(ankle[s] - hip_at(s, height)) > l1 + l2 - 0.010; ++k) height -= 0.008;
+        // And if that is not enough he sinks, till it does.
+        const double across2 = len2(flat(ankle[s] - hip));
+        height = min2(height, max2(stand - 0.36 - 0.42 * stoop_ - 0.30 * knelt, ankle[s].y + dsqrt(max2(leg * leg - across2, 0)) - (hip.y - height)));
     }
+    const double was_sunk = sink_ == 0 ? height : sink_;
     sink_ = sink_ == 0 ? height : ease(sink_, height, 30, dt);
-    if (sink_ < height) height = sink_;
-    else sink_ = height;
+    // (Down at once if his legs ask for it, up again by and by.)
+    height = sink_ = max2(min2(sink_, height), was_sunk - 2.2 * dt);
     x[Pelvis] = {pel_at.x, height, pel_at.z};
 
     auto hang = [&](int i) { x[i] = x[plan.seg[i].parent] + rotate(q[plan.seg[i].parent], plan.anchor_parent(i)) - rotate(q[i], plan.anchor_child(i)); };
@@ -369,7 +390,9 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             seized_ = min2(1, seized_ + dt / 0.16);
             const double k = smoothstep(seized_);
             sword_x = vlerp(loose_x_, sword_x, k);
-            sword_q = qslerp(loose_q_, sword_q, k);
+            // (How it lay in the hand is settled once: it comes round one way only.)
+            if (!lay_known_) { lay_ = conj(sword_q) * loose_q_; lay_known_ = true; }
+            sword_q = qnormalize(sword_q * qslerp(lay_, Q{}, k));
         }
         bool both = hold[1] != nullptr;
         if (both) {
@@ -403,8 +426,12 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             if (s == 0 && stoop_ > 0.02 && in.stoop > 0) {
                 V3 want = rotate(in_chest, in.grab - x[Thorax]);
                 want = vlerp(rotate(in_chest, x[UpperArmR] - x[Thorax]) * 0 + V3{0.2, -0.35, -0.3}, want, smoothstep(stoop_ * 1.05));
-                const Q down = from_to(axis_y, normalize(want));
-                arm_reach(plan, {0, -0.05, 0}, want, down, axis_y, 0, arm_[0], 3);
+                // (The fingers hang from the hand: they are what points at it.)
+                const Q down = from_to(-axis_y, normalize(want));
+                V3 was[4];
+                for (int k = 0; k < 4; ++k) was[k] = arm_[0][k];
+                arm_reach(plan, {-0.030, -0.028, 0}, want, down, axis_y, 0, arm_[0], 12);
+                for (int k = 0; k < 4; ++k) arm_[0][k] = was[k] + clamp_len(arm_[0][k] - was[k], 12 * dt);
             } else ease_arm(s, bare_arm);
             pose_arm(s, bare_arm + 4);
         }

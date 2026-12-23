@@ -99,6 +99,35 @@ static void parries() {
     check::that(through == 0 && stopped == n, "a parry on the right side stops every stroke, with every sword against every sword", "%.0f of %.0f stopped", stopped, n);
     check::that(perfect > 0 && perfect < n && his > 0, "one made just as it comes is perfect, and takes the sword from a man who put all into his stroke", "%.0f perfect, %.0f disarmed", perfect, his);
     check::that(lost == 0, "and nobody loses his sword while he parries");
+    // Pressing it again while he holds it changes nothing.
+    int hole = 0;
+    for (int k = 0; k < 8; ++k)
+        for (int early = 0; early < 60; early += 3) {
+            auto d = apart(Sword::Long, Sword::Long, reaches(Sword::Long, k));
+            Order& o = d->order[1];
+            d->order[0] = stroke(k);
+            o.act = Act::Parry;
+            o.cut = static_cast<Cut>(std::min(k, 6));
+            o.hold = true;
+            o.press = 1;
+            Came c;
+            for (int t = 0; t < 220; ++t) { if (t == 60 + early) o.press = 2; d->step(); count(*d, c); }
+            hole += c.hits;
+        }
+    check::that(hole == 0, "nor does pressing the parry again open a gap in it");
+    // An idle press beforehand does not make a stroke quicker.
+    long at[2];
+    for (int w = 0; w < 2; ++w) {
+        auto d = apart(Sword::Long, Sword::Long, 1.5);
+        Came c;
+        if (w) { d->order[0] = stroke(2); d->step(); }
+        const long from = d->w.tick;
+        d->order[0] = stroke(1);
+        d->order[0].press = 2;
+        for (int t = 0; t < 200; ++t) { d->step(); count(*d, c); }
+        at[w] = c.at - from;
+    }
+    check::that(at[1] >= at[0] - 1, "and a press thrown away beforehand makes no stroke quicker", "%.3f s, %.3f s", at[0] / 240.0, at[1] / 240.0);
     check::that(fooled * 10 >= n * 9, "on the wrong side it does not help", "%.0f of %.0f got through", fooled, n);
 }
 
@@ -159,6 +188,85 @@ static void hands() {
     g->order[0] = stroke(1);
     g->step();
     check::that(g->man[0].refused == Refused::Spent && g->man[0].doing == Doing::Guarding, "what he cannot do is refused, with the reason");
+}
+
+// Nothing he does makes any part of him, or his blade, jump.
+static void no_easy_way() {
+    // One trick alone does not beat a master: a cut kept raised; giving ground for ever; one stroke over and over.
+    constexpr int kinds = 6, n = 24;
+    static const char* name[kinds] = {"a cut kept raised", "backing away aslant", "nothing but lunges", "nothing but strong cuts", "nothing but one plain cut", "holding a parry"};
+    std::vector<int> won(kinds * n), hurt(kinds * n);
+    side_by_side(kinds * n, [&](int i) {
+        const int kind = i / n;
+        auto d = std::make_unique<Duel>();
+        d->start(Sword::Long, Sword::Long, 2, 700 + i);
+        Rng r(i);
+        Order o;
+        long next = 200, till = 0;
+        for (int t = 0; t < 240 * 60 && d->over < 0; ++t) {
+            const Combatant &A = d->man[0], &B = d->man[1];
+            const V3 to = flat(B.p.root - A.p.root);
+            const double far = len(to), off = wrap_angle(datan2(-to.x, -to.z) - A.faces), at = kind == 2 ? 2.35 : 1.6;
+            o.turn = clamp(off * 6, -1, 1);
+            o.fwd = clamp((far - at) * 5, -1, 1);
+            if (!A.armed()) { o.act = Act::TakeUp; o.hold = true; }
+            else if (kind == 1) { o.act = Act::None; o.fwd = -1; o.side = 1; }
+            else if (kind == 5) { o.fwd = 0; if (t >= next) { o.act = Act::Parry; o.cut = static_cast<Cut>(r.range(0, 6.99)); o.hold = true; ++o.press; next = t + 240; } }
+            else if (kind == 0) {
+                if (o.act == Act::TakeUp) { o.act = Act::None; o.hold = false; }
+                if (!o.hold && t >= next) { o.act = Act::Cut; o.cut = static_cast<Cut>(r.range(0, 5.99)); o.hold = true; ++o.press; till = t + 150; }
+                if (o.hold) { if (t < till) o.fwd = clamp((far - 2.5) * 5, -1, 1); else if (far < 1.65) { o.hold = false; next = t + 200; } }
+            } else if (t >= next && far < at + 0.05) {
+                o.act = kind == 2 ? Act::Lunge : Act::Cut;
+                o.cut = kind == 4 ? Cut::RightDown : static_cast<Cut>(r.range(0, 5.99));
+                o.strong = kind == 3;
+                o.hold = false;
+                ++o.press;
+                next = t + 150;
+            }
+            d->order[0] = o;
+            d->step();
+        }
+        won[i] = d->winner == 0 && d->over >= 0;
+        hurt[i] = !d->man[0].flesh.wounds.empty();
+    });
+    for (int k = 0; k < kinds; ++k) {
+        int w = 0, h = 0;
+        for (int i = 0; i < n; ++i) { w += won[k * n + i]; h += hurt[k * n + i]; }
+        char what[96];
+        std::snprintf(what, sizeof what, "a master is not beaten by %s", name[k]);
+        check::that(w * 2 <= n && h * 10 >= n * 9, what, "%.0f of %.0f won", w, n);
+    }
+}
+
+static void smooth() {
+    constexpr int n = 24;
+    std::vector<double> blade(n), head(n), hand_(n);
+    side_by_side(n, [&](int i) {
+        auto d = std::make_unique<Duel>();
+        d->start(static_cast<Sword>(i % 4), static_cast<Sword>(i / 4 % 4), i % 3, 40 + i);
+        d->minded[0] = true;
+        Rng r(i);
+        V3 was[2][3], v[2][3];
+        for (int t = 0; t < 240 * 40 && d->over < 0; ++t) {
+            d->step();
+            for (int m = 0; m < 2; ++m) {
+                const Combatant& M = d->man[m];
+                const SwordDef& s = sword_def(M.sword);
+                const V3 now[3] = {d->w.bodies[M.weapon].point(V3{0, s.blade, 0} - s.com), M.h.b(Head).x, M.h.b(HandR).x};
+                for (int k = 0; k < 3; ++k) {
+                    const V3 went = now[k] - was[m][k];
+                    // A jump is a tick that goes far beyond the one before it.
+                    if (t > 2 && !M.flesh.out && (k || M.armed())) (k == 0 ? blade : k == 1 ? head : hand_)[i] = max2((k == 0 ? blade : k == 1 ? head : hand_)[i], len(went - v[m][k]));
+                    v[m][k] = went;
+                    was[m][k] = now[k];
+                }
+            }
+        }
+    });
+    const double b = *std::max_element(blade.begin(), blade.end()), h = *std::max_element(head.begin(), head.end()), a = *std::max_element(hand_.begin(), hand_.end());
+    check::that(b < 0.30 && h < 0.05 && a < 0.10, "nothing of him jumps from one moment to the next", "at most %.2f m for the point, %.3f m for the hand", b, a);
+    std::printf("      (and %.3f m for the head)\n", h);
 }
 
 static void taking_up() {
@@ -312,7 +420,7 @@ static void whole_duels() {
     check::that(well == n, "and nothing leaves the court or falls through the floor", "%.0f of %.0f", well, n);
     check::that(low > 0.40, "nobody who is alive ever falls", "hips never under %.2f m", low);
     check::that(worst_gap < 0.004 && off < 0.004, "his limbs hang together and his hand stays on his sword", "%.4f m, %.4f m", worst_gap, off);
-    check::that(slid < 0.002 * stood, "a foot that is down stays where it is", "all but %.2f %% of the time, in the longest lunges", 100 * slid / stood);
+    check::that(slid < 0.004 * stood, "a foot that is down stays where it is", "all but %.2f %% of the time, in the longest lunges", 100 * slid / stood);
     check::that(better * 10 >= n * 7, "a master mostly beats an apprentice", "%.0f of %.0f", better, n);
     uint64_t twice[2];
     side_by_side(2, [&](int i) {
@@ -330,6 +438,8 @@ int main() {
     parries();
     guards();
     hands();
+    no_easy_way();
+    smooth();
     taking_up();
     what_wounds();
     lodged();

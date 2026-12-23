@@ -233,6 +233,19 @@ func faults(seed_value):
 	click()
 	failed+=check(doings(60).has("raising"),"with his sword in hand, G held down does not swallow a cut")
 	tap(KEY_G,false)
+	# A quick click of the right button, whenever it comes, is a parry.
+	var missed=[]
+	for held_for in [0,1,2,4]:
+		fresh_duel(seed_value)
+		button(MOUSE_BUTTON_RIGHT,true); wait(held_for); button(MOUSE_BUTTON_RIGHT,false)
+		if not doings(30).has("parrying"): missed.append(held_for)
+		fresh_duel(seed_value)
+		click()
+		while game.state.m[0].doing!="striking" and game.state.t<1200: wait(1)
+		wait(12)
+		button(MOUSE_BUTTON_RIGHT,true); wait(held_for); button(MOUSE_BUTTON_RIGHT,false)
+		if not doings(40).has("parrying"): missed.append(100+held_for)
+	failed+=check(missed.is_empty(),"a quick click of the right button is a parry, on guard and at the end of a stroke %s" % [missed])
 	view=1
 	fresh_duel(seed_value)
 	fresh_duel(seed_value)
