@@ -88,6 +88,12 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One bo
 - **The hand that holds on in a duel is a rule, not a finding.** Left to its strength alone
   the hand lost the sword some 4 times in 40 seconds, and the player did not want that. See
   "What takes the sword from his hand".
+- **Men still spend too long on the floor**: about a fifth of the time in 96 duels, and 9 times one
+  with sound legs lay longer than 20 s, 65 s at the longest. One in two tries at rising fails when
+  the other man is at him. (Muscles were made to tire at a third of the pace for this: before, it
+  was 28 % and 24 times.)
+- **Lunges spoil more often for that**: 32 in 720 end in a fall or, outside a duel, a lost sword; with
+  the old pace 7 did.
 - **A cut stops at the skin.** Its depth is reckoned, but the blade does not pass through
   what it has cut.
 - **He walks like a fencer, not a stroller**: knees bent 30 to 40 degrees, feet flat,
@@ -279,8 +285,8 @@ not five. A man who is senseless, or whose neck is cut to the spine, is dead fou
 His own sword, while he holds it, neither cuts nor pierces him. These are choices for the game, not
 measurements.
 
-Of 32 duels between two computers all ended, half of them within 30 s; each had some 10 wounds, 2
-falls and half a disarm. The three levels hardly differ against each other; against a simple
+Of 64 duels between two computers 63 ended within 90 s, half of them within 32 s; each had some 10
+wounds, 2.5 falls and 0.7 disarms (both men together). The three levels hardly differ against each other; against a simple
 scripted player the apprentice wins about half.
 
 ### What takes the sword from his hand
@@ -299,7 +305,8 @@ near the guard. His hands open past
 That is for the longsword; the greatsword's long handle bears 1.7 times as much, the rapier and the
 scimitar in one hand half. A hurt arm or little blood lowers these by up to 40 %. The sword then goes where the blow sends it, and
 for 0.9 s his hands will not close on it again. (`tests/duel.cpp`: thrown down 16 times he kept it
-16 times and rose with it 16 times; in 24 duels it left a living hand 11 times, each time on a clash.)
+16 times and rose with it 16 times; in 24 duels it left a living hand 21 times, each time on a clash;
+10 of 33 cuts that met a parry in time cost the cutter his sword.)
 
 ### The edge of the court
 
