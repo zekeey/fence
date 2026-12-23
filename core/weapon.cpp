@@ -1017,7 +1017,7 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
     known = true;
     static const V3 open[4] = {{0, 0, -0.35}, {0, 0, -0.3}, {0.2, 0, 0.1}, {0, 0, 0}};
     static const V3 easy[8] = {{0, 0, 0}, {0.1, 0.2, 0.35}, {0.8, 0.2, 0}, {0, 0, -0.1}, {0, 0, -0.4}, {0, 0, -0.3}, {0.1, 0, -0.2}, {0, 0, -0.2}};
-    static const V3 aside[8] = {{0, 0, 0}, {-0.35, 0.2, 0.55}, {0.5, 0.2, 0}, {0, 0, -0.1}, {0, 0, -0.4}, {0, 0, -0.3}, {0.1, 0, -0.2}, {0, 0, -0.2}};
+    static const V3 aside[8] = {{0, 0, 0}, {0.15, 0.2, 0.45}, {0.9, 0.2, 0}, {0, 0, -0.1}, {0, 0, -0.4}, {0, 0, -0.3}, {0.1, 0, -0.2}, {0, 0, -0.2}};
     const double out = smoothstep((1.3 - len(G - T.x)) / 0.5);
     for (int k = 0; k < 8; ++k) {
         in.arm[with][k] = k < 4 ? vlerp(easy[k], arm[with][k], out) : open[k - 4];

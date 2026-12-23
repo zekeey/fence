@@ -273,7 +273,7 @@ static void interrupted() {
     auto both = [&] { b.think(w); w.step(); a.after(w); b.after(w); };
     for (auto& g : w.grips) if (g.weapon == a.m.weapon) { g.on = false; g.free_for = 9; }
     Body& W = w.bodies[a.m.weapon];
-    W.x = {0.4, 0.05, 2.4};
+    W.x = {0.4, 0.09, 2.4};  // (Not with its cup in the floor.)
     W.q = from_axes({0, 1, 0}, {0, 0, -1}, {-1, 0, 0});
     W.v = W.w = {};
     for (int t = 0; t < 240 * 20 && a.c.bow_now < 0.6; ++t) {

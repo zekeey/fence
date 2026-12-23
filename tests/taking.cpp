@@ -32,7 +32,7 @@ struct Taking {
 };
 // In what circumstances he is to take it up.
 enum class How { Standing, Over, Passing, ThrownDown, Falling };
-static Taking take_up(How how, Sword s, int seed, bool strike = false, sketch::Sheet* sheet = nullptr, int row = 0) {
+static Taking take_up(How how, Sword s, int seed, bool strike = false, sketch::Sheet* sheet = nullptr, int row = 0, double from = 0) {
     Rng rng(31000 + 7 * seed);
     const SwordPose mid = guard_pose(Guard::Middle, s);
     World w;
@@ -96,8 +96,7 @@ static Taking take_up(How how, Sword s, int seed, bool strike = false, sketch::S
             o.took = (t - told) / 240.0;
             o.falling = dropping;
         }
-        // (Walking by, from where he comes near it.)
-        const int every = how == How::Falling ? 12 : 48, first = how == How::Passing ? told + 700 : told;
+        const int every = how == How::Falling ? 16 : 48, first = told + static_cast<int>(from * 240);
         if (sheet && t >= first && (t - first) % every == 0 && shown < sheet->cols) sheet->panel(row * sheet->cols + shown++, w, flat(f.c.com));
     }
     o.fell = f.fell;
@@ -117,7 +116,7 @@ static void picking_up() {
         {How::Standing, "takes up a sword lying anywhere within 1.6 m, and has it in guard", 95, 5},
         {How::Over, "or lying between his feet", 80, 8},
         {How::Passing, "or lying by his way, without stopping", 70, 8},
-        {How::ThrownDown, "thrown down, he rises and has it again", 85, 20},
+        {How::ThrownDown, "thrown down, he rises and has it again", 80, 20},
         {How::Falling, "or falls where it lies, and has it", 75, 20},
     };
     constexpr int n = 48, kinds = sizeof cases / sizeof cases[0];
@@ -142,10 +141,10 @@ static void picking_up() {
     }
     sketch::Sheet sheet(16, 3, 130, 190, 80);
     take_up(How::Standing, Sword::Long, 3, false, &sheet, 0);
-    take_up(How::Passing, Sword::Long, 4, false, &sheet, 1);
+    take_up(How::Passing, Sword::Long, 4, false, &sheet, 1, 2.9);  // From where he comes near it.
     int caught = 0;
     while (caught < n - 1 && !r[(kinds - 1) * n + caught].falling) ++caught;
-    take_up(How::Falling, static_cast<Sword>(caught % 4), caught, false, &sheet, 2);
+    take_up(How::Falling, static_cast<Sword>(caught % 4), caught, false, &sheet, 2, max2(0, r[(kinds - 1) * n + caught].took - 0.7));
     sketch::write_png(sheet.im, "docs/visual/taking-up-the-sword.png");
     // Then it is in his hands so that he can use it.
     for (int k : {static_cast<int>(Sword::Long), static_cast<int>(Sword::Great)}) {

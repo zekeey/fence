@@ -12,7 +12,7 @@ knee and rises, and gets up from the floor after a fall.
 
 Stage 2 (swords in the hands) is **built, with gaps listed below**: four swords, a grip that
 slips and fails, steel on steel and on bodies, guards, cuts, thrusts, parries,
-disarms, the lunge, seizing a blade, and fetching a sword from the floor. A few
+disarms, the lunge, seizing a blade, and taking a sword up from the floor. A few
 movements still fall short, as listed below.
 
 Nothing from stages 3-9 (damage, blood, organs, controls, AI, game) exists
@@ -100,7 +100,8 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One bo
 - **He lets go of his sword when he is thrown down**: he needs both hands to
   rise by, and takes it up again once his feet are under him. Of the 16 s that
   takes, some 12 are the getting up.
-- **A sword on the floor trips him** if he walks over it.
+- **A sword on the floor trips him** if he walks over it: 18 falls in 48 taking up one between his feet.
+- **The greatsword just taken up**: his first stroke with it is good 26 times in 35 (longsword 32).
 - **Parries are narrow.** They were found for a longsword against a longsword
   from the middle guard. From other guards, or with or against another sword, they stop
   12 to 23 cuts in 48. Even at home the diagonal cut from the left is stopped
@@ -224,19 +225,26 @@ longsword stroke lands on an open man at least 20 times in 24.
 Everything else here is done by muscles, grip and contact alone. Picking up a sword
 was too slow that way (20 s and more, kneeling), so by the owner's decision it has
 a help, and it alone. Once the handle is within half a metre of his open
-hand, a force of at most 90 N, and a turning moment of at most 20 N m, draw it
-there and turn it the way he holds it. It is a force like any other: he
+hand, a force of at most 90 N (180 N while he is falling), and a turning moment of at
+most 20 N m, draw it there and turn it the way he holds it. It is a force like any other: he
 bears all of it himself, his legs and the floor stop the blade, and a sword that
-is stood on or that another man holds does not come. The stooping, reaching, balance
+is stood on or that another man holds does not come. Of two who reach for one sword
+the nearer hand gets the help. If the blade catches on him he steps back from it, and if that does not
+free it he lets it drop and tries again. The stooping, reaching, balance
 and grip are the ordinary ones, worked out afresh each tick from where things are.
 
-| `tests/taking.cpp`, 48 tries each, all four swords | Has it in guard | Half of them within | Nine in ten within |
+| `tests/taking.cpp`, 48 tries each, all four swords | Has it in guard | Half of those within | Nine in ten within |
 | --- | --- | --- | --- |
-| Lying anywhere within 1.6 m | @S | | |
-| Lying between his feet | @O | | |
-| Lying by his way as he walks at 0.5 to 1.1 m/s, without stopping (from 3 s before he is there) | @P | | |
-| Thrown down: up from the floor, and has it again | @T | | |
-| Falling where it lies | @F | | |
+| Lying anywhere within 1.6 m | 46 | 3.9 s | 4.8 s |
+| Lying between his feet | 45 | 4.1 s | 18.9 s |
+| Lying by his way as he walks at 0.5 to 1.1 m/s, without stopping (from 3 s before he is there) | 46 | 6.2 s | 7.8 s |
+| Thrown down: up from the floor, and has it again | 40 | 16.0 s | 18.6 s |
+| Falling where it lies | 43 | 17.3 s | 26.5 s |
+
+On more draws: 159 of 160 lying anywhere, 131 of 144 thrown down. In a stumbling fall he
+catches it in the air about every other time the handle comes within half a
+metre of his hand (13 of 28 here); in a hard one, 11 times in 76. To rise he has
+to let go of it again. The slow ones between his feet are those where he trips on it first.
 
 ### How he gets up
 
@@ -283,7 +291,9 @@ fixed or listed above. Two more, of falling, fetching, lunging and seizing,
 found 15: 13 confirmed by a second reviewer, two already mended, all fixed.
 Two rounds on the walk found 21, of which a second reviewer confirmed 20; those
 are fixed, or listed above. Four rounds on the greatsword and on keeping hold of a sword
-found 32 faults that a second reviewer confirmed; those are fixed or listed above. Several were tests that a man standing still, or
+found 32 faults that a second reviewer confirmed; those are fixed or listed above. One on
+taking up a sword found 8; what it found is fixed, and the test that counted men already lying down as
+catching it in the air counts them no more. Several were tests that a man standing still, or
 one who had dropped his sword, would have passed; `tests/steel.cpp` holds the physical ones: rubbing
 harder than friction allows, flesh giving way without end under a man's
 weight, a fast-spinning sword gaining energy by itself, a slipped handle
