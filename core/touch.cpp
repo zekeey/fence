@@ -108,6 +108,36 @@ static const Capsule* point_of(const Body& W) {
     return last;
 }
 
+// What the skin and what lies right under it can bear: more against a broad
+// point, much more over the skull.
+static double tough(const Capsule& c, int seg) {
+    return clamp(c.half_b / 0.012, 0.6, 2) * (seg == 4 ? 12 : seg == 2 ? 2 : 1);
+}
+
+void World::lodge(int weapon, int body, const V3& at, const V3& y) {
+    Lodged l;
+    l.weapon = weapon;
+    l.body = body;
+    l.entry = unrotate(bodies[body].q, at - bodies[body].x);
+    l.line = unrotate(bodies[body].q, y);
+    l.since = tick;
+    lodged.push_back(l);
+}
+
+bool World::goes_in(int weapon, int body, int shape, double along, const V3& at, const V3& in) {
+    const Body &W = bodies[weapon], &F = bodies[body];
+    const Capsule* c = point_of(W);
+    if (!c || &W.shapes[shape] != c || along < 0.97 || F.inv_mass <= 0 || digit(F.seg)) return false;
+    const V3 y = rotate(W.q, normalize(c->b - c->a));
+    const double closing = dot(W.velocity_at(at) - F.velocity_at(at), y);
+    // (It has to be the sword that comes: a man who walks onto a still one is not run through.)
+    if (dot(y, in) < 0.4 || closing < 1 || dot(W.velocity_at(at), y) < 0.6) return false;
+    const double behind = 0.5 * closing * closing / (point_weight(W, at - W.x, y) + point_weight(F, at - F.x, y));
+    if (behind < 0.6 * tough(*c, F.seg)) return false;
+    lodge(weapon, body, at, y);
+    return true;
+}
+
 // After a tick: a point that was brought up with some speed, and is pressed on
 // the skin harder than it can bear, goes in. (One merely walked into does not.)
 void World::pierce() {
@@ -129,18 +159,8 @@ void World::pierce() {
         if (tick - p->tick > 24) p->speed = 0;
         p->tick = tick;
         p->speed = max2(p->speed * 0.97, min2(met, max2(came, 0) + 0.5 * met));
-        // What the skin and what lies right under it can bear: 60 N on a narrow
-        // point, more on a broad one, much more on the skull.
-        const double broad = clamp(c->half_b / 0.012, 0.6, 2), hard = F.seg == 4 ? 12 : F.seg == 2 ? 2 : 1;
-        if (p->speed < 0.8 || e.impulse * 240 * dot(y, in) < 60 * broad * hard) continue;
-        if (lodged_in(weapon, F.owner)) continue;
-        Lodged l;
-        l.weapon = weapon;
-        l.body = body;
-        l.entry = unrotate(F.q, e.at - F.x);
-        l.line = unrotate(F.q, y);
-        l.since = tick;
-        lodged.push_back(l);
+        if (p->speed < 0.8 || e.impulse * 240 * dot(y, in) < 60 * tough(*c, F.seg)) continue;
+        if (!lodged_in(weapon, F.owner)) lodge(weapon, body, e.at, y);
     }
 }
 
@@ -305,6 +325,13 @@ void World::find_touches(double h) {
         q.side = n;
         q.gap = gap;
         if (gap > 0.001) continue;
+        if (A.steel != B.steel && (A.steel ? ca : cb).half_a > 0) {
+            // A blade already in him does not touch his skin; and a point that
+            // comes fast enough goes in there and then, before it is stopped.
+            const int weapon = A.steel ? q.a : q.b, body = A.steel ? q.b : q.a;
+            if (lodged_in(weapon, bodies[body].owner)) continue;
+            if (goes_in(weapon, body, A.steel ? q.sa : q.sb, A.steel ? s : t, A.steel ? pa + ra : pb + rb, A.steel ? n : -n)) continue;
+        }
         Touch c;
         c.a = q.a; c.b = q.b; c.sa = q.sa; c.sb = q.sb;
         c.ta = s; c.tb = t;

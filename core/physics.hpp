@@ -249,6 +249,8 @@ private:
     void help(double h);
     void hold_lodged(double h);
     void pierce();
+    void lodge(int weapon, int body, const V3& at, const V3& y);
+    bool goes_in(int weapon, int body, int shape, double along, const V3& at, const V3& in);
     bool lodged_in(int weapon, int owner) const;
     struct Point { int weapon, body; long tick; double speed; };
     std::vector<Point> points_;          // Points lying on skin, and how fast each came there.

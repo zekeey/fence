@@ -54,7 +54,7 @@ func throw(at,velocity,size):
 
 # From a wound that loses so much, over so long.
 func bleed(at,out,rate,dt):
-	var many=rate*dt*2600.
+	var many=rate*dt*1300.
 	var n=int(many)+(1 if rng.randf()<many-int(many) else 0)
 	for i in mini(n,12):
 		var spurt=clampf(rate*42.,.15,2.6)
