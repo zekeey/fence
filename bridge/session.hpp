@@ -1,0 +1,166 @@
+#pragma once
+// What the game window may ask of the simulation, as lines of text, and what
+// it is told, as JSON. The window never changes anything but the orders of
+// the player's own fighter.
+//
+//   start A B LEVEL SEED [demo]   A and B are swords 0..3; demo: both by the computer
+//   shapes                        what every body is made of, once after start
+//   step N FWD SIDE TURN LEAN CROUCH KNEEL GUARD ACT CUT HOLD PRESS STRONG
+//                                 N ticks of 1/240 s with these orders, then the state
+//   state                         the state as it is
+#include <cstdio>
+#include <memory>
+#include <string>
+
+#include "../core/duel.hpp"
+
+namespace misura {
+
+class Session {
+    std::unique_ptr<Duel> duel = std::make_unique<Duel>();
+    bool started = false;
+    std::string out;
+
+    void put(const char* s) { out += s; }
+    void num(double v, int digits = 4) {
+        char b[32];
+        if (!(v == v) || v > 1e9 || v < -1e9) v = 0;
+        std::snprintf(b, sizeof b, "%.*f,", digits, v);
+        out += b;
+    }
+    void v3(const V3& v, int digits = 4) { num(v.x, digits); num(v.y, digits); num(v.z, digits); }
+    void close(char c) { if (out.back() == ',') out.back() = c; else out += c; }
+
+    std::string shapes() {
+        out = "{\"bodies\":[";
+        for (const auto& b : duel->w.bodies) {
+            char s[96];
+            std::snprintf(s, sizeof s, "{\"owner\":%d,\"seg\":%d,\"steel\":%d,\"shapes\":[", b.owner, b.seg, b.steel ? 1 : 0);
+            put(s);
+            for (const auto& c : b.shapes) {
+                put("[");
+                v3(c.a); v3(c.b); num(c.r); v3(c.wide); num(c.half_a); num(c.half_b);
+                close(']');
+                put(",");
+            }
+            close(']');
+            put("},");
+        }
+        close(']');
+        // Where each part's centre lies in the reference pose, its joint and its tip.
+        put(",\"plan\":[");
+        const BodyPlan& p = duel->man[0].h.plan;
+        for (const auto& s : p.seg) { put("["); v3(s.com); v3(s.joint); v3(s.tip); close(']'); put(","); }
+        close(']');
+        put(",\"swords\":[");
+        for (int i = 0; i < 2; ++i) {
+            const SwordDef& d = sword_def(duel->man[i].sword);
+            char s[256];
+            std::snprintf(s, sizeof s, "{\"name\":\"%s\",\"body\":%d,\"blade\":%.4f,\"width0\":%.4f,\"width1\":%.4f,\"thick\":%.4f,\"curve\":%.4f,\"guard\":%.4f,\"cup\":%d,\"grip\":%.4f,\"grip_r\":%.4f,\"pommel\":%.4f,\"com\":[%.4f,%.4f,%.4f]},",
+                          d.name, duel->man[i].m.weapon, d.blade, d.width0, d.width1, d.thick, d.curve, d.guard_half, d.cup ? 1 : 0, d.grip_len, d.grip_r, d.pommel_r, d.com.x, d.com.y, d.com.z);
+            put(s);
+        }
+        close(']');
+        put("}");
+        return out;
+    }
+
+    std::string state() {
+        Duel& d = *duel;
+        char s[512];
+        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"b\":[", d.w.tick, d.over, d.winner);
+        out = s;
+        for (const auto& b : d.w.bodies) { v3(b.x); num(b.q.x, 5); num(b.q.y, 5); num(b.q.z, 5); num(b.q.w, 5); }
+        close(']');
+        put(",\"m\":[");
+        for (int i = 0; i < 2; ++i) {
+            const Combatant& m = d.man[i];
+            const Body& W = d.w.bodies[m.m.weapon];
+            double tired = 0;
+            for (int k : {UpperArmR, ForearmR, HandR, ClavR}) tired += m.h.fatigue[k] / 4;
+            double in_him = 0;
+            for (const auto& l : d.w.lodged)
+                if (l.weapon == m.m.weapon) in_him = max2(in_him, l.depth);
+            std::snprintf(s, sizeof s,
+                          "{\"blood\":%.4f,\"loses\":%.5f,\"breath\":%.3f,\"wind\":%.3f,\"vigor\":%.3f,\"tired\":%.3f,\"doing\":\"%s\",\"mode\":\"%s\",\"cut\":%d,\"act\":%d,\"refused\":\"%s\",\"refused_at\":%ld,"
+                          "\"armed\":%d,\"feet\":%d,\"out\":%d,\"dead\":%d,\"faces\":%.4f,\"yaw\":%.4f,\"guard\":%d,\"lodged\":%.3f,\"press\":%d,",
+                          m.flesh.blood, m.flesh.dead ? 0 : m.flesh.loses(d.w.tick), m.flesh.breath, m.wind, m.h.vigor, tired, doing_name(m.doing), mode_name(m.c.mode), static_cast<int>(m.cut),
+                          static_cast<int>(m.act), refused_name(m.refused), m.refused_at, m.armed() ? 1 : 0, m.on_feet() ? 1 : 0, m.flesh.out ? 1 : 0, m.flesh.dead ? 1 : 0, m.faces, m.c.yaw,
+                          static_cast<int>(m.guard), in_him, m.pressed);
+            put(s);
+            put("\"tip\":[");
+            v3(W.point(V3{0, sword_def(m.sword).blade, 0} - sword_def(m.sword).com));
+            close(']');
+            put(",\"com\":[");
+            v3(m.c.com);
+            close(']');
+            // Where he is weakened, for the figure and the words.
+            put(",\"left\":[");
+            for (int k = 0; k < seg_count; ++k) num(m.flesh.left[k], 2);
+            close(']');
+            put(",\"wounds\":[");
+            for (const auto& w : m.flesh.wounds) {
+                if (w.kind == Wound::Blunt) continue;
+                const Body& B = m.h.b(w.seg);
+                std::snprintf(s, sizeof s, "[%d,%d,%.4f,%.4f,%.5f,%u,%ld,", w.seg, static_cast<int>(w.kind), w.depth, w.length, w.pours + w.bleeds * dexp(-static_cast<double>(d.w.tick - w.tick) / (240 * 35)), w.parts, w.tick);
+                put(s);
+                v3(B.point(w.at)); v3(rotate(B.q, w.in)); v3(rotate(B.q, w.along));
+                close(']');
+                put(",");
+            }
+            close(']');
+            put("},");
+        }
+        close(']');
+        put(",\"e\":[");
+        for (const auto& e : d.events) {
+            std::snprintf(s, sizeof s, "[%d,%ld,%d,%.3f,%d,%d,%.4f,%u,%.2f,", static_cast<int>(e.kind), e.tick, e.who, e.strength, e.wound.seg, static_cast<int>(e.wound.kind), e.wound.depth, e.wound.parts, e.wound.speed);
+            put(s);
+            v3(e.at);
+            close(']');
+            put(",");
+        }
+        d.events.clear();
+        close(']');
+        put("}");
+        return out;
+    }
+
+public:
+    std::string run(const char* line) {
+        char word[16] = {};
+        if (std::sscanf(line, "%15s", word) != 1) return "{\"error\":\"nothing asked\"}";
+        const std::string w = word;
+        if (w == "start") {
+            int a = 0, b = 0, level = 1, demo = 0;
+            unsigned long long seed = 1;
+            std::sscanf(line, "%*s %d %d %d %llu %d", &a, &b, &level, &seed, &demo);
+            auto one = [](int k) { return static_cast<Sword>(k < 0 || k >= sword_count ? 0 : k); };
+            duel->start(one(a), one(b), level < 0 ? 0 : level > 2 ? 2 : level, seed);
+            duel->minded[0] = demo != 0;
+            started = true;
+            return state();
+        }
+        if (!started) return "{\"error\":\"not started\"}";
+        if (w == "shapes") return shapes();
+        if (w == "state") return state();
+        if (w == "step") {
+            int n = 0, crouch = 0, kneel = 0, guard = 0, act = 0, cut = 0, hold = 0, press = 0, strong = 0;
+            Order o;
+            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong) != 13)
+                return "{\"error\":\"step wants thirteen numbers\"}";
+            o.crouch = crouch; o.kneel = kneel; o.hold = hold; o.press = press; o.strong = strong;
+            o.guard = static_cast<Guard>(guard < 0 || guard >= static_cast<int>(Guard::Hanging) ? 0 : guard);
+            o.act = static_cast<Act>(act < 0 || act > 5 ? 0 : act);
+            o.cut = static_cast<Cut>(cut < 0 || cut >= cut_count ? 0 : cut);
+            for (int i = 0; i < n && i < 240; ++i) {
+                if (!duel->minded[0]) duel->order[0] = o;
+                duel->step();
+            }
+            return state();
+        }
+        return "{\"error\":\"unknown word\"}";
+    }
+};
+
+}  // namespace misura

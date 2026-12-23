@@ -33,7 +33,7 @@ struct Wound {
     unsigned parts = 0;        // Which Parts it reached, a bit each.
     bool bone = false;
     double speed = 0;          // Of the blade as it struck, m/s.
-    long tick = 0;
+    long tick = 0, grew = 0;   // When it was made, and last made worse.
     int by = -1;               // The weapon.
 };
 
@@ -49,7 +49,7 @@ struct Flesh {
     Flesh() { for (double& x : left) x = 1; }
     double loses(long tick) const;   // Share of his blood a second, now.
     // After World::step: what every weapon did to him this tick. Returns how
-    // many wounds were added or deepened; those changed are moved to the end.
+    // many times a wound was added or deepened (Wound::grew says which).
     int struck(World& w, Human& h);
     // The course of it: blood, breath, strength, and in the end his life.
     void live(Human& h, long tick, double dt);
@@ -60,7 +60,7 @@ private:
     struct Thrust { int weapon, seg; long since; int wound; double depth; };
     std::vector<Thrust> thrusts_;
     void reach(Wound& now, const Human& h, double radius);
-    void add(const Wound& now, int& place);
+    void add(const Wound& now, int& place, long tick);
 };
 
 // How deep an edge goes into a round part of that radius with so much energy

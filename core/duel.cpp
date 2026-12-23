@@ -4,7 +4,7 @@ namespace misura {
 namespace {
 
 // Heavier swords are slower to raise.
-double weight_of(Sword s) { return s == Sword::Great ? 1.5 : s == Sword::Scimitar ? 0.9 : 1; }
+double weight_of(Sword s) { return s == Sword::Great ? 1.6 : s == Sword::Scimitar ? 0.9 : 1; }
 
 // How far apart two poses are: the turn, and the way the hands go.
 double between_them(const SwordPose& a, const SwordPose& b) {
@@ -64,7 +64,7 @@ void Combatant::begin(World& w, const Order& o) {
         go(Doing::Raising, clamp(between_them(now, stroke.from) / 5.0, 0.12, 0.6) * heavy);
     } else {
         stroke = cut_stroke(act == Act::Thrust ? Cut::Thrust : cut, sword);
-        go(Doing::Raising, (clamp(between_them(now, stroke.from) / 4.6, 0.25, 0.85) + (strong ? 0.25 : 0)) * heavy);
+        go(Doing::Raising, (clamp(between_them(now, stroke.from) / 3.7, 0.25, 1.05) + (strong ? 0.25 : 0)) * heavy);
     }
 }
 
@@ -144,7 +144,7 @@ void Combatant::think(World& w, const Order& o) {
         case Doing::Striking:
             now = stroke.at(t);
             striking = t < stroke.time + 0.1;
-            if (t > stroke.time + (act == Act::Thrust ? 0.25 : 0.18)) go(Doing::Recovering, clamp(between_them(now, guard_pose(o.guard, sword)) / 4.6, 0.3, 0.8) * weight_of(sword));
+            if (t > stroke.time + (act == Act::Thrust ? 0.25 : 0.18)) go(Doing::Recovering, clamp(between_them(now, guard_pose(o.guard, sword)) / 2.6, 0.5, 1.3) * weight_of(sword));
             break;
         case Doing::Lunging: {
             // The thrust goes with the foot.
@@ -167,7 +167,7 @@ void Combatant::think(World& w, const Order& o) {
             if (o.guard != guard || fresh) {
                 const bool back = doing == Doing::Recovering;
                 guard = o.guard;
-                const double need = clamp(between_them(now, guard_pose(guard, sword)) / 3.6, 0.2, 0.9) * weight_of(sword);
+                const double need = clamp(between_them(now, guard_pose(guard, sword)) / (back ? 2.6 : 3.6), back ? 0.4 : 0.2, 1.3) * weight_of(sword);
                 go(back ? Doing::Recovering : Doing::Guarding, need);
                 fresh = false;
             }
@@ -316,9 +316,9 @@ void Duel::step() {
     w.step();
     for (int i = 0; i < 2; ++i) {
         Combatant& M = man[i];
-        const int changed = M.flesh.struck(w, M.h);
-        for (int k = static_cast<int>(M.flesh.wounds.size()) - changed; k < static_cast<int>(M.flesh.wounds.size()); ++k) {
-            const Wound& x = M.flesh.wounds[k];
+        M.flesh.struck(w, M.h);
+        for (const Wound& x : M.flesh.wounds) {
+            if (x.grew != w.tick) continue;
             const Body& B = M.h.b(x.seg);
             events.push_back({Event::Hit, w.tick, i, B.point(x.at), x.speed, x});
         }

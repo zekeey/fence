@@ -1,0 +1,125 @@
+extends Control
+var game
+var box
+var title=preload("res://art/fonts/CormorantGaramond_400Regular.ttf")
+var sans=preload("res://art/fonts/DMSans_400Regular.ttf")
+var bold=preload("res://art/fonts/DMSans_700Bold.ttf")
+
+func _ready():
+	set_anchors_preset(PRESET_FULL_RECT)
+	var t=Theme.new()
+	t.default_font=sans
+	t.default_font_size=17
+	for kind in ["normal","hover","pressed","focus"]:
+		var s=StyleBoxFlat.new()
+		s.bg_color={"normal":Color(1,1,1,.07),"hover":Color(1,1,1,.17),"pressed":Color(1,1,1,.26),"focus":Color(1,1,1,.0)}[kind]
+		s.set_corner_radius_all(5)
+		s.set_content_margin_all(9)
+		if kind=="focus":
+			s.border_color=Color(1,1,1,.5)
+			s.set_border_width_all(1)
+		for c in ["Button","OptionButton"]:
+			t.set_stylebox(kind,c,s)
+	theme=t
+
+func close():
+	visible=false
+	for c in get_children():
+		c.queue_free()
+
+func label(s,size,font=null,color=Color("f3ede0")):
+	var l=Label.new()
+	l.text=s
+	l.add_theme_font_size_override("font_size",size)
+	if font: l.add_theme_font_override("font",font)
+	l.add_theme_color_override("font_color",color)
+	l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(l)
+	return l
+
+func button(s,f):
+	var b=Button.new()
+	b.text=s
+	b.custom_minimum_size=Vector2(0,42)
+	b.pressed.connect(f)
+	box.add_child(b)
+	return b
+
+func row(name):
+	var h=HBoxContainer.new()
+	var l=Label.new()
+	l.text=name
+	l.custom_minimum_size=Vector2(150,0)
+	l.add_theme_color_override("font_color",Color(.95,.93,.88,.7))
+	h.add_child(l)
+	box.add_child(h)
+	return h
+
+func choice(name,key,items):
+	var h=row(name)
+	var o=OptionButton.new()
+	o.size_flags_horizontal=SIZE_EXPAND_FILL
+	for i in items: o.add_item(i)
+	o.select(int(game.setup[key]))
+	o.item_selected.connect(func(i): game.setup[key]=i; game.keep())
+	h.add_child(o)
+
+func slider(name,key,from,to):
+	var h=row(name)
+	var s=HSlider.new()
+	s.min_value=from
+	s.max_value=to
+	s.step=.05
+	s.value=game.setup[key]
+	s.size_flags_horizontal=SIZE_EXPAND_FILL
+	s.size_flags_vertical=SIZE_SHRINK_CENTER
+	s.value_changed.connect(func(v): game.setup[key]=v; game.sound.volume=game.setup.volume; game.keep())
+	h.add_child(s)
+
+func settings():
+	slider("Mouse speed","sensitivity",.4,2.5)
+	slider("Sound","volume",0.,1.)
+	var h=row("Blood")
+	var c=CheckButton.new()
+	c.button_pressed=game.setup.gore
+	c.toggled.connect(func(v): game.setup.gore=v; game.keep())
+	h.add_child(c)
+
+func open(which):
+	close()
+	visible=true
+	var shade=ColorRect.new()
+	shade.color=Color(.05,.045,.04,.80 if which!="start" else .86)
+	shade.set_anchors_preset(PRESET_LEFT_WIDE)
+	shade.offset_right=430
+	add_child(shade)
+	box=VBoxContainer.new()
+	box.add_theme_constant_override("separation",10)
+	box.position=Vector2(44,60)
+	box.size=Vector2(342,0)
+	box.custom_minimum_size=Vector2(342,0)
+	add_child(box)
+	match which:
+		"start":
+			label("Misura",64,title)
+			label("A duel to the death. What the swords do is worked out, not acted.",15,null,Color(.95,.93,.88,.7))
+			choice("Your sword","mine",game.SWORDS)
+			choice("His sword","his",game.SWORDS)
+			choice("Opponent","level",game.LEVELS)
+			button("Fight",func(): close(); game.begin(false)).grab_focus()
+			choice("View","view",game.VIEWS)
+			settings()
+			button("Quit",func(): get_tree().quit())
+			label("In the duel, H shows the controls.",14,null,Color(.95,.93,.88,.6))
+		"pause":
+			label("Paused",44,title)
+			button("Go on",func(): game.resume()).grab_focus()
+			choice("View","view",game.VIEWS)
+			settings()
+			button("Give up, back to the menu",func(): close(); game.begin(true); game.show_menu())
+		"over":
+			var w=int(game.state.winner)
+			label("Both are dead" if w<0 else "You live" if w==0 else "You are dead",44,title)
+			label("%d seconds." % int(game.state.over/240.),16,null,Color(.95,.93,.88,.7))
+			button("Fight again",func(): close(); game.begin(false)).grab_focus()
+			button("Back to the menu",func(): close(); game.begin(true); game.show_menu())

@@ -146,13 +146,14 @@ void Flesh::reach(Wound& now, const Human& h, double radius) {
     }
 }
 
-void Flesh::add(const Wound& now, int& place) {
+void Flesh::add(const Wound& now, int& place, long tick) {
     if (place >= 0) {
         wounds.erase(wounds.begin() + place);
         for (auto& m : met_) if (m.wound > place) --m.wound;
         for (auto& t : thrusts_) if (t.wound > place) --t.wound;
     }
     wounds.push_back(now);
+    wounds.back().grew = tick;
     place = static_cast<int>(wounds.size()) - 1;
 }
 
@@ -229,7 +230,7 @@ int Flesh::struck(World& w, Human& h) {
         now.speed = met->wound >= 0 ? max2(wounds[met->wound].speed, now.speed) : now.speed;
         met->energy = energy;
         reach(now, h, f.r);
-        add(now, met->wound);
+        add(now, met->wound, w.tick);
         ++changed;
     }
     // Blades that are in him: a wound to each part they pass through.
@@ -269,7 +270,7 @@ int Flesh::struck(World& w, Human& h) {
             now.length = 2 * c->half_b + 0.01;
             now.speed = dot(W.v - F.v, y);
             reach(now, h, radius);
-            add(now, t->wound);
+            add(now, t->wound, w.tick);
             ++changed;
         }
     }
