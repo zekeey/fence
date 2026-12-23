@@ -1,6 +1,6 @@
 extends Control
-# What the player is shown while he fights: blood and breath, the guard under
-# his hand, what he has just been refused and why, and what has just happened.
+# What the player is shown while he fights: blood and breath, the side
+# chosen, what he has just been refused and why, and what has just happened.
 const BLUE=Color("6f97c9")
 const RED=Color("c9705f")
 const INK=Color("f3ede0")

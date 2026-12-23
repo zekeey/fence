@@ -6,15 +6,16 @@ PASS  what is kept pressed is done as soon as he can, and a cut left alone is pu
 PASS  with no hand fit to hold his sword he is told, and can walk away
 PASS  if the winner dies of his wounds after all, nobody has won
 PASS  thrown down, he keeps his sword in his hand  (16 times, 16 of them right down)
+PASS  a cut that runs into a parry often costs the cutter his sword  (10 of the 33 that met one)
 PASS  and gets up with it, ready again  (16 of 16)
 PASS  an edge brought in fast cuts, and faster cuts deeper  (0.017 m at 16 m/s, 0.032 at 25)
 PASS  one laid on slowly, or a blow with the flat, does not  (0.0000 m, 0.0000)
 PASS  a point thrust in goes in, one leant on does not  (0.173 m at 4 m/s, 0.0000 at 0.4)
 PASS  a sword flying point first lodges  (0.31 m in)
 PASS  and together they gain nothing  (1.7e-10 kg m/s, energy up by 0.000 J in a tick at most)
-PASS  duels between two computers end in a death  (24 of 24 within a hundred seconds, half of them within 30 s)
+PASS  duels between two computers end in a death  (24 of 24 within a hundred seconds, half of them within 32 s)
 PASS  and nothing leaves the court or falls through the floor  (24 of 24)
-PASS  a sword leaves a living hand only when it is struck out of it  (11 times in 24 duels)
-PASS  a man with blood and legs enough gets up again  (15 s at the longest)
+PASS  a sword leaves a living hand only when it is struck out of it  (21 times in 24 duels)
+PASS  a man with blood and legs enough gets up again  (20 s at the longest)
 PASS  the same duel comes out the same
 all passed
