@@ -180,6 +180,20 @@ struct Help {
     double haste = 10;        // How fast it closes the gap that is left, 1/s.
 };
 
+// A blade that has gone into a body, point first. It runs along its own line
+// through the place where it went in: the flesh drags on it along that line
+// and holds it across it, neither harder than flesh can. Levered beyond that
+// the wound tears, and the blade lies as it has been put.
+struct Lodged {
+    int weapon = -1, body = -1;
+    V3 entry;                 // Where the skin was pierced, the body's frame.
+    V3 line;                  // The way of the wound, inward, the body's frame.
+    double depth = 0;         // How far the point is in now, m,
+    double deepest = 0;       // and how far it has been.
+    double torn = 0;          // How far the wound has been levered round, rad.
+    long since = 0;
+};
+
 struct WorldParams {
     double dt = 1.0 / 240;
     int substeps = 8;
@@ -201,6 +215,7 @@ public:
     std::vector<Grip> grips;
     std::vector<Help> helps;             // For the coming tick only.
     std::vector<TouchEvent> touches;     // Over the last tick.
+    std::vector<Lodged> lodged;          // Blades in bodies.
     long tick = 0;
 
     int add_body(const Body& b) { bodies.push_back(b); return static_cast<int>(bodies.size()) - 1; }
@@ -232,6 +247,11 @@ private:
     void settle_grips(double h);
     void integrate(double h);
     void help(double h);
+    void hold_lodged(double h);
+    void pierce();
+    bool lodged_in(int weapon, int owner) const;
+    struct Point { int weapon, body; long tick; double speed; };
+    std::vector<Point> points_;          // Points lying on skin, and how fast each came there.
     void solve_joints(double h);
     void solve_limits(double h);
     void muscles(double h);

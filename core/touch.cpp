@@ -94,6 +94,101 @@ bool World::may_touch(int i, int j) const {
     return true;
 }
 
+bool World::lodged_in(int weapon, int owner) const {
+    for (const auto& l : lodged)
+        if (l.weapon == weapon && bodies[l.body].owner == owner) return true;
+    return false;
+}
+
+// The point of a blade, where its last edged piece ends.
+static const Capsule* point_of(const Body& W) {
+    const Capsule* last = nullptr;
+    for (const auto& c : W.shapes)
+        if (c.half_a > 0) last = &c;
+    return last;
+}
+
+// After a tick: a point that was brought up with some speed, and is pressed on
+// the skin harder than it can bear, goes in. (One merely walked into does not.)
+void World::pierce() {
+    for (const auto& e : touches) {
+        const bool a_steel = bodies[e.a].steel;
+        const int weapon = a_steel ? e.a : e.b, body = a_steel ? e.b : e.a;
+        if (!bodies[weapon].steel || bodies[body].steel || bodies[body].inv_mass <= 0 || digit(bodies[body].seg)) continue;
+        const Body &W = bodies[weapon], &F = bodies[body];
+        const Capsule* c = point_of(W);
+        if (!c || &W.shapes[a_steel ? e.sa : e.sb] != c || (a_steel ? e.ta : e.tb) < 0.97) continue;
+        const V3 y = rotate(W.q, normalize(c->b - c->a)), in = a_steel ? e.n : -e.n;
+        if (dot(y, in) < 0.4) continue;
+        Point* p = nullptr;
+        for (auto& x : points_)
+            if (x.weapon == weapon && x.body == body) p = &x;
+        const double came = dot(W.velocity_at(e.at), y);
+        const double met = max2(dot(a_steel ? -e.speed : e.speed, y), 0);
+        if (!p) { points_.push_back({weapon, body, tick, 0}); p = &points_.back(); }
+        if (tick - p->tick > 24) p->speed = 0;
+        p->tick = tick;
+        p->speed = max2(p->speed * 0.97, min2(met, max2(came, 0) + 0.5 * met));
+        // What the skin and what lies right under it can bear: 60 N on a narrow
+        // point, more on a broad one, much more on the skull.
+        const double broad = clamp(c->half_b / 0.012, 0.6, 2), hard = F.seg == 4 ? 12 : F.seg == 2 ? 2 : 1;
+        if (p->speed < 0.8 || e.impulse * 240 * dot(y, in) < 60 * broad * hard) continue;
+        if (lodged_in(weapon, F.owner)) continue;
+        Lodged l;
+        l.weapon = weapon;
+        l.body = body;
+        l.entry = unrotate(F.q, e.at - F.x);
+        l.line = unrotate(F.q, y);
+        l.since = tick;
+        lodged.push_back(l);
+    }
+}
+
+void World::hold_lodged(double h) {
+    for (size_t i = 0; i < lodged.size();) {
+        Lodged& l = lodged[i];
+        Body &W = bodies[l.weapon], &F = bodies[l.body];
+        const Capsule* c = point_of(W);
+        const V3 y = rotate(W.q, normalize(c->b - c->a)), tip = W.point(c->b), at = F.point(l.entry);
+        l.depth = dot(tip - at, y);
+        l.deepest = max2(l.deepest, l.depth);
+        if (l.depth < -0.004) { lodged.erase(lodged.begin() + i); continue; }
+        // The place on the blade that is in the opening is kept there.
+        const V3 off = (at - tip) + y * l.depth, rw = at - W.x, rf = at - F.x;
+        const V3 v = W.velocity_at(at) - F.velocity_at(at), vy = y * dot(v, y);
+        auto give = [&](const V3& p) { apply_impulse(W, rw, p, 1); apply_impulse(F, rf, p, -1); };
+        const V3 lack = off * 40 - (v - vy);
+        const double s = len(lack);
+        if (s > 1e-9) {
+            const V3 n = lack / s;
+            give(n * min2(s / (point_weight(W, rw, n) + point_weight(F, rf, n)), 900 * h));
+        }
+        // Along it, the drag: the more the broader, more going in than coming out.
+        const double along = dot(v, y), broad = clamp(c->half_b / 0.012, 0.6, 2);
+        const bool going_in = along > 0;
+        const double drag = (going_in ? 45 + 350 * max2(l.depth, 0) + (F.seg == 4 ? 900 : F.seg == 2 && l.depth < 0.03 ? 90 : 0) : 25 + 100 * max2(l.depth, 0)) * broad;
+        give(y * -clamp(along / (point_weight(W, rw, y) + point_weight(F, rf, y)), -drag * h, drag * h));
+        // And held to the line of the wound, as well as so much flesh can.
+        const V3 line = rotate(F.q, l.line), turn = qlog(from_to(y, line)), w = F.w - W.w;
+        const V3 spin = turn * 30 + (w - y * dot(w, y));
+        const double a = len(spin);
+        if (a > 1e-9 && l.depth > 0.01) {
+            const V3 n = spin / a;
+            const double most = min2(25, 160 * l.depth) * h, want = a / (angular_weight(W, n) + angular_weight(F, n));
+            const V3 j = n * min2(want, most);
+            W.w += W.inv_inertia_world(j);
+            F.w -= F.inv_inertia_world(j);
+            if (want > most) {
+                // Torn wider: it lies the way it has been levered.
+                const double by = min2(len(turn), 2.0 * h);
+                l.torn += by;
+                l.line = unrotate(F.q, normalize(line + (y - line) * min2(1, by / max2(len(turn), 1e-9))));
+            }
+        }
+        ++i;
+    }
+}
+
 bool World::reached_for(const Grip& g) const {
     for (const auto& e : helps)
         if (e.hand == g.hand && e.thing == g.weapon) return true;
@@ -136,9 +231,12 @@ void World::find_near() {
                     if (len(off - g.axis * dot(off, g.axis)) < 0.07 && len(W.velocity_at(palm) - H.velocity_at(palm)) < 1.5) round = g.handle_shape;
                 }
             if (takes) continue;
+            const bool in_him = a.steel != b.steel && lodged_in(a.steel ? i : j, a.steel ? b.owner : a.owner);
             for (int sa = 0; sa < static_cast<int>(a.shapes.size()); ++sa)
                 for (int sb = 0; sb < static_cast<int>(b.shapes.size()); ++sb) {
                     if (round >= 0 && (a.steel ? sa : sb) == round) continue;
+                    // A blade in a body goes through it; the cross does not.
+                    if (in_him && (a.steel ? a.shapes[sa] : b.shapes[sb]).half_a > 0) continue;
                     Near q{i, j, sa, sb, {}, 1};
                     auto before = [](const Near& x, const Near& y) {
                         if (x.a != y.a) return x.a < y.a;

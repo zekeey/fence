@@ -1,0 +1,70 @@
+#pragma once
+// What steel does to a body: the first, plain version of it.
+//
+// A blow is judged by what the physics says of it: how fast the blade came in,
+// how squarely its edge or its point led, how much of its mass was behind it,
+// and what lay under the place it struck. That gives a depth. What the cut or
+// the channel crosses on the way down (muscle, bone, vessels, organs) gives
+// the bleeding and what strength is left. Nothing is decided by the name of
+// the part that was hit.
+//
+// A thrust goes in (Lodged, in physics.hpp) and its wound is where the blade
+// has been. Not here yet: a cut is stopped at the skin and only reckoned; no
+// part comes off; a wound is not an opening in the drawn body.
+#include <vector>
+
+#include "human.hpp"
+#include "weapon.hpp"
+
+namespace misura {
+
+// What a wound can reach, in the reference pose.
+enum class Part { Brain, Spine, Heart, Aorta, Carotid, Subclavian, Brachial, Radial, Femoral, Tibial, Windpipe, Lung, Liver, Stomach, Bowel, Count };
+const char* part_name(Part p);
+
+struct Wound {
+    enum Kind { Scratch, Cut, Pierced, Blunt } kind = Scratch;
+    int seg = -1;
+    V3 at, in, along;          // Where on the segment, the way it went in, and the way the cut lies; segment's frame.
+    double depth = 0;          // m.
+    double length = 0;         // Of the cut, m.
+    double bleeds = 0;         // Share of all his blood a second, when fresh, from the flesh,
+    double pours = 0;          // and from vessels and organs, which do not close.
+    unsigned parts = 0;        // Which Parts it reached, a bit each.
+    bool bone = false;
+    double speed = 0;          // Of the blade as it struck, m/s.
+    long tick = 0;
+    int by = -1;               // The weapon.
+};
+
+// One man's hurts, and what they leave of him.
+struct Flesh {
+    double blood = 1;          // The share he has left.
+    double breath = 1;         // What his lungs still give, 0..1.
+    double left[seg_count];    // What strength the wounds will leave each limb.
+    std::vector<Wound> wounds;
+    bool out = false, dead = false;
+    unsigned cause = 0;        // The Parts that killed him, 0 for loss of blood.
+
+    Flesh() { for (double& x : left) x = 1; }
+    double loses(long tick) const;   // Share of his blood a second, now.
+    // After World::step: what every weapon did to him this tick. Returns how
+    // many wounds were added or deepened; those changed are moved to the end.
+    int struck(World& w, Human& h);
+    // The course of it: blood, breath, strength, and in the end his life.
+    void live(Human& h, long tick, double dt);
+
+private:
+    struct Met { int weapon, seg; long tick; double energy; int wound; double blow = 0, drawn = 0; bool cuts = false; };
+    std::vector<Met> met_;     // Blows still in contact: one blow is one wound.
+    struct Thrust { int weapon, seg; long since; int wound; double depth; };
+    std::vector<Thrust> thrusts_;
+    void reach(Wound& now, const Human& h, double radius);
+    void add(const Wound& now, int& place);
+};
+
+// How deep an edge goes into a round part of that radius with so much energy
+// behind it, m; `bone` is the radius of the bone in its middle.
+double edge_depth(double energy, double radius, double bone, bool* reached_bone = nullptr);
+
+}  // namespace misura

@@ -415,6 +415,7 @@ void World::step() {
     for (int s = 0; s < n; ++s) {
         muscles(h);
         help(h);
+        hold_lodged(h);
         integrate(h);
         find_contacts();
         find_touches(h);
@@ -442,6 +443,7 @@ void World::step() {
         J.drive.torque = J.torque_acc / n;
         J.drive.effort = J.effort_acc / n;
     }
+    pierce();
     helps.clear();
     ++tick;
 }
@@ -479,6 +481,7 @@ uint64_t World::hash() const {
         mix(g.nominal_at.x); mix(g.nominal_at.y); mix(g.nominal_at.z); mix(g.at_weapon.x); mix(g.at_weapon.y); mix(g.at_weapon.z);
         mix(g.rest.w); mix(g.rest.x); mix(g.rest.y); mix(g.rest.z);
     }
+    for (const auto& l : lodged) { mix(l.weapon * 1024.0 + l.body); mix(l.depth); mix(l.torn); mix(l.line.x); mix(l.line.y); mix(l.line.z); }
     for (const auto& n : near_) { mix(n.gap); mix(n.side.x); mix(n.side.y); mix(n.side.z); }
     for (const auto& c : contacts_) {
         mix(c.body * 1024.0 + c.key); mix(c.anchor.x); mix(c.anchor.z);
