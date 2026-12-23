@@ -447,15 +447,16 @@ func follow(dt):
 		var to=b-a
 		var bearing=atan2(-to.x,-to.z)
 		var off=wrapf(bearing-view_yaw,-PI,PI)
-		if absf(off)>deg_to_rad(20.):
-			view_yaw=wrapf(view_yaw+clampf(off-signf(off)*deg_to_rad(8.),-1.*dt,1.*dt),-PI,PI)
+		var most=deg_to_rad(12. if v==0 else 20.)
+		if absf(off)>most:
+			view_yaw=wrapf(view_yaw+clampf(off-signf(off)*most*.4,-1.*dt,1.*dt),-PI,PI)
 		var ahead=Vector3(-sin(view_yaw),0,-cos(view_yaw))
 		var right=Vector3(cos(view_yaw),0,-sin(view_yaw))
 		match v:
 			0:
 				var low=clampf(a.y/.95,.45,1.)
-				want=Vector3(a.x,.95*low,a.z)-ahead*1.65+right*.72+Vector3.UP*.85
-				at=Vector3(a.x,1.08*low,a.z)+ahead*1.9+right*.12
+				want=Vector3(a.x,.95*low,a.z)-ahead*1.7+right*.86+Vector3.UP*.95
+				at=Vector3(a.x,1.04*low,a.z)+ahead*1.9+right*.10
 			1:
 				var head=men[0].bone(4).origin
 				want=head+ahead*.06+Vector3.UP*.05
