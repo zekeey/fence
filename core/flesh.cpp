@@ -100,7 +100,7 @@ double edge_depth(double energy, double radius, double bone, bool* reached_bone)
 
 double Flesh::loses(long tick) const {
     double s = 0;
-    for (const auto& w : wounds) s += w.pours + w.bleeds * dexp(-static_cast<double>(tick - w.tick) / (240 * 45));  // Flesh closes; vessels do not.
+    for (const auto& w : wounds) s += w.pours + w.bleeds * dexp(-static_cast<double>(tick - w.tick) / (240 * 35));  // Flesh closes; vessels do not.
     // Less is driven out as less is left to drive.
     return s * clamp((blood - 0.2) / 0.6, 0.15, 1);
 }
@@ -131,7 +131,7 @@ void Flesh::reach(Wound& now, const Human& h, double radius) {
         }
     }
     const double area = now.depth * now.length * 1e4;   // cm2.
-    if (now.kind != Wound::Blunt) now.bleeds = min2(0.012, 0.00016 * area * (now.kind == Wound::Pierced ? 2 : 1));
+    if (now.kind != Wound::Blunt) now.bleeds = min2(0.007, 0.00011 * area * (now.kind == Wound::Pierced ? 2 : 1));
     // What of the limb is left to pull with.
     if (now.kind == Wound::Cut || now.kind == Wound::Pierced) {
         const double part = clamp(now.kind == Wound::Pierced ? 0.25 * min2(1, now.depth / radius) : now.depth / (1.6 * radius), 0, 1);
