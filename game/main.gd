@@ -129,11 +129,8 @@ func begin(watch,seed_value=-1):
 	aim=Vector2.ZERO
 	turn_push=0.
 	press=0
-	act=0
-	hold=false
-	drawing=false
-	chosen=-1
-	recent=[]
+	let_go()
+	last_word={}
 	ended=0.
 	debt=0.
 	slow=false
@@ -148,6 +145,16 @@ func begin(watch,seed_value=-1):
 	if not watch:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
+# Nothing is held any more: no parry, no cut half drawn.
+func let_go():
+	act=0
+	hold=false
+	drawing=false
+	chosen=-1
+	path=Vector2.ZERO
+	recent=[]
+	hud.gesture=[]
+
 func show_menu():
 	mode="menu"
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -158,15 +165,14 @@ func pause():
 	if mode!="duel" or demo and qa==null:
 		return
 	mode="paused"
+	let_go()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	menu.open("pause")
 
 func resume():
 	mode="duel"
 	menu.close()
-	recent=[]
-	drawing=false
-	hold=false
+	let_go()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func _notification(what):
@@ -175,11 +181,19 @@ func _notification(what):
 
 # ---- His hand on the mouse. ----
 func give(what,which=0,keep_up=false,hard=false):
+	if taking_up():
+		hud.say("Not now: let go of G first",Color("f0b48a"))
+		return
 	press+=1
 	act=what
 	cut=which
 	hold=keep_up
 	strong=hard
+
+# He holds G, and has no sword in hand yet or is still getting hold of it.
+func taking_up():
+	var m=state.m[0]
+	return Input.is_physical_key_pressed(KEY_G) and (not m.armed or m.doing=="taking up his sword")
 
 # Which cut a line drawn that way is (x to the right, y up).
 func cut_of(d):
@@ -223,6 +237,7 @@ func _input(e):
 			KEY_T: slow=not slow; hud.say("Slow" if slow else "Full speed",Color(1,1,1,.8))
 			KEY_F: if not demo: give(2)
 			KEY_SPACE: if not demo: give(3)
+			KEY_G: if not demo and state.m[0].armed: hud.say("Your sword is in your hand",Color(1,1,1,.8))
 	if demo:
 		return
 	if e is InputEventMouseMotion:
@@ -268,11 +283,15 @@ func _input(e):
 				drawing=false
 				hud.gesture=[]
 				if chosen<0: give(2)
-				hold=false
+				if act==1: hold=false
 				chosen=-1
 				recent=[]
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			if e.pressed:
+				# (A cut half drawn is given up for it.)
+				drawing=false
+				chosen=-1
+				hud.gesture=[]
 				give(4,parry_of(aim),true)
 			elif act==4:
 				hold=false
@@ -287,7 +306,7 @@ func order():
 	var turn=key(KEY_Z)-key(KEY_X)+turn_push+key(KEY_LEFT)-key(KEY_RIGHT)
 	var lean=key(KEY_E)-key(KEY_Q)
 	var guard=guard_of(aim)
-	if Input.is_physical_key_pressed(KEY_G):
+	if taking_up():
 		if act!=5:
 			press+=1
 			act=5
@@ -368,10 +387,13 @@ func frame_state(dt):
 	hud.aim=aim
 	hud.guard=guard_of(aim)
 	hud.held=""
-	if drawing and chosen>=0: hud.held=hud.CUTS[chosen]+(" (strong)" if strong else "")+": let go"
-	elif act==4 and hold: hud.held="Parrying: "+["above","high left","high right","left","right","low","the point"][cut]
+	# What he is really doing, not what the buttons ask.
+	var doing=state.m[0].doing
+	if drawing and chosen>=0 and act==1 and doing in ["raising","raised"]: hud.held=hud.CUTS[chosen]+(" (strong)" if strong else "")+": let go"
+	elif act==4 and hold and doing=="parrying": hud.held="Parrying: "+["above","high left","high right","left","right","low","the point"][cut]
 	for e in state.e:
 		happen(e)
+	state.e=[]
 
 var last_word={}
 func happen(e):

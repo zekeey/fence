@@ -96,6 +96,7 @@ func vec(a,k=0):
 	return Vector3(a[k],a[k+1],a[k+2])
 
 func build(shapes,owner_id,colors):
+	hidden_head=false
 	for c in get_children():
 		c.queue_free()
 	parts=[]

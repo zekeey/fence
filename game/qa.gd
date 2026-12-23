@@ -42,7 +42,10 @@ func _ready():
 				for k in 90:
 					game.advance(1./60.)
 				await shot("%s/duel_%02d.png" % [folder,i])
-				if game.state.over>=0: break
+				if game.state.over>=0:
+					game.menu.open("over")
+					await shot(folder+"/end.png")
+					break
 		"menu":
 			game.begin(true,seed_value)
 			game.show_menu()
@@ -129,6 +132,7 @@ func _ready():
 			var ok_turn=turned>.4 and absf(game.view_yaw-before)<.02
 			if not ok_turn: failed+=1
 			print(("PASS  " if ok_turn else "FAIL  ")+"the edge turns him %.2f rad to the left, the view %.2f" % [turned,game.view_yaw-before])
+			failed+=await faults(seed_value)
 			print("%d FAILED" % failed if failed else "all passed")
 		"speed":
 			game.begin(true,seed_value)
@@ -144,3 +148,80 @@ func _ready():
 				if k%60==0: await get_tree().process_frame
 			print("a frame's work: %.2f ms on average, %.2f at worst; %d frames a second drawn" % [total/600000.,worst/1000.,Engine.get_frames_per_second()])
 	get_tree().quit()
+
+# What the first review of the window found, each kept as a check.
+func fresh_duel(seed_value):
+	game.begin(false,seed_value)
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	game.mode="duel"
+	wait(30)
+func check(ok,what):
+	print(("PASS  " if ok else "FAIL  ")+what)
+	return 0 if ok else 1
+func flick():
+	for k in 6: move(Vector2(0,40)); wait(1)
+func doings(n):
+	var seen=[]
+	for k in n:
+		wait(1)
+		if not seen.has(game.state.m[0].doing): seen.append(game.state.m[0].doing)
+	return seen
+func hold_g(down):
+	var e=InputEventKey.new()
+	e.physical_keycode=KEY_G
+	e.keycode=KEY_G
+	e.pressed=down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func faults(seed_value):
+	var failed=0
+	fresh_duel(seed_value)
+	button(MOUSE_BUTTON_RIGHT,true); wait(20)
+	game.pause(); button(MOUSE_BUTTON_RIGHT,false); game.resume()
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	wait(90)
+	flick()
+	failed+=check(doings(60).has("raising"),"a parry let go while paused does not stop the next cut")
+	fresh_duel(seed_value)
+	button(MOUSE_BUTTON_LEFT,true)
+	for k in 50: move(Vector2(0,1)); wait(1)
+	wait(60)
+	game.pause(); button(MOUSE_BUTTON_LEFT,false); game.resume()
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	failed+=check(not doings(90).has("striking") and game.hud.gesture.is_empty(),"a cut held raised is put down by a pause, not struck")
+	fresh_duel(seed_value)
+	flick()
+	while game.state.m[0].doing!="striking" and game.state.t<1200: wait(1)
+	button(MOUSE_BUTTON_RIGHT,true)
+	var honest=true
+	var parried=false
+	for k in 150:
+		wait(1)
+		var p=game.state.m[0].doing=="parrying"
+		parried=parried or p
+		if game.hud.held.begins_with("Parrying")!=p: honest=false
+	button(MOUSE_BUTTON_RIGHT,false)
+	failed+=check(parried and honest,"a parry pressed too soon comes when it can, and is shown only then")
+	fresh_duel(seed_value)
+	button(MOUSE_BUTTON_LEFT,true)
+	for k in 50: move(Vector2(0,1)); wait(1)
+	wait(50)
+	button(MOUSE_BUTTON_RIGHT,true); wait(10)
+	button(MOUSE_BUTTON_LEFT,false); wait(40)
+	failed+=check(game.state.m[0].doing=="parrying" and game.hud.held.begins_with("Parrying"),"letting the left button go does not end a parry on the right")
+	button(MOUSE_BUTTON_RIGHT,false)
+	fresh_duel(seed_value)
+	hold_g(true)
+	flick()
+	failed+=check(doings(60).has("raising"),"with his sword in hand, G held down does not swallow a cut")
+	hold_g(false)
+	view=1
+	fresh_duel(seed_value)
+	fresh_duel(seed_value)
+	failed+=check(not game.men[0].parts[4].visible,"in his own eyes his head is hidden in the second duel too")
+	view=0
+	game.last_word={"0_4_1":99999}
+	fresh_duel(seed_value)
+	failed+=check(not game.last_word.has("0_4_1"),"what was said in the last duel is forgotten")
+	return failed

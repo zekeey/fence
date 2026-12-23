@@ -133,9 +133,9 @@ void Human::update_muscles(double dt) {
             if (g.on && !limp && g.hand == first_body + plan.seg[i].parent && (i == FingersR || i == FingersL))
                 e = max2(e, g.close * (0.3 + 0.7 * min2(1, g.strain)));
         double F = fatigue[i];
-        // Hard work tires a muscle over some seconds; rest restores it more
-        // slowly. A fully spent muscle keeps a little over half its torque.
-        F += dt * (0.10 * e * e * (1 - F) - 0.05 * (1 - e) * F);
+        // A muscle held at its utmost has lost half of what it can lose in some
+        // 20 s; rest restores it at much the same pace. A fully spent muscle keeps a little over half its torque.
+        F += dt * (0.03 * e * e * (1 - F) - 0.05 * (1 - e) * F);
         fatigue[i] = clamp(F, 0, 1);
         double s = limp ? 0 : vigor * limb_strength[i] * (1 - 0.45 * fatigue[i]);
         J.drive.strength = {s, s, s};

@@ -220,6 +220,31 @@ void World::find_contacts() {
                 contacts_.push_back(ct);
             }
         }
+        // The walls of the yard, if it has any: met like the floor, by whatever comes to them.
+        if (params.yard <= 0 || max2(absd(b.x.x), absd(b.x.z)) < params.yard - 2) continue;
+        const V3 walls[4] = {{-1, 0, 0}, {1, 0, 0}, {0, 0, -1}, {0, 0, 1}};
+        for (const V3& n : walls) {
+            for (const auto& c : b.shapes) {
+                const bool blade = c.half_a > 0;
+                const V3 ends[4] = {blade ? c.a + c.wide * c.half_a : c.a, blade ? c.b + c.wide * c.half_b : c.b,
+                                    c.a - c.wide * c.half_a, c.b - c.wide * c.half_b};
+                for (int e = 0; e < (blade ? 4 : 2); ++e) {
+                    const int key = end_index++;
+                    const V3 p = b.point(ends[e]);
+                    if (dot(p, n) + params.yard - c.r >= 0.002) continue;
+                    const V3 at = p - n * c.r;
+                    Contact ct;
+                    ct.body = i;
+                    ct.key = key;
+                    ct.local = unrotate(b.q, at - b.x);
+                    ct.normal = n;
+                    ct.off = -params.yard;
+                    ct.vn = dot(b.velocity_at(at), n);
+                    ct.anchor = b.x_prev + rotate(b.q_prev, ct.local);
+                    contacts_.push_back(ct);
+                }
+            }
+        }
     }
 }
 
@@ -244,7 +269,7 @@ void World::solve_contacts(double h, bool last) {
     for (auto& c : contacts_) {
         Body& b = bodies[c.body];
         V3 r = rotate(b.q, c.local);
-        double depth = -dot(b.x + r, c.normal);  // Floor plane through the origin.
+        double depth = c.off - dot(b.x + r, c.normal);
         double w = point_weight(b, r, c.normal);
         if (w <= 0) continue;
         if (depth > 0) {
@@ -257,7 +282,8 @@ void World::solve_contacts(double h, bool last) {
         // gives, it slides with the lesser, dynamic friction.
         double grip = b.friction / 0.8;
         r = rotate(b.q, c.local);
-        V3 slip = flat(b.x + r - c.anchor);
+        V3 slip = b.x + r - c.anchor;
+        slip -= c.normal * dot(slip, c.normal);
         double d = len(slip);
         V3 want = c.lam_t;
         if (d > 1e-12) {
@@ -295,7 +321,7 @@ void World::solve_velocities(double h) {
         V3 r = rotate(b.q, c.local);
         double push = c.lam_n / h;  // Impulse so far.
         double w = point_weight(b, r, c.normal);
-        double depth = -dot(b.x + r, c.normal);
+        double depth = c.off - dot(b.x + r, c.normal);
         if (w <= 0) continue;
         double vn = dot(b.velocity_at(b.x + r), c.normal);
         double j = 0;
@@ -314,8 +340,10 @@ void World::solve_velocities(double h) {
         }
         if (push <= 0) continue;
         double fn = push / h;
-        b.floor_force += fn;
-        b.floor_point += (b.x + r) * fn;
+        if (c.normal.y > 0.5) {
+            b.floor_force += fn;
+            b.floor_point += (b.x + r) * fn;
+        }
         V3 vel = b.velocity_at(b.x + r);
         V3 vt = vel - c.normal * dot(vel, c.normal);
         double st = len(vt);

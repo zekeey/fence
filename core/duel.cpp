@@ -18,7 +18,7 @@ const char* doing_name(Doing d) {
     return n[static_cast<int>(d)];
 }
 const char* refused_name(Refused r) {
-    static const char* n[] = {"", "no sword in hand", "not on his feet", "still at the last one", "out of breath"};
+    static const char* n[] = {"", "no sword in hand", "not on his feet", "still at the last one", "out of breath", "no hand fit to hold it", "no footing for a lunge: a thrust instead"};
     return n[static_cast<int>(r)];
 }
 
@@ -39,9 +39,13 @@ void Combatant::go(Doing d, double seconds) {
     fresh = d == Doing::Recovering;
 }
 
-void Combatant::begin(World& w, const Order& o) {
+void Combatant::begin(World& w, const Order& o, bool again) {
     // A new act is taken up from guard, or out of the end of the last one.
-    auto refuse = [&](Refused why) { refused = why; refused_at = w.tick; };
+    auto refuse = [&](Refused why) {
+        // (He is told once; and what is kept held he takes up as soon as he can.)
+        waits = why == Refused::Busy && o.hold;
+        if (!again || !waits) { refused = why; refused_at = w.tick; }
+    };
     if (o.act == Act::None) return;
     if (o.act == Act::TakeUp) return;  // Held, not pressed.
     if (!armed()) return refuse(Refused::NoSword);
@@ -50,6 +54,7 @@ void Combatant::begin(World& w, const Order& o) {
                           (doing == Doing::Recovering && t > 0.12);
     if (!free_now) return refuse(Refused::Busy);
     if (o.act != Act::Parry && wind < 0.12) return refuse(Refused::Spent);
+    waits = false;
     act = o.act;
     cut = o.cut;
     strong = o.strong && act == Act::Cut;
@@ -74,7 +79,11 @@ void Combatant::think(World& w, const Order& o) {
     in.turn = 0;
     if (o.press != pressed) {
         pressed = o.press;
-        begin(w, o);
+        waits = false;
+        begin(w, o, false);
+    } else if (waits) {
+        if (o.hold && o.act != Act::None) begin(w, o, true);
+        else waits = false;
     }
     // Where he goes and how he stands.
     const double spin = on_feet() ? 2.2 : 0.8;
@@ -86,6 +95,14 @@ void Combatant::think(World& w, const Order& o) {
     const double fwd = clamp(o.fwd, -1, 1), side = clamp(o.side, -1, 1);
     const V3 going = rotate(yaw_q(c.yaw), V3{side * 0.65, 0, fwd > 0 ? -fwd * 1.15 : -fwd * 0.75}) * (0.5 + 0.5 * h.vigor);
     in.move = going;
+    // To lunge he stops walking: it is made from both feet.
+    if (act == Act::Lunge && (doing == Doing::Raising || doing == Doing::Lunging)) in.move = {};
+    // He walks up to a wall, not into it.
+    if (w.params.yard > 0) {
+        const double room = w.params.yard - 0.45;
+        if (c.com.x * (in.move.x > 0 ? 1 : -1) > room) in.move.x = 0;
+        if (c.com.z * (in.move.z > 0 ? 1 : -1) > room) in.move.z = 0;
+    }
     in.lean = clamp(o.lean, -1, 1);
     in.crouch = o.crouch ? 0.8 : 0;
     in.bow = 0;
@@ -110,12 +127,17 @@ void Combatant::think(World& w, const Order& o) {
             const bool busy = m.fetch(w, h, c, guard_pose(guard, sword), in, len(going) > 0.05 ? going : V3{});
             // (Left to go to it himself he turns himself, too.)
             faces = in.face;
-            if (!busy && armed()) {
-                m.leave_off(in);
+            if (busy) return;
+            m.leave_off(in);
+            if (armed()) {
                 now = guard_pose(guard, sword);
                 go(Doing::Guarding, 0);
+                return;
             }
-            return;
+            // Neither hand can hold it: he says so, and may at least walk.
+            if (refused != Refused::NoHand || w.tick - refused_at > 480) { refused = Refused::NoHand; refused_at = w.tick; }
+            in.move = going;
+            go(Doing::Unarmed, 0);
         }
     }
     if (doing == Doing::Unarmed) {
@@ -129,6 +151,7 @@ void Combatant::think(World& w, const Order& o) {
     in.lunge = 0;
     switch (doing) {
         case Doing::Raising: {
+            if (o.act == Act::None) { go(Doing::Recovering, 0.4); break; }  // Told to leave it.
             now = between(from, stroke.from, smoothstep(t / takes));
             if (act == Act::Lunge) in.lunge = 0.5;
             if (t >= takes) go(act == Act::Lunge ? Doing::Lunging : Doing::Raised, 0);
@@ -136,6 +159,7 @@ void Combatant::think(World& w, const Order& o) {
         }
         case Doing::Raised:
             now = stroke.from;
+            if (o.act == Act::None) { go(Doing::Recovering, 0.4); break; }
             if (!o.hold || o.press != pressed) {
                 go(Doing::Striking, stroke.time);
                 wind -= (act == Act::Thrust ? 0.08 : 0.13) * weight_of(sword) * (strong ? 1.6 : 1);
@@ -148,12 +172,22 @@ void Combatant::think(World& w, const Order& o) {
             break;
         case Doing::Lunging: {
             // The thrust goes with the foot.
-            in.lunge = t < 1.1 ? 0.5 : 0;
+            in.lunge = !out_there || t - takes + lunge_lead(sword) < 0.8 ? 0.5 : 0;
             if (!out_there && c.lunging && c.mode == Mode::Step) { out_there = true; takes = t + lunge_lead(sword); wind -= 0.16 * weight_of(sword); }
             const double u = out_there ? t - takes : 0;
             now = stroke.at(max2(u, 0));
             striking = u > 0 && u < 0.9;
-            if ((out_there && u > 1.0) || t > 1.8) { out_there = false; go(Doing::Recovering, 0.7 * weight_of(sword)); }
+            if (!out_there && t > 1.6) {
+                // (From a walk he needs a second to come to a stand.) His feet would not come together for it.
+                in.lunge = 0;
+                act = Act::Thrust;
+                refused = Refused::NoStep;
+                refused_at = w.tick;
+                wind -= 0.08 * weight_of(sword);
+                go(Doing::Striking, stroke.time);
+                break;
+            }
+            if (out_there && u > 1.0) { out_there = false; go(Doing::Recovering, 0.7 * weight_of(sword)); }
             break;
         }
         case Doing::Parrying:
@@ -200,6 +234,15 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
     order.turn = clamp(off * 4, -1, 1);
     order.lean = 0;
     order.kneel = false;
+    if (!me.armed() && me.refused == Refused::NoHand) {
+        // He has no hand left to hold it with: he can only keep away.
+        order.act = Act::None;
+        order.hold = false;
+        order.fwd = far < 2.6 ? -1 : 0;
+        order.side = far < 3.2 ? (round_ < 0 ? -1 : 1) : 0;
+        if (absd(off) > 0.9) order.fwd = order.side = 0;
+        return order;
+    }
     if (!me.armed()) {
         order.act = Act::TakeUp;
         order.hold = true;
@@ -295,6 +338,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
 
 void Duel::start(Sword a, Sword b, int level, uint64_t seed) {
     *this = Duel{};
+    w.params.yard = yard;
     man[0].enter(w, 0, {0, 0, 1.3}, 0, a);
     man[1].enter(w, 1, {0, 0, -1.3}, pi, b);
     for (int i = 0; i < 2; ++i) {
@@ -339,8 +383,10 @@ void Duel::step() {
         }
     if (over < 0 && (man[0].flesh.dead || man[1].flesh.dead)) {
         over = w.tick;
-        winner = man[0].flesh.dead && man[1].flesh.dead ? -1 : man[0].flesh.dead ? 1 : 0;
+        winner = man[0].flesh.dead ? 1 : 0;
     }
+    // (He who is left may yet die of what he was given.)
+    if (over >= 0 && man[0].flesh.dead && man[1].flesh.dead) winner = -1;
     if (events.size() > 400) events.erase(events.begin(), events.begin() + 200);
 }
 

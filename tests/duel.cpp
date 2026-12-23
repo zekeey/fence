@@ -50,6 +50,86 @@ static void orders() {
     check::that(busy && d->man[0].refused == Refused::NoSword, "what he cannot do is refused, and he is told why");
 }
 
+// Found by the first review of the playable version.
+static void on_the_move() {
+    // Told to lunge as he walks, he stops and lunges, or thrusts and says why: never nothing.
+    std::vector<int> out(sword_count * 3), told(sword_count * 3);
+    side_by_side(sword_count * 3, [&](int i) {
+        auto d = against_a_still_man(static_cast<Sword>(i / 3), 5);
+        Order o;
+        (i % 3 == 0 ? o.fwd : i % 3 == 1 ? o.fwd : o.side) = i % 3 == 1 ? -1 : 1;
+        for (int t = 0; t < 900; ++t) {
+            if (t == 240) { o.act = Act::Lunge; o.press = 1; }
+            d->order[0] = o;
+            d->step();
+            out[i] = out[i] || d->man[0].out_there;
+        }
+        told[i] = d->man[0].refused == Refused::NoStep;
+    });
+    int went = 0, silent = 0;
+    for (int i = 0; i < sword_count * 3; ++i) { went += out[i]; silent += !out[i] && !told[i]; }
+    check::that(went * 3 >= sword_count * 3 * 2 && silent == 0, "told to lunge as he walks he stops and lunges", "%.0f of %.0f; the rest thrust from where they stand, and say so", went, sword_count * 3);
+    // Walking back and back he comes to the edge of the court, and stays in it on his feet.
+    auto d = against_a_still_man(Sword::Long, 2.6);
+    Order o;
+    o.fwd = -1;
+    double far = 0;
+    for (int t = 0; t < 240 * 20; ++t) { d->order[0] = o; d->step(); far = max2(far, d->man[0].c.com.z); }
+    check::that(far > 4.5 && far < Duel::yard && d->man[0].on_feet(), "he cannot walk out of the court, and does not fall at its edge", "%.2f m from the middle", far);
+}
+
+static void held_orders() {
+    // A parry pressed in the middle of a cut, and kept pressed, comes as soon as the cut is over.
+    auto d = against_a_still_man(Sword::Long, 2.6);
+    Order o;
+    bool parried = false, refused = false;
+    for (int t = 0; t < 900; ++t) {
+        if (t == 100) { o.act = Act::Cut; o.press = 1; }
+        if (o.press == 1 && d->man[0].doing == Doing::Striking) { o.act = Act::Parry; o.hold = true; o.press = 2; }
+        d->order[0] = o;
+        d->step();
+        refused = refused || d->man[0].refused == Refused::Busy;
+        parried = parried || d->man[0].doing == Doing::Parrying;
+    }
+    // A cut held raised is put down when he is told to leave it, not struck.
+    auto e = against_a_still_man(Sword::Long, 2.6);
+    Order p;
+    bool raised = false, struck = false;
+    for (int t = 0; t < 900; ++t) {
+        if (t == 100) { p.act = Act::Cut; p.hold = true; p.press = 1; }
+        if (t == 600) { p.act = Act::None; p.hold = false; }
+        e->order[0] = p;
+        e->step();
+        raised = raised || e->man[0].doing == Doing::Raised;
+        struck = struck || e->man[0].doing == Doing::Striking;
+    }
+    check::that(refused && parried && raised && !struck, "what is kept pressed is done as soon as he can, and a cut left alone is put down");
+    // With no hand fit to hold it he says so, and can still walk.
+    auto f = against_a_still_man(Sword::Long, 2.6);
+    for (auto& g : f->w.grips) if (g.weapon == f->man[0].m.weapon) { g.on = false; g.free_for = 0; }
+    f->man[0].flesh.left[HandR] = f->man[0].flesh.left[HandL] = 0.05;
+    Order q;
+    q.act = Act::TakeUp;
+    q.hold = true;
+    const V3 from = f->man[0].c.com;
+    for (int t = 0; t < 960; ++t) {
+        if (t == 480) q.fwd = -1;
+        f->order[0] = q;
+        f->step();
+    }
+    check::that(f->man[0].refused == Refused::NoHand && len(flat(f->man[0].c.com - from)) > 0.5, "with no hand fit to hold his sword he is told, and can walk away");
+    // The one who is left may die too: then nobody has won.
+    auto g = against_a_still_man(Sword::Long, 2.6);
+    for (int t = 0; t < 10; ++t) g->step();
+    g->man[1].flesh.blood = 0.4;
+    g->step();
+    const int first = g->winner;
+    for (int t = 0; t < 100; ++t) g->step();
+    g->man[0].flesh.blood = 0.4;
+    g->step();
+    check::that(first == 0 && g->winner == -1, "if the winner dies of his wounds after all, nobody has won");
+}
+
 static void what_wounds() {
     // How deep one longsword blow goes that comes in at such a speed, edge or flat foremost.
     auto blow = [](double speed, double turned, bool point) {
@@ -129,13 +209,24 @@ static void whole_duels() {
     constexpr int n = 24;
     std::vector<double> length(n, -1);
     std::vector<int> sound(n, 1);
+    std::vector<double> lay(n);
     side_by_side(n, [&](int i) {
         auto d = std::make_unique<Duel>();
         d->start(static_cast<Sword>(i % 4), static_cast<Sword>(i / 4 % 4), i % 3, 900 + i);
         d->minded[0] = true;
-        for (int t = 0; t < 240 * 100 && d->over < 0; ++t) d->step();
+        double since[2] = {0, 0};
+        for (int t = 0; t < 240 * 100 && d->over < 0; ++t) {
+            d->step();
+            for (int k = 0; k < 2; ++k) {
+                const Combatant& M = d->man[k];
+                double legs = 1;
+                for (int s : {ThighR, ThighL, ShinR, ShinL}) legs = min2(legs, M.h.limb_strength[s]);
+                since[k] = M.on_feet() || M.flesh.out || legs < 0.4 || M.h.vigor < 0.75 ? 0 : since[k] + 1 / 240.0;
+                lay[i] = max2(lay[i], since[k]);
+            }
+        }
         if (d->over >= 0) length[i] = d->over / 240.0;
-        for (const auto& b : d->w.bodies) sound[i] = sound[i] && len(b.x) < 12 && len(b.v) < 60 && b.x.y > -0.2;
+        for (const auto& b : d->w.bodies) sound[i] = sound[i] && max2(absd(b.x.x), absd(b.x.z)) < Duel::yard + 0.1 && len(b.v) < 60 && b.x.y > -0.2;
         // Exactly one is dead, or both, as it says.
         if (d->over >= 0) sound[i] = sound[i] && (d->winner < 0 ? d->man[0].flesh.dead && d->man[1].flesh.dead : d->man[1 - d->winner].flesh.dead && !d->man[d->winner].flesh.dead);
     });
@@ -144,7 +235,9 @@ static void whole_duels() {
     for (int i = 0; i < n; ++i) { if (length[i] >= 0) ended.push_back(length[i]); well += sound[i]; }
     std::sort(ended.begin(), ended.end());
     check::that(ended.size() * 4 >= n * 3, "duels between two computers end in a death", "%.0f of 24 within a hundred seconds, half of them within %.0f s", ended.size(), ended.empty() ? 0 : ended[ended.size() / 2]);
-    check::that(well == n, "and nothing flies off or falls through the floor", "%.0f of %.0f", well, n);
+    check::that(well == n, "and nothing leaves the court or falls through the floor", "%.0f of %.0f", well, n);
+    const double longest = *std::max_element(lay.begin(), lay.end());
+    check::that(longest < 40, "a man with blood and legs enough gets up again", "%.0f s at the longest", longest);
     uint64_t twice[2];
     side_by_side(2, [&](int i) {
         auto d = std::make_unique<Duel>();
@@ -158,6 +251,8 @@ static void whole_duels() {
 
 int main() {
     orders();
+    on_the_move();
+    held_orders();
     what_wounds();
     lodged();
     whole_duels();

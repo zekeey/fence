@@ -916,7 +916,9 @@ void Controller::update(Human& h, const Intent& in, double dt) {
             // (Feet too far apart to get his weight over the front one, he takes
             // it from there standing, and brings them together that way.)
             up_t = !stay && kneel_depth <= 0 ? up_t + dt : 0;
-            if (up_t > 6) {
+            // (So too if he begins to tip off the line of his feet: up as he is,
+            // he can step, and need not wait for it to be too late.)
+            if (up_t > 6 || (!stay && kneel_depth < 0.02 && absd(off_line) > 0.03 && absd(off_line + 0.1 * dot(com_vel, across)) > 0.03)) {
                 set_mode(Mode::Stand);
                 break;
             }

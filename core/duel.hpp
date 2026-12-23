@@ -34,7 +34,7 @@ enum class Doing { Guarding, Raising, Raised, Striking, Recovering, Parrying, Lu
 const char* doing_name(Doing d);
 
 // Why he did not do what he was told, for the player to see.
-enum class Refused { No, NoSword, Down, Busy, Spent };
+enum class Refused { No, NoSword, Down, Busy, Spent, NoHand, NoStep };
 const char* refused_name(Refused r);
 
 struct Combatant {
@@ -55,6 +55,7 @@ struct Combatant {
     bool strong = false, fresh = false;
     Guard guard = Guard::Middle;
     int pressed = 0;
+    bool waits = false;            // Told while still at the last act, and still told: he begins when he can.
     Refused refused = Refused::No;
     long refused_at = -999;
     bool out_there = false;        // In a lunge, the foot is on its way.
@@ -67,7 +68,7 @@ struct Combatant {
     void after(World& w);
 
 private:
-    void begin(World& w, const Order& o);
+    void begin(World& w, const Order& o, bool again);
     void go(Doing d, double seconds);
 };
 
@@ -101,13 +102,14 @@ struct Event {
 
 class Duel {
 public:
+    static constexpr double yard = 5.78;  // From the middle to each of the four sides, m.
     World w;
     Combatant man[2];
     Mind mind[2];
     bool minded[2] = {false, true};
     Order order[2];
     long over = -1;                // The tick it ended, or -1.
-    int winner = -1;               // 0 or 1; -1 for both dead.
+    int winner = -1;               // 0 or 1; -1 for both dead, should the other follow him.
     std::vector<Event> events;     // Since they were last taken.
 
     void start(Sword a, Sword b, int level, uint64_t seed);

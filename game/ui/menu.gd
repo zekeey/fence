@@ -24,6 +24,7 @@ func _ready():
 
 func close():
 	visible=false
+	verdict=[]
 	for c in get_children():
 		c.queue_free()
 
@@ -119,7 +120,23 @@ func open(which):
 			button("Give up, back to the menu",func(): close(); game.begin(true); game.show_menu())
 		"over":
 			var w=int(game.state.winner)
-			label("Both are dead" if w<0 else "You live" if w==0 else "You are dead",44,title)
-			label("%d seconds." % int(game.state.over/240.),16,null,Color(.95,.93,.88,.7))
+			verdict=[label("",44,title),label("",16,null,Color(.95,.93,.88,.7))]
+			judge()
 			button("Fight again",func(): close(); game.begin(false)).grab_focus()
 			button("Back to the menu",func(): close(); game.begin(true); game.show_menu())
+
+# How it ended, as it stands: he who is left may yet die of his own wounds.
+var verdict=[]
+func judge():
+	if verdict.is_empty() or not is_instance_valid(verdict[0]):
+		return
+	var w=int(game.state.winner)
+	var me=game.state.m[0]
+	verdict[0].text="Both are dead" if w<0 else "He is dead" if w==0 and me.loses>.001 else "You live" if w==0 else "You are dead"
+	var more=""
+	if w==0 and me.loses>.001:
+		more=" You are senseless, and still bleeding." if me.out else " You are still bleeding: %d%% of your blood is left." % int(me.blood*100.)
+	verdict[1].text="%d seconds.%s" % [int(game.state.over/240.),more]
+
+func _process(_dt):
+	if visible: judge()

@@ -87,7 +87,8 @@ struct Contact {
     int body;
     int key;          // Which shape end, for matching across substeps.
     V3 local;         // Contact point on the body, body frame.
-    V3 normal;        // Out of the floor.
+    V3 normal;        // Out of the floor, or the wall.
+    double off = 0;   // How far that plane lies from the origin along its normal.
     V3 anchor;        // Where on the floor static friction holds that point.
     double vn = 0;    // Speed along the normal before the solve.
     double lam_n = 0; // Normal push this substep (positional).
@@ -200,6 +201,7 @@ struct WorldParams {
     int iterations = 2;      // Joint and limit passes per substep.
     V3 gravity{0, -9.81, 0};
     double static_friction = 0.85;
+    double yard = 0;               // Four walls so far from the middle, m; 0 for open ground.
     double dynamic_friction = 0.7;
     double steel_on_steel = 0.18;   // Friction of dry blades.
     double steel_on_flesh = 0.35;   // Of a blade over cloth and skin.
