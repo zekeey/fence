@@ -327,6 +327,43 @@ only lunges, only strong cuts, one cut over and over, a held parry, walking roun
 in the way of every stroke. (That last was a free and perfect defence till blocks were made to cost breath that does not
 come back for a second, and a broken guard to leave a man open for 0.95 s.)
 
+### Aim, the beat and the skip (an experiment, on the branch `misura-aim-rhythm`)
+
+The player asked for as much of an aim game as Valorant, for rhythm that comes of the fighting itself, for the marks
+to follow the other man, and for a quick skip any way, with nothing simply spammable. What it is for the player is in
+the README; here is how it works and what was measured. Where numbers here differ from the ones above, these hold on this branch.
+
+**Aim** (`Duel::openings`, `Duel::meet`). Ten places on the body; he is open at the one farthest from his blade as the
+other sees it, weighted by what it is worth, and the mark stays 0.4 s at least. A thrust sent to the mark counted 2.25,
+one seven centimetres beside it 0.52. A sword merely held out stops a thrust only if the blades really come within 10 cm.
+
+**The beat** (`Beat`). Every parry, block, clash and hit is a blow. The beat is 0.30 to 0.60 s, a whole number of which fit between
+the blows, chosen nearest to the beat already going; it is felt for 2.4 s after the last blow. Even blows from
+0.3 to 1.5 s apart are all in time. A stroke is in time if the hand presses, or lets go, within 0.06 s of the beat, even
+when the sword can act on it only later. Flow (0 to 4) changes only when a stroke is really made.
+
+**The skip** (`Combatant::skip`). 0.95 m forward, 1.05 m back, 0.90 m aside in 0.24 s and 0.16 s to land. Back, it escaped all of 160
+strokes; aside, all downward and slanting cuts, and thrusts and lunges from a hand that aims 0.2 s late in 71 of 80. The lunge out of a skip
+forward meets a man 3.7 m off, a plain one 2.6 m. Told up to 0.36 s too soon it is still made.
+
+**The computer** goes for the opening, waits for the beat, and skips, the more the better he is. He aims where he saw the other
+going a quarter of a second ago, so a skip aside deceives him as it would a man.
+
+**Measured.** Eighteen players of one idea each (skipping each way for ever, skipping in and lunging, lunging on every beat, pressing
+everything, feinting blindly, a cut held till he parries and then a thrust, a gathered lunge again and again, and so on)
+won at most 3 duels of 24 each against the master. A scripted player who parries, varies and aims exactly won 23 of 48 against the master and
+35 of 48 against the rival; aiming 12 cm off, 17 and 27. Striking in time makes each hit worth
+half as much again (1.8 against 1.2), but for that player waiting for the beat cost about as much as it gave: he won as often without. Each sword wins 43 to 58 % of its
+duels against the others (120 duels each, twice). In live duels a player whose cursor was on the red mark, standing or circling, was hit by none of 365 strokes, and no
+parry that was right when the stroke was let go was lost.
+
+**What two reviews of it found**, all fixed and held by tests: a cut was judged for time when the sword was up instead of when the hand let go;
+flow could be had for strokes never made; blind feints, and a cut held till he parried, switched off the
+computer's defence; a gathered lunge over and over beat the rival; a skip told too soon was lost, or took down a parry told after it; a swipe or Q begun in the air was lost; and a right parry could be
+made wrong by the ring moving under the cursor as he lunged.
+
+**Not known yet:** how it feels in the hand. The numbers come from scripted players.
+
 **Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
 `core/control.*` and `core/wholebody.*`, and the arms and grip of `Swordsman` in `core/weapon.*`. What is
 said of them above and below describes that layer and its tests, not the fighters one sees.

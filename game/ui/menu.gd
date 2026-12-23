@@ -85,10 +85,12 @@ func tick(name,key,turned):
 	h.add_child(c)
 
 func settings():
-	slider("Mouse speed","sensitivity",.4,2.5)
+	slider("Mouse speed","sensitivity",.2,3.)
 	slider("Sound","volume",0.,1.)
 	tick("Turn by hand (arrow keys)","faces",true)
 	tick("Show where he strikes","warns",false)
+	tick("Show where he is open","opens",false)
+	tick("Beat","beats",false)
 	var h=row("Blood")
 	var c=CheckButton.new()
 	c.button_pressed=game.setup.gore

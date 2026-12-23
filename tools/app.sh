@@ -1,5 +1,6 @@
 #!/bin/bash
-# Pack the game into outputs/Misura.app, for this Mac: the Godot engine found
+# Pack the game into outputs/Misura.app (or outputs/NAME.app, given a NAME, to
+# keep two of them side by side), for this Mac: the Godot engine found
 # here, the game, and the simulation library, signed for local use only.
 # (A smaller app for others needs Godot's export templates and a Developer ID.)
 set -euo pipefail
@@ -11,7 +12,11 @@ done
 [ -d "$ENGINE" ] || { echo "Godot 4.7 or later was not found; set GODOT_APP to its .app"; exit 1; }
 tools/bridge.sh
 "$ENGINE/Contents/MacOS/Godot" --headless --path game --import >/dev/null 2>&1 || true
-APP=outputs/Misura.app
+NAME="${1:-Misura}"
+case "$NAME" in *[!A-Za-z0-9\ -]*) echo "The name may have letters, digits, spaces and dashes"; exit 1;; esac
+ID=studio.misura.rebuild
+[ "$NAME" = Misura ] || ID="$ID.$(echo "$NAME" | tr "A-Z " "a-z-")"
+APP="outputs/$NAME.app"
 NEW=$(mktemp -d "${TMPDIR:-/tmp}/misura.XXXXXX")/Misura.app
 mkdir -p outputs "$NEW/Contents/MacOS" "$NEW/Contents/Resources"
 cp "$ENGINE/Contents/MacOS/Godot" "$NEW/Contents/MacOS/Engine"
@@ -38,8 +43,8 @@ cat > "$NEW/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>Misura</string>
-<key>CFBundleIdentifier</key><string>studio.misura.rebuild</string>
-<key>CFBundleName</key><string>Misura</string>
+<key>CFBundleIdentifier</key><string>$ID</string>
+<key>CFBundleName</key><string>$NAME</string>
 <key>CFBundleIconFile</key><string>Misura</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$VERSION</string>
@@ -55,4 +60,4 @@ codesign --force -s - "$NEW"
 # The app made before, by this script, makes way for the new one.
 if [ -d "$APP" ]; then mv "$APP" "$(dirname "$NEW")/before.app"; fi
 mv "$NEW" "$APP"
-echo "outputs/Misura.app is ready ($(du -sh "$APP" | cut -f1))"
+echo "$APP is ready ($(du -sh "$APP" | cut -f1))"

@@ -269,7 +269,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     const V3 fwd = rotate(Qy, {0, 0, -1}), right = rotate(Qy, {1, 0, 0});
     {
         const V3 change = flat(in.move) - vel;
-        const double brisk = len(in.move) > len(vel) ? 16 : 20;  // m/s^2: off at once, and stopped at once.
+        const double brisk = in.skip >= 0 ? 90 : len(in.move) > len(vel) ? 16 : 20;  // m/s^2: off at once, and stopped at once.
         vel += clamp_len(change, brisk * dt);
         root += vel * dt;
         pace_ = pace_ + (vel - pace_) * (1 - dexp(-9 * dt));
@@ -301,6 +301,21 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         home[s] = root + rotate(Qy, at);
     }
     const double takes = clamp(0.23 - 0.045 * speed, 0.13, 0.23);
+    if (in.skip >= 0 && !skips_) {
+        // Off both feet, the one on the side he goes to a little first.
+        for (int s = 0; s < 2; ++s) {
+            Foot& f = foot_[s];
+            const bool leads = dot(rotate(Qy, stance[s]), in.move) > 0;
+            f.from = f.at;
+            f.turned_from = f.turned;
+            f.air = true;
+            f.t = 0;
+            f.takes = leads ? 0.21 : 0.25;
+            f.to = home[s] + in.move * (0.5 * f.takes);
+            f.turned_to = yaw + turned_out[s];
+        }
+    }
+    skips_ = in.skip >= 0;
     for (int s = 0; s < 2; ++s) {
         Foot& f = foot_[s];
         if (!f.air) continue;
@@ -308,8 +323,8 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         // It is steered on the way, so that it comes down in place.
         const double left = max2(0, f.takes - f.t);
         // (Not in the last moment: then it is coming down where it is.)
-        const V3 goal = home[s] + vel * (left + 0.5 * takes * min2(1, speed));
-        f.to += clamp_len(goal - f.to, 9 * min2(1, left / 0.06) * dt);
+        const V3 goal = home[s] + vel * (left + (in.skip >= 0 ? 0 : 0.5 * takes * min2(1, speed)));
+        f.to += clamp_len(goal - f.to, (in.skip >= 0 ? 30 : 9) * min2(1, left / 0.06) * dt);
         f.turned_to += clamp(wrap_angle(yaw + turned_out[s] - f.turned_to), -14 * min2(1, left / 0.06) * dt, 14 * min2(1, left / 0.06) * dt);
         const double u = smoothstep(f.t / f.takes);
         f.at = vlerp(f.from, f.to, u);
@@ -324,14 +339,16 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     const bool lunging = in.reach > 0.1;
     double off[2];
     for (int s = 0; s < 2; ++s) off[s] = foot_[s].air ? -1 : len(flat(foot_[s].at - home[s])) + 0.10 * absd(wrap_angle(foot_[s].turned - yaw - turned_out[s]));
-    if (!foot_[0].air && !foot_[1].air) {
+    // Carried far, the back foot leaves the floor before it would be dragged, though the front one is still in the air.
+    const bool springs = lunging && foot_[0].air && !foot_[1].air && off[1] > 0.38;
+    if (springs || (!foot_[0].air && !foot_[1].air)) {
         const double bears = speed > 0.3 ? 0.055 + 0.03 * speed : 0.045;
         int s = off[0] > off[1] ? 0 : 1;
         // Walking, they take turns.
         if (speed > 0.3 && min2(off[0], off[1]) > 0.03 && max2(off[0], off[1]) < 0.34) s = 1 - last_;
         // Out in a lunge only the front foot goes; the other stays and pushes.
         // (Till it would be dragged: then it is drawn up after him.)
-        if (lunging) s = off[1] > 0.46 ? 1 : 0;
+        if (lunging) s = springs || off[1] > 0.38 ? 1 : 0;
         if (off[s] > bears) {
             Foot& f = foot_[s];
             f.air = true;
@@ -350,7 +367,9 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     const double bow = 0.05 + lean_ahead + 0.16 * reach_ + 0.10 * press_ + 0.14 * crouch_ + 0.10 * knelt + 1.25 * stoop_ + dot(sway_, fwd) - 0.24 * dip_;
     const double roll = 0.26 * lean_ + dot(sway_, right) + clamp(dot(pace_, right) * 0.03, -0.06, 0.06);
     const double stand = plan.seg[Pelvis].com.y - soft_knees;
-    double height = stand - 0.20 * crouch_ - 0.17 * reach_ - 0.40 * knelt - 0.42 * stoop_ - 0.012 * min2(1, speed);
+    // (Off the ground, and the knees take it as he comes down.)
+    hop_ = in.skip >= 0 ? 0.055 * dsin(pi * clamp(in.skip, 0, 1)) - 0.03 * in.skip : ease(hop_, 0, 14, dt);
+    double height = stand + hop_ - 0.20 * crouch_ - 0.17 * reach_ - 0.40 * knelt - 0.42 * stoop_ - 0.012 * min2(1, speed);
     const V3 pel_at = centre + right * (0.07 * lean_) + fwd * (0.05 * press_) + flat(sway_) * 0.25 - fwd * (0.10 * stoop_);
     std::array<Q, seg_count> q;
     std::array<V3, seg_count> x;

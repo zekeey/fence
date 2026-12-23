@@ -6,8 +6,9 @@
 //   start A B LEVEL SEED [demo]   A and B are swords 0..3; demo 1: both by the computer; 2: neither
 //   shapes                        what every body is made of, once after start
 //   step N FWD SIDE TURN LEAN CROUCH KNEEL GUARD ACT CUT HOLD PRESS STRONG
-//       X Y MARKED MX MY MZ DIP   N ticks of 1/240 s with these orders, then the state
+//       X Y MARKED MX MY MZ DIP SKIP SX SY   N ticks of 1/240 s with these orders, then the state
 //   state                         the state as it is
+//   beat                          a blow is struck now, to try the beat (only after demo 2)
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -18,7 +19,7 @@ namespace misura {
 
 class Session {
     std::unique_ptr<Duel> duel = std::make_unique<Duel>();
-    bool started = false;
+    bool started = false, alone = false;
     std::string out;
 
     void put(const char* s) { out += s; }
@@ -68,7 +69,8 @@ class Session {
     std::string state() {
         Duel& d = *duel;
         char s[512];
-        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"b\":[", d.w.tick, d.over, d.winner);
+        const Beat& beat = d.beat;
+        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"beat\":[%ld,%.4f,%d,%d],\"b\":[", d.w.tick, d.over, d.winner, beat.last, beat.period, beat.blows, beat.alive(d.w.tick) ? 1 : 0);
         out = s;
         for (const auto& b : d.w.bodies) { v3(b.x); num(b.q.x, 5); num(b.q.y, 5); num(b.q.z, 5); num(b.q.w, 5); }
         close(']');
@@ -84,7 +86,11 @@ class Session {
                           static_cast<int>(m.act), refused_name(m.refused), m.refused_at, m.armed() ? 1 : 0, m.on_feet() ? 1 : 0, m.flesh.out ? 1 : 0, m.flesh.dead ? 1 : 0, m.faces, m.p.yaw,
                           static_cast<int>(m.guard), in_him, m.pressed);
             put(s);
-            put("\"tip\":[");
+            std::snprintf(s, sizeof s, "\"steady\":%.3f,\"flow\":%d,\"timed\":%d,\"times\":%d,\"no_skip\":%d,\"same\":%d,\"skipped\":%.2f,\"running\":%d,\"opening_at\":%d,\"opening_for\":%.2f,\"opening\":[", m.steady, m.flow, m.in_time ? 1 : 0, m.times, m.no_skip ? 1 : 0, m.same, min2(m.skipped, 9), m.running ? 1 : 0, m.opening_at, min2(m.opening_for, 9));
+            put(s);
+            v3(m.opening);
+            close(']');
+            put(",\"tip\":[");
             v3(W.point(V3{0, sword_def(m.sword).blade, sword_def(m.sword).curve} - sword_def(m.sword).com));
             close(']');
             put(",\"com\":[");
@@ -113,6 +119,7 @@ class Session {
             std::snprintf(s, sizeof s, "[%d,%ld,%d,%.3f,%d,%d,%.4f,%u,%.2f,", static_cast<int>(e.kind), e.tick, e.who, e.strength, e.wound.seg, static_cast<int>(e.wound.kind), e.wound.depth, e.wound.parts, e.wound.speed);
             put(s);
             v3(e.at);
+            num(e.how, 0);
             close(']');
             put(",");
         }
@@ -136,18 +143,21 @@ public:
             duel->minded[0] = demo == 1;
             // (Left alone he stands open, his sword low.)
             if (demo == 2) { duel->minded[1] = false; duel->order[1].guard = Guard::Low; }
+            alone = demo == 2;
             started = true;
             return state();
         }
         if (!started) return "{\"error\":\"not started\"}";
         if (w == "shapes") return shapes();
+        // (Only for trying things out, with nobody fighting.)
+        if (w == "beat" && alone) { duel->beat.blow(duel->w.tick); return state(); }
         if (w == "state") return state();
         if (w == "step") {
             int n = 0, crouch = 0, kneel = 0, guard = 0, act = 0, cut = 0, hold = 0, press = 0, strong = 0;
             Order o;
             int marked = 0;
-            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %lf", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.dip) != 20)
-                return "{\"error\":\"step wants twenty numbers\"}";
+            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %lf %d %lf %lf", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.dip, &o.skip, &o.skip_x, &o.skip_y) != 23)
+                return "{\"error\":\"step wants twenty-three numbers\"}";
             o.points = true;
             o.marked = marked;
             o.crouch = crouch; o.kneel = kneel; o.hold = hold; o.press = press; o.strong = strong;

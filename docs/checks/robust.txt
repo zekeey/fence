@@ -1,12 +1,7 @@
  32 / 32   push 150 N
- 31 / 32   push 250 N
-        bearing 233 deg, tick 271
- 31 / 32   push 350 N
-        bearing 301 deg, tick 271
+ 32 / 32   push 250 N
+ 29 / 32   push 350 N
  29 / 32   push 450 N
-        bearing 0 deg, tick 240
-        bearing 135 deg, tick 240
-        bearing 225 deg, tick 240
  16 / 16   walk 0.4 m/s
  16 / 16   walk 0.8 m/s
   6 / 6    walk 1.2 m/s
@@ -14,11 +9,9 @@
   8 / 8    crouch
   8 / 8    kneel and rise
  24 / 24   new direction each second
- 24 / 24   new facing every 1.5 s
- 24 / 24   both at once, each second
- 15 / 16   walk crouched
-        depth 1.0, bearing 45 deg, 0.3 m/s
+ 23 / 24   new facing every 1.5 s
+ 23 / 24   both at once, each second
+ 16 / 16   walk crouched
  16 / 16   reverse
- 23 / 24   get up after a fall
-        shoved to -53 deg with 1159 N, facing 2
-RELIABILITY 327 / 334
+ 20 / 24   get up after a fall
+RELIABILITY 322 / 334

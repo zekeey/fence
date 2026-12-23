@@ -69,6 +69,8 @@ struct Wish {
     ArmPose arm;              // The sword arm, if he has a sword.
     bool armed = false;
     Sword kind = Sword::Long;
+    // A skip: how far through it he is, 0..1, or -1; both feet leave the floor, and `move` is his speed as it is.
+    double skip = -1;
     // Stooping for something: his right hand goes to `grab`, as far as `stoop` (0..1).
     double stoop = 0;
     V3 grab;
@@ -111,12 +113,13 @@ private:
     bool arms_known_ = false, fresh_ = true, both_hands_ = true;
     V3 sway_, sway_v;
     V3 pace_;                 // His speed, smoothed: what his trunk leans by.
-    double crouch_ = 0, lean_ = 0, kneel_ = 0, dip_ = 0, reach_ = 0, reach_v_ = 0, press_ = 0, press_v_ = 0, turn_ = 0, sink_ = 0, stoop_ = 0, stoop_v_ = 0;
+    double crouch_ = 0, lean_ = 0, kneel_ = 0, dip_ = 0, reach_ = 0, reach_v_ = 0, press_ = 0, press_v_ = 0, turn_ = 0, sink_ = 0, hop_ = 0, stoop_ = 0, stoop_v_ = 0;
     V3 loose_x_;              // Where a sword just seized lay, and how far it has come from there, 0..1.
     Q loose_q_, lay_;
     bool lay_known_ = false;
     double seized_ = 1;
     double tip_ = 0, roll_ = 0;
+    bool skips_ = false;
     int last_ = 1;            // The foot that stepped last.
 };
 

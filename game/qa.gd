@@ -5,7 +5,7 @@ var game
 var plays=false
 var alone=false          # The other man stands still.
 var view=-1
-var words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+var words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
 func order(): return words
 
 func wait(n):
@@ -102,6 +102,35 @@ func _ready():
 			await shot(folder+"/swipe.png")
 			button(MOUSE_BUTTON_LEFT,false); wait(9)
 			await shot(folder+"/swipe_cut.png")
+		"skip":
+			# A skip forward and the lunge out of it, and one back, from the side; and the beat as the player sees it.
+			alone=true
+			view=2
+			for part in ["in","back"]:
+				fresh_duel(seed_value); game.hud.show_help=false
+				if part=="in": tap(KEY_W,true)
+				tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(1)
+				tap(KEY_W,false)
+				if part=="in": tap(KEY_R,true); tap(KEY_R,false)
+				for k in 8:
+					wait(5)
+					await shot("%s/%s_%d.png" % [folder,part,k])
+			alone=false
+			view=0
+			game.setup.level=1
+			fresh_duel(seed_value); game.hud.show_help=false
+			var n=0
+			var next=0
+			for k in 1800:
+				point_to(game.hud.opening-game.get_viewport().get_visible_rect().size*.5)
+				if k%50==20: tap(KEY_R,true); tap(KEY_R,false)
+				wait(1)
+				var mine=game.state.m[0].dead
+				if mine: break
+				if (game.hud.hits.size() or int(game.state.m[0].flow)>0 or game.hud.beat>.9) and k>next and n<8:
+					await shot("%s/beat_%d.png" % [folder,n])
+					n+=1
+					next=k+60
 		"mark":
 			# What the player sees when a stroke comes at him, and what comes of parrying it.
 			game.begin(false,seed_value)
@@ -231,6 +260,116 @@ func _ready():
 				astray.append([game.SEG[part],game.SEG[where] if where>=0 else "nothing"])
 			print("      pointed at, and hit: ",astray)
 			failed+=check(astray.all(func(x): return x[1]!="nothing"),"a thrust from close by meets him")
+			# The skip: each way, and what the thrust out of it is.
+			for t in [["back",[],Vector3(0,0,1)],["forward",[KEY_W],Vector3(0,0,-1)],["left",[KEY_A],Vector3(-1,0,0)],["right",[KEY_D],Vector3(1,0,0)]]:
+				fresh_duel(seed_value)
+				var from=game.men[0].bone(0).origin
+				var ahead=(game.men[1].bone(0).origin-from)*Vector3(1,0,1)
+				ahead=ahead.normalized()
+				var way=-ahead*t[2].z+ahead.cross(Vector3.UP)*t[2].x
+				for k in t[1]: tap(k,true)
+				tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(5)
+				for k in t[1]: tap(k,false)
+				var skips=game.state.m[0].doing=="skipping"
+				wait(22)
+				var gone=(game.men[0].bone(0).origin-from).dot(way)
+				failed+=check(skips and gone>.7,"Space skips %s: %.2f m" % [t[0],gone])
+			fresh_duel(seed_value)
+			tap(KEY_W,true); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(6)
+			tap(KEY_R,true); tap(KEY_R,false); tap(KEY_W,false)
+			var ran=false
+			for k in 60:
+				wait(1)
+				ran=ran or game.state.m[0].doing=="lunging" and int(game.state.m[0].running)==1
+			failed+=check(ran,"W and Space, then R: a running lunge")
+			fresh_duel(seed_value)
+			tap(KEY_Q,true); tap(KEY_Q,false); wait(40)
+			tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(60)
+			failed+=check(not game.charging and game.state.m[0].doing=="on guard","a skip takes him out of a gather")
+			# A thrust pointed at the mark on him is worth more than one beside it.
+			var told=[]
+			for beside in [0.,34.]:
+				fresh_duel(seed_value)
+				tap(KEY_W,true)
+				while game.men[0].bone(0).origin.distance_to(game.men[1].bone(0).origin)>1.75 and game.state.t<1500: wait(1)
+				tap(KEY_W,false); wait(40)
+				game.hud.hits=[]
+				for k in 90:
+					point_to(game.hud.opening+Vector2(0,beside)-game.get_viewport().get_visible_rect().size*.5)
+					if k==20: tap(KEY_R,true); tap(KEY_R,false)
+					wait(1)
+					if game.hud.hits.size(): break
+				told.append([game.hud.hits[0][1],game.hud.hits[0][2]] if game.hud.hits.size() else [0.,"nothing"])
+			failed+=check(told[0][1].begins_with("Opening") and told[0][0]>told[1][0]*1.3,"aimed at the mark %.0f (%s), beside it %.0f (%s)" % [told[0][0],told[0][1],told[1][0],told[1][1]])
+			# Space a moment before the key that says where, or in a stroke or a parry: he still goes, and where he was told.
+			fresh_duel(seed_value)
+			var start=game.men[0].bone(0).origin.distance_to(game.men[1].bone(0).origin)
+			tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(1)
+			tap(KEY_W,true); wait(3); tap(KEY_W,false); wait(22)
+			var nearer=start-game.men[0].bone(0).origin.distance_to(game.men[1].bone(0).origin)
+			failed+=check(nearer>.7,"Space, and W a moment after: %.2f m nearer" % nearer)
+			var not_made=[]
+			for when in range(1,16,2):
+				fresh_duel(seed_value)
+				point_at_side(1)
+				button(MOUSE_BUTTON_RIGHT,true); wait(when)
+				tap(KEY_SPACE,true); tap(KEY_SPACE,false)
+				var made=doings(30).has("skipping")
+				wait(10)
+				if not (made and game.state.m[0].doing=="parrying"): not_made.append(when)
+				button(MOUSE_BUTTON_RIGHT,false)
+			failed+=check(not_made.is_empty(),"Space in a parry skips, and the parry held is there again after %s" % [not_made])
+			# What is begun in the air comes when he lands, whatever it is.
+			var gone_by=[]
+			for when in range(0,16,3):
+				for what_now in ["swipe","gather","thrust"]:
+					fresh_duel(seed_value)
+					tap(KEY_A,true); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(1+when); tap(KEY_A,false)
+					if what_now=="swipe":
+						button(MOUSE_BUTTON_LEFT,true); push(Vector2(0,14),6); button(MOUSE_BUTTON_LEFT,false)
+					else:
+						var k=KEY_Q if what_now=="gather" else KEY_R
+						tap(k,true); tap(k,false)
+					if not doings(60).has("raising"): gone_by.append([what_now,when])
+			failed+=check(gone_by.is_empty(),"what is begun in a skip comes after it %s" % [gone_by])
+			# Out of breath, Space takes nothing from him.
+			fresh_duel(seed_value)
+			for k in 4: tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(30)
+			tap(KEY_Q,true); tap(KEY_Q,false); wait(45)
+			tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(5)
+			var keeps=game.charging and game.state.m[0].doing=="raised"
+			tap(KEY_R,true); tap(KEY_R,false); wait(3)
+			failed+=check(keeps and game.state.m[0].doing=="lunging","a skip he has no breath for does not take his lunge from him")
+			# A parry held goes along when the other man moves on the screen, once the hand moves at all.
+			fresh_duel(seed_value)
+			tap(KEY_W,true); wait(50); tap(KEY_W,false); wait(10)
+			point_at_side(1)
+			button(MOUSE_BUTTON_RIGHT,true); wait(4)
+			tap(KEY_D,true); wait(40); tap(KEY_D,false)
+			move(Vector2(1,0)); wait(8)
+			failed+=check(game.SIDES[game.side].parry==int(game.state.m[0].cut) and game.state.m[0].doing=="parrying","the parry is always the side he points to")
+			button(MOUSE_BUTTON_RIGHT,false)
+			# A cut let go as the ring closes is in time, whenever the sword is up.
+			var in_time=[0,0]
+			for k in 10:
+				fresh_duel(seed_value)
+				game.ask("beat")
+				button(MOUSE_BUTTON_LEFT,true); push(Vector2(-12,0),8)
+				var closed=k%2==0
+				var let=false
+				for j in 90:
+					wait(1)
+					var b=game.hud.beat
+					if not let and j>5+k and b>=0. and not game.hud.first_beat and (minf(b,1.-b)*game.hud.beat_period<.03 if closed else absf(b-.5)<.06):
+						button(MOUSE_BUTTON_LEFT,false); let=true
+					if game.state.m[0].doing=="striking": break
+				button(MOUSE_BUTTON_LEFT,false)
+				if int(game.state.m[0].timed)==1: in_time[k%2]+=1
+			failed+=check(in_time==[5,0],"a cut let go as the ring closes is in time: %d of 5, between them %d of 5" % in_time)
+			# While he stands still the marks are round him, on the screen.
+			fresh_duel(seed_value); wait(20)
+			var body=game.camera.unproject_position(game.men[1].bone(2).origin)
+			failed+=check(game.hud.foe.distance_to(body)<2. and game.hud.over_him.y<game.hud.foe.y,"the marks go with the other man")
 			failed+=await faults(seed_value)
 			print("%d FAILED" % failed if failed else "all passed")
 		"speed":
@@ -262,8 +401,8 @@ func push(d,n=14):
 func point_to(p):
 	move((p-game.cursor)/float(game.setup.sensitivity))
 func point_at_side(k):
-	var way=game.SIDES[k].way*.5
-	point_to(game.middle+Vector2(way.x,-way.y)*game.span-game.get_viewport().get_visible_rect().size*.5)
+	var way=game.SIDES[k].way*1.05
+	point_to(game.foe+Vector2(way.x,-way.y)*game.foe_ring-game.get_viewport().get_visible_rect().size*.5)
 func cursor_at():
 	return game.get_viewport().get_visible_rect().size*.5+game.cursor
 func seen_tip():

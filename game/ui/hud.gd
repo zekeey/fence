@@ -11,8 +11,20 @@ var mono=preload("res://art/fonts/DMMono_400Regular.ttf")
 var state
 var side=0               # The side of the guard he points to: main.gd, SIDES.
 var cursor=Vector2.ZERO  # Where he points, from the middle of the screen,
-var middle=Vector2.ZERO  # and the middle of what his sword can reach, with
-var span=200.            # so many pixels to the metre there.
+var foe=Vector2.ZERO     # The other man's chest on the screen, and how big the ring round him is.
+var ring=100.
+var over_him=Vector2.ZERO# Over his head.
+var tip=Vector2.ZERO     # Where the point of the sword is seen.
+var opening=Vector2(-999,-999) # Where he is open, and how near it one has to be, pixels.
+var open_ring=12.
+var beat=-1.             # How far on to the next beat, 0..1; -1 if there is none.
+var beat_period=.4
+var beat_fresh=0.
+var first_beat=false     # (The blow itself is no beat to strike on.)
+var pulse=0.             # He has just struck in time.
+var hits=[]              # What his hits have cost: [where, how much, words, aimed, how long it is still shown].
+var marked=0.            # The cross that says a hit has told.
+var marked_well=false
 var stroke=[]            # The line of a cut as it is drawn.
 var charging=false       # He gathers himself for a lunge.
 var coming_near=0.       # How near it is, 0..1.
@@ -29,18 +41,18 @@ const GUARD=Color("8fc1f0")
 const SIDES=[["Middle",0,0],["Above",90,25],["Upper right",38,22],["Right",-10,22],["Below",-90,34],["Left",190,22],["Upper left",142,22]]
 const CUTS=["Downward cut","Cut from the right","Cut from the left","Level cut from the right","Level cut from the left","Rising cut","Thrust"]
 const HELP=[
-	["Move the mouse","your sword's point follows"],
-	["R","thrust where you point"],
+	["Move the mouse","aim: your sword's point follows"],
+	["R","thrust where you aim; stand still for it to tell most"],
+	["Gold diamond","where he is open: a hit there is worth most"],
 	["Q, then R","draw back, then lunge: the longer you wait, the harder"],
 	["Hold left and swipe","cut that way; let go to strike, or wait for a strong one"],
-	["Hold right","parry on the side you point to, then strike back"],
-	["Red mark","his stroke is coming there"],
-	["W A S D","step"],
-	["Z  X","lean"],
+	["Red mark round him","his stroke: aim there and hold right to parry"],
+	["Ring closing on your aim","the beat: strike as it closes"],
+	["Space, with W A S D","skip that way; W, then R at once: a running lunge"],
+	["W A S D    Z  X","step, lean"],
 	["C   B","crouch, kneel"],
 	["Hold G","take up your sword"],
-	["V   T","change the view, slow time"],
-	["H   Esc","this list, pause"],
+	["V   T   H   Esc","view, slow time, this list, pause"],
 ]
 
 func _ready():
@@ -55,8 +67,25 @@ func say(text,color,big=false):
 	if banners.size()>6:
 		banners.pop_back()
 
+func hit(at,cost,words,aimed):
+	# (One stroke may go through two parts of him: it is told as one.)
+	if hits.size() and hits[0][4]>.98:
+		var h=hits[0]
+		h[1]+=cost
+		if aimed>h[3]:
+			h[2]=words
+			h[3]=aimed
+	else: hits.push_front([at,cost,words,aimed,1.1])
+	if hits.size()>4: hits.pop_back()
+	marked=.28
+	marked_well=aimed>0
+
 func _process(dt):
 	said[2]-=dt
+	pulse=maxf(pulse-dt*2.6,0.)
+	marked-=dt
+	for h in hits: h[4]-=dt
+	hits=hits.filter(func(h): return h[4]>0.)
 	for b in banners:
 		b[2]-=dt
 	banners=banners.filter(func(b): return b[2]>0)
@@ -111,7 +140,7 @@ func _draw():
 	var me=state.m[0]
 	var him=state.m[1]
 	bar(Vector2(34,44),330,me,BLUE,"You",false)
-	bar(Vector2(W-364,44),330,him,RED,"Your opponent",true)
+	his_bar(him)
 	field(Vector2(W,H),me)
 	# What he is doing, and what he could not do.
 	var doing=me.doing
@@ -142,7 +171,7 @@ func _draw():
 	if show_help:
 		var x=34.
 		var top=H-30.-HELP.size()*21.
-		draw_rect(Rect2(x-14,top-26,500,HELP.size()*21+36),Color(0,0,0,.34))
+		draw_rect(Rect2(x-14,top-26,560,HELP.size()*21+36),Color(0,0,0,.50))
 		for i in HELP.size():
 			text(bold,Vector2(x,top+i*21),HELP[i][0],13,INK)
 			text(sans,Vector2(x+190,top+i*21),HELP[i][1],13,DIM)
@@ -163,19 +192,31 @@ func wedge(c,from_r,to_r,mid,half,color):
 		pts.append(c+Vector2.from_angle(a)*from_r)
 	draw_colored_polygon(pts,color)
 
-# Around where his sword is: the sides of his guard. They are hardly there till
-# they matter: red where a stroke is coming, blue where he parries. And the
-# cursor, where the point of the sword is going.
+# Over the other man's head, wherever he goes: his blood and his breath.
+func his_bar(m):
+	if over_him.x<-900.: return
+	var w=132.
+	var at=over_him-Vector2(w*.5,0)
+	var fill=clampf((m.blood-.45)/.55,0.,1.)
+	draw_rect(Rect2(at-Vector2(1,1),Vector2(w+2,15)),Color(0,0,0,.45))
+	draw_rect(Rect2(at,Vector2(w*fill,8)),RED)
+	draw_rect(Rect2(at+Vector2(0,10),Vector2(w*clampf(m.wind,0.,1.),3)),Color("e2c77a") if m.wind>.12 else Color("c06a4c"))
+	var words="dead" if m.dead else weak(m)
+	if words!="": text(sans,at+Vector2(-60,-7),words,12,Color("f0b7a4"),HORIZONTAL_ALIGNMENT_CENTER,w+120)
+
+# Round the other man: red where his stroke is coming from, blue where it is
+# being parried. He carries it with him; aim there to parry. On him, where he
+# is open. And the player's own aim, and the beat that closes on it.
 func field(screen,me):
 	var does=me.doing
 	var parry=parrying and does=="parrying"
-	var c=middle
-	var R=.47*span
-	var wide=clampf(R*.13,9.,20.)
+	var c=foe
+	var R=ring
+	var wide=clampf(R*.15,9.,20.)
 	if me.armed and (coming>=0 or parrying):
 		for k in range(1,SIDES.size()):
 			var s=SIDES[k]
-			wedge(c,R,R+wide*.45,s[1],s[2],Color(1,1,1,.16))
+			wedge(c,R,R+wide*.45,s[1],s[2],Color(1,1,1,.18))
 		if parry and parried>0:
 			wedge(c,R-2.,R+wide,SIDES[parried][1],SIDES[parried][2],GUARD)
 		elif parry:
@@ -187,31 +228,83 @@ func field(screen,me):
 		if parry and coming==parried: red=GUARD
 		if coming>0:
 			var s=SIDES[coming]
-			wedge(c,R,R+wide*1.5,s[1],s[2],Color(red,.25))
+			wedge(c,R,R+wide*1.5,s[1],s[2],Color(red,.28))
 			wedge(c,R,R+wide*1.5*coming_near+1.,s[1],s[2]+(5. if now else 0.),Color(red,.95))
 		else:
-			draw_arc(c,R*.45,0,TAU,40,Color(red,.25),8.,true)
+			draw_arc(c,R*.45,0,TAU,40,Color(red,.28),8.,true)
 			draw_arc(c,R*.45,-PI*.5,-PI*.5+TAU*coming_near,40,Color(red,.95),8.,true)
+	var at=screen*.5+cursor
+	# Where he is open.
+	var on_it=false
+	if opening.x>-900. and me.armed:
+		on_it=at.distance_to(opening)<open_ring
+		var big=clampf(open_ring*.8,6.,16.)*(1.+.25*maxf(0.,1.-beat*4.) if beat>=0. else 1.)
+		var pts=PackedVector2Array([opening+Vector2(0,-big),opening+Vector2(big,0),opening+Vector2(0,big),opening+Vector2(-big,0)])
+		draw_colored_polygon(pts,Color(GOLD,.55 if on_it else .22))
+		pts.append(pts[0])
+		draw_polyline(pts,Color(0,0,0,.5),4.,true)
+		draw_polyline(pts,GOLD,2.,true)
 	# The cut as he draws it.
 	if stroke.size()>1:
 		var line=PackedVector2Array()
 		for p in stroke: line.append(screen*.5+p)
 		draw_polyline(line,Color(0,0,0,.4),7.,true)
 		draw_polyline(line,GOLD,3.5,true)
-	var at=screen*.5+cursor
-	var tint=GOLD if raised or charging else INK
-	if not me.armed: tint=Color(1,1,1,.4)
-	draw_arc(at,8.,0,TAU,28,Color(0,0,0,.55),4.,true)
-	draw_arc(at,8.,0,TAU,28,tint,2.,true)
-	draw_circle(at,2.2,tint)
+	# The point of the sword, if it has not come up with his aim yet.
+	if me.armed and tip.distance_to(at)>14. and does=="on guard":
+		draw_circle(tip,3.,Color(1,1,1,.55))
+	aim_mark(at,me,on_it)
 	# What he has gathered, by waiting.
 	if (charging or raised) and does in ["raising","raised"]:
 		var full=me.charge>.9
-		draw_arc(at,17.,0,TAU,36,Color(0,0,0,.4),6.,true)
-		draw_arc(at,17.,-PI*.5,-PI*.5+TAU*maxf(me.charge,.02),36,Color("ff9a3c") if full else GOLD,4.,true)
+		draw_arc(at,34.,0,TAU,40,Color(0,0,0,.4),6.,true)
+		draw_arc(at,34.,-PI*.5,-PI*.5+TAU*maxf(me.charge,.02),40,Color("ff9a3c") if full else GOLD,4.,true)
 		var words=("R: lunge" if charging else "Let go to strike")+(" with all you have" if full else "")
-		text(sans,at+Vector2(-150,42),words if does=="raised" else "",14,INK,HORIZONTAL_ALIGNMENT_CENTER,300)
+		text(sans,at+Vector2(-150,62),words if does=="raised" else "",14,INK,HORIZONTAL_ALIGNMENT_CENTER,300)
+	for h in hits:
+		var a=clampf(h[4]*1.6,0.,1.)
+		var p=h[0]+Vector2(34,-10-46.*(1.1-h[4]))
+		var gold=h[3]>0
+		text(bold,p,"%d" % int(round(h[1])),30 if gold else 21,Color(GOLD if gold else INK,a))
+		if h[2]!="": text(bold,p+Vector2(0,17),h[2],14,Color(GOLD if gold else INK,a*.9))
 	if said[2]>0.:
 		var col=said[1]
 		col.a=clampf(said[2]*2.,0.,1.)
 		text(bold,Vector2(screen.x*.5-300,screen.y-118),said[0],24,col,HORIZONTAL_ALIGNMENT_CENTER,600)
+
+# The aim: four strokes round a point. They stand apart while he is unsteady
+# (running, skipping, struck), and close as he stands: then his thrust tells most.
+# The beat is a ring that closes on them; struck as it closes, the stroke is in time.
+func aim_mark(at,me,on_it):
+	var tint=GOLD if on_it or raised or charging else INK
+	if not me.armed: tint=Color(1,1,1,.4)
+	var gap=4.+17.*(1.-me.steady)
+	for way in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
+		draw_line(at+way*(gap-1.),at+way*(gap+9.),Color(0,0,0,.6),4.5)
+	for way in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
+		draw_line(at+way*gap,at+way*(gap+8.),tint,2.5)
+	draw_circle(at,2.4,Color(0,0,0,.6))
+	draw_circle(at,1.5,tint)
+	if beat>=0. and me.armed:
+		var left=(1.-beat)*beat_period
+		var close=minf(left,beat*beat_period if not first_beat else 9.)
+		var on=close<.060
+		var r=24.+44.*(1.-beat)
+		draw_arc(at,r,0,TAU,48,Color(GOLD if on else INK,(.85 if on else .15+.40*beat)*clampf(beat_fresh*2.,0.,1.)),3.5 if on else 1.8,true)
+		draw_arc(at,24.,0,TAU,40,Color(INK,.16*clampf(beat_fresh*2.,0.,1.)),1.,true)
+	if pulse>0.:
+		draw_arc(at,24.+30.*(1.-pulse),0,TAU,48,Color(GOLD,pulse*.8),4.*pulse+1.,true)
+	# How many strokes running have been in time.
+	if int(me.flow)>0:
+		for k in 4:
+			var p=at+Vector2(-18.+12.*k,46.)
+			draw_circle(p,3.6,Color(0,0,0,.5))
+			draw_circle(p,2.6,GOLD if k<int(me.flow) else Color(1,1,1,.25))
+	# A hit that has told.
+	if marked>0.:
+		var far=11.+12.*(.28-marked)
+		var col=Color(GOLD if marked_well else INK,clampf(marked*6.,0.,1.))
+		for way in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]:
+			var d=way.normalized()
+			draw_line(at+d*far,at+d*(far+(12. if marked_well else 9.)),Color(0,0,0,col.a*.5),5.)
+			draw_line(at+d*far,at+d*(far+(12. if marked_well else 9.)),col,3.)

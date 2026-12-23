@@ -54,9 +54,10 @@ struct Flesh {
     int struck(World& w, Human& h);
     // One blow by the rules of the duel: a cut with so much energy behind it (J), or
     // a thrust so deep (m), to the part `seg`, at that place, that way (world).
+    // `worth` is how well it was struck: it multiplies what it costs him at once.
     // Only a `deadly` one, with all a man has behind it, can kill outright.
     // He loses some blood at once, and more by what it opens. The wound it made.
-    const Wound& blow(World& w, Human& h, int seg, const V3& at, const V3& in, const V3& along, bool thrust, double force, bool deadly, double speed, int by);
+    const Wound& blow(World& w, Human& h, int seg, const V3& at, const V3& in, const V3& along, bool thrust, double force, bool deadly, double speed, int by, double worth = 1);
     // The course of it: blood, breath, strength, and in the end his life.
     void live(Human& h, long tick, double dt);
 
