@@ -12,7 +12,7 @@
 #include <array>
 
 #include "human.hpp"
-#include "weapon.hpp"
+#include "school.hpp"
 
 namespace misura {
 
@@ -27,27 +27,53 @@ struct ArmPose {
     Q in_hand(Sword s) const;
 };
 ArmPose mix(const ArmPose& a, const ArmPose& b, double t);
+// What the rest of him does with it: see Key.
+struct Carriage {
+    double reach = 0, bow = 0, roll = 0, sink = 0;
+};
+Carriage mix(const Carriage& a, const Carriage& b, double t);
+
+// A stroke as he makes it: through several places, one after the other, without stopping in any.
 struct Swing {
-    ArmPose from, through, to;
-    ArmPose at(double u) const;       // 0..1, quickest where it strikes.
+    static constexpr int most = 2 * most_keys - 1;
+    int n = 0;
+    double when[most];
+    ArmPose arm[most];
+    Carriage body[most];
+    double meets = 0.5;               // How far through it meets him.
+    ArmPose at(double u) const;       // 0..1.
+    Carriage carriage(double u) const;
+    const ArmPose& ready() const { return arm[0]; }
 };
 // Every posture there is for one sword, worked out once from the places
-// drawn for it (weapon.hpp) as a man's arm can best take them.
+// drawn for it (school.hpp) as a man's arm can best take them.
 struct Drawn {
-    ArmPose guard[guard_count];
-    Swing cut[cut_count];
-    Swing lunge;
+    // An attack, meant for the middle of him or a little higher, lower or to one side: run between.
+    static constexpr int aims = 3;
+    struct Line {
+        int n = 0;
+        double when[Swing::most];
+        ArmPose arm[Swing::most][aims][aims];
+        Carriage body[Swing::most];
+        ArmPose wind;
+        double a = 0, b = 0;          // The way it goes as it is drawn, as the two angles of a thrust.
+        double meets = 0.5;
+    } line[cut_count - 1];
+    // `a` and `b`: the way to the place it is meant for.
+    Swing attack(int c, double a, double b) const;
     ArmPose parry[cut_count];
+    ArmPose low;                      // His sword beaten down.
     // The point held at any place on a plane before him, and a thrust drawn back and
     // sent out any way: worked out on a grid, and run between.
     static constexpr int wide = 9, high = 9, ways = 7;
     ArmPose tip[wide][high];
-    ArmPose line[3][ways][ways];      // Drawn back, half way, and at full stretch.
+    ArmPose push[3][ways][ways];      // Drawn back, half way, and at full stretch.
     // The point at x to his right and y above the middle of his chest, m.
     ArmPose point_at(double x, double y) const;
     // A thrust that way: a to the right, b upward, rad.
-    Swing thrust(double a, double b) const;
-    double worst = 0;                 // How far the worst of them is from what was drawn, m.
+    Swing thrust(double a, double b, bool lunge) const;
+    double worst = 0;                 // How far the worst of the attacks and parries is from what was drawn, m,
+    const char* worst_name = "";      // and which it is.
 };
 const Drawn& drawn(Sword s);
 // How far the point can be sent: x either way, y down and up, m; and where a thrust's line starts
@@ -55,6 +81,8 @@ const Drawn& drawn(Sword s);
 constexpr double tip_wide = 0.90, tip_low = -1.0, tip_high = 0.85;
 constexpr V3 thrust_from{0.10, 0.02, -0.02};
 constexpr double thrust_wide = 0.75, thrust_low = -0.95, thrust_high = 0.97;
+constexpr double aim_wide = 0.30, aim_high = 0.36;      // How far an attack can be sent beside or above where it is drawn, rad.
+constexpr double blade_strikes = 0.74;                  // The part of the blade a cut is meant to strike with.
 
 // What he is to look like he is doing.
 struct Wish {
@@ -64,11 +92,12 @@ struct Wish {
     double crouch = 0;        // 0..1.
     bool kneel = false;
     double reach = 0;         // How far he goes out after his point: 0 on guard .. 1 a full lunge.
-    double dip = 0;           // His trunk with the stroke: + for a high one, - for a low one.
+    double brisk = 0;         // How soon he is at that speed, m/s^2; 0 is as he walks.
     double press = 0;         // His weight thrown forward (+) or back (-), -1..1.
+    double bow = 0, roll = 0, sink = 0;   // Of the stroke: see Key.
     ArmPose arm;              // The sword arm, if he has a sword.
     bool armed = false;
-    Sword kind = Sword::Long;
+    Sword kind = Sword::Sabre;
     // A skip: how far through it he is, 0..1, or -1; both feet leave the floor, and `move` is his speed as it is.
     double skip = -1;
     // Stooping for something: his right hand goes to `grab`, as far as `stoop` (0..1).
@@ -90,7 +119,7 @@ public:
     static constexpr double chest_height = 1.36;
     static constexpr double top_speed = 2.3;  // Forward, m/s.
 
-    void place(World& w, Human& h, V3 at, double facing);
+    void place(World& w, Human& h, V3 at, double facing, Sword kind);
     // One tick, before World::step.
     void step(World& w, Human& h, int weapon, const Wish& wish);
     // A blow has met him, or his blade: his trunk gives that way. m/s, about.
@@ -113,12 +142,13 @@ private:
     bool arms_known_ = false, fresh_ = true, both_hands_ = true;
     V3 sway_, sway_v;
     V3 pace_;                 // His speed, smoothed: what his trunk leans by.
-    double crouch_ = 0, lean_ = 0, kneel_ = 0, dip_ = 0, reach_ = 0, reach_v_ = 0, press_ = 0, press_v_ = 0, turn_ = 0, sink_ = 0, hop_ = 0, stoop_ = 0, stoop_v_ = 0;
+    double crouch_ = 0, lean_ = 0, kneel_ = 0, reach_ = 0, reach_v_ = 0, press_ = 0, press_v_ = 0, turn_ = 0, sink_ = 0, hop_ = 0, stoop_ = 0, stoop_v_ = 0;
     V3 loose_x_;              // Where a sword just seized lay, and how far it has come from there, 0..1.
     Q loose_q_, lay_;
     bool lay_known_ = false;
     double seized_ = 1;
     double tip_ = 0, roll_ = 0;
+    double bow_ = 0, bow_v_ = 0, side_ = 0, side_v_ = 0, low_ = 0, low_v_ = 0;
     bool skips_ = false;
     int last_ = 1;            // The foot that stepped last.
 };

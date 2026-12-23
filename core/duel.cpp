@@ -3,12 +3,8 @@
 namespace misura {
 namespace {
 
-// Heavier swords are slower, and hit harder.
-double slowness(Sword s) { return s == Sword::Great ? 1.05 : s == Sword::Rapier ? 0.92 : s == Sword::Scimitar ? 0.96 : 1; }
-double weight(Sword s) { return s == Sword::Great ? 1.70 : s == Sword::Rapier ? 0.84 : s == Sword::Scimitar ? 0.78 : 0.94; }
-double pierces(Sword s) { return s == Sword::Rapier ? 1.7 : s == Sword::Scimitar ? 0.8 : s == Sword::Great ? 1.3 : 1; }
-// The part of a stroke in which it strikes.
-constexpr double strikes_from = 0.22, strikes_to = 0.86;
+// How much of a blow on his guard, or of effort, there is in each.
+double weight(Sword s) { return s == Sword::Sabre ? 0.95 : s == Sword::Epee ? 0.75 : 1.05; }
 constexpr double in_the_way = 0.045;    // How long a parry takes to come into the way, s.
 
 // The places a man can be open at: where on him, in the reference pose, and how much each is worth going for.
@@ -19,6 +15,12 @@ const Place place[places] = {
     {Thorax, {0.14, 1.42, -0.07}, 0.85}, {Thorax, {-0.14, 1.42, -0.07}, 0.85}, {Abdomen, {0, 1.12, -0.09}, 0.92},
     {Abdomen, {0.11, 1.10, -0.06}, 0.85}, {Abdomen, {-0.11, 1.10, -0.06}, 0.85}, {ThighR, {0.09, 0.74, -0.07}, 0.55}, {ThighL, {-0.09, 0.74, -0.07}, 0.55}};
 constexpr double open_near = 0.080, open_near_cut = 0.15, clean_near = 0.050;   // How near is near enough, m.
+
+// How much later than it is drawn to each stroke meets a man standing where it is meant for, s, and
+// how much later still for each metre he is farther off. Made by `tools/reach.sh meets`.
+constexpr double sooner[carried_count][8][2] = {
+#include "meets.inc"
+};
 
 int sort_of(Act a, Cut c) { return a == Act::Cut ? 10 + static_cast<int>(c) : static_cast<int>(a); }
 double off_line(const V3& p, const V3& a, const V3& b) {
@@ -50,6 +52,15 @@ const char* refused_name(Refused r) {
 
 bool parry_covers(Cut p, Cut c) { return p == c; }
 V3 place_on(const Human& h, int k) { return h.b(place[k].seg).point(place[k].at - h.plan.seg[place[k].seg].com); }
+V3 on_him(const Human& h, const V3& at, bool point) {
+    const V3 low = h.b(Pelvis).x, high = h.b(Head).x;
+    const double y = clamp(at.y, low.y - 0.40, high.y + (point ? -0.02 : 0.03));
+    const V3 axis = vlerp(low, high, clamp((y - low.y) / max2(high.y - low.y, 0.1), 0, 1));
+    // (A point set on the very edge of him would only graze.)
+    const double wide = y > high.y - 0.16 ? (point ? 0.04 : 0.07) : point ? 0.08 : 0.15;
+    const V3 aside = clamp_len(flat(at - axis), wide);
+    return {axis.x + aside.x, y, axis.z + aside.z};
+}
 bool guard_covers(Guard g, Cut c) {
     switch (g) {
         case Guard::High: return c == Cut::Down;
@@ -77,61 +88,77 @@ V3 place_of(Guard g) {
     }
 }
 
-void Beat::blow(long tick) {
-    if (tick == last) return;
-    const double since = (tick - last) / 240.0;
-    if (since > lives) {
-        blows = 0;
-        period = 0.40;
-    } else if (since >= shortest - near_enough) {
-        // As many beats lie between two blows as come nearest to the beat that is going.
-        // (The longest is twice the shortest, so that some whole number of them always fits.)
-        // (A hand is never quite even: once there is a beat, a little beyond either end is still that.)
-        const double loose = blows > 1 ? 0.5 * near_enough : 0;
-        double best = period, by = 9;
-        for (int n = 1; n < 12; ++n) {
-            const double each = since / n;
-            if (each < shortest - loose || each > 2 * shortest + loose) continue;
-            if (absd(each - period) < by) { by = absd(each - period); best = each; }
-        }
-        period = lerp(period, best, blows > 1 ? 0.5 : 1);
+void Beat::step(long tick, double dt) {
+    phase += dt / period;
+    const bool idle = tick - last > 480;
+    if (idle) heat = max2(0, heat - 0.12 * dt);
+    if (phase >= 1) {
+        phase -= 1;
+        ++count;
+        if (idle) period = lerp(period, lerp(slowest, quickest, heat), 0.25);
     }
-    ++blows;
+}
+void Beat::blow(long tick, bool timed) {
+    const double since = (tick - last) / 240.0;
+    if (since < 0.05) return;          // (The two of them in one.)
+    blows = since > 4 ? 1 : blows + 1;
+    heat = min2(1, heat + (timed ? 0.14 : 0.06));
+    // The time between two blows is some number of beats: as many as come nearest to the beat that is going.
+    if (since > 0.25 && since < 4) {
+        double best = period, by = 9;
+        for (int n = 1; n < 10; ++n) {
+            const double each = since / n;
+            if (each >= quickest && each <= slowest && absd(each - period) < by) { by = absd(each - period); best = each; }
+        }
+        period = lerp(period, best, 0.35);
+    }
+    period = lerp(period, lerp(slowest, quickest, heat), 0.15);
+    // It is a beat itself. (One that has only just gone by was this one.)
+    if (phase * period > 0.06) ++count;
+    phase = 0;
     last = tick;
 }
-double Beat::off(long tick) const {
-    const double since = (tick - last) / 240.0, n = std::floor(since / period + 0.5);
-    return n < 1 ? 9 : since - n * period;
+double Beat::off(double in) const {
+    const double at = phase * period + in, n = max2(1, std::floor(at / period + 0.5));
+    return at - n * period;
+}
+double Beat::next(double least) const {
+    const double at = phase * period + least;
+    return max2(1, std::ceil(at / period - 1e-9)) * period - phase * period;
 }
 
-// The hand has let a stroke go: was it in time?
-void Combatant::judge() {
-    if (judged_) return;
-    judged_ = true;
-    in_time = on_it_;
-    times += in_time;
-}
-// The stroke itself goes: now it counts, once, for what he has made of the time and of variety.
-void Combatant::settle(bool alive) {
+// The stroke goes: what he has made of the time and of variety.
+void Combatant::settle() {
     const int sort = sort_of(act, cut);
     again_ = sort == last_sort_ && since_ < 3.5 ? again_ + 1 : 1;
     last_sort_ = sort;
     since_ = 0;
+    full = false;
     if (in_time) {
+        ++times;
         // (The same thing again is no music.)
-        if (same == 0) flow = flow < 4 ? flow + 1 : 4;
-    } else if (alive && flow > 0) --flow;
+        if (same == 0) {
+            // Four in a row, and the fifth has all he can put into it.
+            if (flow == 4) { full = true; flow = 1; if (act == Act::Cut) strong = true; else charge = 1; }
+            else ++flow;
+        }
+    } else if (flow > 0) --flow;
+}
+double Combatant::runs() const {
+    const Technique* q = technique();
+    return (q ? q->strike : act == Act::Lunge ? timing::strike_lunge : timing::strike_thrust) * pace();
 }
 double Combatant::fresh() const { return 0.6 + 0.4 * clamp(wind / 0.30, 0, 1); }
 double Combatant::dear() const { return (1 + 0.40 * (same < 4 ? same : 4)) * (in_time ? 0.6 : 1) * (1 - 0.05 * flow); }
 
 // Whether that settles it: he has skipped, or cannot. (If he is only busy, it is kept in mind.)
 bool Combatant::skip(World& w, const Order& o, const Beat& beat) {
+    if (owed_ > 0 && open_for <= 0) return false;
     const bool may = doing == Doing::Guarding || doing == Doing::Unarmed || doing == Doing::Raising || doing == Doing::Raised ||
                      (doing == Doing::Recovering && t > max2(0.5, exposed_) * takes) || (doing == Doing::Parrying && (t > timing::parry_least || open_for > 0));
     if (!may) return false;
     const bool again = skipped < timing::skip_again;
-    const double costs = 0.17 * (again ? 2 : 1) * (beat.on(w.tick) ? 0.6 : 1);
+    const double costs = 0.17 * (again ? 2 : 1) * (beat.phase * beat.period < 0.06 || (1 - beat.phase) * beat.period < 0.06 ? 0.6 : 1);
     if (wind < min2(costs, 0.30)) { refused = Refused::Spent; refused_at = w.tick; no_skip = true; return true; }
     wind = max2(0, wind - costs);
     shaken = max2(shaken, timing::tired);
@@ -155,7 +182,7 @@ bool Combatant::skip(World& w, const Order& o, const Beat& beat) {
 
 double Combatant::pace() const {
     const double arm = min2(min2(flesh.left[UpperArmR], flesh.left[ForearmR]), flesh.left[HandR]);
-    return slowness(sword) / ((0.80 + 0.20 * arm) * (0.88 + 0.12 * h.vigor));
+    return school(sword).slow / ((0.80 + 0.20 * arm) * (0.88 + 0.12 * h.vigor));
 }
 
 void Combatant::enter(World& w, int id, V3 at, double yaw, Sword s) {
@@ -164,7 +191,7 @@ void Combatant::enter(World& w, int id, V3 at, double yaw, Sword s) {
     faces = yaw;
     weapon = give_sword(w, h, s);
     from = rest_ = drawn(s).point_at(0, 0);
-    p.place(w, h, at, yaw);
+    p.place(w, h, at, yaw, s);
 }
 
 void Combatant::go(Doing d, double seconds) {
@@ -178,8 +205,9 @@ void Combatant::go(Doing d, double seconds) {
 
 void Combatant::stop(double seconds, const V3& push) {
     // The blade springs back the way it came.
-    const ArmPose back = swing.at(max2(t / takes - 0.42, 0));
+    const ArmPose back = swing.at(max2(progress - 0.42, 0));
     go(Doing::Beaten, seconds);
+    wards_ = 9;
     via = back;
     spent = true;
     told_ = 0;
@@ -224,7 +252,7 @@ void Combatant::disarm(World& w, const V3& push) {
         if (g.weapon == weapon) { g.on = false; g.free_for = 0; }
 }
 
-void Combatant::begin(World& w, const Order& o, bool again, const Beat& beat) {
+void Combatant::begin(World& w, const Order& o, bool again, const Beat& beat, const Human& him) {
     auto refuse = [&](Refused why) {
         // (Told a moment too soon, or still told, he keeps it in mind.)
         const bool keeps = why == Refused::Busy;
@@ -241,10 +269,10 @@ void Combatant::begin(World& w, const Order& o, bool again, const Beat& beat) {
     const Act wants = o.act == Act::Thrust && runs ? Act::Lunge : o.act;
     // The same parry told again is the same parry: it goes on.
     if (parry_too && doing == Doing::Parrying && o.cut == cut && (o.hold || t < timing::parry_least)) { told_ = 0; refused = Refused::No; return; }
-    const bool free_now = doing == Doing::Guarding || doing == Doing::Raised || (doing == Doing::Raising && (parry_too || (wants == Act::Cut && o.cut != cut) || wants != act)) ||
+    const bool free_now = doing == Doing::Guarding || doing == Doing::Raised || (doing == Doing::Beaten && parry_too && t > wards_) || (doing == Doing::Raising && (parry_too || (wants == Act::Cut && o.cut != cut) || wants != act)) ||
                           (doing == Doing::Parrying && (t > timing::parry_least || open_for > 0 || (parry_too && o.cut != cut && t > 0.10))) ||
                           (doing == Doing::Recovering && (t > max2(parry_too ? 0.35 : 0.6, exposed_) * takes || (running && skipped < 0.40 && !parry_too)));
-    if (!free_now) return refuse(Refused::Busy);
+    if (!free_now || (!parry_too && owed_ > 0 && open_for <= 0)) return refuse(Refused::Busy);
     if (!parry_too && wind < 0.10) return refuse(Refused::Spent);
     told_ = 0;
     // (A parry he was told after a skip and can make first goes before it: the skip is forgotten.)
@@ -257,49 +285,97 @@ void Combatant::begin(World& w, const Order& o, bool again, const Beat& beat) {
     cut = o.act == Act::Cut || parry_too ? o.cut : Cut::Thrust;
     strong = o.strong && act == Act::Cut;
     charge = 0;
-    dip = clamp(o.dip, -1, 1);
-    mark = o.marked ? o.mark : p.root + rotate(yaw_q(p.yaw), V3{0, 0, -2}) + up * 1.25;
+    mark = o.marked ? (act == Act::Cut ? on_him(him, o.mark, school(sword).line[static_cast<int>(cut)].point) : o.mark) : p.root + rotate(yaw_q(p.yaw), V3{0, 0, -2}) + up * 1.25;
     spent = false;
     running = false;
     if (!parry_too) {
         same = sort_of(act, cut) == last_sort_ && since_ < 3.5 ? again_ : 0;
-        // (Changed for another on the way up, it is still the one stroke, and is judged once.)
-        if (was_up <= 0) in_time = judged_ = false;
-        if (!o.hold) judge();
+        in_time = full = false;
         running = fresh_from_it && act != Act::Cut;
     }
     if (parry_too) {
+        if (doing == Doing::Beaten) owed_ = takes - t;
         go(Doing::Parrying, timing::parry * (0.7 + 0.3 * pace()));
         wind -= 0.035;
         return;
     }
-    const Drawn& d = drawn(sword);
-    swing = act == Act::Lunge ? d.lunge : d.cut[static_cast<int>(cut)];
-    double raise = act == Act::Lunge ? timing::raise_lunge : act == Act::Thrust ? timing::raise_thrust : strong ? timing::raise_strong : timing::raise;
+    const Technique* q = technique();
+    double raise = q ? q->raise * (strong ? timing::raise_strong : 1) : act == Act::Lunge ? timing::raise_lunge : timing::raise_thrust;
     if (running) raise = timing::raise_running;
     else if (open_for > 0) raise *= 0.6;
+    // (Going over from one to another costs less than beginning afresh, by as much as the sword is up already.)
+    else if (was_up > 0) raise = lerp(raise, timing::change, was_up);
     raise *= 1 - 0.05 * flow;
     // (Out of breath he is slow, and there is little behind it.)
     raise *= 1 + 0.8 * (1 - fresh());
-    // (Going over from one cut to another costs less than beginning afresh.)
-    // By as much as the sword is up already.
-    raise *= 1 - 0.2 * was_up;
+    stray_ = {};
     go(Doing::Raising, raise * pace() * tempo);
+    aim(w, o, him);
+    // The way up: round, if that is how it is made, and straight from one to another.
+    up_.n = 2;
+    up_.when[0] = 0;
+    up_.arm[0] = from;
+    if (q && q->winds && was_up < 0.5) { up_.when[1] = 0.55; up_.arm[1] = drawn(sword).line[static_cast<int>(cut)].wind; up_.n = 3; }
+    up_.when[up_.n - 1] = 1;
+}
+
+double Combatant::would_land() const {
+    if (doing == Doing::Raised) return lands;
+    if (doing == Doing::Raising) return takes - t + lands;
+    return timing::raise_thrust * (open_for > 0 ? 0.6 : 1) * (1 - 0.05 * flow) * (1 + 0.8 * (1 - fresh())) * pace() * tempo + 0.10;
+}
+
+// Where the stroke under way is going, and the way it takes there.
+void Combatant::aim(const World& w, const Order& o, const Human& him) {
+    const double dt = w.params.dt;
+    const bool ready = doing == Doing::Raising || doing == Doing::Raised, goes = doing == Doing::Striking || doing == Doing::Lunging;
+    if (!ready && !goes) return;
+    const Drawn& d = drawn(sword);
+    // He sees to it till it is nearly there: then it goes where it goes.
+    if (o.marked && (ready || (o.act == act && progress < 0.4))) {
+        V3 to = o.mark;
+        if (const Technique* q = technique()) {
+            to = on_him(him, to, q->point);
+            // (From above and close to, it has to come down the more.)
+            if (cut == Cut::Down && q->point) to.y -= 0.55 * clamp(q->far - away_, 0, 0.8);
+        }
+        mark += clamp_len(to - mark, 6 * dt);
+    }
+    double a, b;
+    p.way_to(h, mark, a, b);
+    const bool lunge = act == Act::Lunge;
+    // On its way out the point is kept to its line, as a hand does that sees where it goes.
+    if (goes && with_point() && progress > swing.meets * (act == Act::Cut ? 0.55 : 0.40)) {
+        const V3 now = w.bodies[weapon].point(V3{0, sword_def(sword).blade, sword_def(sword).curve} - sword_def(sword).com);
+        double x, y;
+        p.way_to(h, now, x, y);
+        stray_.x = clamp(stray_.x + (a - x) * 14 * dt, -0.20, 0.20);
+        stray_.y = clamp(stray_.y + (b - y) * 14 * dt, -0.20, 0.20);
+    }
+    a += stray_.x;
+    b += stray_.y;
+    swing = act == Act::Cut ? d.attack(static_cast<int>(cut), a, b) : d.thrust(a, b, lunge);
+    // (Near to him it meets him a little sooner: by how much was measured, see meets.inc.)
+    if (ready) {
+        const int sort = act == Act::Cut ? static_cast<int>(cut) : lunge ? 7 : 6;
+        const Technique* q = technique();
+        const double meant = q ? q->far : (lunge ? 2.25 : 1.75) + sword_def(sword).blade - 0.93;
+        const double (&m)[2] = sooner[sword == Sword::Epee ? 1 : sword == Sword::Rapier ? 2 : 0][sort];
+        lands = max2(0.08, swing.meets * runs() + (m[0] + m[1] * clamp(away_ - meant, -0.6, 0.3)) * pace());
+    }
 }
 
 void Combatant::think(World& w, const Order& o, const Combatant& him, const Beat& beat) {
     const double dt = w.params.dt;
     t += dt;
+    away_ = len(flat(him.p.root - p.root));
     numb = max2(0, numb - dt);
     open_for = max2(0, open_for - dt);
     shaken = max2(0, shaken - dt);
+    owed_ = max2(0, owed_ - dt);
     skipped += dt;
     since_ += dt;
-    if (!beat.alive(w.tick)) flow = 0;
-    // The moment the hand gives the word, by a press or by letting go, is what is in time or not,
-    // even if he can act on it only a little later.
-    if ((o.press != pressed && !o.hold) || (held_ && !o.hold)) on_it_ = beat.on(w.tick);
-    held_ = o.hold;
+    if (beat.heat <= 0) flow = 0;
     if (o.skip != skipped_) {
         skipped_ = o.skip;
         skip_for_ = timing::keep;
@@ -313,14 +389,14 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Beat
     if (o.press != pressed) {
         pressed = o.press;
         told_ = 0;
-        begin(w, o, false, beat);
+        begin(w, o, false, beat, him.h);
     } else if (told_ == o.press && told_ != 0) {
         told_for_ = o.hold ? 0 : told_for_ + dt;     // (So long from when he let it go.)
         if (o.act == Act::None || (!o.hold && told_for_ > timing::keep)) {
             // Too late for it now.
             if (o.act != Act::None) { refused = Refused::Busy; refused_at = w.tick; no_skip = false; }
             told_ = 0;
-        } else begin(w, o, true, beat);
+        } else begin(w, o, true, beat, him.h);
     }
     const Drawn& d = drawn(sword);
     Wish in;
@@ -354,7 +430,12 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Beat
             if (far < 0.75) in.move -= n * ((0.75 - far) * 6);
         }
         // A lunge carries him forward, whatever he was told.
-        if (doing == Doing::Lunging && t < 0.68 * takes && far > 0.95) in.move = rotate(yaw_q(p.yaw), {0, 0, -2.7 - 1.2 * charge - (running ? 1.3 : 0)});
+        if (doing == Doing::Lunging && progress > 0.16 && progress < 0.72 && far > 0.95) in.move = rotate(yaw_q(p.yaw), {0, 0, -3.4 - 1.4 * charge - (running ? 1.6 : 0)});
+        // And so does an attack, as far as it is made to.
+        if (const Technique* q = technique(); q && doing == Doing::Striking) {
+            if (progress < swing.meets && far > 1.0) in.move += rotate(yaw_q(p.yaw), {0, 0, -q->carries / max2(lands, 0.05)});
+            in.brisk = 45;
+        }
         // Off the ground he goes where he sprang.
         if (doing == Doing::Skipping) {
             in.skip = clamp(t / takes, 0, 1);
@@ -436,67 +517,61 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Beat
         rest_ = d.point_at(point_.x + astray_.x, point_.y + astray_.y);
     }
     const ArmPose& rest = rest_;
-    // A thrust is drawn back and sent along the line to its mark.
-    const bool thrusts = act == Act::Thrust || act == Act::Lunge;
-    double way_a = 0, way_b = 0;
-    if (thrusts && (doing == Doing::Raising || doing == Doing::Raised || doing == Doing::Striking || doing == Doing::Lunging)) {
-        // He sees to it till it is nearly there: then it goes where it goes.
-        if (o.marked && (doing == Doing::Raising || doing == Doing::Raised || ((o.act == Act::Thrust || o.act == Act::Lunge) && t < 0.4 * takes))) mark += clamp_len(o.mark - mark, 6 * dt);
-        p.way_to(h, mark, way_a, way_b);
-        // On its way out the point is kept to its line, as a hand does that sees where it goes.
-        if (doing == Doing::Striking || doing == Doing::Lunging) {
-            const V3 now = w.bodies[weapon].point(V3{0, sword_def(sword).blade, sword_def(sword).curve} - sword_def(sword).com);
-            double a, b;
-            p.way_to(h, now, a, b);
-            if (t > 0.25 * takes) {
-                stray_.x = clamp(stray_.x + (way_a - a) * 22 * dt, -0.20, 0.20);
-                stray_.y = clamp(stray_.y + (way_b - b) * 22 * dt, -0.20, 0.20);
-            }
-        } else stray_ = {};
-        way_a += stray_.x;
-        way_b += stray_.y;
-        swing = d.thrust(way_a, way_b);
-    }
+    if (doing == Doing::Striking || doing == Doing::Lunging) progress = clamp((t - wait_) / run_, 0, 1);
+    aim(w, o, him.h);
+    auto carried_so = [&](const Carriage& c) { in.reach = c.reach; in.bow = c.bow; in.roll = c.roll; in.sink = c.sink; };
     const double u = clamp(t / takes, 0, 1);
     switch (doing) {
-        case Doing::Raising:
+        case Doing::Raising: {
             // Drawn back quickly and far, and held there a moment before it comes.
-            in.arm = mix(from, swing.from, smoothstep(u / (1 - timing::loaded)));
-            in.press = -1.0 * smoothstep(u / (1 - timing::loaded));
-            if (o.act == Act::None) { go(Doing::Recovering, 0.22); break; }  // Told to leave it.
-            if (!o.hold) judge();
+            const double up = smoothstep(u / (1 - timing::loaded));
+            up_.arm[up_.n - 1] = swing.ready();
+            in.arm = up_.n == 2 ? mix(from, swing.ready(), up) : up_.at(clamp(u / (1 - timing::loaded), 0, 1));
+            carried_so(mix(Carriage{}, swing.carriage(0), up));
+            in.press = -0.7 * up;
+            if (o.act == Act::None) { wind = max2(0, wind - 0.07); go(Doing::Recovering, 0.22); in.arm = from; break; }  // Told to leave it: that costs breath too.
             if (t >= takes) go(Doing::Raised, 1);
             if (doing != Doing::Raised) break;
             [[fallthrough]];
+        }
         case Doing::Raised:
-            in.arm = swing.from;
-            in.press = -1.0;
+            in.arm = swing.ready();
+            carried_so(swing.carriage(0));
+            in.press = -0.7;
             // Kept back, he gathers himself: more goes into it, and it shows.
             in.crouch = max2(in.crouch, 0.45 * charge);
             // (Left too long, he has to put it down: his breath is gone.)
-            if (o.act == Act::None || (o.hold && wind < 0.06)) { go(Doing::Recovering, 0.22); break; }
-            if (!o.hold) judge();
+            if (o.act == Act::None || (o.hold && wind < 0.06)) { wind = max2(0, wind - 0.07); go(Doing::Recovering, 0.22); in.arm = from; break; }
             if (o.hold) {
                 charge = min2(1, charge + dt / timing::charge);
                 wind -= (charge < 1 ? 0.10 : 0.24) * dt;
             } else {
                 if (act == Act::Cut && charge > 0.9) strong = true;
                 const bool lunge = act == Act::Lunge;
-                settle(beat.alive(w.tick));
-                wind -= (lunge ? 0.15 + 0.07 * charge : act == Act::Thrust ? 0.09 : strong ? 0.20 : 0.11) * (0.8 + 0.2 * weight(sword)) * dear();
-                go(lunge ? Doing::Lunging : Doing::Striking, (lunge ? timing::strike_lunge : timing::strike) * pace());
+                // About on the beat, it is brought onto it: his feet and hips go at once, his arm when it is time.
+                const double off = beat.off(lands);
+                in_time = beat.takes(off);
+                run_ = runs();
+                wait_ = 0;
+                if (in_time && off < 0) wait_ = -off;
+                if (in_time && off > 0) { run_ *= max2(0.5, 1 - off / lands); }
+                settle();
+                wind -= (lunge ? 0.15 + 0.07 * charge : act == Act::Thrust ? 0.09 : strong && !full ? 0.20 : 0.11) * (0.8 + 0.2 * weight(sword)) * dear();
+                go(lunge ? Doing::Lunging : Doing::Striking, wait_ + run_);
+                progress = 0;
             }
             break;
         case Doing::Lunging:
         case Doing::Striking: {
             const bool out = doing == Doing::Lunging;
-            in.arm = swing.at(u);
-            in.reach = out ? 1 : act == Act::Thrust ? 0.55 : strong ? 0.50 : 0.36;
+            in.arm = swing.at(progress);
+            // (For a cut the body goes before the arm; for the point the arm goes first.)
+            carried_so(swing.carriage(with_point() ? progress : min2(1, max2(progress, t / takes) + 0.12)));
             in.press = 1;
-            in.dip = thrusts ? 0 : dip;
             if (u >= 1) {
                 const bool met_nothing = !spent;
-                go(Doing::Recovering, (out ? timing::recover_lunge * (running ? 1.6 : 1) : strong ? timing::recover_strong : timing::recover) * (spent ? 1 : timing::missed) * pace());
+                const Technique* q = technique();
+                go(Doing::Recovering, (out ? timing::recover_lunge * (running ? 1.6 : 1) : (q ? q->recover : timing::recover) * (strong ? timing::recover_strong : 1)) * (met_nothing ? timing::missed : 1) * pace());
                 if (met_nothing) exposed_ = running ? timing::exposed_running : timing::exposed;
             }
             break;
@@ -577,6 +652,8 @@ Order Mind::think(const Combatant& me, const Combatant& him, long tick, const Be
     // (He aims at where he saw him go a moment ago: a man who walks he meets, one who springs aside he does not.)
     order.mark = (at_opening_ ? place_on(him.h, spot_) : him.h.b(aims_).x) + flat(o.at - him.p.root) + o.v * (late / 240.0 + (level == 0 ? 0.05 : level == 1 ? 0.10 : 0.14)) + rotate(yaw_q(me.p.yaw), wide_);
     order.lean = 0;
+    // How near the beat his hand is.
+    auto hand = [&] { return level == 0 ? rng.range(-0.16, 0.16) : level == 1 ? rng.range(-0.06, 0.05) : rng.range(-0.025, 0.02); };
     order.kneel = order.crouch = false;
     if (!me.armed()) {
         order.act = Act::TakeUp;
@@ -588,8 +665,11 @@ Order Mind::think(const Combatant& me, const Combatant& him, long tick, const Be
     }
     if (order.act == Act::TakeUp) { order.act = Act::None; order.hold = false; }
 
+    const School& art = school(me.sword);
     const double longer = sword_def(me.sword).blade - 0.93;
-    const double cuts_at = 1.68 + longer, thrusts_at = 1.88 + longer, lunges_at = 2.35 + longer;
+    const double thrusts_at = 1.88 + longer, lunges_at = 2.35 + longer;
+    auto attacks_at = [&](Cut c) { return art.line[static_cast<int>(c)].far + 0.10; };
+    const double cuts_at = attacks_at(order.cut == Cut::Thrust ? Cut::Down : order.cut);
     if (tick < 2) next_ = static_cast<long>(rng.range(130, 330));   // They take each other's measure first.
     if (tick >= until_) {
         want_ = lunges_at + rng.range(-0.15, 0.25);
@@ -602,27 +682,41 @@ Order Mind::think(const Combatant& me, const Combatant& him, long tick, const Be
     const bool busy = me.doing != Doing::Guarding && me.doing != Doing::Recovering;
     const bool attacks = (o.doing == Doing::Raising || o.doing == Doing::Raised || o.doing == Doing::Striking || o.doing == Doing::Lunging) && o.armed && far < lunges_at + 0.25;
 
+    // (Beaten back or struck himself, he looks to his guard first: it comes as soon as he can.)
+    const bool reels = me.doing == Doing::Beaten || me.doing == Doing::Hurt;
+    // What is shown him again and again and never comes he answers less and less.
+    if (o.doing == Doing::Raising || o.doing == Doing::Raised) shown_ = o.pressed;
+    else if (shown_ >= 0) {
+        if (o.doing == Doing::Striking || o.doing == Doing::Lunging) empty_ = 0;
+        else if (o.doing == Doing::Recovering || o.doing == Doing::Guarding) ++empty_;
+        shown_ = -1;
+    }
+    // (Whatever he meant to show or gather for is over when he is stopped.)
+    if (reels) feints_ = gathers_ = false;
     // His stroke is seen coming: it is met, or he gives ground, or he misses it.
     // (Shown another while he parries the first, he may still go over to it. And what is kept raised he looks at once more.)
     const bool parries = me.doing == Doing::Parrying;
-    const bool afresh = o.pressed != answered_ && (!busy || me.doing == Doing::Raising || parries);
+    const bool afresh = o.pressed != answered_ && (!busy || me.doing == Doing::Raising || parries || (level > 0 && reels));
     const bool once_more = o.pressed == answered_ && o.pressed != twice_ && o.doing == Doing::Raised && o.t > 0.30 && parry_at_ < 0 && !parries && (!busy || me.doing == Doing::Raising);
     if (attacks && (afresh || once_more)) {
         if (once_more) twice_ = o.pressed;
         answered_ = o.pressed;
-        const double roll = rng.range(0, 1), meets = min2(0.95, (level == 0 ? 0.30 : level == 1 ? 0.52 : 0.74) + 0.09 * level * him.same) * (parries ? 0.75 : 1);
+        const double roll = rng.range(0, 1), meets = min2(0.95, (level == 0 ? 0.30 : level == 1 ? 0.52 : 0.74) + 0.09 * level * him.same) * (parries ? 0.75 : 1) * (empty_ > 1 ? 1.0 / empty_ : 1);
         if (roll < meets) {
             parry_ = o.act == Act::Cut ? o.cut : Cut::Thrust;
             // The apprentice often reads it wrong.
             if (rng.range(0, 1) < (level == 0 ? 0.30 : level == 1 ? 0.12 : 0.03)) parry_ = static_cast<Cut>(static_cast<int>(rng.range(0, 6.99)));
             means_ = false;
-            // He knows by now about when it will land. Mostly he is safe rather than exact.
-            const double lands = o.doing == Doing::Raising ? o.takes - o.t + 0.12 - late / 240.0 : 0;
-            const double early = rng.range(0, 1) < (level == 0 ? 0.08 : level == 1 ? 0.20 : 0.42) ? rng.range(0.07, 0.12) : rng.range(0.16, 0.30);
+            // He knows by now about when it can land at the soonest. Mostly he is safe rather than exact;
+            // to a man who always strikes in time he may trust himself to parry in time.
+            double lands = o.doing == Doing::Raising ? o.takes - o.t + 0.15 - late / 240.0 : 0;
+            const bool exact = rng.range(0, 1) < (level == 0 ? 0.08 : level == 1 ? 0.20 : 0.42);
+            const double early = exact ? rng.range(0.07, 0.12) : rng.range(0.16, 0.30);
+            if (exact && him.flow > 1) lands = beat.next(max2(0.05, lands - 0.06));
             parry_at_ = tick + static_cast<long>(max2(0, lands - early) * 240);
         } else if (rng.range(0, 1) < (level == 0 ? 0.15 : level == 1 ? 0.45 : 0.70) && me.wind > 0.35 && me.skipped > timing::skip_again) {
             // Out of it with a skip: back from a cut, aside from a thrust, just before it lands.
-            const double lands = o.doing == Doing::Raising ? o.takes - o.t + 0.12 - late / 240.0 : 0;
+            const double lands = o.doing == Doing::Raising ? o.takes - o.t + 0.15 - late / 240.0 : 0;
             skip_at_ = tick + static_cast<long>(max2(0, lands - 0.24) * 240);
             const bool straight = o.act == Act::Thrust || o.act == Act::Lunge;
             skip_x_ = straight ? (rng.range(0, 1) < 0.5 ? -1 : 1) : 0;
@@ -642,9 +736,10 @@ Order Mind::think(const Combatant& me, const Combatant& him, long tick, const Be
         next_ = tick + 70;
     }
     // While the other keeps his cut raised, he keeps his parry.
-    if (order.act == Act::Parry && o.doing == Doing::Raised && o.pressed == answered_ && far < lunges_at + 0.25) parry_till_ = tick + 60 > parry_till_ ? tick + 60 : parry_till_;
+    if (order.act == Act::Parry && (o.doing == Doing::Raised || o.doing == Doing::Raising) && o.pressed == answered_ && far < lunges_at + 0.25) parry_till_ = tick + 60 > parry_till_ ? tick + 60 : parry_till_;
     if (parry_at_ >= 0 && tick >= parry_at_) {
         parry_at_ = -1;
+        feints_ = gathers_ = false;
         order.act = Act::Parry;
         order.cut = parry_;
         order.hold = true;
@@ -656,11 +751,15 @@ Order Mind::think(const Combatant& me, const Combatant& him, long tick, const Be
         order.hold = false;
         order.act = Act::None;
         // Having met it, he strikes back at once if he is any good.
-        if (met && rng.range(0, 1) < (level == 0 ? 0.35 : level == 1 ? 0.7 : 0.92)) {
-            order.act = far > cuts_at ? Act::Thrust : Act::Cut;
+        if (met && rng.range(0, 1) < (level == 0 ? 0.5 : level == 1 ? 0.85 : 0.95)) {
             order.cut = static_cast<Cut>(static_cast<int>(rng.range(0, 5.99)));
+            // (Thrown back he is a little farther off than his feet.)
+            order.act = far < attacks_at(order.cut) - 0.05 ? Act::Cut : far < thrusts_at - 0.22 ? Act::Thrust : Act::Lunge;
             order.strong = level > 0 && rng.range(0, 1) < 0.25;
-            order.hold = false;
+            feints_ = gathers_ = false;
+            order.hold = true;
+            strike_at_ = 0;
+            slip_ = hand();
             ++order.press;
         }
         next_ = tick + static_cast<long>(rng.range(60, level == 0 ? 260 : 140));
@@ -693,16 +792,17 @@ Order Mind::think(const Combatant& me, const Combatant& him, long tick, const Be
         if (means_) {
             // (Going after a man who gives ground, he strikes for where he will be.)
             const double flees = max2(0, dot(him.p.vel, normalize(to)));
-            const double need = max2(1.05, (plan_ == Act::Lunge ? lunges_at : plan_ == Act::Thrust ? thrusts_at : cuts_at) - 0.30 * flees);
+            const double need = max2(1.05, (plan_ == Act::Lunge ? lunges_at : plan_ == Act::Thrust ? thrusts_at : attacks_at(order.cut)) - 0.30 * flees);
             if (far < lunges_at + 0.3 && given_up_ < tick + 60) given_up_ = tick + 60;
             want_ = need - 0.12;
             until_ = tick + 40;
             // From just out of reach he may come in with a skip, and strike out of it.
-            if (!waits_beat_ && level > 0 && plan_ != Act::Cut && far > lunges_at + 0.15 && far < lunges_at + 0.9 && me.wind > 0.55 && me.skipped > 2.5 && rng.range(0, 1) < 0.004 * level) {
+            if (level > 0 && plan_ != Act::Cut && far > lunges_at + 0.15 && far < lunges_at + 0.9 && me.wind > 0.55 && me.skipped > 2.5 && rng.range(0, 1) < 0.004 * level) {
                 order.skip_x = 0;
                 order.skip_y = 1;
                 ++order.skip;
                 order.act = plan_ = Act::Lunge;
+                feints_ = gathers_ = false;
                 aims_ = Thorax;
                 at_opening_ = rng.range(0, 1) < 0.4 * level;
                 spot_ = him.opening_at;
@@ -712,12 +812,6 @@ Order Mind::think(const Combatant& me, const Combatant& him, long tick, const Be
                 means_ = false;
                 next_ = tick + static_cast<long>(rng.range(200, 330));
             } else if (far < need && absd(off) < 0.25) {
-                // If there is a beat he may wait for it: the better he is the surer.
-                if (!waits_beat_ && beat.alive(tick) && rng.range(0, 1) < (level == 0 ? 0.10 : level == 1 ? 0.40 : 0.70)) { waits_beat_ = true; strike_at_ = tick + 110; }
-                if (waits_beat_ && tick < strike_at_ && beat.alive(tick) && absd(beat.off(tick)) > (level == 2 ? 0.02 : 0.045)) {
-                    // (He holds the distance meanwhile.)
-                } else {
-                waits_beat_ = false;
                 order.act = plan_;
                 {
                     const double where = rng.range(0, 1);
@@ -730,33 +824,34 @@ Order Mind::think(const Combatant& me, const Combatant& him, long tick, const Be
                 }
                 // Now and then, seeing him wait, he gathers himself for a great lunge.
                 gathers_ = plan_ == Act::Lunge && level > 0 && rng.range(0, 1) < 0.35 + 0.3 * stopped_;
-                order.hold = feints_ || gathers_;
-                strike_at_ = tick + (gathers_ ? static_cast<long>((timing::raise_lunge * me.pace() * me.tempo + timing::charge) * 240) : 50);
+                // He keeps it raised till it is time; shown first on one side, he goes over to the other a beat later.
+                order.hold = true;
+                strike_at_ = gathers_ ? tick + static_cast<long>((timing::raise_lunge * me.pace() * me.tempo + timing::charge) * 240) : feints_ ? tick + static_cast<long>(rng.range(60, 130)) : 0;
+                slip_ = hand();
                 ++order.press;
                 means_ = false;
                 next_ = tick + static_cast<long>(rng.range(1, 2.2) * (level == 0 ? 300 : level == 1 ? 190 : 130));
-                }
             } else if (tick > given_up_ || spent) {
-                means_ = waits_beat_ = false;
+                means_ = false;
                 next_ = tick + 60;
             }
         }
-    } else if (gathers_ && order.hold && order.act == Act::Lunge && tick >= strike_at_) {
-        order.hold = false;
-        gathers_ = false;
     } else if (feints_ && order.hold && order.act == Act::Cut && tick >= strike_at_) {
         // Shown on one side, it comes from the other.
         order.cut = static_cast<Cut>((static_cast<int>(order.cut) + 3) % 6);
-        order.hold = false;
         feints_ = false;
         ++order.press;
+    } else if (order.hold && (order.act == Act::Cut || order.act == Act::Thrust || order.act == Act::Lunge) && me.doing == Doing::Raised && !(feints_ && order.act == Act::Cut) && tick >= strike_at_) {
+        // Drawn back, he lets it go so that it lands on the beat, as nearly as his hand can; or, tired of waiting, as it comes.
+        const double off = beat.off(me.lands) + slip_;
+        if ((off > -0.030 && off < 0.045) || me.t > beat.period + 0.1) { order.hold = false; gathers_ = false; }
     } else if (order.act == Act::Cut || order.act == Act::Thrust || order.act == Act::Lunge) {
         if (me.doing == Doing::Beaten || me.doing == Doing::Hurt) order.hold = false;
         if (me.doing == Doing::Recovering || me.doing == Doing::Beaten || me.doing == Doing::Hurt) { want_ = lunges_at + 0.2; until_ = tick + 90; }
     }
     // Winded, he keeps off a while. Drawing back to strike, he stays where the stroke reaches.
     double want = want_;
-    if ((me.doing == Doing::Raising || me.doing == Doing::Raised) && order.act != Act::Parry) want = (order.act == Act::Lunge ? lunges_at - 0.35 : order.act == Act::Thrust ? thrusts_at - 0.15 : cuts_at - 0.12);
+    if ((me.doing == Doing::Raising || me.doing == Doing::Raised) && order.act != Act::Parry) want = (order.act == Act::Lunge ? lunges_at - 0.35 : order.act == Act::Thrust ? thrusts_at - 0.30 : attacks_at(order.cut) - 0.22);
     else if (me.wind < 0.3) want = max2(want, lunges_at + 0.4);
     const double gap = far - want;
     order.fwd = absd(gap) < 0.05 ? 0 : clamp(gap * 4, -1, 1);
@@ -771,6 +866,12 @@ Order Mind::think(const Combatant& me, const Combatant& him, long tick, const Be
 void Duel::start(Sword a, Sword b, int level, uint64_t seed) {
     *this = Duel{};
     w.params.yard = yard;
+    {
+        const double pace = 0.5 * (school(a).slow + school(b).slow);
+        beat.slowest *= pace;
+        beat.quickest *= pace;
+        beat.period = beat.slowest;
+    }
     man[0].enter(w, 0, {0, 0, 1.6}, 0, a);
     man[1].enter(w, 1, {0, 0, -1.6}, pi, b);
     for (int i = 0; i < 2; ++i) {
@@ -785,9 +886,8 @@ void Duel::start(Sword a, Sword b, int level, uint64_t seed) {
 
 void Duel::meet() {
     struct { bool flesh = false, steel = false; int seg = 0; V3 at, in, along; double speed = 0; } met[2];
-    double u[2];
-    for (int i = 0; i < 2; ++i) u[i] = man[i].spent || !man[i].armed() ? -1 : man[i].through();
-    auto live = [&](int i) { return u[i] >= strikes_from && u[i] <= strikes_to; };
+    const bool tells[2] = {!man[0].spent && man[0].armed() && man[0].strikes(), !man[1].spent && man[1].armed() && man[1].strikes()};
+    auto live = [&](int i) { return tells[i]; };
     for (const auto& e : w.touches)
         for (int i = 0; i < 2; ++i) {
             if (!live(i)) continue;
@@ -837,7 +937,7 @@ void Duel::meet() {
             const V3 at = fate[0].what == 4 ? met[0].at : met[1].at, apart = normalize(flat(man[0].p.root - man[1].p.root));
             for (int i = 0; i < 2; ++i) man[i].stop(timing::blocked, apart * (i ? -1.6 : 1.6));
             say(Event::Clash, 0, at, 1.6);
-            beat.blow(w.tick);
+            beat.blow(w.tick, man[0].in_time || man[1].in_time);
             return;
         }
     }
@@ -845,7 +945,7 @@ void Duel::meet() {
         Combatant &A = man[i], &B = man[1 - i];
         const V3 back = normalize(flat(A.p.root - B.p.root), {0, 0, 1});
         const bool heavy = A.strong || A.act == Act::Lunge;
-        if (fate[i].what) beat.blow(w.tick);
+        if (fate[i].what) beat.blow(w.tick, A.in_time);
         if (fate[i].what == 1) {
             // (What he has seen again and again he meets the more exactly.)
             const bool perfect = B.t <= timing::perfect + 0.03 * min2(3, A.same);
@@ -854,6 +954,7 @@ void Duel::meet() {
             if (perfect && B.flow < 4) ++B.flow;
             A.stop((perfect ? timing::beaten_perfect : timing::beaten) * longer, back * 2.4);
             A.wind = max2(0, A.wind - 0.06);
+            if (!perfect) A.wards_from(timing::wards_again);
             B.open_for = timing::riposte;
             B.wind = min2(1, B.wind + (perfect ? 0.10 : 0));
             B.p.jolt(back * -0.7);
@@ -868,10 +969,9 @@ void Duel::meet() {
             if (breaks) {
                 // Struck through. Out of breath as well, he cannot hold on to his sword.
                 const bool lost = A.strong && B.wind < 0.15;
-                B.swing = drawn(B.sword).cut[0];
                 B.act = Act::None;
                 B.stop(timing::broken, back * -2.6);
-                B.via = mix(B.from, drawn(B.sword).guard[static_cast<int>(Guard::Low)], 0.8);
+                B.via = mix(B.from, drawn(B.sword).low, 0.8);
                 say(Event::Broken, 1 - i, met[i].at, 1);
                 if (lost) B.disarm(w, back * -1.0);
                 // (Through, he is quickly ready to go on.)
@@ -882,16 +982,24 @@ void Duel::meet() {
                 say(Event::Blocked, 1 - i, met[i].at, 1);
             }
         } else if (fate[i].what == 3) {
-            const bool thrust = A.act != Act::Cut;
+            const bool thrust = A.with_point();
             // How well it was struck.
             int how = 0;
             const V3 line = thrust ? normalize(met[i].along) : normalize(met[i].in);
-            auto beside = [&](const V3& q) { const V3 v = q - met[i].at; return len(v - line * dot(v, line)); };
+            // (The arm brings the point within a hand's breadth of where he aimed. How well he aimed is
+            // judged by that, not by what the arm made of it.)
+            V3 struck = met[i].at;
+            {
+                const V3 v = A.mark - struck, over = v - line * dot(v, line);
+                if (thrust && len(over) < 0.11) struck += over;
+            }
+            auto beside = [&](const V3& q) { const V3 v = q - struck; return len(v - line * dot(v, line)); };
             if (beside(B.opening) < (thrust ? open_near : open_near_cut)) how |= Event::Open;
             if (thrust) {
                 for (int q = 0; q < places; ++q)
                     if (beside(place_on(B.h, q)) < clean_near) how |= Event::Clean;
-                if (!(how & (Event::Clean | Event::Open)) && dot(line, met[i].in) < 0.55) how |= Event::Glancing;
+                // (The six are made to come in aslant, each its own way: that is no fault in them.)
+                if (A.act != Act::Cut && !(how & (Event::Clean | Event::Open)) && dot(line, met[i].in) < 0.55) how |= Event::Glancing;
             }
             if (A.in_time) how |= Event::Timed;
             if (A.running) how |= Event::Running;
@@ -902,20 +1010,22 @@ void Duel::meet() {
             if (how & Event::Clean) worth *= 1.45;
             else if (thrust && !(how & Event::Open)) worth *= 0.80;
             if (how & Event::Glancing) worth *= 0.65;
-            if (how & Event::Timed) worth *= 1.25 + 0.06 * A.flow;
+            if (how & Event::Timed) worth *= 1.40 + 0.07 * A.flow;
             worth *= A.fresh();
             if (how & Event::Caught) worth *= 1.40;
             worth = clamp(worth, 0.4, 2.8);
             // Struck where he is open, it gives heart: some breath comes back.
             if (how & Event::Open) A.wind = min2(1, A.wind + 0.08);
-            const double force = thrust ? (A.act == Act::Lunge ? 0.14 + 0.08 * A.charge : 0.10) * pierces(A.sword) : (A.strong ? 150 : 70) * weight(A.sword);
+            const School& art = school(A.sword);
+            const Technique* q = A.technique();
+            const double force = q ? q->force * (!A.strong ? 1 : q->point ? 1.5 : 2.1) : A.act == Act::Lunge ? art.lunge_depth * (1 + 0.55 * A.charge) : art.thrust_depth;
             const Wound& x = B.flesh.blow(w, B.h, met[i].seg, met[i].at, met[i].in, met[i].along, thrust, force, A.strong || A.charge > 0.9, met[i].speed, A.weapon, worth);
             events.push_back({Event::Hit, w.tick, 1 - i, met[i].at, worth, x, how});
             B.lose_time();
             A.spent = true;
             A.in_him = thrust;
             A.in_deep = x.depth;
-            const bool was_open = doing[1 - i] == Doing::Beaten;
+            const bool was_open = doing[1 - i] == Doing::Beaten || B.reels();
             const V3 push = (back * -1 + met[i].in * 0.6) * (heavy ? 3.4 : 2.2);
             B.wounded(heavy ? timing::hurt_strong : timing::hurt, push);
             // A strong riposte takes his sword as well.
@@ -959,7 +1069,9 @@ void Duel::step() {
             man[i].think(w, order[i], man[1 - i], beat);
             if (man[i].skips != skips) events.push_back({Event::Skip, w.tick, i, man[i].p.root, 0, {}});
             if (man[i].flow > flow) events.push_back({Event::InTime, w.tick, i, man[i].middle(), static_cast<double>(man[i].flow), {}});
+            else if (man[i].full && man[i].through() == 0) events.push_back({Event::Full, w.tick, i, man[i].middle(), 1, {}});
         }
+    beat.step(w.tick, w.params.dt);
     openings();
     w.step();
     if (over < 0) meet();

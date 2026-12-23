@@ -1,12 +1,13 @@
 extends Control
 var game
 var box
+var shade
 var title=preload("res://art/fonts/CormorantGaramond_400Regular.ttf")
 var sans=preload("res://art/fonts/DMSans_400Regular.ttf")
 var bold=preload("res://art/fonts/DMSans_700Bold.ttf")
 
 func _ready():
-	set_anchors_preset(PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var t=Theme.new()
 	t.default_font=sans
 	t.default_font_size=17
@@ -100,11 +101,11 @@ func settings():
 func open(which):
 	close()
 	visible=true
-	var shade=ColorRect.new()
+	shade=ColorRect.new()
 	shade.color=Color(.05,.045,.04,.80 if which!="start" else .86)
-	shade.set_anchors_preset(PRESET_LEFT_WIDE)
-	shade.offset_right=430
 	add_child(shade)
+	shade.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
+	shade.offset_right=430
 	box=VBoxContainer.new()
 	box.add_theme_constant_override("separation",10)
 	box.position=Vector2(44,60)
@@ -119,13 +120,17 @@ func open(which):
 			choice("His sword","his",game.SWORDS)
 			choice("Opponent","level",game.LEVELS)
 			button("Fight",func(): close(); game.begin(false)).grab_focus()
+			button("The attacks, and the books they are from",func(): shown=-1; open("books"))
 			choice("View","view",game.VIEWS)
 			settings()
 			button("Quit",func(): get_tree().quit())
 			label("In the duel, H shows the controls.",14,null,Color(.95,.93,.88,.6))
+		"books":
+			books()
 		"pause":
 			label("Paused",44,title)
 			button("Go on",func(): game.resume()).grab_focus()
+			button("The attacks",func(): shown=-1; open("books"))
 			choice("View","view",game.VIEWS)
 			settings()
 			button("Give up, back to the menu",func(): close(); game.begin(true); game.show_menu())
@@ -135,6 +140,37 @@ func open(which):
 			judge()
 			button("Fight again",func(): close(); game.begin(false)).grab_focus()
 			button("Back to the menu",func(): close(); game.begin(true); game.show_menu())
+
+# Each weapon's attacks, where to point for each, and the book it is out of.
+const WHERE=["Above","Upper right","Upper left","Right","Left","Below","R","Q, then R"]
+const ORDER=[0,1,3,5,4,2,6,7]
+var shown=-1
+func books():
+	if shown<0: shown=int(game.setup.mine)
+	shade.offset_right=760
+	box.size.x=660
+	box.custom_minimum_size.x=660
+	box.add_theme_constant_override("separation",7)
+	box.position.y=40
+	var h=HBoxContainer.new()
+	h.add_theme_constant_override("separation",8)
+	box.add_child(h)
+	for i in game.SWORDS.size():
+		var b=Button.new()
+		b.text=game.SWORDS[i]
+		b.disabled=i==shown
+		b.size_flags_horizontal=SIZE_EXPAND_FILL
+		b.pressed.connect(func(): shown=i; open("books"))
+		h.add_child(b)
+	var a=game.shapes.schools[shown]
+	label("On guard: %s" % a.guard[0],19,bold)
+	if a.guard[1]!="": label(a.guard[1],12,null,Color(.95,.93,.88,.55))
+	for k in ORDER:
+		var l=a.lines[k]
+		label("%s:  %s%s" % [WHERE[k],l[0],"  (%s)" % l[1] if l[1]!=l[0] else ""],16,bold)
+		if l[2]!="": label(l[2],12,null,Color(.95,.93,.88,.55))
+	var back="pause" if game.mode=="paused" else "start"
+	button("Back",func(): shown=-1; open(back)).grab_focus()
 
 # How it ended, as it stands: he who is left may yet die of his own wounds.
 var verdict=[]

@@ -3,11 +3,12 @@
 // it is told, as JSON. The window never changes anything but the orders of
 // the player's own fighter.
 //
-//   start A B LEVEL SEED [demo]   A and B are swords 0..3; demo 1: both by the computer; 2: neither
+//   start A B LEVEL SEED [demo]   A and B are 0 sabre, 1 epee, 2 rapier; demo 1: both by the computer; 2: neither
 //   shapes                        what every body is made of, once after start
 //   step N FWD SIDE TURN LEAN CROUCH KNEEL GUARD ACT CUT HOLD PRESS STRONG
-//       X Y MARKED MX MY MZ DIP SKIP SX SY   N ticks of 1/240 s with these orders, then the state
+//       X Y MARKED MX MY MZ SKIP SX SY   N ticks of 1/240 s with these orders, then the state
 //   state                         the state as it is
+//   place FAR                     the other man so far off (only after demo 2)
 //   beat                          a blow is struck now, to try the beat (only after demo 2)
 #include <cstdio>
 #include <memory>
@@ -62,6 +63,34 @@ class Session {
             put(s);
         }
         close(']');
+        // What each weapon is fought with, for the words on the screen.
+        put(",\"schools\":[");
+        auto text = [&](const char* q) { put("\""); for (; *q; ++q) { if (*q == '"' || *q == '\\') put("\\"); out += *q; } put("\","); };
+        for (Sword k : carried) {
+            const School& a = school(k);
+            put("{\"name\":"); text(a.name);
+            put("\"guard\":["); text(a.guard_name); text(a.guard_book); close(']');
+            put(",\"lines\":[");
+            for (const auto& t : a.line) { put("["); text(t.name); text(t.plain); text(t.book); put(t.point ? "1" : "0"); put("],"); }
+            put("["); text(a.thrust_name); text(a.thrust_plain); text(a.thrust_book); put("1],");
+            put("["); text(a.lunge_name); text(a.lunge_plain); text(a.lunge_book); put("1]");
+            put("],\"parries\":[");
+            for (const char* q : a.parry_name) text(q);
+            close(']');
+            put("},");
+        }
+        close(']');
+        // From how far each is meant: the six, the thrust and the lunge.
+        put(",\"far\":[");
+        for (Sword k : carried) {
+            put("[");
+            for (const auto& t : school(k).line) num(t.far, 2);
+            const double longer = sword_def(k).blade - 0.93;
+            num(1.75 + longer, 2); num(2.25 + longer, 2);
+            close(']');
+            put(",");
+        }
+        close(']');
         put("}");
         return out;
     }
@@ -70,7 +99,7 @@ class Session {
         Duel& d = *duel;
         char s[512];
         const Beat& beat = d.beat;
-        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"beat\":[%ld,%.4f,%d,%d],\"b\":[", d.w.tick, d.over, d.winner, beat.last, beat.period, beat.blows, beat.alive(d.w.tick) ? 1 : 0);
+        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"beat\":[%.4f,%.4f,%.3f,%ld,%d],\"b\":[", d.w.tick, d.over, d.winner, beat.phase, beat.period, beat.heat, beat.count, beat.blows);
         out = s;
         for (const auto& b : d.w.bodies) { v3(b.x); num(b.q.x, 5); num(b.q.y, 5); num(b.q.z, 5); num(b.q.w, 5); }
         close(']');
@@ -86,7 +115,10 @@ class Session {
                           static_cast<int>(m.act), refused_name(m.refused), m.refused_at, m.armed() ? 1 : 0, m.on_feet() ? 1 : 0, m.flesh.out ? 1 : 0, m.flesh.dead ? 1 : 0, m.faces, m.p.yaw,
                           static_cast<int>(m.guard), in_him, m.pressed);
             put(s);
-            std::snprintf(s, sizeof s, "\"steady\":%.3f,\"flow\":%d,\"timed\":%d,\"times\":%d,\"no_skip\":%d,\"same\":%d,\"skipped\":%.2f,\"running\":%d,\"opening_at\":%d,\"opening_for\":%.2f,\"opening\":[", m.steady, m.flow, m.in_time ? 1 : 0, m.times, m.no_skip ? 1 : 0, m.same, min2(m.skipped, 9), m.running ? 1 : 0, m.opening_at, min2(m.opening_for, 9));
+            // How long till it is best to let the stroke go (or, on guard, to thrust), so that it lands on the beat.
+            const double lands = m.would_land(), hangs = m.doing == Doing::Raising ? m.takes - m.t : 0;
+            const double let_go = hangs + max2(0, d.beat.next(max2(0, lands - 0.02)) - lands);
+            std::snprintf(s, sizeof s, "\"steady\":%.3f,\"flow\":%d,\"timed\":%d,\"times\":%d,\"let_go\":%.3f,\"in_time\":%d,\"full\":%d,\"no_skip\":%d,\"same\":%d,\"skipped\":%.2f,\"running\":%d,\"opening_at\":%d,\"opening_for\":%.2f,\"opening\":[", m.steady, m.flow, m.in_time ? 1 : 0, m.times, let_go, d.beat.takes(d.beat.off(lands)) ? 1 : 0, m.full ? 1 : 0, m.no_skip ? 1 : 0, m.same, min2(m.skipped, 9), m.running ? 1 : 0, m.opening_at, min2(m.opening_for, 9));
             put(s);
             v3(m.opening);
             close(']');
@@ -138,7 +170,7 @@ public:
             int a = 0, b = 0, level = 1, demo = 0;
             unsigned long long seed = 1;
             std::sscanf(line, "%*s %d %d %d %llu %d", &a, &b, &level, &seed, &demo);
-            auto one = [](int k) { return static_cast<Sword>(k < 0 || k >= sword_count ? 0 : k); };
+            auto one = [](int k) { return carried[k < 0 || k >= carried_count ? 0 : k]; };
             duel->start(one(a), one(b), level < 0 ? 0 : level > 2 ? 2 : level, seed);
             duel->minded[0] = demo == 1;
             // (Left alone he stands open, his sword low.)
@@ -150,14 +182,21 @@ public:
         if (!started) return "{\"error\":\"not started\"}";
         if (w == "shapes") return shapes();
         // (Only for trying things out, with nobody fighting.)
-        if (w == "beat" && alone) { duel->beat.blow(duel->w.tick); return state(); }
+        if (w == "beat" && alone) { duel->beat.blow(duel->w.tick, false); return state(); }
+        // (And so far from the other man, root to root.)
+        if (w == "place" && alone) {
+            double far = 2;
+            std::sscanf(line, "%*s %lf", &far);
+            duel->man[1].p.root = duel->man[0].p.root + V3{0, 0, -far};
+            return state();
+        }
         if (w == "state") return state();
         if (w == "step") {
             int n = 0, crouch = 0, kneel = 0, guard = 0, act = 0, cut = 0, hold = 0, press = 0, strong = 0;
             Order o;
             int marked = 0;
-            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %lf %d %lf %lf", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.dip, &o.skip, &o.skip_x, &o.skip_y) != 23)
-                return "{\"error\":\"step wants twenty-three numbers\"}";
+            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %d %lf %lf", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.skip, &o.skip_x, &o.skip_y) != 22)
+                return "{\"error\":\"step wants twenty-two numbers\"}";
             o.points = true;
             o.marked = marked;
             o.crouch = crouch; o.kneel = kneel; o.hold = hold; o.press = press; o.strong = strong;

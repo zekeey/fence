@@ -19,18 +19,18 @@ var opening=Vector2(-999,-999) # Where he is open, and how near it one has to be
 var open_ring=12.
 var beat=-1.             # How far on to the next beat, 0..1; -1 if there is none.
 var beat_period=.4
-var beat_fresh=0.
-var first_beat=false     # (The blow itself is no beat to strike on.)
+var on_beat=false        # Let go just now, it lands on the beat.
+var heat=0.              # How hot the exchange is, 0..1.
 var pulse=0.             # He has just struck in time.
 var hits=[]              # What his hits have cost: [where, how much, words, aimed, how long it is still shown].
 var marked=0.            # The cross that says a hit has told.
 var marked_well=false
-var stroke=[]            # The line of a cut as it is drawn.
+var swing=1              # The side an attack would go in on: main.gd, SIDES.
 var charging=false       # He gathers himself for a lunge.
 var coming_near=0.       # How near it is, 0..1.
 var coming=-1            # The side his stroke is to be parried on, or -1.
 var said=["",Color.WHITE,0.] # What has just come of a stroke.
-var raised=false         # He keeps a cut raised,
+var raised=false         # He keeps an attack drawn back,
 var parried=0             # The side he is really parrying on.
 var parrying=false       # or a parry; asked for, not yet done.
 var banners=[]
@@ -45,9 +45,10 @@ const HELP=[
 	["R","thrust where you aim; stand still for it to tell most"],
 	["Gold diamond","where he is open: a hit there is worth most"],
 	["Q, then R","draw back, then lunge: the longer you wait, the harder"],
-	["Hold left and swipe","cut that way; let go to strike, or wait for a strong one"],
+	["Hold left, let go","draw back, then strike on the side of him you point at"],
+	["Turn while you hold","show him one side and strike on another"],
 	["Red mark round him","his stroke: aim there and hold right to parry"],
-	["Ring closing on your aim","the beat: strike as it closes"],
+	["Ring closing on your aim","the beat: let go as it closes, and the blow lands on the drum"],
 	["Space, with W A S D","skip that way; W, then R at once: a running lunge"],
 	["W A S D    Z  X","step, lean"],
 	["C   B","crouch, kneel"],
@@ -56,7 +57,7 @@ const HELP=[
 ]
 
 func _ready():
-	set_anchors_preset(PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter=MOUSE_FILTER_IGNORE
 
 func word(text,color):
@@ -147,7 +148,8 @@ func _draw():
 	if me.lodged>.01:
 		doing="your blade is in him, %d cm" % int(me.lodged*100.)
 	elif doing in ["raising","raised","striking","lunging"]:
-		doing=CUTS[6] if int(me.act)==2 else CUTS[int(me.cut)] if int(me.act)==1 else "Lunge"
+		var c=get_parent().get_parent().called(0,int(me.cut) if int(me.act)==1 else 6 if int(me.act)==2 else 7)
+		doing=c[0]+("  ·  "+c[1] if c[1]!=c[0] else "")
 	elif doing=="down":
 		doing=""
 	elif doing=="taking up his sword":
@@ -238,18 +240,16 @@ func field(screen,me):
 	var on_it=false
 	if opening.x>-900. and me.armed:
 		on_it=at.distance_to(opening)<open_ring
-		var big=clampf(open_ring*.8,6.,16.)*(1.+.25*maxf(0.,1.-beat*4.) if beat>=0. else 1.)
+		var big=clampf(open_ring*.8,6.,16.)*(1.+.25*heat*maxf(0.,beat*4.-3.) if beat>=0. else 1.)
 		var pts=PackedVector2Array([opening+Vector2(0,-big),opening+Vector2(big,0),opening+Vector2(0,big),opening+Vector2(-big,0)])
 		draw_colored_polygon(pts,Color(GOLD,.55 if on_it else .22))
 		pts.append(pts[0])
 		draw_polyline(pts,Color(0,0,0,.5),4.,true)
 		draw_polyline(pts,GOLD,2.,true)
-	# The cut as he draws it.
-	if stroke.size()>1:
-		var line=PackedVector2Array()
-		for p in stroke: line.append(screen*.5+p)
-		draw_polyline(line,Color(0,0,0,.4),7.,true)
-		draw_polyline(line,GOLD,3.5,true)
+	# The side his attack goes in on: faint while he only points, plain when he is drawn back for it.
+	if me.armed and foe.x>-900. and not parrying:
+		var s=SIDES[swing]
+		wedge(c,R*1.30,R*1.30+(wide*.9 if raised else wide*.35),s[1],s[2],Color(GOLD,.95 if raised else .40))
 	# The point of the sword, if it has not come up with his aim yet.
 	if me.armed and tip.distance_to(at)>14. and does=="on guard":
 		draw_circle(tip,3.,Color(1,1,1,.55))
@@ -259,7 +259,7 @@ func field(screen,me):
 		var full=me.charge>.9
 		draw_arc(at,34.,0,TAU,40,Color(0,0,0,.4),6.,true)
 		draw_arc(at,34.,-PI*.5,-PI*.5+TAU*maxf(me.charge,.02),40,Color("ff9a3c") if full else GOLD,4.,true)
-		var words=("R: lunge" if charging else "Let go to strike")+(" with all you have" if full else "")
+		var words="R: lunge"+(" with all you have" if full else "") if charging else "With all you have" if full else ""
 		text(sans,at+Vector2(-150,62),words if does=="raised" else "",14,INK,HORIZONTAL_ALIGNMENT_CENTER,300)
 	for h in hits:
 		var a=clampf(h[4]*1.6,0.,1.)
@@ -286,12 +286,11 @@ func aim_mark(at,me,on_it):
 	draw_circle(at,2.4,Color(0,0,0,.6))
 	draw_circle(at,1.5,tint)
 	if beat>=0. and me.armed:
-		var left=(1.-beat)*beat_period
-		var close=minf(left,beat*beat_period if not first_beat else 9.)
-		var on=close<.060
+		var on=on_beat
 		var r=24.+44.*(1.-beat)
-		draw_arc(at,r,0,TAU,48,Color(GOLD if on else INK,(.85 if on else .15+.40*beat)*clampf(beat_fresh*2.,0.,1.)),3.5 if on else 1.8,true)
-		draw_arc(at,24.,0,TAU,40,Color(INK,.16*clampf(beat_fresh*2.,0.,1.)),1.,true)
+		var plain=(.30 if raised or charging else .12)+.45*heat
+		draw_arc(at,r,0,TAU,48,Color(GOLD if on else INK,(.90 if on and (raised or charging) else plain*(.4+.6*beat))),3.5 if on and (raised or charging) else 1.8,true)
+		draw_arc(at,24.,0,TAU,40,Color(INK,plain*.5),1.,true)
 	if pulse>0.:
 		draw_arc(at,24.+30.*(1.-pulse),0,TAU,48,Color(GOLD,pulse*.8),4.*pulse+1.,true)
 	# How many strokes running have been in time.

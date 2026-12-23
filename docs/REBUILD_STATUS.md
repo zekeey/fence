@@ -10,7 +10,7 @@ Stage 1 of 9 (the articulated human body) is **mostly built**: he stands, takes
 pushes, steps, walks at up to 1.25 m/s, turns, leans, crouches, kneels on one
 knee and rises, and gets up from the floor after a fall.
 
-Stage 2 (swords in the hands) is **built, with gaps listed below**: four swords, a grip that
+Stage 2 (swords in the hands) is **built, with gaps listed below**: four swords (now used by the tests only: the game has sabre, épée and rapier, see "Three weapons out of the books"), a grip that
 slips and fails, steel on steel and on bodies, guards, cuts, thrusts, parries,
 disarms, the lunge, seizing a blade, and taking a sword up from the floor. A few
 movements still fall short, as listed below.
@@ -363,6 +363,41 @@ computer's defence; a gathered lunge over and over beat the rival; a skip told t
 made wrong by the ring moving under the cursor as he lunged.
 
 **Not known yet:** how it feels in the hand. The numbers come from scripted players.
+
+### Three weapons out of the books (branch `misura-three-weapons`)
+
+After playing the aim and rhythm version the player asked for sabre, épée and rapier only, each with attacks of its own taken from fencing
+books; for swings that are held ready with the left button and let go, with a feint by turning to another side meanwhile, in place of drawing the cut; for
+more force; and for more rhythm. Parrying was to stay as it was. Where this differs from the two sections above, this holds.
+
+**The weapons** (`core/school.hpp`, `core/school_sabre.cpp`, `core/school_epee.cpp`, `core/school_rapier.cpp`). Each file holds a guard and stance, six attacks, a thrust, a lunge
+and seven parries, with the name and the book and page of each. An attack is four to seven places the sword goes through, with what the trunk, hips and front foot do at each;
+the arm is found for them once and run through as one curve, and again for marks beside, above and below, so that it goes where it is pointed. Readers gathered the attacks from the texts online and others checked them against the texts; four claims
+about attacks were struck out or renamed. The books are named in the README and in the game. What they do not say, and what is therefore ours: which side of the
+other man chooses which attack, all measures and times, the deep lunge to the thigh, and the sword running on past the man it has hit, where the masters stop it. The longsword, the scimitar and the greatsword are gone from the game; their steel is kept for the tests of the physics.
+
+**The swing.** Pressed, he draws back (0.45 to 0.58 s); let go, the blow lands 0.15 to 0.21 s later. Turned to another side once drawn back, he goes over to it in 0.29 s, for a
+fourteenth of his breath; so does leaving it. A man shown one side and struck at on another has 0.3 s to answer, and a stroke that is not changed can be answered 0.45 s after it is begun, as before.
+Only the player's own hand changes the side, not the other man's moving about.
+
+**The beat** (`Beat`) always goes: 0.62 s when they rest, down to 0.42 s in a hot exchange, a little slower with the rapier. The blows heat it and the time between them pulls it. A stroke that would land from 0.09 s before the
+beat to 0.05 s after it is brought exactly onto it, by a short wait of the arm or a quicker swing; how much sooner each stroke meets a man who is near was measured (`core/meets.inc`). Two computers at the rival's level strike
+two blows in three or more on the beat; the time from one blow to the next in an exchange was one beat or two, hardly ever anything between; and about half the exchanges are of two blows or more, the longest eleven.
+
+**To and fro.** Parried, but not perfectly, a man can parry again after 0.30 s, though he can do nothing else for 0.80 s.
+
+**Aim** is judged by where he points, not by the few centimetres the arm is off (3 to 4 on average).
+
+**Measured.** All 432 right parries stopped their stroke. Pointed at any side, near or far, every attack met a man standing open. Twenty-two players of one trick each, each with all three weapons,
+won 6 of 24 against the master at most (parrying everything 0.35 s after it shows, with a lunge after each), the rest 4 or fewer. Each weapon wins 42 to 60 % of its duels against the others; which is ahead changes with the level of the computers. A scripted player with a
+hand's delays wins about half his duels against the master and four in five against the rival. Striking in time he won no more often than striking as it came: what the beat gives he pays in waiting.
+
+**What the reviews found**, all fixed and held by tests: a quick answer after a parry could not be parried by anyone; drawing back and leaving it again locked up the computer; the computer could stand there drawn back for four seconds;
+the side changed by itself as the other man moved; the ring closed at the wrong moment while the sword was still going up; attacks from above passed over a man close by; the épée's attacks all counted as grazing;
+the left button was dead after a parry or a skip.
+
+**Known faults.** Feet can only step straight, so the inquartata slips aside with the trunk alone. The rapier's overhand thrust comes in nearly level, not falling. A low guard stops the thrusts that go under, as a rule of the game and not of the books.
+How it feels, and how the new sounds sound, nobody has tried but by measurement.
 
 **Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
 `core/control.*` and `core/wholebody.*`, and the arms and grip of `Swordsman` in `core/weapon.*`. What is

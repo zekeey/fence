@@ -9,6 +9,7 @@ var state
 var court
 var blood
 var sound
+var sparks
 var men=[]
 var swords=[]
 var trails=[]
@@ -36,12 +37,12 @@ var act=0
 var cut=0
 var hold=false
 var strong=false
-var dip=0.               # A cut drawn high (+) or low (-).
 var gave=0               # The tick he last told him something.
-var drawing=false        # The left button is down: he is drawing a cut,
-var path=Vector2.ZERO    # so far;
-var drawn_from=0.        # and this high he began it.
-var drew=false           # It has been told, and is kept drawn back till he lets go.
+var drawing=false        # The left button is down: he is drawn back for an attack, and lets it go with the button.
+var swing=1              # The side of the other man the attack goes in on: see SIDES. (Never the middle.)
+var left_down=false      # The left button itself, whatever has come of it.
+var held_at=Vector2.UP   # Where he points from the middle of the other man, in rings; while he is drawn back only his hand moves it.
+var turning=0.           # So long he has pointed to another side than the one he is drawn back for, s.
 var charging=false       # Q: he gathers himself for a lunge,
 var began=false          # and has really begun to.
 var his_was=Vector3.ZERO # Where the other man was, and how fast he goes.
@@ -66,6 +67,12 @@ var view_yaw=0.
 var eye=Vector3.ZERO
 var look=Vector3.ZERO
 var orbit=0.
+# A blow is felt: the eye is knocked the way it goes, and comes back.
+var knock=Vector3.ZERO
+var knock_v=Vector3.ZERO
+var closer=0.            # And it goes in a little with a stroke of his own.
+var had_steps=[0,0]
+var was_press=[0,0]
 var qa=null
 # The seven sides: the way to it, the cut from there, his cut that a parry there
 # meets, and the guard he stands in. (His right is on my left.)
@@ -79,7 +86,7 @@ const SIDES=[
 	{"way":Vector2(-.76,.65),"cut":2,"parry":1,"guard":4},
 ]
 const VIEWS=["Over the shoulder","Through his eyes","From the side","From above"]
-const SWORDS=["Longsword","Rapier","Scimitar","Greatsword"]
+const SWORDS=["Sabre","Épée","Rapier"]
 const LEVELS=["Apprentice","Rival","Master"]
 const SEG=["pelvis","belly","chest","neck","head","shoulder","upper arm","forearm","hand","fingers","fingers","thumb","thumb","shoulder","upper arm","forearm","hand","fingers","fingers","thumb","thumb","thigh","shin","foot","foot","thigh","shin","foot","foot"]
 const ORGANS=["brain","spine","heart","great artery","throat artery","collar artery","arm artery","wrist artery","thigh artery","shin artery","windpipe","lung","liver","stomach","bowel"]
@@ -103,6 +110,8 @@ func _ready():
 	blood.setup(court.floor_mesh.material_override)
 	sound=preload("res://view/sound.gd").new()
 	add_child(sound)
+	sparks=preload("res://view/sparks.gd").new()
+	add_child(sparks)
 	for i in 2:
 		var f=preload("res://view/figure.gd").new()
 		add_child(f)
@@ -141,6 +150,9 @@ func recall():
 	if c.load("user://misura1.cfg")==OK:
 		for k in setup:
 			setup[k]=c.get_value("setup",k,setup[k])
+	# (There were four other swords once: longsword, rapier, scimitar, greatsword.)
+	var old=not c.has_section_key("setup","three") and c.has_section_key("setup","mine")
+	for k in ["mine","his"]: setup[k]=2 if old and int(setup[k])==1 else 0 if old else clampi(int(setup[k]),0,SWORDS.size()-1)
 	sound.volume=setup.volume
 
 func keep():
@@ -149,6 +161,7 @@ func keep():
 	var c=ConfigFile.new()
 	for k in setup:
 		c.set_value("setup",k,setup[k])
+	c.set_value("setup","three",true)
 	c.save("user://misura1.cfg")
 
 # ---- A duel. ----
@@ -167,9 +180,15 @@ func begin(watch,seed_value=-1):
 		swords[i].build(shapes,i)
 		trails[i].clear()
 		was_doing[i]=""
+		had_steps[i]=0
+	sparks.clear()
+	knock=Vector3.ZERO
+	knock_v=Vector3.ZERO
+	closer=0.
 	blood.clear()
 	cursor=Vector2.ZERO
 	press=0
+	left_down=false
 	let_go()
 	last_word={}
 	his_was=Vector3.ZERO
@@ -202,10 +221,8 @@ func let_go():
 	act=0
 	hold=false
 	drawing=false
-	drew=false
+	turning=0.
 	charging=false
-	path=Vector2.ZERO
-	hud.stroke=[]
 
 func show_menu():
 	mode="menu"
@@ -219,6 +236,7 @@ func pause():
 	mode="paused"
 	leaping=0.
 	let_go()
+	left_down=false
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	menu.open("pause")
 
@@ -238,11 +256,13 @@ func give(what,which=0,keep_up=false,hard=false):
 		hud.say("Not now: let go of G first",Color("f0b48a"))
 		return
 	if leaping>0.: spring_off()
+	# (What he asks for now is not given up for a skip told before.)
+	leaves=false
 	press+=1
 	gave=state.t
 	charging=what==3 and keep_up
 	began=false
-	dip=0.
+	turning=0.
 	act=what
 	cut=which
 	hold=keep_up
@@ -304,6 +324,9 @@ func aim():
 		foe_met=foe
 		foe_met_ring=foe_ring
 	side=side_at(Vector2(at.x-foe_met.x,foe_met.y-at.y)/foe_met_ring)
+	# (Drawn back, he goes over to another side only by his own hand, not because the other man moves.)
+	if not drawing: held_at=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
+	swing=swing_at(held_at)
 	if state.m[1].doing in ["striking","lunging"]:
 		# (Nor by going after the mark where it is seen now: right by either ring is right.)
 		var now=side_at(Vector2(at.x-foe.x,foe.y-at.y)/foe_ring)
@@ -333,15 +356,38 @@ func side_at(d):
 			next=k
 	return next
 
-# Which cut a line drawn that way is (x to the right, y up): it begins where he begins it.
-func cut_of(d):
-	var a=rad_to_deg(atan2(d.y,d.x))
-	if a>157. or a<-157.: return 3              # To the left: a level cut from the right.
-	if a<-112.: return 1                        # Down and to the left.
-	if a<-68.: return 0                         # Down.
-	if a<-23.: return 2                         # Down and to the right.
-	if a<23.: return 4                          # To the right.
-	return 5                                    # Upward.
+# The side of him an attack goes in on: the way to the cursor from the middle of him.
+# (Right in the middle, and near the line between two sides, it stays as it was.)
+func swing_at(d):
+	if d.length()<.16: return swing
+	var best=-9.
+	var next=swing
+	for k in range(1,SIDES.size()):
+		var near=d.normalized().dot(SIDES[k].way.normalized())+(.10 if k==swing else 0.)
+		if near>best:
+			best=near
+			next=k
+	return next
+
+func draw_back():
+	aim()
+	charging=false
+	drawing=true
+	give(1,SIDES[swing].cut,true)
+
+# While the button is down he may go over to another side: he shows him one, and it comes on the other.
+# (A moment on the way past a side is not yet that side.)
+func turn_over(dt):
+	var m=state.m[0]
+	# (After a skip, too, with the button still down.)
+	if left_down and not drawing and act==0 and m.doing in ["on guard","recovering"]: draw_back()
+	if not drawing or act!=1: return
+	if SIDES[swing].cut!=cut:
+		turning+=dt
+		if turning>.045: give(1,SIDES[swing].cut,true)
+	else: turning=0.
+	# (Struck or stopped while he held it, he draws back again as soon as he can.)
+	if m.doing=="on guard" and state.t-gave>36 and m.wind>.15: give(1,SIDES[swing].cut,true)
 
 func _input(e):
 	if mode=="menu" or mode=="paused" or mode=="over" and ended>1.2:
@@ -366,16 +412,8 @@ func _input(e):
 		var d=e.relative*float(setup.sensitivity)
 		var half=get_viewport().get_visible_rect().size*.5-Vector2(12,12)
 		cursor=(cursor+d).clamp(-half,half)
-		if drawing:
-			path+=Vector2(d.x,-d.y)
-			hud.stroke.append(cursor)
-			if hud.stroke.size()>60: hud.stroke.pop_front()
-			if path.length()>70. and not drew:
-				drew=true
-				aim()
-				give(1,cut_of(path),true)
-				dip=clampf(((drawn_from+point.y)*.5+.05)/.55,-1.,1.)
-		elif act==4 and hold:
+		if drawing: held_at=(held_at+Vector2(d.x,-d.y)/foe_ring).limit_length(1.6)
+		if act==4 and hold:
 			# A parry goes along to the side he points to.
 			aim()
 			var right=state.m[1].doing in ["striking","lunging"] and cut==needed()
@@ -383,36 +421,29 @@ func _input(e):
 	elif e is InputEventMouseButton:
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			if e.pressed:
-				aim()
-				if charging:
-					act=0
-					hold=false
-				charging=false
-				drawing=true
-				drew=false
-				leaves=false
-				path=Vector2.ZERO
-				drawn_from=point.y
-				hud.stroke=[cursor]
-			elif drawing:
-				drawing=false
-				if drew:
-					if act==1: hold=false
-				else: hud.word("Hold and swipe to cut",hud.INK)
-				drew=false
-				hud.stroke=[]
+				left_down=true
+				draw_back()
+			else:
+				left_down=false
+				if drawing:
+					aim()
+					drawing=false
+					# (Gone over to another side, or knocked out of it meanwhile, it is told anew: it comes as soon as it can.)
+					if act==1:
+						if SIDES[swing].cut!=cut or not state.m[0].doing in ["raising","raised"]: give(1,SIDES[swing].cut)
+						hold=false
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			if e.pressed:
 				# (What he was about is given up for it.)
 				drawing=false
-				drew=false
 				charging=false
-				hud.stroke=[]
 				aim()
 				give(4,SIDES[side].parry,true)
 			elif act==4:
 				# (Tapped, it is still made: the parry lasts its shortest time.)
 				hold=false
+				# The left button still down, he goes over from the parry to his answer.
+				if left_down: draw_back()
 
 # Space: a skip the way he is going; standing still, back.
 # (Space may come a moment before the key that says where: he waits a blink for it.)
@@ -463,10 +494,12 @@ func order():
 	# (Put down for want of breath, or knocked out of it, he is not charging any more.)
 	var ready=state.m[0].doing in ["raising","raised"] and int(state.m[0].act)==3
 	began=began or charging and ready
-	if charging and (began and not ready or state.m[0].doing in ["hurt","beaten","unarmed","taking up his sword","down"] or state.m[0].refused!="" and int(state.m[0].no_skip)==0 and state.m[0].refused_at>=gave):
+	if charging and (began and not ready or state.m[0].doing in ["unarmed","taking up his sword","down"] or state.m[0].refused!="" and int(state.m[0].no_skip)==0 and state.m[0].refused_at>=gave):
 		charging=false
 		act=0
 		hold=false
+	# (Struck or stopped before he could begin, he begins as soon as he can.)
+	if charging and not began and state.m[0].doing=="on guard" and state.t-gave>36: give(3,0,true)
 	if taking_up():
 		if act!=5:
 			press+=1
@@ -476,7 +509,7 @@ func order():
 		act=0
 		hold=false
 		press+=1
-	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %.2f %d %.1f %.1f" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,dip,skip,skip_way.x,skip_way.y]
+	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y]
 
 # ---- Every frame. ----
 func _process(dt):
@@ -499,11 +532,12 @@ func advance(dt):
 	if leaping>0.:
 		leaping-=dt
 		if leaping<=0. or way_pressed()!=Vector2.ZERO: spring_off()
+	turn_over(dt*pace)
 	debt+=dt*TICKS*pace
 	var n=int(debt)
 	debt-=n
 	if n>0:
-		var words=qa.order() if qa!=null and qa.plays else ("0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" if demo else order())
+		var words=qa.order() if qa!=null and qa.plays else ("0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" if demo else order())
 		state=ask("step %d %s" % [n,words])
 	frame_state(dt*pace)
 	follow(dt)
@@ -557,10 +591,19 @@ func frame_state(dt):
 		swords[i].place(state.b)
 		swords[i].update(state.t,gore)
 		var strikes=m.doing in ["striking","lunging"]
+		var kind=weapon_of(i)
+		trails[i].weight=1.5 if m.full or m.strong else 1. if int(m.act)==1 else .8
 		var tip=vec(m.tip)
 		trails[i].follow(tip.lerp(swords[i].global_position,.55),tip,strikes and m.through>.12,dt)
-		if strikes and not was_doing[i] in ["striking","lunging"]: sound.tone(1,.75 if m.strong else .45)
-		if m.doing=="raising" and was_doing[i]!="raising": sound.tone(1,.30 if m.strong else .20,.55)
+		if strikes and not was_doing[i] in ["striking","lunging"]:
+			sound.swing(kind,1. if m.strong else .6)
+			if i==0 and not demo: closer=1.
+		# (Drawing back he taps with his foot; showing one side and then another he does it again.)
+		if m.doing=="raising" and (was_doing[i]!="raising" or m.press!=was_press[i]): sound.foot(.30)
+		was_press[i]=m.press
+		# His steps, and the stamp that goes with a blow.
+		if int(m.steps)>had_steps[i]: sound.foot(.9 if strikes or was_doing[i] in ["striking","lunging"] else .16)
+		had_steps[i]=int(m.steps)
 		was_doing[i]=m.doing
 		men[i].wound(m.wounds,state.t,gore)
 		men[i].pale(m.blood)
@@ -579,6 +622,7 @@ func frame_state(dt):
 	paving.set_shader_parameter("now",state.t/TICKS)
 	if dt>0.:
 		blood.advance(dt)
+		sparks.advance(dt)
 	hud.state=state
 	hud.cursor=cursor
 	# (A skip has taken him out of what he was drawing back for.)
@@ -599,7 +643,8 @@ func frame_state(dt):
 	hud.parried=0
 	for k in SIDES.size():
 		if SIDES[k].parry==int(state.m[0].cut): hud.parried=k
-	hud.raised=drew and act==1
+	hud.raised=drawing and act==1
+	hud.swing=swing
 	hud.charging=charging
 	hud.parrying=act==4
 	# Where his stroke is coming from: the side to parry on.
@@ -619,19 +664,17 @@ func frame_state(dt):
 func keep_beat():
 	var b=state.beat
 	hud.beat=-1.
-	if not setup.beats or int(b[3])==0 or state.over>=0:
-		beat_was=0
+	if not setup.beats or state.over>=0:
+		beat_was=int(b[3])
 		return
-	var since=(state.t-b[0])/TICKS
-	hud.beat=fmod(since,b[1])/b[1]
+	# The ring closes when it is time to let go (on guard: to thrust), so that the stroke lands on the beat.
+	hud.beat=1.-clampf(float(state.m[0].let_go)/b[1],0.,1.)
+	hud.on_beat=int(state.m[0].in_time)==1
 	hud.beat_period=b[1]
-	hud.beat_fresh=clampf(1.-since/2.4,0.,1.)
-	hud.first_beat=since<b[1]*.5
-	var n=int(floor(since/b[1]))
+	hud.heat=b[2]
+	var n=int(b[3])
 	if n>beat_was and not demo:
-		var flow=int(state.m[0].flow)
-		sound.tone(4,.16+.09*flow)
-		if flow>1: sound.tone(5,.05+.04*flow)
+		sound.beat(b[2],n,b[1])
 	beat_was=n
 
 var last_word={}
@@ -640,7 +683,10 @@ func happen(e):
 	var at=vec(e,9)
 	match int(e[0]):
 		0:
-			sound.tone(0,clampf(.18+e[3]*.14,.1,.9))
+			sound.clash(weapon_of(0),weapon_of(1),e[3])
+			var way=(vec(state.m[1-who].tip)-at).normalized()
+			sparks.burst(at,way,e[3])
+			strike_eye(way,.35*e[3] if not demo else 0.)
 		1:
 			var kind=int(e[5])
 			var seg=int(e[4])
@@ -667,8 +713,10 @@ func happen(e):
 				hud.hit(camera.unproject_position(at),cost,", ".join(praise),how&3)
 				if how&3: sound.tone(6,.55 if how&2 else .32,1.25 if how&2 else 1.)
 			if fresh:
-				sound.tone(2,clampf(.3+e[6]*8.,.3,.95))
-				stopped=.075 if e[6]>.03 else .05
+				sound.hit(kind==2,clampf(.35+e[6]*7.+(.2 if how&2 else 0.),.35,1.))
+				stopped=(.10 if how&2 or e[6]>.05 else .075 if e[6]>.03 else .055)
+				var into=(men[who].bone(2).origin-men[1-who].bone(2).origin).normalized()
+				strike_eye(into,1.3 if mine else 1.9)
 				if setup.gore and e[6]>.005:
 					blood.splash(at,(at-men[who].bone(2).origin).normalized(),clampf(e[6]*12.,.2,1.4))
 				swords[1-who].stain(clampf(.12+e[6]*2.,.1,.5),state.t)
@@ -702,11 +750,10 @@ func happen(e):
 			drawn_out=.9
 			hud.say("You are dead" if who==0 else "He is dead",hud.INK,true)
 		7:
-			hud.word("Parried" if who==0 else "He parries",hud.GUARD if who==0 else hud.INK)
+			hud.word(parry_of(0) if who==0 else "He parries",hud.GUARD if who==0 else hud.INK)
 		8:
-			stopped=.09
-			sound.tone(0,1.)
-			hud.word("Perfect parry" if who==0 else "He parries perfectly",hud.GOLD if who==0 else hud.INK)
+			stopped=.10
+			hud.word("Perfect: "+parry_of(0) if who==0 else "He parries perfectly",hud.GOLD if who==0 else hud.INK)
 		9:
 			hud.word("Blocked" if who==0 else "He blocks",hud.INK)
 		10:
@@ -715,6 +762,25 @@ func happen(e):
 		11: pass
 		12:
 			sound.tone(1,.55,1.5)
+		13:
+			if who==0: hud.word("With all you have",hud.GOLD)
+
+# And the parry he has just made.
+func parry_of(who):
+	var name=shapes.schools[weapon_of(who)].parries[int(state.m[who].cut)]
+	return name if name!="" else "Parried"
+
+func weapon_of(i):
+	return int(setup.his if i else setup.mine)
+
+# The eye is knocked that way (world), so hard.
+func strike_eye(way,hard):
+	if demo: return
+	knock_v+=(way+Vector3.DOWN*.25)*hard*.55
+
+# What an attack of his weapon is called: 0..5 by Cut, 6 a thrust, 7 a lunge.
+func called(who,which):
+	return shapes.schools[weapon_of(who)].lines[which]
 
 # ---- The camera: it follows him, but holds still when he turns, cuts or leans. ----
 func follow(dt):
@@ -747,6 +813,12 @@ func follow(dt):
 		var ahead=Vector3(-sin(view_yaw),0,-cos(view_yaw))
 		var right=Vector3(cos(view_yaw),0,-sin(view_yaw))
 		match v:
+			10,11:
+				# For drawing by: close to him, from his right side, or from where the other man stands.
+				var out=Vector3(-sin(state.m[0].faces),0,-cos(state.m[0].faces))
+				var beside=Vector3(-out.z,0,out.x)
+				at=Vector3(a.x,1.05,a.z)+out*(.45 if v==10 else 0.)
+				want=at+(beside*3.1 if v==10 else out*3.0+beside*.5)+Vector3.UP*.12
 			0:
 				var low=clampf(a.y/.95,.45,1.)
 				want=Vector3(a.x,.95*low,a.z)-ahead*1.7+right*.86+Vector3.UP*.95
@@ -775,6 +847,13 @@ func follow(dt):
 	eye.x=clampf(eye.x,-5.6,5.6)
 	eye.z=clampf(eye.z,-5.6,5.6)
 	camera.global_position=eye
+	knock_v+=(knock*-420.-knock_v*26.)*minf(dt,.02)
+	knock+=knock_v*minf(dt,.02)
+	knock=knock.limit_length(.10)
+	closer=maxf(closer-dt*3.2,0.)
 	if eye.distance_to(look)>.05:
 		camera.look_at(look,Vector3.UP)
-	camera.fov=74. if v==1 and mode!="menu" else 58.
+		if v<4:
+			camera.global_position+=knock*.6
+			camera.rotate_object_local(Vector3.FORWARD,camera.global_basis.x.dot(knock)*.35)
+	camera.fov=(74. if v==1 and mode!="menu" else 58.)-(2.6*sin(closer*PI) if v!=2 and mode!="menu" else 0.)

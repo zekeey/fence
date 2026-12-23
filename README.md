@@ -1,7 +1,7 @@
 # Misura
 
-A sword duel for macOS, built anew from the ground up. Two men, two swords, one
-fight, to the death. Every movement is animated and takes its set time; what beats what is a matter
+A sword duel for macOS, built anew from the ground up. Two men with sabre, épée or rapier, one
+fight, to the death. Their attacks come out of the fencing books of the time. Every movement is animated and takes its set time; what beats what is a matter
 of clear rules, and the same action always gives the same result.
 
 This is the first playable version of the rebuild. What works, what does not and what was
@@ -22,7 +22,9 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | Move the mouse | the point of your sword follows the cursor, a little behind it |
 | R | thrust where you point |
 | Q, then R | draw back, then lunge where you point: the longer you wait, the harder, and the plainer to see. Q again to leave it |
-| Hold left and swipe | cut that way; let go to strike, or wait a moment for a strong one |
+| Press left | draw back for an attack on the side of him you point to |
+| Turn to another side while you hold | a feint: he sees one attack, and it comes from the other side |
+| Let go of left | strike |
 | Hold right | parry on the side of him you point to |
 | W A S D | step |
 | Space, with W A S D | skip that way; back, if none is held |
@@ -49,19 +51,51 @@ the thin one your breath.
 - **Being hit** cuts short whatever you were doing.
 - **Where you point is where it goes in**: the heart, the lungs, the belly and the vessels each bleed as they should.
 
-### Aim, time and distance
+### Three weapons
 
-This branch is an experiment (`misura-aim-rhythm`) with three things on top of those rules.
+Each has its own guard, stance, lunge and parries, and six attacks that no other has, one for each side of him.
+The start menu lists them with the book and page each is from. In short:
 
-- **Aim.** The gold diamond on him is where he is open just now: the place farthest from his sword. A hit there is
-  worth about half as much again, and gives you a little breath back. A thrust within 5 cm of the middle of the head,
-  the throat, the heart, a shoulder or the belly is clean, and worth more too; one that only grazes him is worth
-  little. Your aim opens while you run or skip and closes again in a third of a second when you stand: stop, then thrust.
-- **Time.** Every meeting of blades and every hit strikes a beat, and how fast the two of you go sets it. A ring closes
-  on your aim with each beat, and a drum keeps it. A stroke let go as the ring closes hits harder and costs less
-  breath, and each one running (the dots under your aim, four at most) makes the next quicker. Out of time you lose
-  one, hit you lose them all, and the same stroke twice running earns none, costs more, and is easier to parry perfectly.
-- **The skip.** About a metre in a quarter of a second.
+| Point at | Sabre | Épée (point only) | Rapier |
+| --- | --- | --- | --- |
+| above | **Molinello di testa**: wheeling cut to the head | **Coupé**: the cut-over | **Imbroccata**: overhand thrust (point) |
+| upper right | **Coupé di figura**: hammer cut to the cheek | **Liement de quarte, au flanc**: bind over his hand to the flank | **Stramazzone**: wheel cut from the wrist |
+| right | **Traversone**: level sweep to the belly | **Battement de quarte et coup droit**: beat and straight thrust | **Inquartata**: thrust, slipping the body aside (point) |
+| below | **Montante interno**: rising cut from below | **Dégagement en ligne basse**: under the hand to the thigh | **Ferire sotto la spada**: ducking thrust under his sword (point) |
+| left | **Molinello di fianco a sinistra**: backhand cut to the flank | **Dégagement dans la ligne du dehors**: disengage to the outside | **Rovescio tondo**: level backhand |
+| upper left | **Cut 2**: slanting backhand to the cheek | **Froissement et coup droit, main en tierce**: grinding glide over the arm | **Mezzo mandritto, riverso**: beat, then backhand to the face |
+
+The sabre is after Del Frate (1868), Masiello (1887) and Hutton (1889); the rapier after Viggiani (1575), Giganti and Fabris (1606)
+and Capo Ferro (1610). For the épée the French books of the time could not be read, so its strokes are from the Brussels
+Règlement d'escrime (1895), a book of foil and sabre whose foil thrusts serve the épée too, and its long guard and nearer targets from the Encyclopædia Britannica (1911)
+and Breckinridge (1941).
+
+The names, the targets and how the body moves are from the books. Which attack answers to which side, and how long each takes, are the game's.
+
+An attack kept drawn back for more than half a second has all your strength in it. It breaks through a sword that only stands in the way, and it costs more breath.
+
+### Time
+
+There is always a beat: slow while the two of you only look at each other, quicker and louder with every blow. The blows make it. How
+far apart they come pulls it their way, and when you both rest it cools.
+
+A ring closes on your aim. Let go as it closes and your blow lands **on the drum**: it hits harder and costs less breath. Up to four
+in a row, each different, make you quicker, and the fifth has all your strength without your having to wait for it. The other man keeps the same
+time, so his blows land on the drum too: it tells you when to parry.
+
+A man whose stroke has been parried can soon parry again, though not strike. Your answer comes quicker than any other stroke, so he has little time to see where it goes, and an exchange goes to and
+fro until one of you is late. After a perfect parry he can do nothing.
+
+### Aim
+
+The gold diamond on him is where he is open just now: the place farthest from his sword. A hit there is
+worth about half as much again, and gives you a little breath back. A thrust within 5 cm of the middle of the head,
+the throat, the heart, a shoulder or the belly is clean, and worth more too; one that only grazes him is worth
+little. It is judged by where you point. Your aim opens while you run or skip and closes again in a third of a second when you stand: stop, then thrust.
+
+### The skip
+
+About a metre in a quarter of a second.
 
 | | It gives | It costs |
 | --- | --- | --- |
@@ -79,6 +113,7 @@ A stroke at nothing takes half as long again to come back from as one that lands
 | `tools/build.sh` | the simulation as a library |
 | `tools/test.sh` | every test, results in `docs/checks/` |
 | `tools/bridge.sh` | the simulation for the game window |
+| `tools/reach.sh` | from how far each attack lands, and when; `tools/reach.sh meets` measures it anew after an attack has been redrawn |
 | `tools/app.sh` | the Mac app |
 
 `core/` is the simulation, `bridge/` hands it to the window, `game/` is the window (Godot).
