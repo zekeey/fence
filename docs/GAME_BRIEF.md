@@ -65,7 +65,7 @@ The start menu has a page listing every attack with its book and page. The oppon
 | Six directional attacks | 0.59 to 0.78 s | 1.9 to 2.6 m | The game helps the aim: pointing past the opponent still goes for them |
 | Thrust (R) | about 0.57 s | about 2.1 m | Goes exactly where you point |
 | Lunge (Q, R) | about 0.64 s | about 2.6 m | Carries you forward |
-| Running lunge | quicker to raise | about 3.6 m | If it misses, you can't parry or skip for most of a second |
+| Running lunge | quicker to raise | about 3.5 m | If it misses, you can't parry or skip for most of a second |
 
 - **Holding:** staying drawn back for 0.6 s gives a full-strength attack. It breaks a passive guard and costs more breath.
 - **Feint:** changing sides takes 0.29 s and 7% of your breath. Cancelling costs the same breath.
@@ -97,7 +97,7 @@ Breath is the stamina bar. Attacks cost roughly 9 to 22%, and it returns fastest
 - Every hit is a real wound at a place on the body, and may reach organs or vessels.
 - Hits cost blood at once and then bleed. Below 45% blood a fighter dies. A full-strength blow can also kill outright through the brain or spine.
 - Hurt limbs get weaker, a punctured lung lowers breath, and blood loss slows everything.
-- A dropped sword can be picked up in about 1 to 1.5 s. Swords are only ever knocked away by a perfect parry, by a strong blow on an exhausted guard, or by a strong answer to a parried attack.
+- A dropped sword can be picked up in under 2 s or so. Swords are only ever knocked away by a perfect parry, by a strong blow on an exhausted guard, or by a strong answer to a parried attack.
 
 ## 5. The beat
 
