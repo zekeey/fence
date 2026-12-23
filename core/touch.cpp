@@ -89,8 +89,13 @@ bool World::may_touch(int i, int j) const {
     // which always lies against it.
     const Body& flesh = a.steel ? b : a;
     int blade = a.steel ? i : j;
-    for (const auto& g : grips)
-        if (g.on && g.weapon == blade && of_that_arm(g, flesh)) return false;
+    for (const auto& g : grips) {
+        if (!g.on || g.weapon != blade) continue;
+        if (of_that_arm(g, flesh)) return false;
+        // Getting up with it, he has it flat on the floor under his hand, and
+        // kneels and leans over it: it does not trip him.
+        if (g.slack && bodies[g.hand].owner == flesh.owner) return false;
+    }
     return true;
 }
 
@@ -124,10 +129,18 @@ void World::lodge(int weapon, int body, const V3& at, const V3& y) {
     lodged.push_back(l);
 }
 
+// In a man's own hand. (A sword he holds pushes on him like any other thing, but it
+// neither cuts nor pierces him: he minds his own edge, falling and rising too.)
+bool World::held_by(int weapon, int owner) const {
+    for (const auto& g : grips)
+        if (g.on && g.weapon == weapon && bodies[g.hand].owner == owner) return true;
+    return false;
+}
+
 bool World::goes_in(int weapon, int body, int shape, double along, const V3& at, const V3& in) {
     const Body &W = bodies[weapon], &F = bodies[body];
     const Capsule* c = point_of(W);
-    if (!c || &W.shapes[shape] != c || along < 0.97 || F.inv_mass <= 0 || digit(F.seg)) return false;
+    if (!c || &W.shapes[shape] != c || along < 0.97 || F.inv_mass <= 0 || digit(F.seg) || held_by(weapon, F.owner)) return false;
     const V3 y = rotate(W.q, normalize(c->b - c->a));
     const double closing = dot(W.velocity_at(at) - F.velocity_at(at), y);
     // (It has to be the sword that comes: a man who walks onto a still one is not run through.)
@@ -149,7 +162,7 @@ void World::pierce() {
         const Capsule* c = point_of(W);
         if (!c || &W.shapes[a_steel ? e.sa : e.sb] != c || (a_steel ? e.ta : e.tb) < 0.97) continue;
         const V3 y = rotate(W.q, normalize(c->b - c->a)), in = a_steel ? e.n : -e.n;
-        if (dot(y, in) < 0.4) continue;
+        if (dot(y, in) < 0.4 || held_by(weapon, F.owner)) continue;
         Point* p = nullptr;
         for (auto& x : points_)
             if (x.weapon == weapon && x.body == body) p = &x;
@@ -430,11 +443,23 @@ void World::touch_velocities(double h) {
     }
 }
 
+// How near a handle is to leaving the hand: 1, and it is out. Spun about its
+// own length it is still in the fist; levered out of the fingers it is not.
+static double leaving(const Grip& g) {
+    const V3 off = g.at_weapon - g.nominal_at;
+    const double slid = dot(off, g.axis), out = len(off - g.axis * slid);
+    const double turned = dacos(clamp(dot(rotate(g.rest, g.axis), rotate(g.nominal, g.axis)), -1, 1));
+    const double fore = g.on_blade ? g.to_cross : max2(g.half_length, g.to_cross), aft = g.to_pommel > 1e8 ? g.half_length : g.to_pommel + 0.03;
+    return max2(slid > 0 ? slid / fore : -slid / aft, max2(out / (g.in_fingers ? 0.09 : 0.03), g.slack ? 0 : turned / (65 * deg)));
+}
+
 void World::solve_grips(double h) {
     double h2 = h * h;
     for (auto& g : grips) {
         if (!g.on) continue;
         Body &H = bodies[g.hand], &W = bodies[g.weapon];
+        const double firm = 1 + 9 * smoothstep((g.fast ? leaving(g) : 0) * 2 - 0.8);
+        const double pull_ = g.pull * firm, across_ = g.across * firm, twist_ = g.slack ? min2(0.5, g.twist) : g.twist * firm, lever_ = g.slack ? min2(0.5, g.lever) : g.lever * firm;
         // The place first: most of a load's leverage goes with it.
         V3 along = rotate(W.q, g.axis);
         V3 rh = rotate(H.q, g.at_hand), rw = rotate(W.q, g.at_weapon);
@@ -445,7 +470,7 @@ void World::solve_grips(double h) {
             double w = point_weight(H, rh, n) + point_weight(W, rw, n);
             V3 want = g.lam + n * (l / w);
             double tw = dot(g.ang, along), lv = len(g.ang - along * tw);
-            double f1 = g.pull * h2 * left(tw, g.twist * h2), f2 = g.across * h2 * left(lv, g.lever * h2);
+            double f1 = pull_ * h2 * left(tw, twist_ * h2), f2 = across_ * h2 * left(lv, lever_ * h2);
             // Against the cross, or the pommel, it need not rely on friction.
             double slid = dot(g.at_weapon - g.nominal_at, g.axis);
             double fore = !g.on_blade && slid > g.to_cross - 1e-3 ? max2(f1, bone * h2) : f1;
@@ -476,7 +501,7 @@ void World::solve_grips(double h) {
             // less to hold it from turning; and so for the palm's pressure.
             V3 rest = g.lam - along * dot(g.lam, along), palm = palm_of(g, H, along);
             double al = dot(g.lam, along), ac = len(palm_bears(g, H, W, palm) > 0 ? rest - palm * max2(0, dot(rest, palm)) : rest);
-            double t1 = g.twist * h2 * left(al, g.pull * h2), t2 = g.lever * h2 * left(ac, g.across * h2);
+            double t1 = twist_ * h2 * left(al, pull_ * h2), t2 = lever_ * h2 * left(ac, across_ * h2);
             tw = clamp(tw, -t1, t1);
             want = along * tw + clamp_len(lv, t2);
             V3 more = want - g.ang;
@@ -492,6 +517,8 @@ void World::settle_grips(double h) {
     for (auto& g : grips) {
         if (!g.on) continue;
         Body &H = bodies[g.hand], &W = bodies[g.weapon];
+        const double firm = 1 + 9 * smoothstep((g.fast ? leaving(g) : 0) * 2 - 0.8);
+        const double pull_ = g.pull * firm, across_ = g.across * firm, twist_ = g.slack ? min2(0.5, g.twist) : g.twist * firm, lever_ = g.slack ? min2(0.5, g.lever) : g.lever * firm;
         V3 along = rotate(W.q, g.axis);
         V3 side = g.lam - along * dot(g.lam, along), palm = palm_of(g, H, along);
         const bool borne = palm_bears(g, H, W, palm) > 0;
@@ -501,10 +528,12 @@ void World::settle_grips(double h) {
         const double raw = al;
         if (push > 0 && !g.on_blade && slid0 > g.to_cross - 1e-3) al = 0;       // Borne by the cross,
         if (push < 0 && slid0 < 1e-3 - g.to_pommel) al *= 0.5;   // or helped by the pommel.
-        double a = g.pull > 0 ? al / (g.pull * h2) : 1, b = g.across > 0 ? ac / (g.across * h2) : 1;
-        double c = g.twist > 0 ? tw / (g.twist * h2) : 1, d = g.lever > 0 ? lv / (g.lever * h2) : 1;
+        double a = pull_ > 0 ? al / (pull_ * h2) : 1, b = across_ > 0 ? ac / (across_ * h2) : 1;
+        double c = twist_ > 0 ? tw / (twist_ * h2) : 1, d = lever_ > 0 ? lv / (lever_ * h2) : 1;
         double use = dsqrt(max2(a * a + c * c, b * b + d * d));
-        g.strain = max2(g.strain, use);
+        g.strain = max2(g.strain, firm > 1 ? min2(1, use * firm) : use);
+        const V3 at_was = g.at_weapon;
+        const Q rest_was = g.rest;
         Q now = conj(H.q) * W.q;
         if (use > 0.999) {
             // Slipping: what the hand could not hold back it has let through.
@@ -514,20 +543,18 @@ void World::settle_grips(double h) {
             if (past > 0 && !g.on_blade) g.at_weapon -= g.axis * past;  // The cross is as far as it goes.
         }
         // Drawn into the palm by the fingers, if nothing much pulls against it.
-        double loose = 1;
         if (g.in_fingers) {
             V3 o = g.at_weapon - g.nominal_at;
             o -= g.axis * dot(o, g.axis);
             double l = len(o);
             if (l < 0.002) g.in_fingers = false;
             else if (max2(a, b) < 0.6) g.at_weapon -= o * min2(1, 0.15 * h / l);
-            loose = 3;
         }
         // Worked back to its place by the fingers, on the same terms. (They have
         // to overcome what presses it on the cross, and its rubbing in the palm.)
         if (g.seating) {
             const double rub = borne ? 0.35 * max2(0, dot(side, palm)) : 0;
-            const double along_it = g.pull > 0 ? (raw + rub) / (g.pull * h2) : 1;
+            const double along_it = pull_ > 0 ? (raw + rub) / (pull_ * h2) : 1;
             V3 o = g.at_weapon - g.nominal_at;
             const V3 is = rotate(g.rest, g.axis), to = rotate(g.nominal, g.axis);
             const double l = len(o), tilt = dacos(clamp(dot(is, to), -1, 1));
@@ -539,17 +566,13 @@ void World::settle_grips(double h) {
         }
         // Rolled by the fingers, while nothing much resists it.
         // (Pressed into the palm, it rubs there too.)
-        double can = (g.finger_torque * min2(1, g.twist / 9 / max2(g.close, 0.05)) -
+        double can = (g.finger_torque * min2(1, twist_ / 9 / max2(g.close, 0.05)) -
                       (borne ? 0.35 * 0.014 * max2(0, dot(side, palm)) / h2 : 0)) * h2;
         double to = tw < can && use < 0.5 ? g.roll : 0;
         g.rolling += clamp(to - g.rolling, -40 * h, 40 * h);
         if (g.rolling != 0) g.rest = qnormalize(g.rest * axis_angle(g.axis, g.rolling * h));
-        V3 off = g.at_weapon - g.nominal_at;
-        double slid = dot(off, g.axis), out = len(off - g.axis * slid);
-        // Spun about its own length the handle is still in the fist; levered
-        // out of the fingers it is not.
-        double turned = dacos(clamp(dot(rotate(g.rest, g.axis), rotate(g.nominal, g.axis)), -1, 1));
-        if (slid > (g.on_blade ? g.to_cross : max2(g.half_length, g.to_cross)) || slid < -min2(g.to_pommel + 0.03, 1e8) || (g.to_pommel > 1e8 && slid < -g.half_length) || out > 0.03 * loose || turned > 65 * deg) {
+        if (leaving(g) > 1) {
+            if (g.fast) { g.at_weapon = at_was; g.rest = rest_was; continue; }
             g.on = g.seating = false;
             g.free_for = 0;
         }

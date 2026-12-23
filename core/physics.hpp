@@ -147,6 +147,11 @@ struct Grip {
     double pull = 200, across = 400;  // forces, N, along the handle and across it;
     double twist = 5, lever = 12;     // moments, N m, about the handle and across it.
     bool on = true;
+    // A hand that will not let go: it slips and is worked back like any other, but the
+    // nearer the handle comes to leaving it the harder it clenches, and nothing
+    // but opening it (Combatant: a blade struck hard) takes the handle out.
+    bool fast = false;
+    bool slack = false;       // Kept in a loose fist, in which it may turn as it likes: getting up with it.
     double free_for = 0;      // Since the hand lost it, s.
     // Taken up in the fingers, not yet in the palm: they draw it in, and
     // hold the less the farther out it still is.
@@ -251,6 +256,9 @@ private:
     void help(double h);
     void hold_lodged(double h);
     void pierce();
+public:
+    bool held_by(int weapon, int owner) const;
+private:
     void lodge(int weapon, int body, const V3& at, const V3& y);
     bool goes_in(int weapon, int body, int shape, double along, const V3& at, const V3& in);
     bool lodged_in(int weapon, int owner) const;

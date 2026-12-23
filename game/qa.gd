@@ -60,6 +60,20 @@ func _ready():
 			plays=true
 			for k in 20: game.advance(1./60.)
 			await shot(folder+"/start.png")
+		"mark":
+			fresh_duel(seed_value)
+			view=0
+			game.hud.show_help=true
+			await shot(folder+"/mark_0.png")
+			game.hud.show_help=false
+			push(Vector2(6,0)); wait(20)
+			await shot(folder+"/mark_right.png")
+			button(MOUSE_BUTTON_LEFT,true); wait(70)
+			await shot(folder+"/mark_raised.png")
+			button(MOUSE_BUTTON_LEFT,false); wait(100)
+			push(Vector2(-6,-4),24); button(MOUSE_BUTTON_RIGHT,true); wait(30)
+			await shot(folder+"/mark_parry.png")
+			button(MOUSE_BUTTON_RIGHT,false)
 		"hands":
 			# The player's hand, as events, and what comes of each.
 			game.begin(false,seed_value)
@@ -68,70 +82,51 @@ func _ready():
 			plays=false
 			await get_tree().process_frame
 			var failed=0
-			for test in [["flick down",Vector2(0,40),1,0],["flick left",Vector2(-40,0),1,3],["flick right",Vector2(40,0),1,4],["flick up",Vector2(0,-40),1,5],["flick down left",Vector2(-30,30),1,1],["flick down right",Vector2(30,30),1,2],
-					["draw down",Vector2(0,1),-1,0],["click",Vector2.ZERO,2,6],["space",Vector2.ZERO,3,6]]:
-				game.begin(false,seed_value)
-				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-				game.mode="duel"
-				wait(30)
-				if test[0].begins_with("flick"):
-					for k in 6:
-						move(test[1]); wait(1)
-				elif test[0].begins_with("draw"):
-					button(MOUSE_BUTTON_LEFT,true)
-					for k in 50: move(test[1]); wait(1)
-					wait(60)
-					if game.state.m[0].doing!="raised": failed+=1; print("not held raised: ",game.state.m[0].doing)
-					button(MOUSE_BUTTON_LEFT,false)
-				elif test[0]=="click":
-					button(MOUSE_BUTTON_LEFT,true); wait(4); button(MOUSE_BUTTON_LEFT,false)
-				else:
-					var k=InputEventKey.new(); k.physical_keycode=KEY_SPACE; k.pressed=true; game._input(k)
-				wait(4)
+			var names=["middle","above","upper right","right","below","left","upper left"]
+			var ways=[Vector2.ZERO,Vector2(0,-6),Vector2(6,-4),Vector2(6,0),Vector2(0,6),Vector2(-6,0),Vector2(-6,-4)]
+			for k in 7:
+				fresh_duel(seed_value)
+				push(ways[k])
+				var s=game.SIDES[k]
+				var chosen=game.side==k and game.press==0
+				button(MOUSE_BUTTON_LEFT,true); wait(4); button(MOUSE_BUTTON_LEFT,false)
 				var m=game.state.m[0]
-				var want_act=1 if test[2]<0 else test[2]
-				var ok=int(m.act)==want_act and (want_act!=1 or int(m.cut)==test[3])
-				var seen=[]
-				for k in 110:
-					wait(1)
-					if not seen.has(game.state.m[0].doing): seen.append(game.state.m[0].doing)
-				ok=ok and (seen.has("striking") or seen.has("lunging"))
-				if not ok: failed+=1
-				print(("PASS  " if ok else "FAIL  ")+test[0]+": act %d cut %d, then %s" % [m.act,m.cut,seen])
-			# Slow moves choose a guard and never cut.
-			for g in [["up",Vector2(0,-4),1],["down",Vector2(0,4),2],["right",Vector2(4,0),3],["left",Vector2(-4,0),4]]:
-				game.begin(false,seed_value)
-				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-				game.mode="duel"
-				for k in 60: move(g[1]); wait(1)
-				wait(60)
-				var ok=int(game.state.m[0].guard)==g[2] and game.press==0
-				if not ok: failed+=1
-				print(("PASS  " if ok else "FAIL  ")+"slowly "+g[0]+": guard ",game.state.m[0].guard)
-			for g in [["right button, hand up",Vector2(0,-4),0],["hand left",Vector2(-4,0),3],["hand right",Vector2(4,0),4]]:
-				game.begin(false,seed_value)
-				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-				game.mode="duel"
-				for k in 60: move(g[1]); wait(1)
-				button(MOUSE_BUTTON_RIGHT,true)
-				wait(40)
-				var m=game.state.m[0]
-				var ok=m.doing=="parrying" and int(m.cut)==g[2]
-				button(MOUSE_BUTTON_RIGHT,false)
-				wait(90)
-				ok=ok and game.state.m[0].doing=="on guard"
-				if not ok: failed+=1
-				print(("PASS  " if ok else "FAIL  ")+g[0]+": ",m.doing," ",m.cut,", then ",game.state.m[0].doing)
-			# Pushing on past the edge turns him, and the view does not follow.
-			game.begin(false,seed_value)
-			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-			game.mode="duel"
+				var seen=doings(110)
+				failed+=check(chosen and seen.has("striking") and int(m.act)==(2 if k==0 else 1) and (k==0 or int(m.cut)==s.cut),"left button, %s: %s" % [names[k],"thrust" if k==0 else game.hud.CUTS[int(m.cut)]])
+				fresh_duel(seed_value)
+				push(ways[k])
+				button(MOUSE_BUTTON_RIGHT,true); wait(40)
+				m=game.state.m[0]
+				var ok=m.doing=="parrying" and int(m.cut)==s.parry
+				button(MOUSE_BUTTON_RIGHT,false); wait(90)
+				failed+=check(ok and game.state.m[0].doing=="on guard","right button, %s: parries his %s" % [names[k],game.hud.CUTS[int(m.cut)]])
+			fresh_duel(seed_value)
+			push(Vector2(6,0)); push(Vector2(-6,0),8)
+			var back=game.side==0
+			push(Vector2(-6,0),8)
+			failed+=check(back and game.side==5,"pushed back from the right: the middle; and on: the left")
+			var astray=[]
+			for from in range(1,7):
+				for to in range(1,7):
+					game.stick=Vector2.ZERO; game.side=0
+					push(ways[from].normalized()*7.,14)
+					push(ways[to].normalized()*7.,16)
+					if game.side!=to: astray.append([names[from],names[to],names[game.side]])
+			failed+=check(astray.is_empty(),"from any side to any other in one push %s" % [astray])
+			fresh_duel(seed_value)
+			button(MOUSE_BUTTON_LEFT,true); push(Vector2(0,-6)); wait(100)
+			var kept=game.state.m[0].doing=="raised" and int(game.state.m[0].cut)==0
+			push(Vector2(6,0),20); wait(100)
+			kept=kept and game.state.m[0].doing=="raised" and int(game.state.m[0].cut)==3
+			button(MOUSE_BUTTON_LEFT,false)
+			failed+=check(kept and doings(40).has("striking"),"a cut kept raised goes over to another side, and falls when he lets go")
+			# (The view may ease round after the other man: so the same second is played with and without.)
+			fresh_duel(seed_value)
+			wait(60)
 			var before=game.view_yaw
-			for k in 110: move(Vector2(-9,0)); wait(1)
-			var turned=game.state.m[0].faces
-			var ok_turn=turned>.4 and absf(game.view_yaw-before)<.02
-			if not ok_turn: failed+=1
-			print(("PASS  " if ok_turn else "FAIL  ")+"the edge turns him %.2f rad to the left, the view %.2f" % [turned,game.view_yaw-before])
+			fresh_duel(seed_value)
+			tap(KEY_Z,true); wait(60); tap(KEY_Z,false)
+			failed+=check(game.state.m[0].faces>.4 and absf(game.view_yaw-before)<.1,"Z turns him %.2f rad, the view %.2f" % [game.state.m[0].faces,game.view_yaw-before])
 			failed+=await faults(seed_value)
 			print("%d FAILED" % failed if failed else "all passed")
 		"speed":
@@ -158,18 +153,20 @@ func fresh_duel(seed_value):
 func check(ok,what):
 	print(("PASS  " if ok else "FAIL  ")+what)
 	return 0 if ok else 1
-func flick():
-	for k in 6: move(Vector2(0,40)); wait(1)
+func push(d,n=14):
+	for k in n: move(d); wait(1)
+func click():
+	button(MOUSE_BUTTON_LEFT,true); wait(2); button(MOUSE_BUTTON_LEFT,false)
 func doings(n):
 	var seen=[]
 	for k in n:
 		wait(1)
 		if not seen.has(game.state.m[0].doing): seen.append(game.state.m[0].doing)
 	return seen
-func hold_g(down):
+func tap(key,down):
 	var e=InputEventKey.new()
-	e.physical_keycode=KEY_G
-	e.keycode=KEY_G
+	e.physical_keycode=key
+	e.keycode=key
 	e.pressed=down
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
@@ -181,17 +178,16 @@ func faults(seed_value):
 	game.pause(); button(MOUSE_BUTTON_RIGHT,false); game.resume()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	wait(90)
-	flick()
+	click()
 	failed+=check(doings(60).has("raising"),"a parry let go while paused does not stop the next cut")
 	fresh_duel(seed_value)
 	button(MOUSE_BUTTON_LEFT,true)
-	for k in 50: move(Vector2(0,1)); wait(1)
-	wait(60)
+	wait(110)
 	game.pause(); button(MOUSE_BUTTON_LEFT,false); game.resume()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-	failed+=check(not doings(90).has("striking") and game.hud.gesture.is_empty(),"a cut held raised is put down by a pause, not struck")
+	failed+=check(not doings(90).has("striking"),"a cut held raised is put down by a pause, not struck")
 	fresh_duel(seed_value)
-	flick()
+	click()
 	while game.state.m[0].doing!="striking" and game.state.t<1200: wait(1)
 	button(MOUSE_BUTTON_RIGHT,true)
 	var honest=true
@@ -200,22 +196,21 @@ func faults(seed_value):
 		wait(1)
 		var p=game.state.m[0].doing=="parrying"
 		parried=parried or p
-		if game.hud.held.begins_with("Parrying")!=p: honest=false
+		if (game.hud.parrying and game.state.m[0].doing=="parrying")!=p: honest=false
 	button(MOUSE_BUTTON_RIGHT,false)
-	failed+=check(parried and honest,"a parry pressed too soon comes when it can, and is shown only then")
+	failed+=check(parried and honest,"a parry pressed too soon comes when it can")
 	fresh_duel(seed_value)
 	button(MOUSE_BUTTON_LEFT,true)
-	for k in 50: move(Vector2(0,1)); wait(1)
-	wait(50)
+	wait(100)
 	button(MOUSE_BUTTON_RIGHT,true); wait(10)
 	button(MOUSE_BUTTON_LEFT,false); wait(40)
-	failed+=check(game.state.m[0].doing=="parrying" and game.hud.held.begins_with("Parrying"),"letting the left button go does not end a parry on the right")
+	failed+=check(game.state.m[0].doing=="parrying","letting the left button go does not end a parry on the right")
 	button(MOUSE_BUTTON_RIGHT,false)
 	fresh_duel(seed_value)
-	hold_g(true)
-	flick()
+	tap(KEY_G,true)
+	click()
 	failed+=check(doings(60).has("raising"),"with his sword in hand, G held down does not swallow a cut")
-	hold_g(false)
+	tap(KEY_G,false)
 	view=1
 	fresh_duel(seed_value)
 	fresh_duel(seed_value)

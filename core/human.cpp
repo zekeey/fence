@@ -149,6 +149,7 @@ void Human::update_muscles(double dt) {
             double F = fatigue[fingers(s)];
             double force = limp ? 0 : clamp(g.close, 0, 1) * vigor * limb_strength[fingers(s)] * limb_strength[hand(s)] *
                                           limb_strength[forearm(s)] * (1 - 0.45 * F);
+            if (g.fast && !limp) force = max2(force, 0.3);  // (He clings to it with what he has.)
             g.pull = 380 * force;    // A fist round a handle: some 40 kg along it,
             g.across = 650 * force;  // more across it,
             g.twist = 9 * force;     // less against turning in it,

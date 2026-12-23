@@ -43,6 +43,7 @@ struct Flesh {
     double breath = 1;         // What his lungs still give, 0..1.
     double left[seg_count];    // What strength the wounds will leave each limb.
     std::vector<Wound> wounds;
+    double still = 0;              // How long he has been senseless, s.
     bool out = false, dead = false;
     unsigned cause = 0;        // The Parts that killed him, 0 for loss of blood.
 

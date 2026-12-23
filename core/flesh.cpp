@@ -163,7 +163,7 @@ int Flesh::struck(World& w, Human& h) {
     for (const auto& e : w.touches) {
         const bool a_steel = w.bodies[e.a].steel;
         const int blade = a_steel ? e.a : e.b, flesh = a_steel ? e.b : e.a;
-        if (!w.bodies[blade].steel || flesh < first || flesh >= last) continue;
+        if (!w.bodies[blade].steel || flesh < first || flesh >= last || w.held_by(blade, w.bodies[flesh].owner)) continue;
         const Body &W = w.bodies[blade], &F = w.bodies[flesh];
         const int seg = flesh - first, shape = a_steel ? e.sa : e.sb;
         const Capsule &c = W.shapes[shape], &f = F.shapes[a_steel ? e.sb : e.sa];
@@ -282,8 +282,10 @@ void Flesh::live(Human& h, long tick, double dt) {
     blood = max2(0, blood - loses(tick) * dt);
     unsigned all = 0;
     int lungs = 0;
+    bool neck = false;
     for (const auto& w : wounds) {
         all |= w.parts;
+        neck = neck || (w.seg == Neck && (w.parts >> static_cast<int>(Part::Spine) & 1));
         lungs += (w.parts >> static_cast<int>(Part::Lung)) & 1;
     }
     auto has = [&](Part p) { return (all >> static_cast<int>(p)) & 1; };
@@ -293,10 +295,11 @@ void Flesh::live(Human& h, long tick, double dt) {
     for (int i = 1; i < seg_count; ++i) h.limb_strength[i] = move_to(h.limb_strength[i], left[i], 0.8 * dt);
     h.vigor = clamp((blood - 0.45) / 0.35, 0.25, 1) * (0.5 + 0.5 * breath);
     if (has(Part::Brain)) { dead = out = true; cause = 1u << static_cast<int>(Part::Brain); }
-    if (blood < 0.58) out = true;                     // He knows no more,
+    if (blood < 0.58 || neck) out = true;             // He knows no more (the cord cut in the neck, he does not breathe),
     if (blood < 0.45) { dead = true; cause = cause ? cause : all; }  // and dies.
-    // (Down and senseless, with nothing to stop it, what ran slowly runs on.)
-    if (out && !dead) blood -= 0.004 * dt;
+    // (Senseless, he does not come to again: a few seconds, and it is over.)
+    still = out ? still + dt : 0;
+    if (still > 4 && !dead) { dead = true; cause = cause ? cause : all; }
     if (out && !h.limp) h.set_limp(true);
 }
 

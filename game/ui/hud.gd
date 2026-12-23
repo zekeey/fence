@@ -9,30 +9,31 @@ var sans=preload("res://art/fonts/DMSans_400Regular.ttf")
 var bold=preload("res://art/fonts/DMSans_700Bold.ttf")
 var mono=preload("res://art/fonts/DMMono_400Regular.ttf")
 var state
-var aim=Vector2.ZERO
-var gesture=[]
-var guard=0
-var held=""
+var side=0               # The side chosen: main.gd, SIDES.
+var raised=false         # He keeps a cut raised,
+var parrying=false       # or a parry; asked for, not yet done.
 var banners=[]
 var show_help=true
-var turning=0.
-const GUARDS=["Middle","High","Low","Right","Left"]
+const GOLD=Color("f2c867")
+const GUARD=Color("8fc1f0")
+# Of each side: its name, the way to it in degrees, and half its breadth.
+const SIDES=[["Middle",0,0],["Above",90,25],["Upper right",38,22],["Right",-10,22],["Below",-90,34],["Left",190,22],["Upper left",142,22]]
+const FROM=["thrust","downward cut","slanting cut","level cut","rising cut","level cut","slanting cut"]
 const CUTS=["Downward cut","Cut from the right","Cut from the left","Level cut from the right","Level cut from the left","Rising cut","Thrust"]
 const HELP=[
-	["Move the mouse","choose a guard: up, down, left, right, middle"],
-	["Flick the mouse","cut that way"],
-	["Hold left, draw, let go","raise the cut, and make it when you let go"],
-	["Click left, or F","thrust"],
+	["Move the mouse","choose a side: the gold mark shows it"],
+	["Left button","cut from that side; from the middle, thrust"],
+	["Hold left","keep the cut raised; let go to strike"],
+	["Hold right","parry on that side; middle against a thrust"],
+	["F, or middle button","thrust, from any side"],
 	["Space","lunge"],
-	["Hold right","parry on the side the mouse is"],
-	["Shift","with a cut: a strong one"],
+	["Shift with left","a strong cut"],
 	["W A S D","step"],
-	["Z  X, or mouse at the edge","turn left, right"],
+	["Z  X, or arrows","turn left, right"],
 	["Q  E","lean"],
 	["C   B","crouch, kneel"],
 	["Hold G","take up your sword"],
-	["V","change the view"],
-	["T","slow time"],
+	["V   T","change the view, slow time"],
 	["H   Esc","this list, pause"],
 ]
 
@@ -84,6 +85,10 @@ func weak(m):
 			least=minf(least,m.left[k])
 		if least<.85:
 			s.append(l[0]+(" useless" if least<.25 else " weak" if least<.6 else " hurt"))
+	if s.size()==4 and m.left[6]<.25 and m.left[14]<.25 and m.left[21]<.25: s=["he cannot move" if m==state.m[1] else "you cannot move"]
+	elif m.left[21]<.25 and m.left[25]<.25:
+		s=s.filter(func(x): return not x.contains("leg"))
+		s.append("both legs useless")
 	if m.breath<.75:
 		s.append("short of breath")
 	return ", ".join(s)
@@ -97,50 +102,27 @@ func _draw():
 	var him=state.m[1]
 	bar(Vector2(34,44),330,me,BLUE,"You",false)
 	bar(Vector2(W-364,44),330,him,RED,"Your opponent",true)
-	# The guard under his hand.
-	var c=Vector2(W*.5,H-92)
-	var R=62.
-	draw_circle(c,R+5,Color(0,0,0,.30))
-	for k in 4:
-		var a=PI*.25+k*PI*.5
-		draw_line(c+Vector2.from_angle(a)*R*.38,c+Vector2.from_angle(a)*R,Color(1,1,1,.16),1.,true)
-	draw_arc(c,R*.38,0,TAU,40,Color(1,1,1,.22),1.,true)
-	draw_arc(c,R,0,TAU,64,Color(1,1,1,.26),1.,true)
-	if guard==0:
-		draw_circle(c,R*.38,Color(1,1,1,.13))
-	else:
-		var mid=[0.,-PI*.5,PI*.5,0.,PI][guard]
-		var pts=PackedVector2Array()
-		for i in 13:
-			pts.append(c+Vector2.from_angle(mid-PI*.25+PI*.5*i/12.)*R)
-		for i in 13:
-			pts.append(c+Vector2.from_angle(mid+PI*.25-PI*.5*i/12.)*R*.38)
-		draw_colored_polygon(pts,Color(1,1,1,.13))
-	var p=c+Vector2(aim.x,-aim.y)*R*.94
-	if gesture.size()>1:
-		for i in gesture.size()-1:
-			draw_line(c+gesture[i],c+gesture[i+1],Color("f0d79a"),3.,true)
-	draw_circle(p,6.,INK if me.armed else Color(1,1,1,.35))
-	draw_arc(p,9.,0,TAU,24,Color(0,0,0,.5),1.5,true)
-	if absf(turning)>.05:
-		text(bold,c+Vector2(-R-46 if turning>0 else R+30,8),"<" if turning>0 else ">",26,INK)
-	text(sans,c+Vector2(-150,R+24),held if held!="" else GUARDS[guard]+" guard",14,INK,HORIZONTAL_ALIGNMENT_CENTER,300)
+	dial(Vector2(W*.5,H-128),me)
 	# What he is doing, and what he could not do.
 	var doing=me.doing
 	if me.lodged>.01:
 		doing="your blade is in him, %d cm" % int(me.lodged*100.)
 	elif doing in ["raising","raised","striking"]:
 		doing=CUTS[6] if int(me.act)==2 else CUTS[int(me.cut)] if int(me.act)==1 else "Lunge"
+	elif doing=="down":
+		doing="Your legs will not carry you" if minf(me.left[21],me.left[25])<.25 else "Getting up"
 	elif doing=="unarmed":
 		doing="Your sword is on the floor: hold G"
-	text(sans,Vector2(W*.5-300,H-176),doing if doing!="on guard" else "",18,INK,HORIZONTAL_ALIGNMENT_CENTER,600)
+	if doing in ["on guard","recovering","parrying"]: doing=""
+	text(sans,Vector2(W*.5-300,H-206),doing,18,INK,HORIZONTAL_ALIGNMENT_CENTER,600)
 	var since=(state.t-me.refused_at)/240.
 	if me.refused!="" and since<1.3:
-		text(bold,Vector2(W*.5-300,H-200),"Not now: "+me.refused,16,Color("f0b48a",1.-since/1.3),HORIZONTAL_ALIGNMENT_CENTER,600)
+		text(bold,Vector2(W*.5-300,H-230),"Not now: "+me.refused,16,Color("f0b48a",1.-since/1.3),HORIZONTAL_ALIGNMENT_CENTER,600)
 	var y=112.
 	for b in banners:
 		var a=clampf(b[2],0.,1.)
 		var col=b[1]
+		if b[3]: y+=7
 		col.a=a
 		text(bold,Vector2(W*.5-400,y),b[0],26 if b[3] else 19,col,HORIZONTAL_ALIGNMENT_CENTER,800)
 		y+=34 if b[3] else 25
@@ -153,3 +135,46 @@ func _draw():
 			text(sans,Vector2(x+190,top+i*21),HELP[i][1],13,DIM)
 	else:
 		text(sans,Vector2(34,H-26),"H: how to play",13,DIM)
+
+
+# The mark in the middle below: six sides and the middle. The chosen one is
+# gold, and an arrow shows the way the blade will go from there. In a parry
+# that side turns blue. Under it, what the two buttons would do now.
+func wedge(c,from_r,to_r,mid,half,color):
+	var pts=PackedVector2Array()
+	for i in 13:
+		var a=deg_to_rad(-(mid-half+2.*half*i/12.))
+		pts.append(c+Vector2.from_angle(a)*to_r)
+	for i in 13:
+		var a=deg_to_rad(-(mid+half-2.*half*i/12.))
+		pts.append(c+Vector2.from_angle(a)*from_r)
+	draw_colored_polygon(pts,color)
+
+func dial(c,me):
+	var does=me.doing
+	var parry=parrying and does=="parrying"
+	var at_work=does in ["raising","raised","striking","lunging"]
+	var tint=GUARD if parry else GOLD
+	if not me.armed: tint=Color(1,1,1,.4)
+	draw_circle(c,66.,Color(0,0,0,.34))
+	for k in range(1,SIDES.size()):
+		var s=SIDES[k]
+		if k==side:
+			wedge(c,42.,64. if at_work or parry else 60.,s[1],s[2],tint)
+		else:
+			wedge(c,46.,56.,s[1],s[2],Color(1,1,1,.24))
+	if side==0:
+		draw_circle(c,13.,tint)
+		draw_arc(c,21.,0,TAU,32,Color(tint,.6),2.,true)
+	elif not parry:
+		var way=-Vector2.from_angle(deg_to_rad(-SIDES[side][1]))
+		var tip=c+way*32.
+		draw_line(c-way*32.,tip-way*10.,tint,6.,true)
+		draw_colored_polygon(PackedVector2Array([tip,tip-way*17.+way.orthogonal()*11.,tip-way*17.-way.orthogonal()*11.]),tint)
+	var title=SIDES[side][0]
+	var under="Left button: %s      Right button: parry" % FROM[side]
+	if parry: under="Parrying: let go when it is over"
+	elif raised and does in ["raising","raised"]: under="Let go to strike"
+	elif not me.armed or does=="down": under=""
+	text(bold,c+Vector2(-200,92),title,18,tint if me.armed else INK,HORIZONTAL_ALIGNMENT_CENTER,400)
+	text(sans,c+Vector2(-250,113),under,14,INK,HORIZONTAL_ALIGNMENT_CENTER,500)

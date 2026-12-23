@@ -19,23 +19,27 @@ later, from Steam or in Applications). It is signed for this Mac only.
 
 | | |
 | --- | --- |
-| Move the mouse | choose a guard: up, down, left, right, middle |
-| Flick the mouse | cut that way |
-| Hold left, draw a line, let go | raise that cut, and make it when you let go |
-| Click left, or F | thrust |
+| Move the mouse | choose a side: above, below, left, right, upper left, upper right; push back for the middle |
+| Left button | cut from that side; from the middle, thrust |
+| Hold left | keep the cut raised, and change its side; let go to strike |
+| Hold right | parry on that side; the middle one meets a thrust |
+| F, or the middle button | thrust from any side |
 | Space | lunge |
-| Hold right | parry on the side the mouse is |
-| Shift with a cut | a strong one: slower to raise, and it costs more breath |
+| Shift with left | a strong cut: slower to raise, and it costs more breath |
 | W A S D | step |
-| Z X, or the mouse pushed on past the edge | turn left, right |
+| Z X, or the arrows | turn left, right |
 | Q E | lean |
 | C, B | crouch, kneel |
 | Hold G | take up your sword |
 | V, T, H, Esc | change the view, slow time, the list of keys, pause |
 
-You turn yourself: nothing faces your opponent for you, and the view stays still when you
-turn. The blue bar is your blood and the thin one your breath. A cut takes most of
-a second from the flick to the blow, so begin it before he is in reach.
+The gold mark at the bottom shows the side chosen, and its arrow the way your blade will go;
+it turns blue while you really are in a parry. You turn yourself: nothing faces your opponent for
+you, and the view stays still when you turn. The blue bar is your blood and the thin one your breath.
+
+A sword leaves the hand only when a blow on the blade strikes it out. A parry held in time bears any
+blow; a cut that runs into a parry is the easiest to disarm. Falling does not cost you
+your sword.
 
 ## Build and check
 

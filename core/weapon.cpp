@@ -505,7 +505,7 @@ void Swordsman::aim(World& w, Human& h, const Controller& c, const SwordPose& as
         // (Told to stay down, he keeps it.)
         if (c.mode == Mode::Rise || (c.mode == Mode::Down && in.rise))
             for (auto& g : w.grips)
-                if (&g == hold[0] || &g == hold[1]) { g.on = false; g.free_for = 0; }
+                if ((&g == hold[0] && !keeps) || (&g == hold[1] && !(keeps && !hold[0]))) { g.on = false; g.free_for = 0; }
         in.grip_reflex = tight = 1;
         known = false;
         bring = give_at = give_turn = {};
@@ -843,6 +843,18 @@ bool Swordsman::fetch(World& w, Human& h, const Controller& c, const SwordPose& 
     in.arm_stiffness = 0.6;
     in.arm_pace = 0;
     in.grip = 0.6;
+    if (fetching == 2 && !on_feet) {
+        // Down with the sword still in his hand, he gets up first; the arms are for that.
+        in.arms_set = false;
+        in.move = {};
+        in.face = c.yaw;
+        in.grip_reflex = 1;
+        known = false;
+        fetch_t = 0;
+        for (auto& g : w.grips)
+            if (g.on && g.weapon == weapon && g.hand == h.first_body + HandL && h.holds(0) == weapon) { g.on = false; g.free_for = 0; }
+        return true;
+    }
     if (fetching == 2) {
         // He has it: up, and on into the guard, from however he holds it now.
         if (!known) {

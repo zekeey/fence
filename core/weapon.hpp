@@ -115,6 +115,7 @@ struct Swordsman {
     int regains = 0;           // and how often he has gone, for the pose he is told.
     double keep_drawn = 0;     // How long he will keep it so, turning no more, s.
     bool seizing = false;
+    bool keeps = false;        // Down, and getting up, he keeps the sword in the leading hand.
     bool resettling = false;   // The fingers rolling the handle round.
     double cramp = 0;          // How long the hands have wrung it between them, s.
     double ill_for = 0;        // How long a hand has sat ill on the handle in quiet, s.

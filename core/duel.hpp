@@ -59,15 +59,18 @@ struct Combatant {
     Refused refused = Refused::No;
     long refused_at = -999;
     bool out_there = false;        // In a lunge, the foot is on its way.
+    double jarred = 0;             // The turn a blow on the blade has just given the handle in his hands, N m s.
+    double numb = 0;               // How long his hands still smart from having it struck out of them, s.
     double wind = 1;               // Breath: what is left for quick work, 0..1.
 
     bool armed() const { return h.holds(0) == m.weapon || h.holds(1) == m.weapon; }
     bool on_feet() const { return c.mode == Mode::Stand || c.mode == Mode::Step; }
     void enter(World& w, int id, V3 at, double yaw, Sword s);
     void think(World& w, const Order& o);
-    void after(World& w);
+    void after(World& w, bool parried);  // parried: the other man is in a parry.
 
 private:
+    void jar(World& w, bool parried);
     void begin(World& w, const Order& o, bool again);
     void go(Doing d, double seconds);
 };

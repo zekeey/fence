@@ -85,13 +85,14 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One bo
 
 ### Not working yet
 
-- **Swords are lost often in a duel**: some 4 times in 40 seconds, for many reasons
-  (a fall, a hurt arm, steel, his own body in the way).
+- **The hand that holds on in a duel is a rule, not a finding.** Left to its strength alone
+  the hand lost the sword some 4 times in 40 seconds, and the player did not want that. See
+  "What takes the sword from his hand".
 - **A cut stops at the skin.** Its depth is reckoned, but the blade does not pass through
   what it has cut.
 - **He walks like a fencer, not a stroller**: knees bent 30 to 40 degrees, feet flat,
   short quick steps (a third of a second each). It tires his hips fast, so he
-  slows down: asked for 1.1 to 1.25 m/s he is at three quarters of that after 20 s. He
+  slows down: asked for 1.1 to 1.25 m/s he is at some nine tenths of that after 20 s. He
   cannot run.
 - **He is slow to gather speed and to stop**: some 3 s to 1 m/s, and nearly
   another metre when told to stop from there.
@@ -113,9 +114,9 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One bo
   both struck well and left him up with the sword in hand. With the greatsword
   he also falls 8 times in 40 taking it into the hanging guard and back there,
   and about 1 time in 6 when he rises with it held high.
-- **He lets go of his sword when he is thrown down**: he needs both hands to
-  rise by, and takes it up again once his feet are under him. Of the 16 s that
-  takes, some 12 are the getting up.
+- **Outside a duel he lets go of his sword when he is thrown down**, and takes it up again.
+  (In a duel he keeps it in a loose fist while he gets up. It lies flat under his hand then,
+  and does not touch his own body: with it in the way he hardly ever got up.)
 - **A sword on the floor trips him** if he walks over it: 18 falls in 48 taking up one between his feet.
 - **The greatsword just taken up**: his first stroke with it is good 26 times in 35 (longsword 32).
 - **Parries are narrow.** They were found for a longsword against a longsword
@@ -159,10 +160,10 @@ spot. Told to stop, he takes the steps it needs (five or so).
 | `tests/walk.cpp`, empty hands and every sword | Still standing at the end | Speed kept, of that asked, mean (worst) | Goes on when told to stop |
 | --- | --- | --- | --- |
 | Walks forward or aslant at 0.3 to 0.8 m/s | 40 of 40 | 91 % (89 %) | 0.54 m |
-| Backward at 0.3 to 0.75 m/s | 39 of 40 | 90 % (88 %) | 0.42 m |
+| Backward at 0.3 to 0.75 m/s | 40 of 40 | 90 % (88 %) | 0.41 m |
 | Sideways at 0.3 to 0.7 m/s | 40 of 40 | 98 % (91 %) | 0.37 m |
-| Forward or aslant at 0.8 to 1.1 m/s, for 20 s | 39 of 40 | 94 % (78 %) | 0.92 m |
-| Forward or aslant at 1.1 to 1.25 m/s, for 20 s, slowing as he tires | 40 of 40 | 80 % (71 %) | 0.90 m |
+| Forward or aslant at 0.8 to 1.1 m/s, for 20 s | 40 of 40 | 97 % (89 %) | 1.03 m |
+| Forward or aslant at 1.1 to 1.25 m/s, for 20 s, slowing as he tires | 40 of 40 | 89 % (78 %) | 1.20 m |
 
 (Aslant and sideways he cannot go as fast as forward: 0.9 m/s sideways at most.)
 
@@ -273,8 +274,37 @@ stopped it, runs along its own line, is dragged on and held by the flesh around 
 tears the wound if it is levered. What a wound crosses (15 kinds of vessel and organ, placed in the body)
 sets the bleeding; how much of a limb is cut through sets its strength.
 
-He bleeds some three times as fast as a man would, so that a duel lasts a minute and
-not five. That is a choice for the game, not a measurement.
+He bleeds some three times as fast as a man would, so that a duel lasts half a minute and
+not five. A man who is senseless, or whose neck is cut to the spine, is dead four seconds later.
+His own sword, while he holds it, neither cuts nor pierces him. These are choices for the game, not
+measurements.
+
+Of 32 duels between two computers all ended, half of them within 30 s; each had some 10 wounds, 2
+falls and half a disarm. The three levels hardly differ against each other; against a simple
+scripted player the apprentice wins about half.
+
+### What takes the sword from his hand
+
+In a duel, and only there, a blow on the blade and nothing else. The handle still slips and is
+worked back as before, but the nearer it comes to leaving the hand the harder that
+clenches, up to ten times its strength. What a blow does is reckoned from the clash itself: its
+impulse times how far from the hand it lands, so one near the point tells far more than one
+near the guard. His hands open past
+
+- 8 N m s when he is on guard, or coming out of a parry,
+- 4 in the middle of a stroke, raising it or getting over it,
+- 2.5 when that stroke has met a man in a parry,
+- and never while he is in a parry himself.
+
+That is for the longsword; the greatsword's long handle bears 1.7 times as much, the rapier and the
+scimitar in one hand half. A hurt arm or little blood lowers these by up to 40 %. The sword then goes where the blow sends it, and
+for 0.9 s his hands will not close on it again. (`tests/duel.cpp`: thrown down 16 times he kept it
+16 times and rose with it 16 times; in 24 duels it left a living hand 11 times, each time on a clash.)
+
+### The edge of the court
+
+Four walls 5.78 m from the middle stop whatever comes to them, as the floor does; in the window they
+are an iron grille between the columns. He does not walk into them of himself.
 
 ### How he gets up
 

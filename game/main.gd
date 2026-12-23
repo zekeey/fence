@@ -22,18 +22,14 @@ var debt=0.
 var slow=false
 var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0}
 # The player's hand.
-var aim=Vector2.ZERO
-var turn_push=0.
+var stick=Vector2.ZERO   # Where his last movements have pushed: it only chooses the side.
+var side=0               # 0 the middle, then round from above: see SIDES.
 var press=0
 var act=0
 var cut=0
 var hold=false
 var strong=false
-var drawing=false        # The left button is down,
-var path=Vector2.ZERO    # and has been drawn so far.
-var chosen=-1
-var recent=[]            # What the mouse did in the last moments: [when, how far].
-var flicked=-9.
+var striking=false       # The left button is down: the cut is kept raised.
 var clock=0.
 # The camera's own heading: it does not turn when he does.
 var view_yaw=0.
@@ -41,6 +37,17 @@ var eye=Vector3.ZERO
 var look=Vector3.ZERO
 var orbit=0.
 var qa=null
+# The seven sides: the way to it, the cut from there, his cut that a parry there
+# meets, and the guard he stands in. (His right is on my left.)
+const SIDES=[
+	{"way":Vector2.ZERO,"cut":6,"parry":6,"guard":0},
+	{"way":Vector2(0,1),"cut":0,"parry":0,"guard":1},
+	{"way":Vector2(.76,.65),"cut":1,"parry":2,"guard":3},
+	{"way":Vector2(1,-.05),"cut":3,"parry":4,"guard":3},
+	{"way":Vector2(0,-1),"cut":5,"parry":5,"guard":2},
+	{"way":Vector2(-1,-.05),"cut":4,"parry":3,"guard":4},
+	{"way":Vector2(-.76,.65),"cut":2,"parry":1,"guard":4},
+]
 const VIEWS=["Over the shoulder","Through his eyes","From the side","From above"]
 const SWORDS=["Longsword","Rapier","Scimitar","Greatsword"]
 const LEVELS=["Apprentice","Rival","Master"]
@@ -126,8 +133,8 @@ func begin(watch,seed_value=-1):
 		men[i].build(shapes,i,DRESS[i])
 		swords[i].build(shapes,i)
 	blood.clear()
-	aim=Vector2.ZERO
-	turn_push=0.
+	stick=Vector2.ZERO
+	side=0
 	press=0
 	let_go()
 	last_word={}
@@ -145,15 +152,11 @@ func begin(watch,seed_value=-1):
 	if not watch:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
-# Nothing is held any more: no parry, no cut half drawn.
+# Nothing is held any more: no parry, no cut kept raised.
 func let_go():
 	act=0
 	hold=false
-	drawing=false
-	chosen=-1
-	path=Vector2.ZERO
-	recent=[]
-	hud.gesture=[]
+	striking=false
 
 func show_menu():
 	mode="menu"
@@ -195,32 +198,32 @@ func taking_up():
 	var m=state.m[0]
 	return Input.is_physical_key_pressed(KEY_G) and (not m.armed or m.doing=="taking up his sword")
 
-# Which cut a line drawn that way is (x to the right, y up).
-func cut_of(d):
-	var a=rad_to_deg(atan2(d.y,d.x))
-	if a>112.5+45. or a<-157.5: return 3      # To the left: a level cut from the right.
-	if a<-112.5: return 1                       # Down and to the left.
-	if a<-67.5: return 0                        # Down.
-	if a<-22.5: return 2                        # Down and to the right.
-	if a<22.5: return 4                         # To the right.
-	return 5                                    # Upward.
+# The mouse pushes a short stick about, and the side it leans to is the side
+# chosen. It stays there till it is pushed elsewhere: a push back brings it to
+# the middle, a longer one across. A side once chosen is held on to a little.
+func push(d):
+	d/=60.
+	stick=(stick*exp(-1.1*d.length())+d).limit_length(1.)   # (What he pushed before fades as he pushes anew.)
+	var next=side
+	if stick.length()<.32:
+		next=0
+	elif stick.length()>.55 or side!=0:
+		var best=-9.
+		for k in range(1,SIDES.size()):
+			var near=stick.normalized().dot(SIDES[k].way.normalized())+(.06 if k==side else 0.)
+			if near>best:
+				best=near
+				next=k
+	if next==side:
+		return
+	side=next
+	# A cut kept raised, or a parry, goes over to the new side.
+	if striking and act in [1,2]: strike()
+	elif act==4 and hold: give(4,SIDES[side].parry,true)
 
-# Which cut of his a parry with the hand there meets.
-func parry_of(p):
-	if p.length()<.35: return 6
-	var a=rad_to_deg(atan2(p.y,p.x))
-	# (His right is on my left.)
-	if a>67.5 and a<112.5: return 0
-	if a>=112.5 and a<157.5: return 1
-	if a>22.5 and a<=67.5: return 2
-	if a>=157.5 or a<-157.5: return 3
-	if absf(a)<=22.5: return 4
-	return 5
-
-func guard_of(p):
-	if p.length()<.38: return 0
-	if absf(p.y)>absf(p.x): return 1 if p.y>0 else 2
-	return 3 if p.x>0 else 4
+func strike():
+	if side==0: give(2,0,true)
+	else: give(1,SIDES[side].cut,true,Input.is_physical_key_pressed(KEY_SHIFT))
 
 func _input(e):
 	if mode=="menu" or mode=="paused" or mode=="over" and ended>1.2:
@@ -241,71 +244,34 @@ func _input(e):
 	if demo:
 		return
 	if e is InputEventMouseMotion:
-		var d=Vector2(e.relative.x,-e.relative.y)*float(setup.sensitivity)
-		if drawing:
-			path+=d
-			hud.gesture.append(Vector2(clampf(path.x*.35,-70,70),-clampf(path.y*.35,-70,70)))
-			if hud.gesture.size()>40: hud.gesture.pop_front()
-			if path.length()>38. and chosen<0:
-				chosen=cut_of(path)
-				give(1,chosen,true,Input.is_physical_key_pressed(KEY_SHIFT))
-			return
-		recent.append([clock,d])
-		while recent.size() and clock-recent[0][0]>.085:
-			recent.pop_front()
-		var far=Vector2.ZERO
-		var long=0.
-		for r in recent:
-			far+=r[1]
-			long+=r[1].length()
-		# Fast and straight, it is a cut; slow, it moves the guard.
-		if far.length()>120. and far.length()>.8*long and clock-flicked>.45 and act!=4:
-			flicked=clock
-			recent=[]
-			give(1,cut_of(far),false,Input.is_physical_key_pressed(KEY_SHIFT))
-			return
-		if clock-flicked<.22:
-			return
-		var speed=.0042
-		var next=aim+d*speed
-		if absf(next.x)>1.:
-			turn_push=clampf(turn_push-(next.x-signf(next.x))*4.,-1.,1.)
-		aim=Vector2(clampf(next.x,-1.,1.),clampf(next.y,-1.,1.))
-		if aim.length()>1.: aim=aim.normalized()
+		push(Vector2(e.relative.x,-e.relative.y)*float(setup.sensitivity))
 	elif e is InputEventMouseButton:
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			if e.pressed:
-				drawing=true
-				path=Vector2.ZERO
-				chosen=-1
-				hud.gesture=[Vector2.ZERO]
-			elif drawing:
-				drawing=false
-				hud.gesture=[]
-				if chosen<0: give(2)
-				if act==1: hold=false
-				chosen=-1
-				recent=[]
+				striking=true
+				strike()
+			elif striking:
+				striking=false
+				if act in [1,2]: hold=false
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			if e.pressed:
-				# (A cut half drawn is given up for it.)
-				drawing=false
-				chosen=-1
-				hud.gesture=[]
-				give(4,parry_of(aim),true)
+				# (A cut kept raised is given up for it.)
+				striking=false
+				give(4,SIDES[side].parry,true)
 			elif act==4:
-				hold=false
-				act=0
+				let_go()
+		elif e.button_index==MOUSE_BUTTON_MIDDLE and e.pressed:
+			give(2)
 
 func key(a):
 	return 1. if Input.is_physical_key_pressed(a) else 0.
 
 func order():
 	var fwd=key(KEY_W)-key(KEY_S)
-	var side=key(KEY_D)-key(KEY_A)
-	var turn=key(KEY_Z)-key(KEY_X)+turn_push+key(KEY_LEFT)-key(KEY_RIGHT)
+	var across=key(KEY_D)-key(KEY_A)
+	var turn=key(KEY_Z)-key(KEY_X)+key(KEY_LEFT)-key(KEY_RIGHT)
 	var lean=key(KEY_E)-key(KEY_Q)
-	var guard=guard_of(aim)
+	var guard=SIDES[side].guard
 	if taking_up():
 		if act!=5:
 			press+=1
@@ -315,8 +281,7 @@ func order():
 		act=0
 		hold=false
 		press+=1
-	hud.turning=turn
-	return "%.2f %.2f %.3f %.2f %d %d %d %d %d %d %d %d" % [fwd,side,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),guard,act,cut,int(hold),press,int(strong)]
+	return "%.2f %.2f %.3f %.2f %d %d %d %d %d %d %d %d" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),guard,act,cut,int(hold),press,int(strong)]
 
 # ---- Every frame. ----
 func _process(dt):
@@ -327,7 +292,6 @@ func _process(dt):
 func advance(dt):
 	dt=minf(dt,.05)
 	clock+=dt
-	turn_push=move_toward(turn_push,0.,dt*3.)
 	if mode=="paused":
 		return
 	debt+=dt*TICKS*(.25 if slow else 1.)
@@ -384,13 +348,9 @@ func frame_state(dt):
 	if dt>0.:
 		blood.advance(dt)
 	hud.state=state
-	hud.aim=aim
-	hud.guard=guard_of(aim)
-	hud.held=""
-	# What he is really doing, not what the buttons ask.
-	var doing=state.m[0].doing
-	if drawing and chosen>=0 and act==1 and doing in ["raising","raised"]: hud.held=hud.CUTS[chosen]+(" (strong)" if strong else "")+": let go"
-	elif act==4 and hold and doing=="parrying": hud.held="Parrying: "+["above","high left","high right","left","right","low","the point"][cut]
+	hud.side=side
+	hud.raised=striking and act in [1,2]
+	hud.parrying=act==4 and hold
 	for e in state.e:
 		happen(e)
 	state.e=[]
@@ -438,7 +398,7 @@ func happen(e):
 			hud.say(line,color,organs.size()>0)
 			hud.banners[0].append(key_now)
 		2:
-			hud.say("You lost your sword" if who==0 else "He lost his sword",hud.INK)
+			hud.say("Your sword is struck from your hand" if who==0 else "You strike the sword from his hand",hud.INK,true)
 		3:
 			hud.say("You have it again" if who==0 else "He has his sword again",hud.INK)
 		4:
