@@ -6,7 +6,7 @@
 //   start A B LEVEL SEED [demo]   A and B are swords 0..3; demo 1: both by the computer; 2: neither
 //   shapes                        what every body is made of, once after start
 //   step N FWD SIDE TURN LEAN CROUCH KNEEL GUARD ACT CUT HOLD PRESS STRONG
-//                                 N ticks of 1/240 s with these orders, then the state
+//       X Y MARKED MX MY MZ DIP   N ticks of 1/240 s with these orders, then the state
 //   state                         the state as it is
 #include <cstdio>
 #include <memory>
@@ -78,14 +78,14 @@ class Session {
             const Body& W = d.w.bodies[m.weapon];
             const double in_him = m.in_him ? m.in_deep : 0;
             std::snprintf(s, sizeof s,
-                          "{\"blood\":%.4f,\"loses\":%.5f,\"breath\":%.3f,\"wind\":%.3f,\"vigor\":%.3f,\"doing\":\"%s\",\"open\":%.2f,\"strong\":%d,\"through\":%.2f,\"steps\":%d,\"cut\":%d,\"act\":%d,\"refused\":\"%s\",\"refused_at\":%ld,"
+                          "{\"blood\":%.4f,\"loses\":%.5f,\"breath\":%.3f,\"wind\":%.3f,\"vigor\":%.3f,\"doing\":\"%s\",\"open\":%.2f,\"strong\":%d,\"charge\":%.2f,\"through\":%.2f,\"steps\":%d,\"cut\":%d,\"act\":%d,\"refused\":\"%s\",\"refused_at\":%ld,"
                           "\"armed\":%d,\"feet\":%d,\"out\":%d,\"dead\":%d,\"faces\":%.4f,\"yaw\":%.4f,\"guard\":%d,\"lodged\":%.3f,\"press\":%d,",
-                          m.flesh.blood, m.flesh.dead ? 0 : m.flesh.loses(d.w.tick), m.flesh.breath, m.wind, m.h.vigor, doing_name(m.doing), m.open_for, m.strong ? 1 : 0, clamp(m.t / max2(m.takes, 1e-3), 0, 1), m.p.steps, static_cast<int>(m.cut),
+                          m.flesh.blood, m.flesh.dead ? 0 : m.flesh.loses(d.w.tick), m.flesh.breath, m.wind, m.h.vigor, doing_name(m.doing), m.open_for, m.strong ? 1 : 0, m.charge, clamp(m.t / max2(m.takes, 1e-3), 0, 1), m.p.steps, static_cast<int>(m.cut),
                           static_cast<int>(m.act), refused_name(m.refused), m.refused_at, m.armed() ? 1 : 0, m.on_feet() ? 1 : 0, m.flesh.out ? 1 : 0, m.flesh.dead ? 1 : 0, m.faces, m.p.yaw,
                           static_cast<int>(m.guard), in_him, m.pressed);
             put(s);
             put("\"tip\":[");
-            v3(W.point(V3{0, sword_def(m.sword).blade, 0} - sword_def(m.sword).com));
+            v3(W.point(V3{0, sword_def(m.sword).blade, sword_def(m.sword).curve} - sword_def(m.sword).com));
             close(']');
             put(",\"com\":[");
             v3(m.middle());
@@ -134,7 +134,8 @@ public:
             auto one = [](int k) { return static_cast<Sword>(k < 0 || k >= sword_count ? 0 : k); };
             duel->start(one(a), one(b), level < 0 ? 0 : level > 2 ? 2 : level, seed);
             duel->minded[0] = demo == 1;
-            if (demo == 2) duel->minded[1] = false;
+            // (Left alone he stands open, his sword low.)
+            if (demo == 2) { duel->minded[1] = false; duel->order[1].guard = Guard::Low; }
             started = true;
             return state();
         }
@@ -144,8 +145,11 @@ public:
         if (w == "step") {
             int n = 0, crouch = 0, kneel = 0, guard = 0, act = 0, cut = 0, hold = 0, press = 0, strong = 0;
             Order o;
-            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong) != 13)
-                return "{\"error\":\"step wants thirteen numbers\"}";
+            int marked = 0;
+            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %lf", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.dip) != 20)
+                return "{\"error\":\"step wants twenty numbers\"}";
+            o.points = true;
+            o.marked = marked;
             o.crouch = crouch; o.kneel = kneel; o.hold = hold; o.press = press; o.strong = strong;
             o.guard = static_cast<Guard>(guard < 0 || guard >= static_cast<int>(Guard::Hanging) ? 0 : guard);
             o.act = static_cast<Act>(act < 0 || act > 5 ? 0 : act);

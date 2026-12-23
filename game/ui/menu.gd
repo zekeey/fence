@@ -87,7 +87,7 @@ func tick(name,key,turned):
 func settings():
 	slider("Mouse speed","sensitivity",.4,2.5)
 	slider("Sound","volume",0.,1.)
-	tick("Turn by hand (Z, X)","faces",true)
+	tick("Turn by hand (arrow keys)","faces",true)
 	tick("Show where he strikes","warns",false)
 	var h=row("Blood")
 	var c=CheckButton.new()

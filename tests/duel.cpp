@@ -160,6 +160,88 @@ static void reactions() {
     check::that(strong == 18, "a strong cut even after 0.60 s", "%.0f of 18", strong);
 }
 
+// The sword's point goes where the player points, a little after him; and a
+// thrust goes to the place he means.
+static void pointing() {
+    double off = 0, soon = 0, later = 9, leap = 0;
+    for (int s = 0; s < sword_count; ++s) {
+        auto d = apart(static_cast<Sword>(s), Sword::Long, 4);
+        Order& o = d->order[0];
+        o.points = true;
+        const Combatant& A = d->man[0];
+        auto tip = [&] { V3 q = A.p.tip(d->w, A.weapon, A.sword); q.z = 0; return q; };
+        for (int i = 0; i < 12; ++i) {
+            const V3 from = tip();
+            o.x = 0.75 * dsin(i * 2.4);
+            o.y = -0.05 + 0.62 * dcos(i * 1.7);
+            const V3 to{o.x, o.y, 0};
+            V3 was = from, v{};
+            for (int t = 0; t < 200; ++t) {
+                d->step();
+                const V3 now = tip();
+                if (t == 11) soon = max2(soon, 1 - len(to - now) / max2(len(to - from), 0.05));
+                if (t == 71) later = min2(later, 1 - len(to - now) / max2(len(to - from), 0.05));
+                leap = max2(leap, len(now - was - v));
+                v = now - was;
+                was = now;
+            }
+            off = max2(off, len(to - tip()));
+        }
+    }
+    check::that(off < 0.05, "the point goes where he points, with every sword", "%.3f m off at most", off);
+    check::that(soon < 0.35 && later > 0.80, "after him, not with him: neither at once nor slowly", "%.0f %% of the way after 0.05 s at most, %.0f %% after 0.3 s at least", 100 * soon, 100 * later);
+    check::that(leap < 0.03, "and never at a jump", "%.3f m", leap);
+    // Chest, belly and head, from in front and a little to either side.
+    int right = 0, all = 0;
+    double astray = 0;
+    static const int parts[3] = {Thorax, Abdomen, Head};
+    for (int s = 0; s < sword_count; ++s)
+        for (int k = 0; k < 6; ++k) {
+            const bool lunge = k >= 3;
+            auto d = apart(static_cast<Sword>(s), Sword::Long, (lunge ? 2.2 : 1.7) + sword_def(static_cast<Sword>(s)).blade - 0.93);
+            // (His sword low, so that his arms are not before him.)
+            d->order[1].guard = Guard::Low;
+            for (int t = 0; t < 120; ++t) d->step();
+            Order o = stroke(lunge ? 7 : 6);
+            o.points = o.marked = true;
+            Came c;
+            V3 at{};
+            for (int t = 0; t < 360; ++t) {
+                o.mark = d->man[1].h.b(parts[k % 3]).x;
+                d->order[0] = o;
+                d->step();
+                for (const auto& e : d->events) if (e.kind == Event::Hit) { at = e.at; astray = max2(astray, len(V3{at.x - o.mark.x, at.y - o.mark.y, 0})); }
+                count(*d, c);
+            }
+            ++all;
+            right += c.hits == 1;
+        }
+    check::that(right == all && astray < 0.13, "a thrust and a lunge meet him where they are meant", "%.0f of them, %.2f m off at most", right, astray);
+    // Gathered for, a lunge goes farther and deeper, and takes longer to come.
+    double depth[2];
+    long when[2];
+    for (int w = 0; w < 2; ++w) {
+        auto d = apart(Sword::Long, Sword::Long, 2.2);
+        d->order[1].guard = Guard::Low;
+        for (int t = 0; t < 120; ++t) d->step();
+        const long from = d->w.tick;
+        Order o = stroke(7);
+        o.hold = true;
+        o.marked = true;
+        o.mark = d->man[1].h.b(Thorax).x;
+        Came c;
+        for (int t = 0; t < 600; ++t) {
+            if (t == (w ? 280 : 10)) o.hold = false;
+            d->order[0] = o;
+            d->step();
+            count(*d, c);
+        }
+        depth[w] = c.depth;
+        when[w] = c.at - from;
+    }
+    check::that(depth[1] > depth[0] * 1.3 && when[1] > when[0] + 100, "one he has gathered himself for goes deeper, and shows longer", "%.2f m against %.2f", depth[1], depth[0]);
+}
+
 static void guards() {
     int blocked = 0, broken = 0;
     static const Guard against[7] = {Guard::High, Guard::Left, Guard::Right, Guard::Left, Guard::Right, Guard::Low, Guard::Middle};
@@ -466,6 +548,7 @@ int main() {
     strokes();
     parries();
     reactions();
+    pointing();
     guards();
     hands();
     no_easy_way();

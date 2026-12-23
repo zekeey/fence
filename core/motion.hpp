@@ -38,9 +38,23 @@ struct Drawn {
     Swing cut[cut_count];
     Swing lunge;
     ArmPose parry[cut_count];
+    // The point held at any place on a plane before him, and a thrust drawn back and
+    // sent out any way: worked out on a grid, and run between.
+    static constexpr int wide = 9, high = 9, ways = 7;
+    ArmPose tip[wide][high];
+    ArmPose line[3][ways][ways];      // Drawn back, half way, and at full stretch.
+    // The point at x to his right and y above the middle of his chest, m.
+    ArmPose point_at(double x, double y) const;
+    // A thrust that way: a to the right, b upward, rad.
+    Swing thrust(double a, double b) const;
     double worst = 0;                 // How far the worst of them is from what was drawn, m.
 };
 const Drawn& drawn(Sword s);
+// How far the point can be sent: x either way, y down and up, m; and where a thrust's line starts
+// from (chest's frame), and how far round it goes, rad.
+constexpr double tip_wide = 0.90, tip_low = -1.0, tip_high = 0.85;
+constexpr V3 thrust_from{0.10, 0.02, -0.02};
+constexpr double thrust_wide = 0.75, thrust_low = -0.95, thrust_high = 0.97;
 
 // What he is to look like he is doing.
 struct Wish {
@@ -50,6 +64,7 @@ struct Wish {
     double crouch = 0;        // 0..1.
     bool kneel = false;
     double reach = 0;         // How far he goes out after his point: 0 on guard .. 1 a full lunge.
+    double dip = 0;           // His trunk with the stroke: + for a high one, - for a low one.
     double press = 0;         // His weight thrown forward (+) or back (-), -1..1.
     ArmPose arm;              // The sword arm, if he has a sword.
     bool armed = false;
@@ -66,6 +81,11 @@ public:
     int steps = 0;            // Footfalls so far, for the ear.
     bool on = false;
 
+    // Where the point is, told as Drawn::point_at is, but from a fixed height over the floor.
+    V3 tip(const World& w, int weapon, Sword kind) const;
+    // The line from his shoulder to a place in the world, as the two angles of a thrust.
+    void way_to(const Human& h, const V3& mark, double& a, double& b) const;
+    static constexpr double chest_height = 1.36;
     static constexpr double top_speed = 2.3;  // Forward, m/s.
 
     void place(World& w, Human& h, V3 at, double facing);
@@ -91,7 +111,7 @@ private:
     bool arms_known_ = false, fresh_ = true, both_hands_ = true;
     V3 sway_, sway_v;
     V3 pace_;                 // His speed, smoothed: what his trunk leans by.
-    double crouch_ = 0, lean_ = 0, kneel_ = 0, reach_ = 0, reach_v_ = 0, press_ = 0, press_v_ = 0, turn_ = 0, sink_ = 0, stoop_ = 0, stoop_v_ = 0;
+    double crouch_ = 0, lean_ = 0, kneel_ = 0, dip_ = 0, reach_ = 0, reach_v_ = 0, press_ = 0, press_v_ = 0, turn_ = 0, sink_ = 0, stoop_ = 0, stoop_v_ = 0;
     V3 loose_x_;              // Where a sword just seized lay, and how far it has come from there, 0..1.
     Q loose_q_, lay_;
     bool lay_known_ = false;

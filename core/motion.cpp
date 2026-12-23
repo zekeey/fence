@@ -40,7 +40,7 @@ Q hangs(const V3& top, const V3& bottom, const V3& front) {
 }
 
 // The arm, and in two hands both, as they can best take a drawn place, near a posture they come from.
-ArmPose take(const BodyPlan& plan, Sword kind, const SwordPose& p, const ArmPose* near, double* off) {
+ArmPose take(const BodyPlan& plan, Sword kind, const SwordPose& p, const ArmPose* near, double* off, int most = 60, double stay = 0.05) {
     const SwordDef& d = sword_def(kind);
     const V3 fist{-0.030, -0.028, 0};
     // (The chest is turned; the place is told as if it were not.)
@@ -50,9 +50,9 @@ ArmPose take(const BodyPlan& plan, Sword kind, const SwordPose& p, const ArmPose
     ArmPose best;
     double least = 1e9;
     Rng rng(20 + static_cast<int>(kind));
-    for (int tries = 0; tries < 60; ++tries) {
+    for (int tries = 0; tries < most; ++tries) {
         ArmPose now;
-        now.tip = 0.16 * (tries % 6) - 0.1;
+        now.tip = 0.24 * (tries % 6) - 0.1;
         const Q nominal = now.in_hand(kind);
         const V3 axis = rotate(nominal, axis_y);
         now.turn = p.turn;
@@ -77,7 +77,7 @@ ArmPose take(const BodyPlan& plan, Sword kind, const SwordPose& p, const ArmPose
         const double miss = len(at - want), aim = dacos(clamp(dot(rotate(sword, axis_y), rotate(asked, axis_y)), -1, 1));
         const double rolled = absd(by - now.roll);
         double cost = 6 * miss + aim + 0.30 * rolled + 0.10 * absd(now.tip) + 0.05 * absd(now.roll);
-        if (near) for (int k = 0; k < 4; ++k) cost += 0.05 * len(now.a[k] - near->a[k]);
+        if (near) for (int k = 0; k < 4; ++k) cost += stay * len(now.a[k] - near->a[k]);
         cost += 0.10 * max2(0, now.a[1].z - 0.7) + 0.05 * absd(now.a[1].y);   // Elbows in.
         if (d.off != 0) {
             // The other hand should be able to come along.
@@ -112,6 +112,50 @@ Drawn work_out(Sword kind) {
     for (int c = 0; c < cut_count; ++c) d.cut[c] = swing(drawn_stroke(static_cast<Cut>(c)));
     d.lunge = swing(drawn_lunge());
     for (int c = 0; c < cut_count; ++c) d.parry[c] = on(drawn_parry(static_cast<Cut>(c)), &d.guard[0]);
+    // The grids, from the middle outward, each place near the last, so that the arm never leaps between two.
+    const double L = sword_def(kind).blade - sword_def(kind).lead;
+    auto grid = [&](int w, int h, auto pose, auto at, const ArmPose& start) {
+        const int cw = w / 2, ch = h / 2;
+        for (int ring = 0; ring <= max2(cw, ch); ++ring)
+            for (int i = 0; i < w; ++i)
+                for (int j = 0; j < h; ++j) {
+                    const int di = i > cw ? i - cw : cw - i, dj = j > ch ? j - ch : ch - j;
+                    if ((di > dj ? di : dj) != ring) continue;
+                    const ArmPose* near = &start;
+                    if (ring) near = &at(i > cw && di == ring ? i - 1 : i < cw && di == ring ? i + 1 : i, j > ch && dj == ring ? j - 1 : j < ch && dj == ring ? j + 1 : j);
+                    double off;
+                    at(i, j) = take(plan, kind, pose(i, j), near, &off, 18, 0.04);
+                }
+    };
+    grid(Drawn::wide, Drawn::high, [&](int i, int j) {
+        const double x = lerp(-tip_wide, tip_wide, i / (Drawn::wide - 1.0)), y = lerp(tip_low, tip_high, j / (Drawn::high - 1.0));
+        SwordPose p;
+        p.at = {clamp(0.07 + 0.36 * x, -0.26, 0.34), clamp(-0.20 + 0.34 * y, -0.46, 0.12), -0.42 + 0.05 * (x * x + y * y)};
+        double dx = (x - p.at.x) / L, dy = (y - p.at.y) / L;
+        const double far = dsqrt(dx * dx + dy * dy);
+        if (far > 0.97) { dx *= 0.97 / far; dy *= 0.97 / far; }
+        p.point = {dx, dy, -dsqrt(max2(0.03, 1 - dx * dx - dy * dy))};
+        p.edge = {0.4 * x, -1, 0};
+        p.turn = -0.28 * x;
+        return p;
+    }, [&](int i, int j) -> ArmPose& { return d.tip[i][j]; }, d.guard[0]);
+    for (int part = 0; part < 3; ++part)
+        grid(Drawn::ways, Drawn::ways, [&](int i, int j) {
+            const double a = lerp(-thrust_wide, thrust_wide, i / (Drawn::ways - 1.0)), b = lerp(thrust_low, thrust_high, j / (Drawn::ways - 1.0));
+            const V3 way{dsin(a) * dcos(b), dsin(b), -dcos(a) * dcos(b)};
+            SwordPose p;
+            // Drawn back, the hand is beside the hip and the point already on its line.
+            p.at = part == 2 ? thrust_from + way * 0.64 : part == 1 ? thrust_from + way * 0.42 + V3{0.03, -0.08, 0} : thrust_from + way * 0.16 + V3{0.07, -0.20, 0.02};
+            // (The hand comes up to the line; the point is on it all the way.)
+            const double reach = part == 2 ? 1.65 : part == 1 ? 1.42 : 1.14;
+            p.point = normalize(thrust_from + way * reach - p.at);
+            p.edge = {0, -1, 0};
+            // (A curved blade has its point behind the line of its handle.)
+            const double curve = sword_def(kind).curve;
+            if (curve > 0) p.point = normalize(p.point - up * (curve / L));
+            p.turn = (part == 2 ? 0.45 : part == 1 ? 0.05 : -0.40) - 0.25 * a;
+            return p;
+        }, [&](int i, int j) -> ArmPose& { return d.line[part][i][j]; }, part == 2 ? d.cut[6].to : part == 1 ? d.cut[6].through : d.cut[6].from);
     return d;
 }
 
@@ -135,6 +179,38 @@ ArmPose mix(const ArmPose& a, const ArmPose& b, double t) {
     r.tip = lerp(a.tip, b.tip, t);
     r.roll = lerp(a.roll, b.roll, t);
     return r;
+}
+
+namespace {
+template <int W, int H>
+ArmPose between_four(const ArmPose (&g)[W][H], double u, double v) {
+    u = clamp(u, 0, 1) * (W - 1);
+    v = clamp(v, 0, 1) * (H - 1);
+    const int i = u >= W - 1 ? W - 2 : static_cast<int>(u), j = v >= H - 1 ? H - 2 : static_cast<int>(v);
+    return mix(mix(g[i][j], g[i + 1][j], u - i), mix(g[i][j + 1], g[i + 1][j + 1], u - i), v - j);
+}
+}  // namespace
+
+ArmPose Drawn::point_at(double x, double y) const {
+    return between_four(tip, (x + tip_wide) / (2 * tip_wide), (y - tip_low) / (tip_high - tip_low));
+}
+Swing Drawn::thrust(double a, double b) const {
+    const double s = (a + thrust_wide) / (2 * thrust_wide), t = (b - thrust_low) / (thrust_high - thrust_low);
+    return {between_four(line[0], s, t), between_four(line[1], s, t), between_four(line[2], s, t)};
+}
+
+V3 Performer::tip(const World& w, int weapon, Sword kind) const {
+    const SwordDef& d = sword_def(kind);
+    const V3 at = w.bodies[weapon].point(V3{0, d.blade, d.curve} - d.com);
+    return unrotate(yaw_q(yaw), at - root - up * chest_height);
+}
+void Performer::way_to(const Human& h, const V3& mark, double& a, double& b) const {
+    // (As the arm is told: the chest's own turn taken out, its lean left in.)
+    const Body& T = h.b(Thorax);
+    const V3 to = rotate(yaw_q(turn_), unrotate(T.q, mark - T.x)) - thrust_from;
+    const double far = max2(len(to), 0.05);
+    b = dasin(clamp(to.y / far, -1, 1));
+    a = datan2(to.x, max2(-to.z, 0.02));
 }
 
 ArmPose Swing::at(double u) const {
@@ -198,6 +274,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         root += vel * dt;
         pace_ = pace_ + (vel - pace_) * (1 - dexp(-9 * dt));
     }
+    dip_ = ease(dip_, clamp(in.dip, -1, 1), 14, dt);
     crouch_ = ease(crouch_, clamp(in.crouch, 0, 1), 11, dt);
     lean_ = ease(lean_, clamp(in.lean, -1, 1), 11, dt);
     kneel_ = move_to(kneel_, in.kneel ? 1 : 0, dt / 0.32);
@@ -270,7 +347,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
 
     // ---- The hips, as high as both legs reach. ------------------------------------
     const double lean_ahead = clamp(dot(pace_, fwd) * 0.035 + dot(vel - pace_, fwd) * 0.03, -0.12, 0.14);
-    const double bow = 0.05 + lean_ahead + 0.16 * reach_ + 0.10 * press_ + 0.14 * crouch_ + 0.10 * knelt + 1.25 * stoop_ + dot(sway_, fwd);
+    const double bow = 0.05 + lean_ahead + 0.16 * reach_ + 0.10 * press_ + 0.14 * crouch_ + 0.10 * knelt + 1.25 * stoop_ + dot(sway_, fwd) - 0.24 * dip_;
     const double roll = 0.26 * lean_ + dot(sway_, right) + clamp(dot(pace_, right) * 0.03, -0.06, 0.06);
     const double stand = plan.seg[Pelvis].com.y - soft_knees;
     double height = stand - 0.20 * crouch_ - 0.17 * reach_ - 0.40 * knelt - 0.42 * stoop_ - 0.012 * min2(1, speed);

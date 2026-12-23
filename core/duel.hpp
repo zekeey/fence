@@ -32,7 +32,16 @@ struct Order {
     double turn = 0;               // Turning, + to the left, -1..1.
     double lean = 0;               // - left .. + right.
     bool crouch = false, kneel = false;
+    // Where his point is to be: x to his right and y above the middle of his chest, on a
+    // plane before him, m. It follows, quickly but not at once. Told no such place, he
+    // takes the guard he is told.
+    bool points = false;
+    double x = 0, y = 0;
     Guard guard = Guard::Middle;
+    // The place in the world a thrust or a lunge is meant for, settled as it is sent off.
+    bool marked = false;
+    V3 mark;
+    double dip = 0;                // A cut made high (+) or low (-), -1..1.
     Act act = Act::None;           // Begun when it is given: see `press`.
     Cut cut = Cut::Down;           // Which cut to make, or to parry.
     bool hold = false;             // Kept raised, or kept in the parry, while it is held.
@@ -57,6 +66,7 @@ constexpr double parry = 0.09, parry_least = 0.22, parry_after = 0.14;
 constexpr double perfect = 0.13;        // A parry no older than this when the stroke lands.
 constexpr double beaten = 0.70, beaten_perfect = 0.96, blocked = 0.28, broken = 0.52;
 constexpr double hurt = 0.30, hurt_strong = 0.44;
+constexpr double charge = 0.60;         // Kept drawn back so long, a cut or a lunge has all he can put into it.
 constexpr double riposte = 0.80;        // After a parry he raises in 0.6 of the time, for so long.
 constexpr double loaded = 0.30;         // The last of the raising he is drawn back and still: the sign of what is coming.
 constexpr double keep = 0.30;           // An order come too soon is remembered so long.
@@ -77,6 +87,9 @@ struct Combatant {
     Act act = Act::None;
     Cut cut = Cut::Down;
     bool strong = false;
+    double charge = 0;             // What he has gathered by keeping it drawn back, 0..1.
+    V3 mark;                       // Where the thrust under way is going.
+    double dip = 0;
     bool spent = false;            // This stroke has met something: it is over.
     Guard guard = Guard::Middle;
     int pressed = 0;
@@ -101,15 +114,18 @@ struct Combatant {
     void stop(double seconds, const V3& push);      // His stroke is stopped, his sword thrown back.
     void wounded(double seconds, const V3& push);   // He is hit.
     void disarm(World& w, const V3& push);
+    double pace() const;           // How long he takes over things: 1 for a sound man with a longsword.
 
 private:
     bool has_ = true;
-    ArmPose rest_;                 // The guard he comes back to, going over as he chooses another.
+    ArmPose rest_;                 // Where the sword is when it does nothing else: at the point, below.
+    V3 point_, point_v_;           // Where his point is being held, as Order::x and y; it lags behind what he is told.
+    V3 stray_;                     // The same for a thrust on its way: to the right and up, rad.
+    V3 astray_;                    // What has to be added for it really to be there, however he leans.
     int told_ = 0;                 // The order he is keeping for when he can,
     double told_for_ = 0;          // and how long he has kept it, s.
     void begin(World& w, const Order& o, bool again);
     void go(Doing d, double seconds);
-    double pace() const;           // How long he takes over things: 1 for a sound man with a longsword.
 };
 
 // The computer's judgement: what to order, from what it can see.
@@ -131,7 +147,9 @@ private:
     bool means_ = false;           // He has made up his mind to attack,
     Act plan_ = Act::None;         // like this,
     long given_up_ = 0;            // and gives it up if he has not come near enough by then.
-    bool feints_ = false;
+    bool feints_ = false, gathers_ = false;
+    int aims_ = Thorax;            // Where on him he means to thrust,
+    V3 wide_;                      // and how far beside it he will be.
     long strike_at_ = 0;
 };
 
@@ -168,5 +186,8 @@ private:
 // Does a parry against `p` stop the stroke `c`? And does standing in guard `g`?
 bool parry_covers(Cut p, Cut c);
 bool guard_covers(Guard g, Cut c);
+// The guard he is in with his point there, and the place that stands for each guard.
+Guard guard_at(double x, double y);
+V3 place_of(Guard g);
 
 }  // namespace misura

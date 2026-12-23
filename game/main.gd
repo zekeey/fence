@@ -24,14 +24,25 @@ var debt=0.
 var slow=false
 var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true}
 # The player's hand.
-var stick=Vector2.ZERO   # Where his last movements have pushed: it only chooses the side.
-var side=0               # 0 the middle, then round from above: see SIDES.
+var cursor=Vector2.ZERO  # Where he points, on the screen, from its middle; the sword's point goes there.
+var point=Vector2.ZERO   # The same place on a plane before him: to his right, and above his chest, m.
+var mark=Vector3.ZERO    # And on the other man: where a thrust sent now would go.
+var deep=1.25            # How far before him his point is just now, m.
+var middle=Vector2.ZERO  # Where the middle of that plane lies on the screen,
+var span=200.            # and how many pixels a metre of it is.
+var side=0               # The side of his guard the cursor is on: see SIDES.
 var press=0
 var act=0
 var cut=0
 var hold=false
 var strong=false
-var striking=false       # The left button is down: the cut is kept raised.
+var dip=0.               # A cut drawn high (+) or low (-).
+var gave=0               # The tick he last told him something.
+var drawing=false        # The left button is down: he is drawing a cut,
+var path=Vector2.ZERO    # so far;
+var drawn_from=0.        # and this high he began it.
+var drew=false           # It has been told, and is kept drawn back till he lets go.
+var charging=false       # Q: he gathers himself for a lunge.
 var clock=0.
 var stopped=0.          # A blow that tells holds everything still for a moment.
 var drawn_out=0.        # And the last one is seen slowly.
@@ -142,8 +153,7 @@ func begin(watch,seed_value=-1):
 		trails[i].clear()
 		was_doing[i]=""
 	blood.clear()
-	stick=Vector2.ZERO
-	side=0
+	cursor=Vector2.ZERO
 	press=0
 	let_go()
 	last_word={}
@@ -167,7 +177,11 @@ func begin(watch,seed_value=-1):
 func let_go():
 	act=0
 	hold=false
-	striking=false
+	drawing=false
+	drew=false
+	charging=false
+	path=Vector2.ZERO
+	hud.stroke=[]
 
 func show_menu():
 	mode="menu"
@@ -199,6 +213,8 @@ func give(what,which=0,keep_up=false,hard=false):
 		hud.say("Not now: let go of G first",Color("f0b48a"))
 		return
 	press+=1
+	gave=state.t
+	dip=0.
 	act=what
 	cut=which
 	hold=keep_up
@@ -209,32 +225,65 @@ func taking_up():
 	var m=state.m[0]
 	return Input.is_physical_key_pressed(KEY_G) and (not m.armed or m.doing=="taking up his sword")
 
-# The mouse pushes a short stick about, and the side it leans to is the side
-# chosen. It stays there till it is pushed elsewhere: a push back brings it to
-# the middle, a longer one across. A side once chosen is held on to a little.
-func push(d):
-	d/=60.
-	stick=(stick*exp(-1.1*d.length())+d).limit_length(1.)   # (What he pushed before fades as he pushes anew.)
-	var next=side
-	if stick.length()<.32:
-		next=0
-	elif stick.length()>.55 or side!=0:
-		var best=-9.
-		for k in range(1,SIDES.size()):
-			var near=stick.normalized().dot(SIDES[k].way.normalized())+(.06 if k==side else 0.)
-			if near>best:
-				best=near
-				next=k
-	if next==side:
-		return
-	side=next
-	# A cut kept raised, or a parry, goes over to the new side.
-	if striking and act in [1,2]: strike()
-	elif act==4 and hold: give(4,SIDES[side].parry,true)
+# ---- Where he points. ----
+# The cursor lies on the screen; the sword's point is sent to the place on a
+# plane before him that is seen there, and a thrust to the place on the other man.
+func aim():
+	var m=state.m[0]
+	var root=men[0].bone(0).origin
+	root.y=0.
+	var f=float(m.faces)
+	var ahead=Vector3(-sin(f),0,-cos(f))
+	var right=Vector3(cos(f),0,-sin(f))
+	var chest=Vector3(m.com[0],1.36,m.com[2])
+	if m.armed:
+		deep=lerpf(deep,clampf((vec(m.tip)-chest).dot(ahead),.45,1.5),.25)
+	var screen=get_viewport().get_visible_rect().size
+	var at=screen*.5+cursor
+	var from=camera.project_ray_origin(at)
+	var way=camera.project_ray_normal(at)
+	var hit=meets(from,way,chest+ahead*deep,ahead)
+	point=Vector2((hit-chest).dot(right),hit.y-1.36)
+	point=Vector2(clampf(point.x,-.9,.9),clampf(point.y,-1.,.85))
+	# On the other man: the plane through him that faces the eye.
+	var him=men[1].bone(2).origin
+	var facing=Vector3(way.x,0,way.z).normalized()
+	mark=meets(from,way,him-facing*.10,facing)
+	var centre=chest+ahead*deep+Vector3.UP*-.05
+	middle=camera.unproject_position(centre)
+	span=maxf(camera.unproject_position(centre+right*.5).distance_to(middle)*2.,60.)
+	side=side_at(point)
 
-func strike():
-	if side==0: give(2,0,true)
-	else: give(1,SIDES[side].cut,true,Input.is_physical_key_pressed(KEY_SHIFT))
+func meets(from,way,on,normal):
+	var towards=way.dot(normal)
+	if absf(towards)<.05:
+		return on
+	var far=(on-from).dot(normal)/towards
+	return from+way*clampf(far,.3,12.)
+
+# The side of his guard a place on that plane is on.
+func side_at(p):
+	var d=p+Vector2(0,.05)
+	if d.length()<.27:
+		return 0
+	var best=-9.
+	var next=0
+	for k in range(1,SIDES.size()):
+		var near=d.normalized().dot(SIDES[k].way.normalized())+(.05 if k==side else 0.)
+		if near>best:
+			best=near
+			next=k
+	return next
+
+# Which cut a line drawn that way is (x to the right, y up): it begins where he begins it.
+func cut_of(d):
+	var a=rad_to_deg(atan2(d.y,d.x))
+	if a>157. or a<-157.: return 3              # To the left: a level cut from the right.
+	if a<-112.: return 1                        # Down and to the left.
+	if a<-68.: return 0                         # Down.
+	if a<-23.: return 2                         # Down and to the right.
+	if a<23.: return 4                          # To the right.
+	return 5                                    # Upward.
 
 func _input(e):
 	if mode=="menu" or mode=="paused" or mode=="over" and ended>1.2:
@@ -249,31 +298,76 @@ func _input(e):
 			KEY_H: hud.show_help=not hud.show_help
 			KEY_V: setup.view=(int(setup.view)+1)%VIEWS.size(); keep(); hud.say(VIEWS[setup.view],Color(1,1,1,.8))
 			KEY_T: slow=not slow; hud.say("Slow" if slow else "Full speed",Color(1,1,1,.8))
-			KEY_F: if not demo: give(2)
-			KEY_SPACE: if not demo: give(3)
+			KEY_R: if not demo: thrust()
+			KEY_Q: if not demo: gather()
 			KEY_G: if not demo and state.m[0].armed: hud.say("Your sword is in your hand",Color(1,1,1,.8))
 	if demo:
 		return
 	if e is InputEventMouseMotion:
-		push(Vector2(e.relative.x,-e.relative.y)*float(setup.sensitivity))
+		var d=e.relative*float(setup.sensitivity)
+		var half=get_viewport().get_visible_rect().size*.5-Vector2(12,12)
+		cursor=(cursor+d).clamp(-half,half)
+		if drawing:
+			path+=Vector2(d.x,-d.y)
+			hud.stroke.append(cursor)
+			if hud.stroke.size()>60: hud.stroke.pop_front()
+			if path.length()>70. and not drew:
+				drew=true
+				aim()
+				give(1,cut_of(path),true)
+				dip=clampf(((drawn_from+point.y)*.5+.05)/.55,-1.,1.)
+		elif act==4 and hold:
+			# A parry goes along to the side he points to.
+			var was=side
+			aim()
+			if side!=was: give(4,SIDES[side].parry,true)
 	elif e is InputEventMouseButton:
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			if e.pressed:
-				striking=true
-				strike()
-			elif striking:
-				striking=false
-				if act in [1,2]: hold=false
+				aim()
+				charging=false
+				drawing=true
+				drew=false
+				path=Vector2.ZERO
+				drawn_from=point.y
+				hud.stroke=[cursor]
+			elif drawing:
+				drawing=false
+				if drew:
+					if act==1: hold=false
+				else: hud.word("Hold and swipe to cut",hud.INK)
+				drew=false
+				hud.stroke=[]
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			if e.pressed:
-				# (A cut kept raised is given up for it.)
-				striking=false
+				# (What he was about is given up for it.)
+				drawing=false
+				drew=false
+				charging=false
+				hud.stroke=[]
+				aim()
 				give(4,SIDES[side].parry,true)
 			elif act==4:
 				# (Tapped, it is still made: the parry lasts its shortest time.)
 				hold=false
-		elif e.button_index==MOUSE_BUTTON_MIDDLE and e.pressed:
-			give(2)
+
+# Q: he draws back for a lunge, and gathers himself as long as he waits. Again, and he leaves it.
+func gather():
+	if charging:
+		charging=false
+		act=0
+		hold=false
+		return
+	give(3,0,true)
+	charging=act==3
+
+# R: a thrust to where he points; or, drawn back for it, the lunge.
+func thrust():
+	if charging and act==3:
+		hold=false
+		charging=false
+		return
+	give(2)
 
 func key(a):
 	return 1. if Input.is_physical_key_pressed(a) else 0.
@@ -281,13 +375,18 @@ func key(a):
 func order():
 	var fwd=key(KEY_W)-key(KEY_S)
 	var across=key(KEY_D)-key(KEY_A)
-	var turn=key(KEY_Z)-key(KEY_X)+key(KEY_LEFT)-key(KEY_RIGHT)
+	var turn=key(KEY_LEFT)-key(KEY_RIGHT)
 	if turn==0. and setup.faces and state.m[0].doing!="taking up his sword":
 		# He keeps his front to the other man, as quickly as he can turn.
 		var to=men[1].bone(0).origin-men[0].bone(0).origin
 		turn=clampf(wrapf(atan2(-to.x,-to.z)-state.m[0].faces,-PI,PI)*6.,-1.,1.)
-	var lean=key(KEY_E)-key(KEY_Q)
-	var guard=SIDES[side].guard
+	var lean=key(KEY_X)-key(KEY_Z)
+	aim()
+	# (Put down for want of breath, or knocked out of it, he is not charging any more.)
+	if charging and not state.m[0].doing in ["raising","raised"] and state.t-gave>12:
+		charging=false
+		act=0
+		hold=false
 	if taking_up():
 		if act!=5:
 			press+=1
@@ -297,7 +396,7 @@ func order():
 		act=0
 		hold=false
 		press+=1
-	return "%.2f %.2f %.3f %.2f %d %d %d %d %d %d %d %d" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),guard,act,cut,int(hold),press,int(strong)]
+	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %.2f" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,dip]
 
 # ---- Every frame. ----
 func _process(dt):
@@ -321,7 +420,7 @@ func advance(dt):
 	var n=int(debt)
 	debt-=n
 	if n>0:
-		var words=qa.order() if qa!=null and qa.plays else ("0 0 0 0 0 0 0 0 0 0 0 0" if demo else order())
+		var words=qa.order() if qa!=null and qa.plays else ("0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" if demo else order())
 		state=ask("step %d %s" % [n,words])
 	frame_state(dt*pace)
 	follow(dt)
@@ -386,8 +485,12 @@ func frame_state(dt):
 	if dt>0.:
 		blood.advance(dt)
 	hud.state=state
+	hud.cursor=cursor
+	hud.middle=middle
+	hud.span=span
 	hud.side=side
-	hud.raised=striking and act in [1,2]
+	hud.raised=drew and act==1
+	hud.charging=charging
 	hud.parrying=act==4
 	# Where his stroke is coming from: the side to parry on.
 	hud.coming=-1
