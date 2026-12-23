@@ -19,35 +19,32 @@ later, from Steam or in Applications). It is signed for this Mac only.
 
 | | |
 | --- | --- |
-| Move the mouse | choose a side: above, below, left, right, upper left, upper right; push back for the middle |
-| Left button | cut from that side; from the middle, thrust |
-| Hold left | keep the cut raised, and change its side; let go to strike |
-| Hold right | parry on that side; the middle one meets a thrust |
-| F, or the middle button | thrust from any side |
-| Space | lunge |
-| Shift with left | a strong cut: slower to raise, and it costs more breath |
+| Move the mouse | the point of your sword follows the cursor, a little behind it |
+| R | thrust where you point |
+| Q, then R | draw back, then lunge where you point: the longer you wait, the harder, and the plainer to see. Q again to leave it |
+| Hold left and swipe | cut that way; let go to strike, or wait a moment for a strong one |
+| Hold right | parry on the side you point to |
 | W A S D | step |
-| Z X, or the arrows | turn left, right; left alone, you face him |
-| Q E | lean |
+| Z X | lean |
 | C, B | crouch, kneel |
 | Hold G | take up your sword |
 | V, T, H, Esc | change the view, slow time, the list of keys, pause |
 
-The gold mark at the bottom shows the side chosen, and its arrow the way your blade will go;
-it turns blue while you really are in a parry. A red mark outside the ring shows the side his stroke
-is coming from: that is where to parry. You keep your front to him by yourself, unless you choose
-to turn by hand in the menu. The blue bar is your blood and the thin one your breath.
+A red mark around your sword shows the side his stroke is coming from, and fills as it nears: point there
+and hold the right button. In the middle, it is a thrust. You keep your front to him by yourself,
+unless you choose in the menu to turn by hand with the arrow keys. The blue bar is your blood and
+the thin one your breath.
 
 ### What beats what
 
 - **A parry on the side of the stroke stops it, always**, and leaves him open: strike back at once,
-  for your next cut is raised faster.
+  for your next stroke is raised faster.
 - **A perfect parry**, begun just before the stroke lands, leaves him open longer. If he put all he had
   into it (a strong cut or a lunge) it also strikes the sword from his hand.
-- **Standing on a side stops a plain cut from there**, for some breath. A strong cut breaks through.
-- **A strong cut** takes twice as long to raise, so it can be seen coming.
+- **Your sword stops a plain stroke from the side it is on**, for some breath. A strong cut, or a lunge
+  he has gathered himself for, breaks through.
 - **Being hit** cuts short whatever you were doing.
-- **Changing sides with the cut raised** is a feint.
+- **Where you point is where it goes in**: the heart, the lungs, the belly and the vessels each bleed as they should.
 
 ## Build and check
 

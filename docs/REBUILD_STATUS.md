@@ -281,35 +281,46 @@ pivot in the fist, as a fencer's does, or no arm could lay the blade forward. Hi
 leaves the sword and his limbs hang together to within a millimetre. Dead, he is let go and
 falls by the physics.
 
+**The hand on the sword.** The player asked that the sword's point go to the cursor, on a plane across the
+screen, "not instant but not slow". The window finds the place on that plane seen under the
+cursor, and the simulation sends the point after it: a tenth of the way after 0.05 s, nine tenths after
+0.3 s, and within a centimetre in the end (`Drawn::point_at`: arm postures worked out on a 9 by 9 grid,
+and run between). A thrust or a lunge goes to the place on the other man seen under the cursor: in
+24 tried, with every sword, at chest, belly and head, 4 cm off at most. The brief says an earlier scheme of
+this kind was disliked; this one keeps the drawn strokes for the cuts.
+
 **Rules** (`core/duel.*`). The blades and bodies say whether and where a stroke arrives; the rest is in the
-table. Times are for a longsword and a sound man; the greatsword takes 1.22 times as long, the rapier
-0.92, the scimitar 0.96.
+table. Times are for a longsword and a sound man; the greatsword takes 1.13 times as long, the rapier
+0.92, the scimitar 0.96. An apprentice takes 1.3 times as long to raise a stroke, a rival 1.12 times: they show
+what they are about.
 
 | | Raised in | Strikes for | From the order to the blow |
 | --- | --- | --- | --- |
-| Cut | 0.30 s | 0.25 s | 0.43 s |
-| Strong cut | 0.54 s | 0.25 s | 0.67 s |
-| Thrust | 0.27 s | 0.25 s | 0.45 s |
-| Lunge | 0.25 s | 0.30 s | 0.50 s at its farthest |
+| Cut | 0.50 s | 0.27 s | about 0.62 s |
+| Cut kept drawn back | 0.50 s and 0.6 s more | 0.27 s | 1.2 s, and strong |
+| Thrust | 0.48 s | 0.27 s | about 0.60 s |
+| Lunge | 0.48 s | 0.32 s | about 0.65 s |
+| Lunge gathered for | 0.48 s and up to 0.6 s more | 0.32 s | up to 1.25 s, 22 cm deep instead of 14 |
 
-A parry is in the way 0.05 s after it is told, and is perfect if it is no older than 0.13 s when the
-stroke lands. Parried, a man is open for 0.46 s, perfectly parried for 0.66 s; the other raises
-his next stroke in 0.6 of the time.
+A stroke is drawn back in the first 0.7 of its raising and held still for the rest, so that it can be read. A man
+who answers 0.45 s after it is begun still parries every kind of it. A parry is in the way 0.05 s after it
+is told, and is perfect if it is no older than 0.13 s when the stroke lands. Parried, a man is open for
+0.70 s, perfectly parried for 0.96 s; the other raises his next stroke in 0.6 of the time.
 
 **Wounds** go by what the stroke is: 70 J for a cut, 150 J for a strong one (more with the greatsword, less with the
-rapier), 10 cm for a thrust, 17 cm for a lunge. Where the blade meets him decides
-which organs and vessels are reached, and so the bleeding. Only a strong cut can kill at one
+rapier), 10 cm for a thrust, 14 to 22 cm for a lunge. Where the blade meets him decides
+which organs and vessels are reached, and so the bleeding. Only a strong cut or a lunge fully gathered for can kill at one
 blow. A hurt limb is slower, by a fifth at most; it never fails him.
 
 **What the sword is knocked out by**: a strong cut or a lunge that meets a perfect parry; a strong cut into
 the guard of a man out of breath; a strong cut that hits a man whose own stroke has just been parried.
 Nothing else.
 
-**Measured** (`tests/duel.cpp`; and between two masters, 48 duels a pairing). A right parry stopped 768 strokes
-of 768, with every sword against every sword; on the wrong side none. The same stroke lands in the same
-place at the same tick every time. Half the duels end within 21 s, nine in ten within 29. The swords are
-even: against the three others each wins 46 to 52 % of the time (the scimitar least, the rapier most). A master beats an apprentice
-42 times in 48, and is beaten at most 2 times in 24 by any one trick tried: a cut kept raised, giving ground for ever,
+**Measured** (`tests/duel.cpp`). A right parry stopped 768 strokes of 768, with every sword against every sword; on
+the wrong side none. The same stroke lands in the same place at the same tick every time. Between two
+masters half the duels end within 16 s, nine in ten within 23. Each sword wins 42 to 65 % of its duels against
+the others (the longsword most, the rapier least; 96 duels each, so some 5 % either way). A master beats an apprentice 46
+times in 48, and is beaten at most 5 times in 24 by any one trick tried: a cut kept raised, giving ground for ever,
 only lunges, only strong cuts, one cut over and over, or a held parry.
 
 **Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
