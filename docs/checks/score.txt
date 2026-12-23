@@ -28,4 +28,4 @@ PASS  walk while turning             mode stand, fell 0, steps 15, com (-1.11, 0
 PASS  kneel on one knee, then rise   mode stand, fell 0, steps 2, com (0.05, -0.06)
 PASS  kneel and hold 3 s             mode kneel, pelvis 0.460330
 PASS  get up after a fall            mode stand, pelvis 0.94
-SCORE 30 / 30   (0.200 ms per tick for one body)
+SCORE 30 / 30   (0.182 ms per tick for one body)

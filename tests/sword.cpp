@@ -138,6 +138,12 @@ static Meeting meet(int sword, Cut cut, int defence, double grip, double apart, 
                 m.body_at = min2(m.body_at, u);
             }
         }
+        // A point that has gone in pushes little: it has landed all the same.
+        for (const auto& l : w.lodged)
+            if (l.weapon == a.m.weapon && w.bodies[l.body].owner == 1 && l.deepest > 0.02) {
+                m.body = max2(m.body, 5);
+                m.body_at = min2(m.body_at, u);
+            }
         if (sheet && t >= 60 && (t - 60) % 12 == 0 && (t - 60) / 12 < sheet->cols)
             sheet->panel(row * sheet->cols + (t - 60) / 12, w, {0, 0, -apart / 2});
     }

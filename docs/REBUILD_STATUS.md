@@ -15,9 +15,18 @@ slips and fails, steel on steel and on bodies, guards, cuts, thrusts, parries,
 disarms, the lunge, seizing a blade, and taking a sword up from the floor. A few
 movements still fall short, as listed below.
 
-Nothing from stages 3-9 (damage, blood, organs, controls, AI, game) exists
-yet: a cut that lands pushes, it does not wound. There is no playable game or
-Godot project on this branch.
+There is a **first playable version**: one duel at a time against the computer, in a
+window, until one of them dies. For it the least that was needed was built of
+later stages, ahead of their turn:
+
+- **Stage 3 (damage), in a first, plain form**: how deep a cut goes from the energy of the edge
+  and the toughness of what it meets; thrusts that go in and lodge; vessels and organs that a wound can
+  reach; bleeding, weakened limbs, senselessness and death.
+- **Stage 7 (controls)**: guards and named cuts by the mouse, a camera that holds still.
+- **Stage 8 (opponent)**: a computer that uses the same orders as the player, at three levels.
+
+Not begun: wounds that open the body, blood that flows, organs one can see, severing,
+injury behaviour beyond weakness, tutorial, practice, replays and review.
 
 ### Works, with tests (`tools/test.sh`)
 
@@ -33,6 +42,9 @@ Godot project on this branch.
 | Contact between blades, bodies and floor, with friction and a little ring of steel; no blade passes through another | `core/touch.cpp` | `tests/steel.cpp` |
 | The grip: friction of the fist, with limits along, across, about and against the handle, that share one budget; beyond them it slips and is lost. Its strength is the fingers' and forearm's | `core/touch.cpp`, `core/human.cpp` | `tests/steel.cpp`, `tests/sword.cpp` |
 | Arms that take a sword to a wanted place (inverse kinematics), one hand or two; guards, seven strokes for each sword, a parry for each | `core/weapon.*` | `tests/sword.cpp`, `tests/strokes.cpp`, `tests/keeping.cpp`, `tests/hands.cpp`, `tests/reach.cpp`, `tests/taking.cpp` |
+| Wounds, bleeding, death; blades that lodge | `core/flesh.*`, `core/touch.cpp` | `tests/duel.cpp` |
+| A duel: orders, techniques, the computer opponent | `core/duel.*` | `tests/duel.cpp` |
+| The game window | `game/`, `bridge/` | `game/qa.gd` (scripted, by hand) |
 | Software renderer for checks (capsules to PNG contact sheets) | `tests/sketch.hpp` | `docs/visual/*.png` |
 
 Performance: one body costs about 0.18 ms a tick on an M6 (two fighters: about
@@ -73,6 +85,10 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One bo
 
 ### Not working yet
 
+- **Swords are lost often in a duel**: some 4 times in 40 seconds, for many reasons
+  (a fall, a hurt arm, steel, his own body in the way).
+- **A cut stops at the skin.** Its depth is reckoned, but the blade does not pass through
+  what it has cut.
 - **He walks like a fencer, not a stroller**: knees bent 30 to 40 degrees, feet flat,
   short quick steps (a third of a second each). It tires his hips fast, so he
   slows down: asked for 1.1 to 1.25 m/s he is at three quarters of that after 20 s. He
@@ -245,6 +261,20 @@ On more draws: 159 of 160 lying anywhere, 131 of 144 thrown down. In a stumbling
 catches it in the air about every other time the handle comes within half a
 metre of his hand (13 of 28 here); in a hard one, 11 times in 76. To rise he has
 to let go of it again. The slow ones between his feet are those where he trips on it first.
+
+### Wounds and the duel
+
+A cut is judged by the energy the blade brings where it strikes (its speed and its mass
+there), by whether its edge leads its path, and by the work of the edge drawn
+along under pressure. That energy is spent layer by layer: some 7 kJ for each square metre of
+flesh, 60 for bone, and more to come through skull or ribs. The flat does not cut, nor does a
+blade laid on slowly. A point that comes fast enough goes in before the skin has
+stopped it, runs along its own line, is dragged on and held by the flesh around it, and
+tears the wound if it is levered. What a wound crosses (15 kinds of vessel and organ, placed in the body)
+sets the bleeding; how much of a limb is cut through sets its strength.
+
+He bleeds some three times as fast as a man would, so that a duel lasts a minute and
+not five. That is a choice for the game, not a measurement.
 
 ### How he gets up
 
