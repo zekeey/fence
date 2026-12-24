@@ -162,6 +162,8 @@ Drawn work_out(Sword kind) {
     const ArmPose guard = on(on_guard(0, 0), nullptr, "guard");
     d.low = on(on_guard(0.1, -0.9), &guard, "beaten down");
     d.hilt = on({{0.04, 0.20, -0.62}, {0.10, 0.93, 0.34}, {0, 0.34, -0.93}, 0.75}, &guard, "hilt foremost");
+    d.lock = on({{0.30, 0.20, -0.30}, normalize(V3{0.30, 0.94, 0.10}), {0, -0.10, -0.99}, 0.08}, &guard, "body to body");
+    d.lock_low = on({{0.34, 0.12, -0.26}, normalize(V3{0.44, 0.88, 0.02}), {0, -0.02, -0.99}, 0.02}, &d.lock, "body to body, lower");
     grid(Drawn::wide, Drawn::high, [&](int i, int j) { return on_guard(lerp(-tip_wide, tip_wide, i / (Drawn::wide - 1.0)), lerp(tip_low, tip_high, j / (Drawn::high - 1.0))); },
          [&](int i, int j) -> ArmPose& { return d.tip[i][j]; }, guard);
     for (int c = 0; c < cut_count; ++c) d.parry[c] = on(sc.parry[c], &guard, sc.parry_name[c], 60, 0.14);   // (Near to the guard: he is there in an instant.)
@@ -618,6 +620,16 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     // The free hand sent to a place: quickly, but never at a jump.
     auto send_left = [&] {
         const V3 want = mirror(rotate(in_chest, in.left_to - x[Thorax]));
+        V3 now[4];
+        for (int k = 0; k < 4; ++k) now[k] = arm_[1][k];
+        if (in.left == Wish::Blade) {
+            // The dagger in his fist, its point that way; how it is turned about its length is all one.
+            const Q lies = axis_angle(axis_x, -(half_pi + 0.20));
+            const Q turn = from_to(rotate(lies, axis_y), mirror(rotate(in_chest, in.left_blade)));
+            arm_reach(plan, {-0.030, -0.028, 0}, want, turn, rotate(lies, axis_y), 0, now, 12);
+            for (int k = 0; k < 4; ++k) arm_[1][k] = arm_[1][k] + clamp_len(now[k] - arm_[1][k], 24 * dt);
+            return;
+        }
         const V3 way = normalize(want - V3{0.18, 0.12, 0});
         Q turn;
         if (in.left == Wish::Palm) {
@@ -625,8 +637,6 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             const V3 px = -way, py = normalize(-axis_y + way * dot(axis_y, way));
             turn = from_axes(px, py, cross(px, py));
         } else turn = from_to(-axis_y, way);
-        V3 now[4];
-        for (int k = 0; k < 4; ++k) now[k] = arm_[1][k];
         arm_reach(plan, {-0.030, -0.028, 0}, want, turn, axis_y, in.left == Wish::Palm ? 0.6 : 0, now, 12);
         for (int k = 0; k < 4; ++k) arm_[1][k] = arm_[1][k] + clamp_len(now[k] - arm_[1][k], 20 * dt);
     };
@@ -680,7 +690,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             for (int k = 0; k < 4; ++k) to[k] = vlerp(style.idle[k], style.open[k], out);
             if (in.left != Wish::Idle) send_left();
             else ease_arm(1, to, 14 + 14 * out);
-            pose_arm(1, in.left == Wish::Fist ? closed_hand : in.left == Wish::Palm ? bare_arm + 4 : style.idle + 4);
+            pose_arm(1, in.left == Wish::Fist || in.left == Wish::Blade ? closed_hand : in.left == Wish::Palm ? bare_arm + 4 : style.idle + 4);
         }
     } else {
         for (int s = 0; s < 2; ++s) {
@@ -694,8 +704,14 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
                 arm_reach(plan, {-0.030, -0.028, 0}, want, down, axis_y, 0, arm_[0], 12);
                 for (int k = 0; k < 4; ++k) arm_[0][k] = was[k] + clamp_len(arm_[0][k] - was[k], 12 * dt);
             } else if (s == 1 && in.left != Wish::Idle) send_left();
-            else ease_arm(s, bare_arm);
-            pose_arm(s, bare_arm + 4);
+            else if (s == 0 && in.right) {
+                const V3 want = rotate(in_chest, in.right_to - x[Thorax]);
+                V3 now[4];
+                for (int k = 0; k < 4; ++k) now[k] = arm_[0][k];
+                arm_reach(plan, {-0.030, -0.028, 0}, want, from_to(-axis_y, normalize(want - V3{0.18, 0.12, 0})), axis_y, 0, now, 12);
+                for (int k = 0; k < 4; ++k) arm_[0][k] = arm_[0][k] + clamp_len(now[k] - arm_[0][k], 20 * dt);
+            } else ease_arm(s, bare_arm);
+            pose_arm(s, s == 1 && (in.left == Wish::Fist || in.left == Wish::Blade) ? closed_hand : bare_arm + 4);
         }
     }
     arms_known_ = true;

@@ -31,7 +31,7 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | W A S D | step |
 | Space, with W A S D | skip that way; back, if none is held |
 | W and Space, then a thrust | a running lunge |
-| Q, held | seize his sword |
+| Q | take hold of him; straight after a perfect parry, tear the sword from his hand |
 | E | shove him; pointed at his face, your hilt goes in it |
 | F | kick his leg; or his fallen sword, out of his reach |
 | R | a handful of dust in his eyes. Kneel (B) to take up another |
@@ -87,15 +87,29 @@ heels of one can still be parried, and each tells less the oftener it is done to
 
 | | What it does | What it costs |
 | --- | --- | --- |
-| Seize his sword (Q, held) | he can neither strike nor parry till he tears it free, a third of a second at the least | both of you are held; a sabre or a rapier cuts your hand, and torn out of it cuts it so that you cannot do it again. An épée has no edge. Catch at a blade on its way and you are only cut |
-| The same straight after a perfect parry | the sword comes away from him | you have to have parried perfectly |
+| Take hold of him (Q) | you are body to body, and no sword is of use: see below | miss him, and you can ward nothing for a good half second. Not again within 2.5 s |
+| Q straight after a perfect parry | the sword comes away from him | you have to have parried perfectly |
 | Shove (E) | half a step back, off his balance: a stroke on its way may fall short, and one he is drawn back for is put down | |
 | Hilt in the face (E at his head) | stops what he is about | the shortest reach of them all, and his parry stops it |
 | Kick (F) | he can hardly step, and not lunge far, for most of a second | |
 | Dust (R) | he sees badly for most of a second. Thrown at you, the marks are gone | one handful |
 
 All of them want him near (dust: within 2.3 m) and cost breath, twice as much for two within three seconds. You cannot parry while you are at it, a stroke you were drawn back for is put
-down, and if it misses you are off your balance, and can neither strike nor parry for most of a second. Held by the sword yourself, press anything to tear it free; or shove or kick him off.
+down, and if it misses you are off your balance, and can neither strike nor parry for most of a second.
+
+#### Body to body
+
+Each of you has the same four things to do, and each sees what the other begins. What answers him lights up in red; there is nothing to time but to do it before it is full.
+
+| | | Beaten by |
+| --- | --- | --- |
+| **Dagger** (left button) | your free hand goes to your belt, and 0.8 s after it the dagger is in him. It wounds like an ordinary hit and kills nobody | the pin: your dagger falls to the floor for good, and you are thrown back |
+| **Pin his arm** (right button, held) | stops the dagger, always, and holds a man who would tear himself loose | the throw |
+| **Throw him** (E) | he staggers back; he can parry before he can strike, so the next attack is yours | tearing loose: you stumble. And a dagger already drawn: you are stabbed |
+| **Tear loose** (Space) | you come apart, even | the pin; and from a dagger already drawn you are cut as you go |
+
+The dagger and the throw can be shown and given up for another while they have only begun: show him the dagger, and throw him as he reaches for your arm. After 2.3 s you push each other
+off. A man who has lost his sword still has his dagger. The Apprentice draws his only on a man who has drawn on him; the Rival and the Master need no asking once you have taken hold of them, and take hold of you in their turn.
 
 The computer fights fair until you do not: struck out of your hand, your sword is yours to take up in peace, once, if you get clear of the blow that follows. After your first foul the Rival and the Master answer in kind. How each of you fought is told at the end.
 

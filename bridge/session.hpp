@@ -19,6 +19,7 @@
 //     pace X                      takes so many times as long to raise one
 //     mend                        both are whole and rested again
 //     answers 0|1                 strikes back, or not, when he has parried
+//     answer K                    body to body he does that: 1 dagger, 3 throw, 4 pin, 9 tears loose, 0 nothing
 //     lose                        the player's sword is on the floor
 #include <array>
 #include <cstdio>
@@ -52,6 +53,8 @@ class Session {
         if (o.which != Foul::Shove || !o.marked) o.mark = A.h.b(Thorax).x;
         // (His sword is never in the way of what the player is to learn.)
         o.guard = A.cut == Cut::Rising ? Guard::High : Guard::Low;
+        // (Body to body he does what he is told, and no more.)
+        if (B.doing == Doing::Clinched) { duel->man[0].wind = max2(duel->man[0].wind, 0.45); duel->man[1].wind = 1; return; }
         if (!B.armed()) { o.act = Act::TakeUp; o.hold = true; return; }
         if (o.act == Act::TakeUp) { o.act = Act::None; o.hold = false; }
         const bool shows = A.doing == Doing::Raising || A.doing == Doing::Raised, comes = A.doing == Doing::Striking || A.doing == Doing::Lunging;
@@ -185,11 +188,14 @@ class Session {
             v3(m.opening);
             close(']');
             // What he is at with his other hand, and what has been done to him.
-            std::snprintf(s, sizeof s, ",\"foul\":%d,\"dust\":%d,\"blind\":%.3f,\"hobbled\":%.2f,\"holds\":%d,\"wrests\":%d,\"unarmed_hits\":%d,\"fouled\":[",
-                          static_cast<int>(m.foul), m.dust, m.blind, m.hobbled, m.holds ? 1 : 0, m.wrests > 0 ? 1 : 0, m.unarmed_hits);
+            std::snprintf(s, sizeof s, ",\"foul\":%d,\"dust\":%d,\"blind\":%.3f,\"hobbled\":%.2f,\"wrests\":%d,\"unarmed_hits\":%d,\"fouled\":[",
+                          static_cast<int>(m.foul), m.dust, m.blind, m.hobbled, m.wrests > 0 ? 1 : 0, m.unarmed_hits);
             put(s);
             for (int k : m.fouled) num(k, 0);
             close(']');
+            std::snprintf(s, sizeof s, ",\"lock\":\"%s\",\"can\":%d,\"heaves\":%.3f,\"locked\":%.3f,\"lock_t\":%.3f,\"settled\":%.3f,\"unclinched\":%.2f,\"dagger\":[%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f]", lock_name(m.lock), (m.may_lock(Lock::Stab) ? 1 : 0) | (m.may_lock(Lock::Pin) ? 2 : 0) | (m.may_lock(Lock::Throw) ? 4 : 0) | (m.may_lock(Lock::Loose) ? 8 : 0), m.heaves, d.held.on ? d.held.t : 0.0, m.lock_t, m.settled, m.unclinched,
+                          static_cast<int>(m.dagger), m.dagger_x.x, m.dagger_x.y, m.dagger_x.z, m.dagger_q.x, m.dagger_q.y, m.dagger_q.z, m.dagger_q.w);
+            put(s);
             put(",\"tip\":[");
             v3(W.point(V3{0, sword_def(m.sword).blade, sword_def(m.sword).curve} - sword_def(m.sword).com));
             close(']');
@@ -277,6 +283,18 @@ public:
             if (w == "keep") { std::sscanf(line, "%*s %lf", &partner.keep); return state(); }
             if (w == "ward") { int on = 0; std::sscanf(line, "%*s %d", &on); partner.wards = on; return state(); }
             if (w == "answers") { int on = 0; std::sscanf(line, "%*s %d", &on); partner.answers = duel->plain = on; return state(); }
+            // (Body to body: 1 the dagger, 4 the pin, 3 the throw, 9 he tears loose, 0 nothing.)
+            if (w == "answer") {
+                int k = 0;
+                std::sscanf(line, "%*s %d", &k);
+                o.act = Act::None;
+                o.hold = false;
+                if (k == 1) { o.act = Act::Thrust; ++o.press; }
+                if (k == 4) { o.act = Act::Parry; o.hold = true; ++o.press; }
+                if (k == 3) { o.which = Foul::Shove; o.marked = false; ++o.foul; }
+                if (k == 9) { o.skip_x = 0; o.skip_y = -1; ++o.skip; }
+                return state();
+            }
             if (w == "pace") { double x = 1; std::sscanf(line, "%*s %lf", &x); duel->man[1].tempo = clamp(x, 0.5, 4); return state(); }
             if (w == "mend") { for (auto& m : duel->man) m.mend(); return state(); }
             if (w == "lose") { duel->man[0].disarm(duel->w, V3{0.35, 0, 0.25}); return state(); }

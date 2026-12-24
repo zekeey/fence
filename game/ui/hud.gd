@@ -50,7 +50,8 @@ const HELP=[
 	["C   B","crouch, kneel"],
 	["Hold G","take up your sword"],
 	["Without honour",""],
-	["Q, held","seize his sword. (He yours: press anything to pull free)"],
+	["Q, close to him","take hold of him; after a perfect parry, tear the sword from his hand"],
+	["Body to body","left: your dagger. Right: pin his arm. E: throw him. Space: tear loose"],
 	["E    F","shove him, or your hilt in his face if you aim there; kick his leg"],
 	["R","a handful of dust in his eyes; kneel to take up another"],
 	["V   T   H   Esc","view, slow time, this list, pause"],
@@ -155,7 +156,7 @@ func _draw():
 	var him=state.m[1]
 	bar(Vector2(34,44),330,me,BLUE,"You",false)
 	draw_circle(Vector2(372,53),6.,Color(.62,.50,.34,.95) if int(me.dust)>0 else Color(1,1,1,.12))
-	his_bar(him)
+	if me.doing!="clinched": his_bar(him)
 	field(Vector2(W,H),me)
 	# What he is doing, and what he could not do.
 	var doing=me.doing
@@ -172,7 +173,7 @@ func _draw():
 		doing="Your sword is on the floor: hold G"
 	if doing in ["on guard","recovering","parrying","beaten","hurt"]: doing=""
 	if me.open>0. and me.armed: doing="Strike back!  (Q: tear his sword from his hand)" if int(me.wrests)==1 else "Strike back!"
-	if me.doing=="held": doing=""
+	if me.doing=="clinched": doing=""
 	text(sans,Vector2(W*.5-300,H-62),doing,18,INK,HORIZONTAL_ALIGNMENT_CENTER,600)
 	var since=(state.t-me.refused_at)/240.
 	if me.refused!="" and since<1.3:
@@ -234,6 +235,10 @@ func field(screen,me):
 	if me.blind>.35:
 		aim_mark(screen*.5+cursor,me,false)
 		return
+	if me.doing=="clinched":
+		body_to_body(screen,me)
+		tell_hits(screen)
+		return
 	if me.armed and (coming>=0 or parrying):
 		for k in range(1,SIDES.size()):
 			var s=SIDES[k]
@@ -285,6 +290,9 @@ func field(screen,me):
 		draw_arc(at,34.,-PI*.5,-PI*.5+TAU*maxf(me.charge,.02),40,Color("ff9a3c") if full else GOLD,4.,true)
 		var words="With all you have" if full else "Lunge" if int(me.act)==3 else ""
 		text(sans,at+Vector2(-150,62),words if does=="raised" else "",14,INK,HORIZONTAL_ALIGNMENT_CENTER,300)
+	tell_hits(screen)
+
+func tell_hits(screen):
 	for h in hits:
 		var a=clampf(h[4]*1.6,0.,1.)
 		var p=h[0]+Vector2(34,-10-46.*(1.1-h[4]))
@@ -295,6 +303,46 @@ func field(screen,me):
 		var col=said[1]
 		col.a=clampf(said[2]*2.,0.,1.)
 		text(bold,Vector2(screen.x*.5-300,screen.y-118),said[0],24,col,HORIZONTAL_ALIGNMENT_CENTER,600)
+
+# Body to body: the four things he can do, round the two of them, each where its key lies; what the other
+# man is at, and which of the four answers it. The ring is the time that is left.
+const LOCKS=[["stab","Left button","Dagger",Vector2(-1,0)],["pin","Hold right button","Pin his arm",Vector2(1,0)],["throw","E","Throw him",Vector2(0,-1)],["loose","Space","Tear loose",Vector2(0,1)]]
+const ANSWERS={"stab":["pin","He goes for his dagger",.80],"pin":["throw","He pins your arm",.10],"throw":["loose","He heaves at you",.50],"loose":["","He tears loose",.34]}
+var both=Vector2.ZERO    # Where the middle of the two of them is seen.
+var warned=true          # The marks that warn are wanted.
+func body_to_body(screen,me):
+	var him=state.m[1]
+	var c=both.clamp(Vector2(330,280),screen-Vector2(330,230))
+	var his=str(him.lock)
+	var answer=""
+	var near=0.
+	if his!="" and warned:
+		answer=ANSWERS[his][0]
+		near=clampf(float(him.lock_t)/(float(him.heaves) if his=="throw" else ANSWERS[his][2]),0.,1.)
+	# (What is left of the time, over the four.)
+	var left=clampf(1.-float(me.locked)/2.3,0.,1.)
+	draw_rect(Rect2(c+Vector2(-75,-213),Vector2(150,4)),Color(0,0,0,.4))
+	draw_rect(Rect2(c+Vector2(-75,-213),Vector2(150.*left,4)),Color(INK,.7))
+	for i in 4:
+		var l=LOCKS[i]
+		var at=c+Vector2(l[3].x*225.,l[3].y*(178. if l[3].y<0. else 150.))
+		var ready=int(me.can)>>i&1==1
+		var mine=str(me.lock)==l[0]
+		var gone=l[0]=="stab" and int(me.dagger[0])==2
+		var asked=l[0]==answer and not mine
+		var size=Vector2(150,46)
+		var box=Rect2(at-size*.5,size)
+		draw_rect(box,Color(0,0,0,.62 if asked or mine else .42))
+		var tint=Color("ff4f35") if asked else GOLD if mine else INK
+		if asked:
+			# It fills as his act comes on: before it is full, this answers it.
+			draw_rect(Rect2(box.position,Vector2(size.x*near,size.y)),Color(tint,.30))
+			draw_rect(box,Color(tint,.75+.25*sin(Time.get_ticks_msec()*.02)),false,3.)
+		elif mine: draw_rect(box,Color(GOLD,.9),false,2.5)
+		var a=.35 if gone or not ready and not asked else 1.
+		text(bold,at+Vector2(-75,-3),l[1],16,Color(tint,a),HORIZONTAL_ALIGNMENT_CENTER,150)
+		text(sans,at+Vector2(-75,15),"No dagger" if gone else l[2],14,Color(INK if not asked else tint,a*.92),HORIZONTAL_ALIGNMENT_CENTER,150)
+	if his!="" and warned: text(bold,c+Vector2(-250,-226),ANSWERS[his][1],20,Color("ff8a70"),HORIZONTAL_ALIGNMENT_CENTER,500)
 
 # The aim: four strokes round a point. They stand apart while he is unsteady
 # (running, skipping, struck), and close as he stands: then his thrust tells most.

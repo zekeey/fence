@@ -13,6 +13,7 @@ var sparks
 var dust
 var men=[]
 var swords=[]
+var daggers=[]
 var trails=[]
 var was_doing=["",""]
 var camera
@@ -74,6 +75,7 @@ var orbit=0.
 # A blow is felt: the eye is knocked the way it goes, and comes back.
 var knock=Vector3.ZERO
 var knock_v=Vector3.ZERO
+var locks_in=0.          # How far the eye has gone round to see them body to body, 0..1.
 var closer=0.            # And it goes in a little with a stroke of his own.
 var had_steps=[0,0]
 var was_press=[0,0]
@@ -125,6 +127,9 @@ func _ready():
 		var s=preload("res://view/sword.gd").new()
 		add_child(s)
 		swords.append(s)
+		var g=preload("res://view/dagger.gd").new()
+		add_child(g)
+		daggers.append(g)
 		var t=preload("res://view/trail.gd").new()
 		add_child(t)
 		trails.append(t)
@@ -162,8 +167,9 @@ func recall():
 	# (There were four other swords once: longsword, rapier, scimitar, greatsword.)
 	var old=not c.has_section_key("setup","three") and c.has_section_key("setup","mine")
 	for k in ["mine","his"]: setup[k]=2 if old and int(setup[k])==1 else 0 if old else clampi(int(setup[k]),0,SWORDS.size()-1)
-	# (The seventh lesson was another one before.)
+	# (The seventh lesson was another one before, and so were the ninth and the twelfth.)
 	if not c.has_section_key("setup","exchange"): setup.learned=int(setup.learned)&~64
+	if not c.has_section_key("setup","clinch"): setup.learned=int(setup.learned)&~(256|2048)
 	sound.volume=setup.volume
 
 func keep():
@@ -174,6 +180,7 @@ func keep():
 		c.set_value("setup",k,setup[k])
 	c.set_value("setup","three",true)
 	c.set_value("setup","exchange",true)
+	c.set_value("setup","clinch",true)
 	c.save("user://misura1.cfg")
 
 # ---- A duel. ----
@@ -190,6 +197,7 @@ func begin(watch,seed_value=-1):
 	for i in 2:
 		men[i].build(shapes,i,DRESS[i])
 		swords[i].build(shapes,i)
+		daggers[i].make(men[i])
 		trails[i].clear()
 		was_doing[i]=""
 		had_steps[i]=0
@@ -399,7 +407,8 @@ func turn_over(dt):
 	var m=state.m[0]
 	# (After a skip, too, with the button still down.)
 	if left_down and not drawing and act==0 and m.doing in ["on guard","recovering"]: draw_back()
-	if not drawing or not act in [1,2]: return
+	# (Body to body there are no sides: the button is the dagger.)
+	if not drawing or not act in [1,2] or m.doing=="clinched": return
 	if swing!=drawn_side:
 		turning+=dt
 		if turning>.045: strike_from(swing,true)
@@ -424,7 +433,7 @@ func _input(e):
 			KEY_H: hud.show_help=not hud.show_help
 			KEY_V: setup.view=(int(setup.view)+1)%VIEWS.size(); keep(); hud.say(VIEWS[setup.view],Color(1,1,1,.8))
 			KEY_T: slow=not slow; hud.say("Slow" if slow else "Full speed",Color(1,1,1,.8))
-			KEY_Q: if not demo: foul_play(5)
+			KEY_Q: if not demo and state.m[0].doing!="clinched": foul_play(5)
 			KEY_E: if not demo: foul_play(1)
 			KEY_R: if not demo: foul_play(3)
 			KEY_F: if not demo: foul_play(2)
@@ -443,7 +452,7 @@ func _input(e):
 			var now=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
 			if swing_at(now)==swing: held_at=now
 			elif swing_at(held_at)!=swing: held_at=now
-		if act==4 and hold:
+		if act==4 and hold and state.m[0].doing!="clinched":
 			# A parry goes along to the side he points to.
 			aim()
 			var right=state.m[1].doing in ["striking","lunging"] and cut==needed()
@@ -460,7 +469,8 @@ func _input(e):
 					drawing=false
 					meant=mark-men[1].bone(2).origin
 					# (Gone over to another side, or knocked out of it meanwhile, it is told anew: it comes as soon as it can.)
-					if act in [1,2]:
+					if state.m[0].doing=="clinched": hold=false
+					elif act in [1,2]:
 						if swing!=drawn_side or not state.m[0].doing in ["raising","raised"]: strike_from(swing,false)
 						hold=false
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
@@ -479,7 +489,7 @@ func _input(e):
 # (Space may come a moment before the key that says where: he waits a blink for it.)
 func leap():
 	leaping=.045
-	leaves=drawing
+	leaves=drawing and state.m[0].doing!="clinched"
 	if way_pressed()!=Vector2.ZERO: spring_off()
 
 func way_pressed():
@@ -551,6 +561,7 @@ func advance(dt):
 	frame_state(dt*pace)
 	lessons.think(dt*pace,dt)
 	follow(dt)
+	hud.both=camera.unproject_position((men[0].bone(2).origin+men[1].bone(2).origin)*.5)
 	# (The camera has moved: the ring is drawn where he is seen now, if he is seen.)
 	var body=men[1].bone(2).origin
 	if camera.is_position_behind(body):
@@ -600,6 +611,8 @@ func frame_state(dt):
 		men[i].place(state.b)
 		swords[i].place(state.b)
 		swords[i].update(state.t,gore)
+		daggers[i].set_at(m.dagger)
+		daggers[i].update(state.t,gore)
 		var strikes=m.doing in ["striking","lunging"]
 		var kind=weapon_of(i)
 		trails[i].weight=1.5 if m.strong else 1. if int(m.act)==1 else .8
@@ -649,6 +662,7 @@ func frame_state(dt):
 	hud.open_ring=maxf(camera.unproject_position(open_at+camera.global_basis.x*.08).distance_to(camera.unproject_position(open_at)),7.) if eye_on else 7.
 	hear_exchange()
 	hud.side=side
+	hud.warned=setup.warns or lessons.on
 	hud.parried=0
 	for k in SIDES.size():
 		if SIDES[k].parry==int(state.m[0].cut): hud.parried=k
@@ -707,6 +721,7 @@ func happen(e):
 			var cost=maxf(his_blood[who]-state.m[who].blood,0.)/.55*100.
 			his_blood[who]=state.m[who].blood
 			var how=int(e[12])
+			var daggered=by_dagger>=state.t-1
 			if mine:
 				var praise=[]
 				if how&2: praise.append("Opening")
@@ -722,7 +737,8 @@ func happen(e):
 				strike_eye(into,1.3 if mine else 1.9)
 				if setup.gore and e[6]>.005:
 					blood.splash(at,(at-men[who].bone(2).origin).normalized(),clampf(e[6]*12.,.2,1.4))
-				swords[1-who].stain(clampf(.12+e[6]*2.,.1,.5),state.t)
+				if daggered: daggers[1-who].stain(.14,state.t)
+				else: swords[1-who].stain(clampf(.12+e[6]*2.,.1,.5),state.t)
 			# Said once it is as deep as it goes: the last word on it stands.
 			var organs=[]
 			for k in ORGANS.size():
@@ -770,11 +786,36 @@ func happen(e):
 			sound.tone(1,.55,1.5)
 		12: fouled(who,int(e[3]),int(e[12])==1,at)
 		13:
-			sound.clash(weapon_of(who),weapon_of(who),.5)
-			if e[3]>.5: hud.word("You tear your sword free" if who==0 else "He tears his sword free",hud.INK)
+			sound.hit(false,.5)
+			sound.clash(weapon_of(0),weapon_of(1),.5)
+			strike_eye((men[1].bone(2).origin-men[0].bone(2).origin).normalized(),.8 if who==0 else 1.6)
+			hud.word("You have hold of him" if who==0 else "He has hold of you",hud.GOLD if who==0 else hud.RED)
+		14: parted(who if e[3]>0. else -1,int(e[12]))
 
-# What no gentleman does: shove, kick, dust, hilt, grab, and his fallen sword kicked away.
-const FOULS=["","shove","kick","dust","hilt","grab","sword kicked away"]
+# How they came apart, and who has the worst of it (-1: neither). (Core: Parted.)
+var by_dagger=-99
+func parted(against,how):
+	if how in [1,2]: by_dagger=state.t
+	var mine=against==1
+	var say=[["You push each other off",""],["Your dagger is in him","His dagger is in you"],["You cut him as he tears loose","He cuts you as you tear loose"],["You turn his arm: he has lost his dagger","He turns your arm: your dagger is gone"],["You throw him off","He throws you off"],["You slip out of his throw","He slips out of your throw"]][how]
+	match how:
+		3:
+			stopped=.07
+			sound.clash(weapon_of(0),weapon_of(1),.7)
+			sound.tone(6,.5 if mine else .2,1.1)
+		4,5:
+			sound.hit(false,.7)
+			sound.foot(.8)
+			strike_eye((men[1-maxi(against,0)].bone(2).origin-men[maxi(against,0)].bone(2).origin).normalized()*-1.,.6 if mine else 2.4)
+		0: sound.foot(.5)
+	if against<0:
+		hud.word("You are both stabbed" if how==1 else say[0],hud.RED if how==1 else hud.INK)
+		return
+	hud.word(say[0 if mine else 1],hud.GOLD if mine else hud.RED)
+	if mine and how in [3,4,5]: hud.say("Strike now!",hud.GOLD)
+
+# What no gentleman does: shove, kick, dust, hilt, grab, his fallen sword kicked away, taking hold of him, and the dagger.
+const FOULS=["","shove","kick","dust","hilt","sword torn away","sword kicked away","clinch","dagger"]
 func fouled(who,which,met,at):
 	var mine=who==0
 	match which:
@@ -792,7 +833,9 @@ func fouled(who,which,met,at):
 				stopped=.08
 				strike_eye((men[1-who].bone(2).origin-men[who].bone(2).origin).normalized(),1. if mine else 2.8)
 		6: sound.clash(weapon_of(1-who),weapon_of(1-who),.8)
-	var said=[["Missed him","He misses"],["You shove him back","He shoves you"],["His leg gives","He kicks your leg"],["Dust in his eyes","Dust in your eyes"],["Your hilt in his face","His hilt in your face"],["You have his sword: strike!","He has your sword! Press anything to pull free"] if state.m[1-who].armed else ["You tear the sword from his hand","He tears your sword from your hand: hold G"],["You kick his sword away","He kicks your sword away"]]
+	var said=[["Missed him","He misses"],["You shove him back","He shoves you"],["His leg gives","He kicks your leg"],["Dust in his eyes","Dust in your eyes"],["Your hilt in his face","His hilt in your face"],["You tear the sword from his hand","He tears your sword from your hand: hold G"],["You kick his sword away","He kicks your sword away"],["",""]]
+	if which==7 and met: return
+	if which==7: sound.hit(false,.1)
 	hud.word(said[which if met else 0][0 if mine else 1],hud.INK if not met else hud.GOLD if mine else hud.RED)
 
 # How he has fought, in a line, for the end.
@@ -859,6 +902,13 @@ func follow(dt):
 				var beside=Vector3(-out.z,0,out.x)
 				at=Vector3(a.x,1.05,a.z)+out*(.45 if v==10 else 0.)
 				want=at+(beside*3.1 if v==10 else out*3.0+beside*.5)+Vector3.UP*.12
+			12,13:
+				# Both of them, from either side: for drawing by.
+				var line=(b-a)
+				line.y=0
+				var aside=line.normalized().cross(Vector3.UP)*(1. if v==12 else -1.)
+				at=Vector3(mid.x,1.08,mid.z)
+				want=at+aside*2.6+Vector3.UP*.18
 			0:
 				var low=clampf(a.y/.95,.45,1.)
 				want=Vector3(a.x,.95*low,a.z)-ahead*1.7+right*.86+Vector3.UP*.95
@@ -879,6 +929,12 @@ func follow(dt):
 			3:
 				want=a-ahead*2.1+Vector3.UP*2.1
 				at=mid+Vector3(0,-.1,0)
+		# Body to body the eye goes round to his right, so that both are seen, and what their free hands do.
+		locks_in=move_toward(locks_in,1. if state.m[0].doing=="clinched" else 0.,dt*3.2)
+		if locks_in>0. and v in [0,3]:
+			var k=smoothstep(0.,1.,locks_in)
+			want=want.lerp(Vector3(mid.x,0,mid.z)+(right*2.0-ahead*1.25)*(1. if v==0 else .95)+Vector3.UP*(1.62 if v==0 else 2.35),k)
+			at=at.lerp(Vector3(mid.x,1.06,mid.z),k)
 		men[0].hide_head(v==1)
 	if dt>=1.: quick=1.
 	eye=eye.lerp(want,quick)

@@ -6,9 +6,8 @@
 //   Dust: McBane, The Expert Sword-Man's Companion, 1728: ruffians carry it in their pockets; no
 //     gentleman should throw it, except at such a one.
 //   Hilt in the face: Marozzo, book 3, teaches it; Gelli, book IV, ch. XI, art. 367 no. 5, forbids it.
-//   Seizing the sword: Capo Ferro, Gran Simulacro, 1610, The Use, 37 and 48, teaches it, and Labat (1696,
-//     Mahon's English of 1734, ch. XVIII), who says that some have cut their fingers at it;
-//     Chateauvillard, Essai sur le duel, 1836, ch. V, art. 17, forbids it. Out of the hand after a parry: Angelo, The School of Fencing.
+//   The sword torn from his hand after a parry: Angelo, The School of Fencing.
+//   Taking hold of him, and what comes of it: see clinch.cpp.
 //   Striking a man who has lost his sword: Chateauvillard, ch. V, arts. 17 and 18, and Gelli, art. 367 no. 13, who calls it murder.
 //   (For kicking a fallen sword away no book was found. That one is ours.)
 #include "duel.hpp"
@@ -18,10 +17,6 @@ namespace {
 
 // The part of a blade a hand would close on, from the cross, m.
 constexpr double hold_from = 0.12, hold_to = 0.50;
-constexpr double hold_least = 0.30, hold_most = 1.30;     // Held, he cannot pull free before the one; nobody holds on after the other, s.
-constexpr double arm_long = 0.80;                         // So far from the shoulder a blade can still be caught, m.
-// What an edge does to the hand that holds it, J: a sabre's most, a rapier's less; an epee has none.
-double bites(Sword s) { return s == Sword::Sabre ? 42 : s == Sword::Rapier ? 32 : 0; }
 
 }  // namespace
 
@@ -34,6 +29,8 @@ const FoulDef& foul_def(Foul f) {
         {"hilt", 0.24, 0.52, 1.08, 1.45, 0.14},
         {"grab", 0.20, 0.40, 1.42, 1.75, 0.15},
         {"spurn", 0.24, 0.46, 1.20, 1.40, 0.05},
+        {"clinch", 0.38, 0.56, 1.35, 1.95, 0.12},
+        {"stab", 0, 0, 0, 0, 0},
     };
     return d[static_cast<int>(f)];
 }
@@ -54,7 +51,9 @@ V3 Combatant::blade_for(const World& w, const Combatant& him, double* far) const
 
 Foul Combatant::foul_for(const World& w, const Combatant& him, Foul f, const V3& at) const {
     if (f == Foul::Kick && !him.armed() && len(flat(w.bodies[him.weapon].x - p.root)) < foul_def(Foul::Spurn).from) return Foul::Spurn;
-    if (f == Foul::Shove && has_ && doing != Doing::Held && at.y > him.h.b(Head).x.y - 0.16) return Foul::Hilt;
+    // (After a perfect parry there is the sword itself to take; else the man.)
+    if (f == Foul::Grab) return wrests > 0 && him.armed() ? Foul::Grab : Foul::Clinch;
+    if (f == Foul::Shove && has_ && at.y > him.h.b(Head).x.y - 0.16) return Foul::Hilt;
     return f;
 }
 double Combatant::wary(Foul f) const {
@@ -64,9 +63,7 @@ double Combatant::wary(Foul f) const {
 }
 
 bool Combatant::may_foul(Foul f) const {
-    if (f == Foul::None || foul != Foul::None || holds || flesh.out || (owed_ > 0 && open_for <= 0)) return false;
-    // Held by the sword he has still a hand and a foot.
-    if (doing == Doing::Held) return f == Foul::Shove || f == Foul::Kick;
+    if (f == Foul::None || foul != Foul::None || flesh.out || (owed_ > 0 && open_for <= 0)) return false;
     const bool free = doing == Doing::Guarding || doing == Doing::Unarmed || (doing == Doing::Recovering && t > max2(0.5, exposed_) * takes) ||
                       (doing == Doing::Parrying && (t > timing::parry_least || open_for > 0));
     if (f == Foul::Hilt) return has_ && free;
@@ -74,21 +71,14 @@ bool Combatant::may_foul(Foul f) const {
 }
 
 void Combatant::try_foul(World& w, const Order& o, const Combatant& him) {
-    if (o.foul < 0) { foul = Foul::None; holds = false; return; }     // (It is over.)
+    if (o.foul < 0) { foul = Foul::None; return; }     // (It is over.)
     if (foul != Foul::None) {
         foul_t += w.params.dt;
         if (foul_t >= foul_lasts) foul = Foul::None;
     }
-    if (holds) {
-        hold_t += w.params.dt;
-        // (Once closed, the hand takes a moment to open again.)
-        if (!o.keep && hold_t > 0.25) lets_go();
-    }
     if (o.foul != fouls_told_) { fouls_told_ = o.foul; foul_for_ = 0.30; }
     if (foul_for_ <= 0) return;
     foul_for_ -= w.params.dt;
-    // (Held, he drags at his sword whatever he meant to do.)
-    if (doing == Doing::Held) tugs_ = true;
     const Foul f = foul_for(w, him, o.which, o.marked ? o.mark : him.h.b(Thorax).x);
     auto refuse = [&](Refused why) { refused = why; refused_at = w.tick; no_skip = true; };
     if (!may_foul(f)) {
@@ -100,6 +90,7 @@ void Combatant::try_foul(World& w, const Order& o, const Combatant& him) {
     if (wind < costs + 0.02) return refuse(Refused::Spent);
     if (f == Foul::Dust && dust == 0) return refuse(Refused::NoDust);
     if (f == Foul::Grab && flesh.left[HandL] < 0.75) return refuse(Refused::CutHand);
+    if (f == Foul::Clinch && unclinched < clinching::again) return refuse(Refused::JustNow);
     refused = Refused::No;
     wind -= costs;
     shaken = max2(shaken, 0.5);
@@ -120,7 +111,7 @@ void Combatant::try_foul(World& w, const Order& o, const Combatant& him) {
 // It has met nothing: he is off his balance, and slow to come back from it.
 void Combatant::misses_foul() {
     foul_missed = true;
-    foul_lasts += 0.30;
+    foul_lasts += foul == Foul::Clinch ? 0.50 : 0.30;
     steady = 0;
     if (foul == Foul::Hilt && doing == Doing::Recovering) takes += 0.30;
 }
@@ -131,47 +122,17 @@ void Combatant::puts_down() {
     act = Act::None;
     told_ = 0;
 }
-void Combatant::seized(World& w) {
-    (void)w;
-    reels_for_ = doing == Doing::Beaten ? takes - t : 0;
-    go(Doing::Held, 9);
-    told_ = 0;
-    tugs_ = false;
-    charge = 0;
-    act = Act::None;
-}
-void Combatant::freed() {
-    if (doing != Doing::Held) return;
-    // (Seized while he was thrown back, he is not the sooner himself again for it.)
-    const double left = reels_for_ - t;
-    if (left > 0.16) {
-        go(Doing::Beaten, left);
-        via = from;
-        wards_ = 9;
-    } else go(Doing::Recovering, 0.16);
-    act = Act::None;
-    takes_up_ = true;
-}
-
 // What his body does for it.
 void Combatant::body_for_foul(const World& w, const Combatant& him, Wish& in) {
-    if (foul == Foul::None && !holds) return;
+    if (foul == Foul::None) return;
     const V3 to = flat(him.p.root - p.root), way = normalize(to, {0, 0, -1});
     const double far = len(to);
-    if (holds) {
-        in.left = Wish::Fist;
-        in.left_to = blade_for(w, him);
-        // (Striking, his chest goes with his sword again, and the hand hangs on as it can.)
-        in.twist = doing == Doing::Striking || doing == Doing::Lunging || doing == Doing::Raised ? 0 : doing == Doing::Raising ? -0.75 * (1 - clamp(t / takes, 0, 1)) : -0.75;
-        in.bow = 0.10;
-        return;
-    }
     const FoulDef& d = foul_def(foul);
     const double there = d.touches, u = clamp(foul_t / there, 0, 1);
     const double k = foul_t < there ? smoothstep(u) : 1 - smoothstep((foul_t - there) / max2(foul_lasts - there, 0.1));
     // He steps in with it, as far as he must.
     if (foul != Foul::Dust && foul != Foul::Spurn && foul_t < there && far > 0.98) {
-        in.move = way * clamp((far - 0.98) / max2(there - foul_t, 0.03) + max2(0, dot(him.p.vel, way)), 0, 3.4) * (hobbled > 0 ? 0.4 : 1);
+        in.move = way * clamp((far - 0.98) / max2(there - foul_t, 0.03) + max2(0, dot(him.p.vel, way)), 0, foul == Foul::Clinch ? 1.7 : 3.4) * (hobbled > 0 ? 0.4 : 1);
         in.brisk = 60;
     }
     const V3 chest = h.b(Thorax).x;
@@ -188,6 +149,15 @@ void Combatant::body_for_foul(const World& w, const Combatant& him, Wish& in) {
             in.left_to = vlerp(chest + way * 0.24, blade_for(w, him), k);
             in.twist = -0.85 * k;
             in.bow += 0.14 * k;
+            break;
+        case Foul::Clinch:
+            // In with the whole of him, his free hand to the other's sword arm.
+            in.left = Wish::Fist;
+            in.left_to = vlerp(chest + way * 0.30 + V3{0, 0.02, 0}, him.h.b(ForearmR).x, k);
+            in.twist = -0.60 * k;
+            in.bow += 0.20 * k;
+            in.reach = max2(in.reach, 0.22 * k);
+            in.press = 1;
             break;
         case Foul::Dust: {
             // From his belt, and up into the other man's face.
@@ -212,37 +182,9 @@ void Combatant::body_for_foul(const World& w, const Combatant& him, Wish& in) {
 }
 
 void Duel::fouls() {
-    // The hand is cut by what it holds: a little as it closes, and more if the blade is torn out of it.
-    auto cut_hand = [&](Combatant& A, const Combatant& B, double much) {
-        const double j = bites(B.sword) * much;
-        if (j <= 0) return;
-        const Body& H = A.h.b(HandL);
-        const double was = A.flesh.left[HandL];
-        const Wound& x = A.flesh.blow(w, A.h, HandL, H.x, normalize(flat(A.p.root - B.p.root), {0, 0, 1}), axis_y, false, j, false, 3, B.weapon, 0.5);
-        // (Closed on it, it can do so once more; torn, it cannot.)
-        A.flesh.left[HandL] = min2(was, much >= 1 ? 0.40 : 0.80 * was + 0.02);
-        events.push_back({Event::Hit, w.tick, &A == &man[0] ? 0 : 1, H.x, 0.5, x, 0});
-    };
-    auto free_it = [&](int i, bool torn) {
-        man[i].lets_go();
-        man[1 - i].freed();
-        if (torn) cut_hand(man[i], man[1 - i], 1);
-        events.push_back({Event::Freed, w.tick, 1 - i, man[1 - i].middle(), torn ? 1.0 : 0.0, {}});
-    };
-    for (int i = 0; i < 2; ++i) {
-        Combatant &A = man[i], &B = man[1 - i];
-        if (A.flesh.out) { if (B.doing == Doing::Held) B.freed(); continue; }
-        // Whoever is held but by nobody any more has his sword back.
-        if (B.doing == Doing::Held && !A.holds) free_it(i, false);
-        if (!A.holds) continue;
-        const double far = len(flat(B.p.root - A.p.root));
-        if (B.doing != Doing::Held || B.flesh.out) A.lets_go();
-        else if ((B.tugs() && B.t >= B.gets_free) || far > 1.95) free_it(i, true);
-        else if (A.hold_t > hold_most) free_it(i, false);
-    }
     // Judged both from how things stood, so that neither is before the other.
     const Foul now_foul[2] = {man[0].foul, man[1].foul};
-    struct { bool due = false, met = false, caught = false, wards = false; double much = 1; V3 blade; } now[2];
+    struct { bool due = false, met = false, wards = false; double much = 1; } now[2];
     for (int i = 0; i < 2; ++i) {
         const Combatant &A = man[i], &B = man[1 - i];
         if (A.flesh.out || A.foul == Foul::None || A.foul_done || A.foul_t < foul_def(A.foul).touches) continue;
@@ -252,21 +194,16 @@ void Duel::fouls() {
         const V3 n = normalize(flat(B.p.root - A.p.root), {0, 0, -1});
         const double far = len(flat(B.p.root - A.p.root));
         const bool before = dot(n, rotate(yaw_q(A.p.yaw), {0, 0, -1})) > 0.5, sees = dot(-n, rotate(yaw_q(B.p.yaw), {0, 0, -1})) > 0.2;
-        const bool wrests = A.foul == Foul::Grab && A.wrests > 0;
-        q.met = before && far <= (wrests ? 1.80 : foul_def(A.foul).reach) && !B.flesh.out;
+        q.met = before && far <= (A.foul == Foul::Grab ? 1.80 : foul_def(A.foul).reach) && !B.flesh.out && B.doing != Doing::Clinched;
         q.wards = B.doing == Doing::Parrying;
         if (A.foul == Foul::Dust) q.met = q.met && sees && B.doing != Doing::Skipping;
-        if (A.foul == Foul::Grab) {
-            // (After a perfect parry there is his whole arm to take it by.)
-            double arm = 9;
-            q.blade = A.blade_for(w, B, &arm);
-            q.met = q.met && B.armed() && (wrests || arm < arm_long) && B.doing != Doing::Skipping && B.doing != Doing::Held;
-            q.caught = q.met && B.through() >= 0;
-        }
+        // (After a perfect parry there is nothing behind his sword. It comes away.)
+        if (A.foul == Foul::Grab) q.met = q.met && B.armed() && A.wrests > 0 && B.doing != Doing::Skipping;
+        // (A man whose stroke is on its way is not taken hold of: he strikes.)
+        if (A.foul == Foul::Clinch) q.met = q.met && B.doing != Doing::Skipping && (B.through() < 0 || B.spent);
         if (A.foul == Foul::Spurn) q.met = !B.armed() && len(flat(w.bodies[B.weapon].x - A.p.root)) < foul_def(A.foul).reach;
     }
-    // (Both catching at once, neither gets hold.)
-    if (now[0].met && now[1].met && now_foul[0] == Foul::Grab && now_foul[1] == Foul::Grab) now[0].met = now[1].met = now[0].caught = now[1].caught = false;
+    const bool both_hold = now[0].met && now[1].met && now_foul[0] == Foul::Clinch && now_foul[1] == Foul::Clinch;
     for (int i = 0; i < 2; ++i) {
         if (!now[i].due) continue;
         Combatant &A = man[i], &B = man[1 - i];
@@ -275,12 +212,9 @@ void Duel::fouls() {
         const double much = now[i].much;
         bool met = now[i].met;
         A.foul_done = true;
-        // (A shove or a kick also makes him let go of what he holds.)
-        auto shaken_off = [&] { if (B.holds) free_it(1 - i, true); };
         switch (f) {
             case Foul::Shove:
                 if (!met) break;
-                shaken_off();
                 B.shove(n * (2.0 * much));
                 B.p.jolt(n * 2.6);
                 B.steady = 0;
@@ -289,7 +223,6 @@ void Duel::fouls() {
                 break;
             case Foul::Kick:
                 if (!met) break;
-                shaken_off();
                 B.hobbled = 0.9 * much;
                 B.steady = min2(B.steady, 0.2);
                 B.p.jolt(n * 1.2);
@@ -304,32 +237,23 @@ void Duel::fouls() {
                     met = false;
                 }
                 if (!met) break;
-                shaken_off();
                 // (Thrown back already, he is not the sooner himself again for it.)
                 B.wounded(max2(0.16 + 0.24 * much, B.doing == Doing::Beaten ? B.takes - B.t : 0), n * 3.0);
                 exchange.blow(w.tick);
                 break;
-            case Foul::Grab: {
-                if (now[i].caught) {
-                    // He has caught at a blade on its way.
-                    cut_hand(A, B, 1);
-                    met = false;
-                }
-                met = met && A.doing != Doing::Hurt && A.doing != Doing::Held;
+            case Foul::Grab:
                 if (!met) break;
-                events.push_back({Event::Clash, w.tick, i, now[i].blade, 0.7, {}});
-                if (A.wrests > 0) {
-                    // After a perfect parry there is nothing behind it: it comes away.
-                    B.disarm(w, (n * -0.5 + rotate(yaw_q(A.p.yaw), {-0.8, 0, 0})));
-                } else {
-                    cut_hand(A, B, 0.55);
-                    A.holds = true;
-                    A.hold_t = 0;
-                    B.gets_free = hold_least * much;
-                    B.seized(w);
-                }
+                events.push_back({Event::Clash, w.tick, i, w.bodies[B.weapon].x, 0.7, {}});
+                B.disarm(w, (n * -0.5 + rotate(yaw_q(A.p.yaw), {-0.8, 0, 0})));
                 break;
-            }
+            case Foul::Clinch:
+                // (Both at once, they have each other.)
+                met = met && !held.on && A.doing != Doing::Hurt && A.doing != Doing::Beaten;
+                if (!met) { met = held.on && both_hold; if (met) break; }
+                if (!met) break;
+                lock(i);
+                if (both_hold) for (auto& M : man) M.settled = -clinching::settles;
+                break;
             case Foul::Spurn: {
                 Body& W = w.bodies[B.weapon];
                 if (!met) break;
@@ -342,21 +266,13 @@ void Duel::fouls() {
             }
             default: break;
         }
-        if (met) ++B.knows[static_cast<int>(f)];
+        if (met && f != Foul::Clinch) ++B.knows[static_cast<int>(f)];
         else A.misses_foul();
         events.push_back({Event::Foul, w.tick, i, f == Foul::Dust ? A.h.b(HandL).x : B.middle(), static_cast<double>(static_cast<int>(f)), {}, met ? 1 : 0});
     }
 }
 
 void Mind::answer_in_kind(const World& w, const Combatant& me, const Combatant& him, long tick) {
-    // Held, he feels it, and tears himself free when he has understood.
-    if (me.doing == Doing::Held) {
-        if (felt_ < 0) felt_ = tick + static_cast<long>(rng.range(0.7, 1.2) * (level == 0 ? 110 : level == 1 ? 80 : 60));
-        order.hold = false;
-        if (tick >= felt_) { order.act = Act::None; order.skip_x = 0; order.skip_y = -1; ++order.skip; felt_ = tick + 400; }
-        return;
-    }
-    felt_ = -1;
     // Nor does he strike a man who has no sword, so long as that man has fought fair: he waits till he has it again. Once: who
     // loses it a second time has had his chance.
     if (him.armed() && spares_) { spares_ = false; ++spared_; }
@@ -371,27 +287,18 @@ void Mind::answer_in_kind(const World& w, const Combatant& me, const Combatant& 
         next_ = tick + 4;
         return;
     }
-    order.keep = me.holds || me.foul == Foul::Grab;
-    if (me.holds) {
-        // Now, while he has him.
-        if (me.doing == Doing::Raised) order.hold = false;
-        else if (me.doing == Doing::Guarding) { order.act = Act::Thrust; order.hold = false; ++order.press; }
-        order.fwd = 0;
-        return;
-    }
     if (him.fouls() == 0 || level == 0 || tick < foul_at_ || me.wind < 0.35) return;
     const double far = len(flat(him.p.root - me.p.root)), roll = rng.range(0, 1);
     Foul f = Foul::None;
     if (!him.armed()) { if (len(flat(w.bodies[him.weapon].x - me.p.root)) < 1.1) f = Foul::Spurn; }
     else if (me.wrests > 0 && far < 1.6) f = Foul::Grab;
-    else if (him.doing == Doing::Parrying && him.t > 0.35 && far < 1.7) f = roll < 0.6 ? Foul::Grab : Foul::Kick;
+    else if (him.doing == Doing::Parrying && him.t > 0.35 && far < 1.7) f = roll < 0.6 ? Foul::Clinch : Foul::Kick;
     else if (him.doing == Doing::Raised && him.t > 0.15 && far < 1.45) f = roll < 0.6 ? Foul::Shove : Foul::Kick;
-    else if (far < 1.25) f = roll < 0.45 ? Foul::Hilt : roll < 0.8 ? Foul::Shove : Foul::Kick;
+    else if (far < 1.25) f = roll < 0.35 ? Foul::Clinch : roll < 0.6 ? Foul::Hilt : roll < 0.85 ? Foul::Shove : Foul::Kick;
     else if (me.dust > 0 && far > 1.5 && far < 2.2 && means_ && roll < 0.02) f = Foul::Dust;
-    if (f == Foul::None || !me.may_foul(f) || (f == Foul::Grab && me.flesh.left[HandL] < 0.75)) return;
-    order.which = f;
+    if (f == Foul::None || !me.may_foul(f) || (f == Foul::Grab && me.flesh.left[HandL] < 0.75) || (f == Foul::Clinch && me.unclinched < clinching::again)) return;
+    order.which = f == Foul::Clinch ? Foul::Grab : f;
     ++order.foul;
-    order.keep = f == Foul::Grab;
     foul_at_ = tick + static_cast<long>(rng.range(1, 2.2) * (level == 1 ? 700 : 480));
 }
 

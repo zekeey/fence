@@ -64,6 +64,7 @@ struct Drawn {
     ArmPose parry[cut_count];
     ArmPose low;                      // His sword beaten down,
     ArmPose hilt;                     // and his hilt thrust in the other man's face.
+    ArmPose lock, lock_low;           // Body to body, his sword arm held up and away: he strains it to and fro between the two.
     // The point held at any place on a plane before him, and a thrust drawn back and
     // sent out any way: worked out on a grid, and run between.
     static constexpr int wide = 9, high = 9, ways = 7;
@@ -106,8 +107,11 @@ struct Wish {
     V3 grab;
     // The hand without a sword goes to a place, world, open palm foremost or to close on something;
     // the chest turns that shoulder forward (-) for it, rad.
-    enum { Idle, Palm, Fist } left = Idle;
-    V3 left_to;
+    enum { Idle, Palm, Fist, Blade } left = Idle;
+    V3 left_to, left_blade;   // (With a dagger in it: the way that points.)
+    // Without a sword his right hand too can go to a place.
+    bool right = false;
+    V3 right_to;
     double twist = 0;
     // The front foot goes up to a place and back: how far through that he is, 0..1, or -1.
     double kick = -1;

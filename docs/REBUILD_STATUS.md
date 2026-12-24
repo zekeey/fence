@@ -433,6 +433,20 @@ nobody had timed, and that ended the exchange. Between two computers at the mast
 lesson, once "The drum", is now "The exchange", against a partner who parries and answers. Two reviews found eleven faults, all mended (the partner did not see an answer
 clicked early; the lesson could be passed by being struck; the computer let its strong cuts go without a wait; and two of the new tests passed with nothing landing).
 
+### Body to body (branch `misura-clinch`, `core/clinch.cpp`)
+
+The player liked the dirty tricks but not the seizing of the sword, and asked for grappling, "and someone chose to try and stab". So Q takes hold of the man; only after a perfect parry does it still take
+the sword. Both are then led as one (`Duel::held`) and each has the same four acts (`Lock`), told in the same words as ever: a stroke is the dagger, a parry the pin, a shove the throw, a skip to
+tear loose. All of it is drawn, nothing left to physics, but the dagger falling. The eye goes round to the right in the two views from behind, so that both free hands are seen.
+
+The rules were first solved as a game of hidden plans by a reviewer, whose numbers were taken: waiting and answering was nearly perfect, so a throw out of a shown dagger comes sooner (0.30 s
+after the change, but not before 0.70 s in all), a throw can be given up till 0.30 s, giving either up costs breath, a miss leaves him open longer, and the computer learns with each clinch.
+`tests/duel.cpp` (part 6) holds what beats what (486 cases: every pair of swords, either man, early and late), that it ends in 2.4 s, what the dagger costs (13 of 100, less the second time), and that
+whatever the winner strikes as they come apart is parried by a man who sees it 0.35 s after it is begun.
+
+**Measured.** Six players who do nothing else than one trick with it won none of 24 duels each against the master. A scripted player with a hand's delays won 43, 35 and 20 of 45 against the three levels
+fighting fair; taking hold now and then and mixing his acts, 39, 31 and 16; always the dagger, 42, 33 and 14; always the throw, 41, 29 and 10. So it wins moments, not duels.
+
 **Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
 `core/control.*` and `core/wholebody.*`, and the arms and grip of `Swordsman` in `core/weapon.*`. What is
 said of them above and below describes that layer and its tests, not the fighters one sees.

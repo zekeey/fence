@@ -30,7 +30,9 @@
 //     wins a moment. No parry is any use against them, nor do they undo one; they want him near,
 //     whoever tries one can ward nothing while he is at it, and a stroke he was drawn back for is put
 //     down. The moment is never long enough to make the next stroke sure, and he who has had
-//     one done to him is the readier for it when it comes again.
+//     one done to him is the readier for it when it comes again;
+//   the last of them is to take hold of him (Lock): body to body the swords are of no use, and what
+//     each does then is seen as it begins, and can be answered.
 //
 // Whether a stroke arrives at all is for the blades and bodies to say: it
 // has to reach him. There is no die rolled anywhere but in the computer's
@@ -43,8 +45,10 @@
 namespace misura {
 
 // What is done with the hand that has no sword, a foot, or the hilt.
-enum class Foul { None, Shove, Kick, Dust, Hilt, Grab, Spurn };
-constexpr int foul_count = 7;
+// Grab is the sword torn from his hand after a perfect parry; Clinch takes hold of the man. Stab is
+// never told: it is what a clinch may come to (and here to count it by).
+enum class Foul { None, Shove, Kick, Dust, Hilt, Grab, Spurn, Clinch, Stab };
+constexpr int foul_count = 9;
 struct FoulDef {
     const char* name;
     double touches, lasts;         // When it meets him, and when it is over, s.
@@ -53,6 +57,38 @@ struct FoulDef {
     double costs;                  // Breath; twice as much for two on each other's heels.
 };
 const FoulDef& foul_def(Foul f);
+
+// What a man does who is body to body with another. Both have the same four, told in the same words as
+// ever: a stroke (Act::Cut and the rest) is the dagger, a parry the pin, a shove the throw, a skip to tear loose.
+//   Stab: his hand goes to his belt, the dagger is out, and it goes in. Pinned by then, he drops it and is thrown back.
+//   Pin: he holds the other's free arm, for as long as he is told to. It stops the dagger, always, and holds a man
+//     who would tear himself loose; but it does nothing against a throw.
+//   Throw: he heaves him off, whatever he holds on to. Against a dagger already out he is stabbed,
+//     and from a man who is tearing loose he only stumbles.
+//   Loose: they come apart, even. Held fast he does not; and from a dagger already out he is cut as he goes.
+// The dagger and the throw can be shown and given up for another until they are meant (`stab_till`, `throw_till`).
+enum class Lock { None, Stab, Pin, Throw, Loose };
+const char* lock_name(Lock k);
+enum class Dagger { Belt, Hand, Lost };
+// How they came apart: who has the worst of it is told beside it.
+enum class Parted { Even, Stabbed, Cut, Turned, Thrown, Slipped };
+namespace clinching {
+constexpr double near = 0.60;            // Root to root, m.
+constexpr double lasts = 2.3;            // Then they push each other off, s. Nothing is begun that could not be finished by then.
+constexpr double again = 2.5;            // So long after one he cannot take hold again.
+constexpr double settles = 0.20, taken = 0.15;   // He who took hold can do something after so long, the other so much later.
+constexpr double dazed = 0.60;           // Taken while he was thrown back from something: that long at most.
+constexpr double drawn = 0.40, stabs = 0.80, stab_till = 0.45;
+constexpr double pinned = 0.10, pin_least = 0.30, pin_costs = 0.08;     // The last is breath a second.
+constexpr double throws = 0.50, throw_till = 0.30;
+constexpr double turned = 0.30, turned_least = 0.70;     // The dagger shown and given up for a throw: it comes so soon after,
+                                         // but never sooner than so long after the dagger was begun.
+constexpr double change = 0.07;          // What it costs in breath to give up the one for the other.
+constexpr double loosens = 0.34;
+constexpr double keep = 0.35;            // Told too soon, it is remembered so long.
+constexpr double catches = 0.50;         // So much of a stab a man gets who is tearing loose.
+constexpr double depth = 0.060, worth = 2.0;     // How deep the dagger goes, m, and how much it tells.
+}
 
 enum class Act { None, Cut, Thrust, Lunge, Parry, TakeUp };
 
@@ -79,15 +115,15 @@ struct Order {
     double skip_x = 0, skip_y = 0; // and the way: to his right, and ahead; none is back.
     int foul = 0;                  // A number that changes with each foul he is to try,
     Foul which = Foul::None;       // and which. (A shove meant for the face is the hilt; a kick near his fallen sword is for that.)
-    bool keep = false;             // The other man's sword, once seized, is held as long as this is.
+    bool keep = false;             // (Not used any more: the window still tells it.)
 };
 
 // What he is doing with his sword.
-enum class Doing { Guarding, Raising, Raised, Striking, Recovering, Parrying, Lunging, Beaten, Hurt, TakingUp, Unarmed, Down, Skipping, Held };
+enum class Doing { Guarding, Raising, Raised, Striking, Recovering, Parrying, Lunging, Beaten, Hurt, TakingUp, Unarmed, Down, Skipping, Clinched };
 const char* doing_name(Doing d);
 
 // Why he did not do what he was told, for the player to see.
-enum class Refused { No, NoSword, Down, Busy, Spent, NoDust, CutHand };
+enum class Refused { No, NoSword, Down, Busy, Spent, NoDust, CutHand, JustNow, NoDagger, Pinned };
 const char* refused_name(Refused r);
 
 // How long things take, in seconds, for a sound man. (The six attacks have their own: school.hpp.)
@@ -176,13 +212,23 @@ struct Combatant {
     int fouled[foul_count] = {};   // How many of each he has tried.
     int knows[foul_count] = {};    // How often each has been done to him: he is the readier for it next time.
     double wary(Foul f) const;     // So much of it still tells.
-    double gets_free = 0;          // Held, so long till he can pull free, s.
     int unarmed_hits = 0;          // How often he has struck a man who had no sword.
     int dust = 1;                  // Handfuls of it. Kneeling he takes up another.
     double blind = 0, hobbled = 0; // Dust in his eyes, and a leg kicked from under him: for so long still, s.
     double wrests = 0;             // After a perfect parry, for so long, a sword he seizes comes away in his hand.
-    bool holds = false;            // He has the other man's sword by the blade.
-    double hold_t = 0;
+    // Body to body: what he is at, for how long; how long till he may do anything (less than 0), or since; where he
+    // is to stand, for the two of them stand as one (Duel::clinch); and since the last time, s.
+    Lock lock = Lock::None;
+    double lock_t = 0, settled = 0, unclinched = 9;
+    double heaves = 0.5;           // How long this throw of his takes, s.
+    V3 stands_at;
+    // The dagger at his belt: where it is, how it lies (its blade is its +y), and how it flies when he loses it.
+    Dagger dagger = Dagger::Belt;
+    V3 dagger_x, dagger_v;
+    Q dagger_q;
+    bool pins() const;             // He has the other's arm fast,
+    bool has_drawn() const;        // or his dagger is out.
+    bool may_lock(Lock k) const;   // Whether he could begin that now.
     bool in_him = false;           // His point is in the other man.
     double in_deep = 0;
 
@@ -212,13 +258,12 @@ struct Combatant {
     void disarm(World& w, const V3& push);
     void mend();                                    // Whole, rested and knowing nothing yet, for practice.
     void shove(const V3& v) { shoved_ = v; shoved_for_ = 0.24; }
-    void seized(World& w);                          // The other has his sword by the blade,
-    void freed();                                   // and lets it go, or has to.
-    void lets_go() { holds = false; }
+    void locks(double after);                       // They have hold of each other: he can do nothing of his own for so long,
+    void unlocks(Doing d, double seconds, double wards);   // and they come apart.
+    void held_fast(World& w);                       // He would have torn loose, and could not.
     bool strikes_unarmed() const { return at_unarmed_; }
     void misses_foul();
     void puts_down();                               // He was drawn back for a stroke: no more.
-    bool tugs() const { return doing == Doing::Held && tugs_; }
     int fouls() const { int n = unarmed_hits; for (int k : fouled) n += k; return n; }
     // What a foul comes to, as things stand; and whether he could.
     Foul foul_for(const World& w, const Combatant& him, Foul f, const V3& at) const;
@@ -259,10 +304,14 @@ private:
     int fouls_told_ = 0;           // The last foul he was told of, how long he will still remember it, s, and since the last, s.
     double foul_for_ = 0, fouled_ago_ = 9;
     double scoops_ = 0;            // How long he has been down on his knee, s.
-    bool tugs_ = false;            // Held, he has pulled.
-    double reels_for_ = 0;         // Beaten back when his sword was seized, he had so long of it still before him, s.
+    Lock next_lock_ = Lock::None;  // What he was told in the clinch and could not do yet, and how long he will remember it, s.
+    double next_for_ = 0;
+    Dagger was_dagger_ = Dagger::Belt;
+    double dagger_k_ = 1;
     bool takes_up_ = false;        // Free again, he takes up the parry he is still told to hold.
     bool at_unarmed_ = false;      // The other had no sword when this stroke was let go.
+    void in_clinch(World& w, const Order& o, const Combatant& him);
+    void carry_dagger(double dt);
     void try_foul(World& w, const Order& o, const Combatant& him);
     void body_for_foul(const World& w, const Combatant& him, struct Wish& in);
     double dear() const;           // What a stroke costs him now, over what it usually does.
@@ -283,8 +332,14 @@ private:
     long foul_at_ = 0;             // Not before this,
     bool spares_ = false;          // He is letting him take up his sword,
     int spared_ = 0;               // and how often he has.
-    long felt_ = -1;               // and since when his sword has been held.
-    struct Seen { V3 at, v; Doing doing; Cut cut; Act act; Guard guard; bool strong, armed; int pressed; double t, takes; } seen_[96];
+    // Body to body: what he saw the other at, when he answers it and how; and when he does something of his own.
+    void in_clinch(const Combatant& me, const Combatant& him, long tick);
+    int locked_ = 0, clinches_ = 0;     // (He has been in this one so long, ticks; and how many there have been: he learns.)
+    Lock saw_ = Lock::None;
+    long answer_at_ = -1, does_at_ = 0;
+    bool shows_ = false;           // He only shows the dagger.
+    Lock answer_ = Lock::None;
+    struct Seen { V3 at, v; Doing doing; Cut cut; Act act; Guard guard; bool strong, armed; int pressed; double t, takes; Lock lock; } seen_[96];
     long parry_at_ = -1;           // When the parry he has decided on is made.
     Cut parry_ = Cut::Down;
     long next_ = 0;                // When he next makes up his mind.
@@ -312,7 +367,7 @@ private:
 
 // Things that happened, for the eye and the ear.
 struct Event {
-    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died, Parried, Perfect, Blocked, Broken, Skip, Foul, Freed } kind;
+    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died, Parried, Perfect, Blocked, Broken, Skip, Foul, Locked, Parted } kind;
     long tick;
     int who;                       // Whose sword, or who it befell; who parried or blocked.
     V3 at;
@@ -337,6 +392,8 @@ public:
     long over = -1;                // The tick it ended, or -1.
     int winner = -1;               // 0 or 1; -1 for both dead, should the other follow him.
     std::vector<Event> events;     // Since they were last taken.
+    // The two of them holding each other: for how long, who took hold, the place between them and the way from the first to the second.
+    struct { bool on = false; double t = 0; int taker = 0; V3 mid; double way = 0; } held;
 
     void start(Sword a, Sword b, int level, uint64_t seed);
     void step();
@@ -345,6 +402,9 @@ private:
     bool had_[2] = {true, true};
     void meet();                   // What the strokes under way have met.
     void fouls();                  // What the fouls under way come to.
+    void lock(int taker);
+    void clinch();                 // What they do to each other body to body,
+    void part(misura::Parted how, int against);        // and how they come apart.
     void openings();               // Where each is open to the other.
 };
 
