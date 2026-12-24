@@ -99,17 +99,14 @@ down, and if it misses you are off your balance, and can neither strike nor parr
 
 The computer fights fair until you do not: struck out of your hand, your sword is yours to take up in peace, once, if you get clear of the blow that follows. After your first foul the Rival and the Master answer in kind. How each of you fought is told at the end.
 
-### Time
+### Blow upon blow
 
-There is always a beat: slow while the two of you only look at each other, quicker and louder with every blow. The blows make it. How
-far apart they come pulls it their way, and when you both rest it cools.
-
-A ring closes on your aim. Let go as it closes and your blow lands **on the drum**: it hits harder and costs less breath. Up to four
-in a row, each different, make you quicker, and the fifth has all your strength without your having to wait for it. The other man keeps the same
-time, so his blows land on the drum too: it tells you when to parry.
+There is nothing to keep time with. The rhythm is what the two of you make of it: parry and strike back at once, he parries that and answers, and an **exchange**
+has begun. Every meeting of blades and every hit is one more blow of it. The longer it goes on, the quicker both of you raise the next stroke (up to 15 %) and the more a hit
+tells (up to a third more). A drum sounds with each blow, fuller as it goes on; it follows you and never the other way about. When nothing has met for 1.7 s it is over.
 
 A man whose stroke has been parried can soon parry again, though not strike. Your answer comes quicker than any other stroke, so he has little time to see where it goes, and an exchange goes to and
-fro until one of you is late. After a perfect parry he can do nothing.
+fro until one of you is late. That hurried parry saves him but is never a perfect one. After a perfect parry he can do nothing.
 
 ### Aim
 

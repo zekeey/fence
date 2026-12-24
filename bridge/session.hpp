@@ -18,8 +18,9 @@
 //     he ACT CUT STRONG           makes that stroke, once
 //     pace X                      takes so many times as long to raise one
 //     mend                        both are whole and rested again
+//     answers 0|1                 strikes back, or not, when he has parried
 //     lose                        the player's sword is on the floor
-//   beat                          a blow is struck now, to try the beat (only after demo 2)
+#include <array>
 #include <cstdio>
 #include <memory>
 #include <string>
@@ -35,9 +36,10 @@ class Session {
 
     // The partner in the lessons.
     struct {
-        bool on = false, wards = false, warding = false;
+        bool on = false, wards = false, warding = false, answers = false, met = false;
+        double open = 0;
         double keep = 0;
-        int seen = -1;
+        int side = 0;
         long ward_at = 0;
     } partner;
     void partner_acts() {
@@ -53,9 +55,9 @@ class Session {
         if (!B.armed()) { o.act = Act::TakeUp; o.hold = true; return; }
         if (o.act == Act::TakeUp) { o.act = Act::None; o.hold = false; }
         const bool shows = A.doing == Doing::Raising || A.doing == Doing::Raised, comes = A.doing == Doing::Striking || A.doing == Doing::Lunging;
-        if (partner.wards && shows && !partner.warding && A.pressed != partner.seen) {
+        if (partner.wards && shows && !partner.warding) {
             // He goes by the first he sees, and stays with it.
-            if (partner.ward_at == 0) partner.ward_at = duel->w.tick + 50;
+            if (partner.ward_at == 0) partner.ward_at = duel->w.tick + (partner.answers ? 16 : 50);
             else if (duel->w.tick >= partner.ward_at) {
                 o.act = Act::Parry;
                 o.cut = A.act == Act::Cut ? A.cut : Cut::Thrust;
@@ -64,9 +66,22 @@ class Session {
                 partner.warding = true;
             }
         }
+        // (He has met this one, and not only the one before.)
+        if (B.open_for > partner.open) partner.met = true;
+        partner.open = B.open_for;
+        if (B.open_for <= 0) partner.met = false;
+        if (partner.answers && partner.met && B.open_for < timing::riposte - 0.10 && partner.warding) {
+            // He has met it: he strikes back, from one side after another.
+            partner.side = (partner.side + 1) % 4;
+            o.act = Act::Cut;
+            o.cut = std::array{Cut::RightLevel, Cut::LeftDown, Cut::LeftLevel, Cut::RightDown}[partner.side];
+            o.hold = false;
+            o.which = Foul::None;
+            ++o.press;
+            partner.warding = partner.met = false;
+        }
         if (!shows && !comes) {
-            if (partner.warding) { o.act = Act::None; o.hold = false; partner.warding = false; }
-            partner.seen = A.pressed;
+            if (partner.warding && !(partner.answers && partner.met)) { o.act = Act::None; o.hold = false; partner.warding = false; }
             partner.ward_at = 0;
         }
         duel->man[0].wind = max2(duel->man[0].wind, 0.45);
@@ -148,8 +163,8 @@ class Session {
     std::string state() {
         Duel& d = *duel;
         char s[512];
-        const Beat& beat = d.beat;
-        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"beat\":[%.4f,%.4f,%.3f,%ld,%d],\"b\":[", d.w.tick, d.over, d.winner, beat.phase, beat.period, beat.heat, beat.count, beat.blows);
+        const Exchange& x = d.exchange;
+        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"exchange\":[%d,%.3f,%.3f,%d],\"b\":[", d.w.tick, d.over, d.winner, x.blows, x.heat(), x.gap, x.longest);
         out = s;
         for (const auto& b : d.w.bodies) { v3(b.x); num(b.q.x, 5); num(b.q.y, 5); num(b.q.z, 5); num(b.q.w, 5); }
         close(']');
@@ -165,10 +180,7 @@ class Session {
                           static_cast<int>(m.act), refused_name(m.refused), m.refused_at, m.armed() ? 1 : 0, m.on_feet() ? 1 : 0, m.flesh.out ? 1 : 0, m.flesh.dead ? 1 : 0, m.faces, m.p.yaw,
                           static_cast<int>(m.guard), in_him, m.pressed);
             put(s);
-            // How long till it is best to let the stroke go (or, on guard, to thrust), so that it lands on the beat.
-            const double lands = m.would_land(), hangs = m.doing == Doing::Raising ? m.takes - m.t : 0;
-            const double let_go = hangs + max2(0, d.beat.next(max2(0, lands - 0.02)) - lands);
-            std::snprintf(s, sizeof s, "\"steady\":%.3f,\"flow\":%d,\"timed\":%d,\"times\":%d,\"let_go\":%.3f,\"in_time\":%d,\"full\":%d,\"no_skip\":%d,\"same\":%d,\"skipped\":%.2f,\"running\":%d,\"opening_at\":%d,\"opening_for\":%.2f,\"opening\":[", m.steady, m.flow, m.in_time ? 1 : 0, m.times, let_go, d.beat.takes(d.beat.off(lands)) ? 1 : 0, m.full ? 1 : 0, m.no_skip ? 1 : 0, m.same, min2(m.skipped, 9), m.running ? 1 : 0, m.opening_at, min2(m.opening_for, 9));
+            std::snprintf(s, sizeof s, "\"steady\":%.3f,\"no_skip\":%d,\"same\":%d,\"skipped\":%.2f,\"running\":%d,\"opening_at\":%d,\"opening_for\":%.2f,\"opening\":[", m.steady, m.no_skip ? 1 : 0, m.same, min2(m.skipped, 9), m.running ? 1 : 0, m.opening_at, min2(m.opening_for, 9));
             put(s);
             v3(m.opening);
             close(']');
@@ -238,8 +250,6 @@ public:
         }
         if (!started) return "{\"error\":\"not started\"}";
         if (w == "shapes") return shapes();
-        // (Only for trying things out, with nobody fighting.)
-        if (w == "beat" && alone) { duel->beat.blow(duel->w.tick, false); return state(); }
         // (And so far from the other man, root to root.)
         if (w == "place" && alone) {
             double far = 2;
@@ -266,6 +276,7 @@ public:
             Order& o = duel->order[1];
             if (w == "keep") { std::sscanf(line, "%*s %lf", &partner.keep); return state(); }
             if (w == "ward") { int on = 0; std::sscanf(line, "%*s %d", &on); partner.wards = on; return state(); }
+            if (w == "answers") { int on = 0; std::sscanf(line, "%*s %d", &on); partner.answers = duel->plain = on; return state(); }
             if (w == "pace") { double x = 1; std::sscanf(line, "%*s %lf", &x); duel->man[1].tempo = clamp(x, 0.5, 4); return state(); }
             if (w == "mend") { for (auto& m : duel->man) m.mend(); return state(); }
             if (w == "lose") { duel->man[0].disarm(duel->w, V3{0.35, 0, 0.25}); return state(); }

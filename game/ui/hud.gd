@@ -17,11 +17,8 @@ var over_him=Vector2.ZERO# Over his head.
 var tip=Vector2.ZERO     # Where the point of the sword is seen.
 var opening=Vector2(-999,-999) # Where he is open, and how near it one has to be, pixels.
 var open_ring=12.
-var beat=-1.             # How far on to the next beat, 0..1; -1 if there is none.
-var beat_period=.4
-var on_beat=false        # Let go just now, it lands on the beat.
 var heat=0.              # How hot the exchange is, 0..1.
-var pulse=0.             # He has just struck in time.
+var pulse=0.             # Blades have just met: stronger the longer it goes on.
 var hits=[]              # What his hits have cost: [where, how much, words, aimed, how long it is still shown].
 var marked=0.            # The cross that says a hit has told.
 var marked_well=false
@@ -47,7 +44,7 @@ const HELP=[
 	["The same, at his middle","a thrust exactly where you aim; held a little longer, a lunge"],
 	["Turn while you hold","show him one side and strike on another"],
 	["Red mark round him","his stroke: aim there and hold right to parry"],
-	["Ring closing on your aim","the beat: let go as it closes, and the blow lands on the drum"],
+	["Blow upon blow","without a pause both of you get quicker, and hits tell more"],
 	["Space, with W A S D","skip that way; W, then a thrust at once: a running lunge"],
 	["W A S D    Z  X","step, lean"],
 	["C   B","crouch, kneel"],
@@ -226,7 +223,7 @@ func his_bar(m):
 
 # Round the other man: red where his stroke is coming from, blue where it is
 # being parried. He carries it with him; aim there to parry. On him, where he
-# is open. And the player's own aim, and the beat that closes on it.
+# is open. And the player's own aim.
 func field(screen,me):
 	var does=me.doing
 	var parry=parrying and does=="parrying"
@@ -262,7 +259,7 @@ func field(screen,me):
 	var on_it=false
 	if opening.x>-900. and me.armed:
 		on_it=at.distance_to(opening)<open_ring
-		var big=clampf(open_ring*.8,6.,16.)*(1.+.25*heat*maxf(0.,beat*4.-3.) if beat>=0. else 1.)
+		var big=clampf(open_ring*.8,6.,16.)
 		var pts=PackedVector2Array([opening+Vector2(0,-big),opening+Vector2(big,0),opening+Vector2(0,big),opening+Vector2(-big,0)])
 		draw_colored_polygon(pts,Color(GOLD,.55 if on_it else .22))
 		pts.append(pts[0])
@@ -301,7 +298,7 @@ func field(screen,me):
 
 # The aim: four strokes round a point. They stand apart while he is unsteady
 # (running, skipping, struck), and close as he stands: then his thrust tells most.
-# The beat is a ring that closes on them; struck as it closes, the stroke is in time.
+# Each meeting of blades sends a ring out from it, stronger the longer the exchange goes on.
 func aim_mark(at,me,on_it):
 	var tint=GOLD if on_it or raised else INK
 	if not me.armed: tint=Color(1,1,1,.4)
@@ -312,20 +309,8 @@ func aim_mark(at,me,on_it):
 		draw_line(at+way*gap,at+way*(gap+8.),tint,2.5)
 	draw_circle(at,2.4,Color(0,0,0,.6))
 	draw_circle(at,1.5,tint)
-	if beat>=0. and me.armed:
-		var on=on_beat
-		var r=24.+44.*(1.-beat)
-		var plain=(.30 if raised else .12)+.45*heat
-		draw_arc(at,r,0,TAU,48,Color(GOLD if on else INK,(.90 if on and raised else plain*(.4+.6*beat))),3.5 if on and raised else 1.8,true)
-		draw_arc(at,24.,0,TAU,40,Color(INK,plain*.5),1.,true)
 	if pulse>0.:
-		draw_arc(at,24.+30.*(1.-pulse),0,TAU,48,Color(GOLD,pulse*.8),4.*pulse+1.,true)
-	# How many strokes running have been in time.
-	if int(me.flow)>0:
-		for k in 4:
-			var p=at+Vector2(-18.+12.*k,46.)
-			draw_circle(p,3.6,Color(0,0,0,.5))
-			draw_circle(p,2.6,GOLD if k<int(me.flow) else Color(1,1,1,.25))
+		draw_arc(at,24.+30.*(1.-pulse),0,TAU,48,Color(INK.lerp(GOLD,heat),pulse*.6),3.*pulse+1.,true)
 	# A hit that has told.
 	if marked>0.:
 		var far=11.+12.*(.28-marked)

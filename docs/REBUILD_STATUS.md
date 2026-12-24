@@ -423,6 +423,16 @@ Thirteen, from the start menu, against a partner told what to do through the bri
 player does. `--qa lessons FOLDER [ONLY] [WEAPON]` plays them all as they ask, and then does what a newcomer does wrong. Two reviewers, one of them playing badly on purpose, found 15 faults, 14 confirmed, all mended.
 Writing them showed that strokes at a man whose sword was held went past him, all but a few: the holder's chest was turned away from his own sword. That is mended too, and held by a test.
 
+### The exchange, in place of the beat (branch `misura-exchange`)
+
+The player found keeping time very hard in a game already hard, and asked for a rhythm that comes of the two of them clashing swords. So the beat is gone, with its ring, its streak and
+its reward for letting go in time; what is said of it above is history. An `Exchange` counts the blows that follow one another within 1.7 s and gives both men the same: strokes
+raised up to 15 % quicker, hits worth up to 35 % more, in full from the sixth blow. When a stroke is let go changes neither how soon it lands nor what it is worth, and even in the longest exchange a
+stroke answered 0.45 s after it begins is parried; `tests/duel.cpp` holds both. A parry by a man still reeling from the last one is never perfect: quick answers used to run into perfect parries
+nobody had timed, and that ended the exchange. Between two computers at the master's level about two exchanges in five are of three blows or more, the longest eight in 27 duels. The computer keeps a stroke drawn back for a time that differs every time, and answers a parry at once. The seventh
+lesson, once "The drum", is now "The exchange", against a partner who parries and answers. Two reviews found eleven faults, all mended (the partner did not see an answer
+clicked early; the lesson could be passed by being struck; the computer let its strong cuts go without a wait; and two of the new tests passed with nothing landing).
+
 **Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
 `core/control.*` and `core/wholebody.*`, and the arms and grip of `Swordsman` in `core/weapon.*`. What is
 said of them above and below describes that layer and its tests, not the fighters one sees.

@@ -16,7 +16,7 @@ const ALL=[
 	{"name":"Parry","steps":["Red mark: point there and hold the right button","Again","Again","And once more"],"why":"On the correct side a parry always works. A red ring in the middle is a thrust: point at his chest."},
 	{"name":"Answer","steps":["Parry him, then strike at once with the left button","Once more"],"why":"After your parry he is thrown back, and your next attack is quicker. Parry at the last moment and he is helpless."},
 	{"name":"Feint","steps":["Hold left on one side; when his sword goes there, move to another side; let go","Once more"],"why":"He now parries the first side you show him, so strike on another."},
-	{"name":"The drum","steps":["Hold left, and let go when the white ring closes on your aim and turns gold","Again","And a third"],"why":"Then the blow lands on the drum: it hits harder and costs less breath."},
+	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. Blow upon blow without a pause is an exchange: the longer it lasts, the quicker you both get and the more a hit tells."},
 	{"name":"Running lunge","steps":["Hold W and press Space; then at once click left on his chest"],"why":"The longest reach there is. If it misses you are open for most of a second."},
 	{"name":"Seize his sword","steps":["Close to him, hold Q: your hand closes on his sword","Keep holding Q and strike: a thrust at his chest is quickest"],"why":"He cannot strike or parry till he tears it free. A sabre or a rapier cuts your hand."},
 	{"name":"Shove, kick, hilt","steps":["Close to him: E shoves him","F kicks his leg","E while you point at his face: your hilt goes in it"],"why":"Each wins you a moment, and leaves you no guard while you do it."},
@@ -35,10 +35,9 @@ var done=0.              # The lesson is learned: so long till the next.
 var clock=0.             # Since something last began, s.
 var sides=[]             # The sides he has already struck from.
 var parried=0.           # Since his last parry, s.
+var met=0                # How many he has parried in this exchange.
 var last_parry=-1        # What he was parrying a moment ago: a side's cut, or -1.
 var was=""               # What he was doing a moment ago,
-var let_go=0.            # and how far from the beat his hand was then.
-var times=0
 var first_side=-1        # The side he drew back for first, and whether he has gone over to another since.
 var turned=false
 var held_q=0.            # So long he has kept Q down, s.
@@ -84,9 +83,9 @@ func again():
 	game.ask("practice")
 	clock=0.
 	parried=9.
+	met=0
 	last_parry=-1
 	was=""
-	times=0
 	set_up()
 
 func set_up():
@@ -98,7 +97,7 @@ func set_up():
 		2: keep=1.65 if step==0 else 2.25
 		3,4: keep=1.75
 		5: keep=1.65; ward=1
-		6: keep=1.8
+		6: keep=1.7; ward=1
 		7: game.ask("place 3.4")
 		8,9: keep=1.35
 		10: keep=1.9
@@ -106,7 +105,8 @@ func set_up():
 		12: game.ask("place 3.0"); game.ask("lose")
 	game.ask("keep %.2f" % keep)
 	game.ask("ward %d" % ward)
-	game.ask("pace %.2f" % (1.7 if at==3 else 1.45))
+	game.ask("answers %d" % int(at==6))
+	game.ask("pace %.2f" % (1.7 if at==3 else 2.4 if at==6 else 1.45))
 	game.state=game.ask("state")
 
 func say(text,good=false):
@@ -195,11 +195,14 @@ func think(dt,real):
 		5:
 			if began and was in ["striking","lunging"] and clock>.5: missed()
 		6:
-			if int(me.times)>times:
-				times=int(me.times)
-				well("On the drum")
-			elif began and me.doing in ["striking","lunging"] and int(me.timed)==0:
-				say("A little too soon: wait till the ring has closed" if let_go<.30 else "Too late: let go just as it closes")
+			# (Being struck is a blow too, but no parry of his.)
+			var blows=int(game.state.exchange[0])
+			if blows==0: met=0
+			if blows>=(4 if step==0 else 6):
+				if met>=(2 if step==0 else 3): well("%d blows" % blows)
+				elif said_for<=0.: say("Parry his answers too: hold the right button on the red mark")
+			elif int(game.state.exchange[3])>1 and said_for<=0.: say("%d blows, and then a pause. Strike back as soon as you have parried" % int(game.state.exchange[3]))
+			if clock>2.4 and blows==0 and him.doing=="on guard" and me.doing in ["on guard","parrying","raised"]: strike()
 		7:
 			if began and me.doing=="striking": say("Too late: click while you are still in the air" if int(me.act)==2 else "Point at his chest, inside the small ring, before you skip")
 			elif began and me.doing=="lunging" and int(me.running)==0: say("That was the plain lunge. Skip first, and click while you are in the air")
@@ -228,11 +231,10 @@ func think(dt,real):
 		12:
 			if me.armed: well()
 	# Between whiles they are made whole again.
-	if at in [1,2,3,4,5,6,8,9] and int(me.foul)==0 and clock>(3.5 if at<8 else 1.2) and me.doing=="on guard" and him.doing=="on guard" and at!=6:
+	if at in [1,2,3,4,5,8,9] and int(me.foul)==0 and clock>(3.5 if at<8 else 1.2) and me.doing=="on guard" and him.doing=="on guard":
 		game.ask("mend")
 		if not at in [3,4]: clock=0.
 	was=me.doing
-	let_go=float(me.let_go)
 	last_parry=int(me.cut) if me.doing=="parrying" else last_parry if me.doing=="hurt" else -1
 	hint()
 
@@ -308,7 +310,8 @@ func saw(e):
 						if int(me.running)==1: well()
 					8:
 						if step==1 and (int(me.holds)==1 or game.state.m[1].doing=="hurt"): well()
-			elif at in [3,4]:
+			elif at in [3,4,6]:
+				met=0
 				var need=int(game.state.m[1].cut) if int(game.state.m[1].act)==1 else 6
 				if last_parry<0: say("Too late, or not at all: hold the right button before it lands")
 				elif last_parry!=need: say("Wrong side: the red mark was %s" % side_name(need))
@@ -316,12 +319,12 @@ func saw(e):
 		7,8:
 			if who==0:
 				parried=0.
+				met+=1
 				if at==3: well("Perfect: at the last moment" if int(e[0])==8 else "Parried")
 			elif at==5: parried_feint()
-			elif at in [1,2,6]: pass
 		9:
-			if who==0 and at in [3,4]: say("Your sword stood in the way: that costs breath, and a strong blow breaks it. Hold the right button")
-		14:
+			if who==0 and at in [3,4,6]: say("Your sword stood in the way: that costs breath, and a strong blow breaks it. Hold the right button")
+		12:
 			if who!=0: return
 			var which=int(e[3])
 			var met=int(e[12])==1
@@ -336,7 +339,7 @@ func saw(e):
 					elif which==2: say("That was the kick: now E")
 				10:
 					if step==0 and which==3: well("He is blinded. Now kneel")
-		15:
+		13:
 			if at==11 and who==0:
 				if e[3]>.5: well("Free")
 				else: say("He let go by himself. Press something as soon as he has it")

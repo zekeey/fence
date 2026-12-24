@@ -60,9 +60,8 @@ var foe_met_ring=100.
 var foul=0               # How many fouls he has been told to try, and which the last was: see FOULS.
 var foul_kind=0
 var lost_it=0            # How often he has lost his sword while he fought fair.
-var was_timed=0          # How many of his strokes have been in time.
 var leaves=false         # What he was drawing back for before the skip is given up when it comes.
-var beat_was=0           # The last beat that was sounded.
+var blows_was=0          # The blows of the exchange so far, to hear each new one.
 var his_blood=[1.,1.]    # What each had left, to tell what a hit has cost.
 var clock=0.
 var stopped=0.          # A blow that tells holds everything still for a moment.
@@ -163,6 +162,8 @@ func recall():
 	# (There were four other swords once: longsword, rapier, scimitar, greatsword.)
 	var old=not c.has_section_key("setup","three") and c.has_section_key("setup","mine")
 	for k in ["mine","his"]: setup[k]=2 if old and int(setup[k])==1 else 0 if old else clampi(int(setup[k]),0,SWORDS.size()-1)
+	# (The seventh lesson was another one before.)
+	if not c.has_section_key("setup","exchange"): setup.learned=int(setup.learned)&~64
 	sound.volume=setup.volume
 
 func keep():
@@ -172,6 +173,7 @@ func keep():
 	for k in setup:
 		c.set_value("setup",k,setup[k])
 	c.set_value("setup","three",true)
+	c.set_value("setup","exchange",true)
 	c.save("user://misura1.cfg")
 
 # ---- A duel. ----
@@ -209,8 +211,7 @@ func begin(watch,seed_value=-1):
 	skip=0
 	leaping=0.
 	leaves=false
-	was_timed=0
-	beat_was=0
+	blows_was=0
 	his_blood=[1.,1.]
 	hud.hits=[]
 	hud.said=["",Color.WHITE,0.]
@@ -601,7 +602,7 @@ func frame_state(dt):
 		swords[i].update(state.t,gore)
 		var strikes=m.doing in ["striking","lunging"]
 		var kind=weapon_of(i)
-		trails[i].weight=1.5 if m.full or m.strong else 1. if int(m.act)==1 else .8
+		trails[i].weight=1.5 if m.strong else 1. if int(m.act)==1 else .8
 		var tip=vec(m.tip)
 		trails[i].follow(tip.lerp(swords[i].global_position,.55),tip,strikes and m.through>.12,dt)
 		if strikes and not was_doing[i] in ["striking","lunging"]:
@@ -639,8 +640,6 @@ func frame_state(dt):
 	if state.m[0].doing=="skipping" and leaves:
 		leaves=false
 		let_go()
-	if int(state.m[0].times)>was_timed and not demo: hud.pulse=1.
-	was_timed=int(state.m[0].times)
 	var eye_on=not camera.is_position_behind(men[1].bone(4).origin)
 	hud.over_him=camera.unproject_position(men[1].bone(4).origin+Vector3.UP*.30) if eye_on else Vector2(-999,-999)
 	hud.tip=camera.unproject_position(vec(state.m[0].tip))
@@ -648,7 +647,7 @@ func frame_state(dt):
 	var open_at=vec(state.m[1].opening)
 	hud.opening=camera.unproject_position(open_at) if setup.opens and eye_on and near_him<4. and not state.m[1].dead else Vector2(-999,-999)
 	hud.open_ring=maxf(camera.unproject_position(open_at+camera.global_basis.x*.08).distance_to(camera.unproject_position(open_at)),7.) if eye_on else 7.
-	keep_beat()
+	hear_exchange()
 	hud.side=side
 	hud.parried=0
 	for k in SIDES.size():
@@ -670,22 +669,17 @@ func frame_state(dt):
 	for i in 2: his_blood[i]=state.m[i].blood
 	state.e=[]
 
-# The beat of their blows, for the eye and the ear.
-func keep_beat():
-	var b=state.beat
-	hud.beat=-1.
-	if not (setup.beats or lessons.on) or state.over>=0:
-		beat_was=int(b[3])
-		return
-	# The ring closes when it is time to let go (on guard: to thrust), so that the stroke lands on the beat.
-	hud.beat=1.-clampf(float(state.m[0].let_go)/b[1],0.,1.)
-	hud.on_beat=int(state.m[0].in_time)==1
-	hud.beat_period=b[1]
-	hud.heat=b[2]
-	var n=int(b[3])
-	if n>beat_was and not demo:
-		sound.beat(b[2],n,b[1])
-	beat_was=n
+# What goes on between them is heard: a drum with every blow that follows blow, louder and fuller the
+# longer it lasts, and nothing when it stops.
+func hear_exchange():
+	var x=state.exchange
+	var n=int(x[0])
+	hud.heat=x[1]
+	if n>blows_was and not demo:
+		hud.pulse=clampf(.25+.15*n,0.,1.)
+		if setup.beats and n>1: sound.beat(clampf(.16*n,0.,1.),n-2,clampf(x[2],.3,1.1))
+	if int(x[3])>=5 and blows_was>0 and not demo: hud.word("%d blows" % int(x[3]),hud.INK)
+	blows_was=n
 
 var last_word={}
 func happen(e):
@@ -718,7 +712,6 @@ func happen(e):
 				if how&2: praise.append("Opening")
 				elif how&1: praise.append("Clean")
 				elif how&16: praise.append("Glancing")
-				if how&4: praise.append("in time")
 				if how&8: praise.append("caught him")
 				hud.hit(camera.unproject_position(at),cost,", ".join(praise),how&3)
 				if how&3: sound.tone(6,.55 if how&2 else .32,1.25 if how&2 else 1.)
@@ -773,13 +766,10 @@ func happen(e):
 		10:
 			stopped=.06
 			hud.word("Your guard is broken" if who==0 else "His guard is broken",hud.RED if who==0 else hud.GOLD)
-		11: pass
-		12:
+		11:
 			sound.tone(1,.55,1.5)
+		12: fouled(who,int(e[3]),int(e[12])==1,at)
 		13:
-			if who==0: hud.word("With all you have",hud.GOLD)
-		14: fouled(who,int(e[3]),int(e[12])==1,at)
-		15:
 			sound.clash(weapon_of(who),weapon_of(who),.5)
 			if e[3]>.5: hud.word("You tear your sword free" if who==0 else "He tears his sword free",hud.INK)
 

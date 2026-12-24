@@ -238,7 +238,7 @@ func _ready():
 				wait(1)
 				var mine=game.state.m[0].dead
 				if mine: break
-				if (game.hud.hits.size() or int(game.state.m[0].flow)>0 or game.hud.beat>.9) and k>next and n<8:
+				if (game.hud.hits.size() or game.hud.heat>0.) and k>next and n<8:
 					await shot("%s/beat_%d.png" % [folder,n])
 					n+=1
 					next=k+60
@@ -571,33 +571,6 @@ func _ready():
 			move(Vector2(1,0)); wait(8)
 			failed+=check(game.SIDES[game.side].parry==int(game.state.m[0].cut) and game.state.m[0].doing=="parrying","the parry is always the side he points to")
 			button(MOUSE_BUTTON_RIGHT,false)
-			# A cut let go as the ring closes is in time, whenever the sword is up.
-			var in_time=[0,0]
-			for k in 10:
-				fresh_duel(seed_value)
-				game.ask("beat")
-				button(MOUSE_BUTTON_LEFT,true)
-				var closed=k%2==0
-				var let=false
-				for j in 120:
-					wait(1)
-					var b=game.hud.beat
-					if not let and j>5+k and b>=0. and (game.hud.on_beat and b>.85 if closed else not game.hud.on_beat and game.state.m[0].doing=="raised"):
-						button(MOUSE_BUTTON_LEFT,false); let=true
-					if game.state.m[0].doing=="striking": break
-				button(MOUSE_BUTTON_LEFT,false)
-				if int(game.state.m[0].timed)==1: in_time[k%2]+=1
-			failed+=check(in_time==[5,0],"a cut let go as the ring closes is in time: %d of 5, between them %d of 5" % in_time)
-			var thrusts=0
-			for k in 6:
-				fresh_duel(seed_value); point_at_side(0); wait(k*9)
-				while not (game.hud.on_beat and game.hud.beat>.9): wait(1)
-				click_now()
-				for j in 60:
-					wait(1)
-					if game.state.m[0].doing=="striking": break
-				thrusts+=int(game.state.m[0].timed)
-			failed+=check(thrusts==6,"a thrust pressed as the ring closes is in time: %d of 6" % thrusts)
 			# The other man goes about; his hand is still: no feint he did not make.
 			alone=false
 			var unasked=0
@@ -837,8 +810,10 @@ func learn(i):
 				if m.doing=="on guard":
 					point_at_side(3); wait(4); button(MOUSE_BUTTON_LEFT,true); wait(40); point_at_side(5); wait(8); button(MOUSE_BUTTON_LEFT,false); wait(60); n+=112
 			6:
-				if m.doing=="on guard": point_at_side(1+n%6); wait(3); button(MOUSE_BUTTON_LEFT,true)
-				if m.doing=="raised" and game.hud.on_beat: button(MOUSE_BUTTON_LEFT,false); wait(50); n+=50
+				if game.hud.coming>=0: point_at_side(game.hud.coming)
+				if game.hud.coming>=0 and not wards and him.doing in ["raising","striking"] and him.through>.6: button(MOUSE_BUTTON_RIGHT,true); wards=true
+				if m.open>0. and wards and him.doing=="beaten": button(MOUSE_BUTTON_RIGHT,false); wards=false; point_at_side(3); button(MOUSE_BUTTON_LEFT,true); wait(2); button(MOUSE_BUTTON_LEFT,false); n+=2
+				if game.hud.coming<0 and wards: button(MOUSE_BUTTON_RIGHT,false); wards=false
 			7:
 				if m.doing=="on guard":
 					point_at_side(0); tap(KEY_W,true); wait(1); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(8); tap(KEY_W,false)
@@ -890,8 +865,22 @@ func clumsy():
 		lesson.call(7); point_at_side(0); tap(KEY_W,true); wait(held); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(2); point_at_side(0); click_now(); tap(KEY_W,false); wait(60)
 		ran+=int(l.done>0. or l.at!=7)
 	bad+=check(ran==3,"a running lunge from nearer than he need: %d of 3 strike him" % ran)
+	# The exchange: not by striking and being struck; but with a hand that is a little late for its answers.
+	lesson.call(6)
+	for k in 40: point_at_side(0); click_now(); wait(12)
+	bad+=check(l.at==6 and l.step==0,"an exchange he never parried in does not count: "+l.said)
+	lesson.call(6)
+	var n=0
+	while n<1500 and l.at==6 and l.done<=0.:
+		if game.hud.coming>=0:
+			wait(18); n+=18; point_at_side(game.hud.coming); button(MOUSE_BUTTON_RIGHT,true)
+			var k=0
+			while k<120 and game.state.m[0].open<=0.: wait(1); k+=1
+			wait(8); button(MOUSE_BUTTON_RIGHT,false); wait(3); point_at_side(0); click_now(); n+=k+11
+		wait(1); n+=1
+	bad+=check(l.at!=6 or l.done>0.,"a third of a second to see and a hand that lets go late is quick enough for six blows (%.0f s)" % (n/60.))
 	game.setup.warns=false; game.setup.beats=false
-	lesson.call(6); wait(20)
-	bad+=check(game.hud.beat>=0.,"the beat is seen in its lesson though it is turned off")
+	lesson.call(3); wait(170)
+	bad+=check(game.hud.coming>=0,"the red mark is seen in its lesson though it is turned off")
 	game.setup.warns=true; game.setup.beats=true
 	return bad

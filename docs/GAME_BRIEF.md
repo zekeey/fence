@@ -1,7 +1,8 @@
 # Misura: brief for a design document
 
 > **Out of date in part.** This describes commit `049891f`. Since then the R and Q attack keys are gone (the thrust and the lunge are on the left button, pointed at the
-> opponent's middle), and Q, E, R and F are foul acts: seize the sword, shove or hilt, dust, kick. The [README](../README.md) has the current rules.
+> opponent's middle), and Q, E, R and F are foul acts: seize the sword, shove or hilt, dust, kick. The beat of section 5 is gone too:
+> nobody keeps time, and blow upon blow makes an exchange that quickens both. The [README](../README.md) has the current rules.
 
 This is for an agent who has not seen the project. It describes the game as it is built today, what the player has asked for, and what is still open. Your job is to turn it into a design document that a programming agent can build from. [Section 9](#9-what-to-hand-back) says what that document should contain.
 

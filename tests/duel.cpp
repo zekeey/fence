@@ -138,7 +138,7 @@ static void parries() {
 // Whoever watches can answer: a man who sees a stroke begun, takes so long to
 // make out from where, and then moves his hand and presses. And one who is shown one side
 // and struck at on another has still time, if he is quick, from the moment it changes.
-static void reactions() {
+static void reactions(bool hot) {
     const int late[3] = {static_cast<int>(0.40 * 240), static_cast<int>(0.45 * 240), static_cast<int>(0.58 * 240)};
     int stopped[2] = {0, 0}, strong = 0, turned[2] = {0, 0}, feints = 0;
     for (Sword s : carried)
@@ -159,6 +159,7 @@ static void reactions() {
                         d->order[1].hold = true;
                         d->order[1].press = 1;
                     }
+                    if (hot) { d->exchange.blows = 9; d->exchange.last = d->w.tick; }
                     d->step();
                     count(*d, c);
                 }
@@ -166,7 +167,7 @@ static void reactions() {
                 else if (j == 2) strong += c.hits == 0;
                 else { turned[j - 3] += c.hits == 0; feints += j == 3; }
             }
-    check::that(stopped[0] == 24 && stopped[1] == 24, "a stroke answered 0.45 s after it is begun is still parried, every kind of it", "%.0f of 24", stopped[1]);
+    check::that(stopped[0] == 24 && stopped[1] == 24, hot ? "in the longest exchange too a stroke answered 0.45 s after it is begun is still parried" : "a stroke answered 0.45 s after it is begun is still parried, every kind of it", "%.0f of 24", stopped[1]);
     check::that(strong == 18, "a strong one even after 0.58 s", "%.0f of 18", strong);
     check::that(turned[0] == feints && turned[1] < feints, "one shown on one side and let go on another leaves 0.3 s to answer, and not much more", "%.0f of 18 answered in 0.3 s, %.0f in 0.4", turned[0], turned[1]);
 }
@@ -364,7 +365,7 @@ static void no_easy_way() {
     // One trick alone does not beat a master: a cut kept raised; giving ground for ever; one stroke over and over.
     constexpr int kinds = 28, n = 24;
     static const char* name[kinds] = {"a cut kept raised", "backing away aslant", "nothing but lunges", "nothing but strong cuts", "nothing but one plain cut", "holding a parry", "only standing in the way of every stroke", "walking round him for ever",
-                                       "skipping back for ever", "skipping aside for ever", "skipping in and lunging", "skipping aside and thrusting", "lunging at the opening on every beat", "pressing everything at once",
+                                       "skipping back for ever", "skipping aside for ever", "skipping in and lunging", "skipping aside and thrusting", "lunging at the opening in even time", "pressing everything at once",
                                        "two cuts shown and then a thrust", "a cut shown and skips and thrusts",
                                        "a cut held till he parries, and then a thrust", "a lunge gathered in full, again and again",
                                        "parrying what is shown, and always the same quick cut after it", "the same with a thrust", "the same with a lunge",
@@ -446,7 +447,7 @@ static void no_easy_way() {
                     else if (kind == 17 && shown && t > since + 270) { o.hold = false; shown = 0; next = t + 215; }
                     if (kind == 14 && far < 1.95) { const int k = shown++ % 3; press(k < 2 ? Act::Cut : Act::Thrust, k < 2 ? 1 + k : 6); next = t + (k < 2 ? 24 : 215); }
                     if (kind == 15 && far < 2.4) { const int k = shown++ % 3; if (k == 0) press(Act::Cut, 1); else if (k == 1) skip(0, 1); else press(Act::Thrust, 6); next = t + (k < 2 ? 24 : 260); }
-                    if (kind == 12 && far < 2.35 && absd(d->beat.off(0.68)) < 0.05) { press(Act::Lunge, 6); next = t + 200; }
+                    if (kind == 12 && far < 2.35 && t % 110 < 12) { press(Act::Lunge, 6); next = t + 200; }
                     if (kind == 13) { const int q = static_cast<int>(r.range(0, 8)); if (q < 6) press(Act::Cut, q); else if (q == 6) press(Act::Thrust, 6); else skip(r.range(-1, 1), r.range(-1, 1)); next = t + 20; }
                 }
             }
@@ -499,7 +500,6 @@ static void skipping() {
         d->order[0].skip_x = way[k][0];
         d->order[0].skip_y = way[k][1];
         ++d->order[0].skip;
-        d->beat.phase = 0.4;          // (Off the beat: on it, a skip costs less.)
         for (int t = 0; t < 72; ++t) d->step();
         far[k] = len(d->man[0].p.root - from);
         if (k == 1) {
@@ -507,7 +507,6 @@ static void skipping() {
             const double before = d->man[0].wind;
             for (int t = 0; t < 30; ++t) d->step();
             ++d->order[0].skip;
-            d->beat.phase = 0.4;
             d->step();
             cost[1] = before - d->man[0].wind;
         }
@@ -650,94 +649,93 @@ static void skipping() {
     check::that(most[1] > most[0] + 0.7, "a lunge out of a skip forward reaches much farther", "%.1f m against %.1f", most[1], most[0]);
 }
 
-// The beat: how it goes, and what it does to a stroke that is let go near it.
-static void in_time() {
-    // Blows make it hot and quick, rest cools it; and evenly struck, it goes their way.
-    Beat b;
+// The rhythm is what comes of blow following blow. Nobody has to keep it.
+static void exchanges() {
+    Exchange x;
     long t = 1000;
-    double shortest = 9;
-    for (int k = 0; k < 40; ++k) for (int j = 0; j < 108; ++j) { b.step(t, 1 / 240.0); if (j == 0) b.blow(t, true); ++t; }
-    shortest = b.period;
-    const double hot = b.heat;
-    for (int j = 0; j < 240 * 15; ++j) b.step(t++, 1 / 240.0);
-    check::that(hot > 0.9 && absd(shortest - 0.45) < 0.02 && b.heat < 0.05 && b.period > 0.58, "the beat goes with their blows, and slows when they rest", "%.2f s to a beat under blows 0.45 s apart, %.2f s later", shortest, b.period);
-    // Let go anywhere near the beat, a stroke lands exactly on it; elsewhere it lands as it comes.
-    int on = 0, near = 0, off = 0, far = 0;
-    double worst = 0;
-    for (Sword s : carried)
-        for (int k = 0; k < 6; ++k)
-            for (int at = -30; at <= 30; at += 6) {
-                auto d = apart(s, Sword::Sabre, reaches(s, k));
-                d->order[1].guard = k == 5 ? Guard::High : Guard::Low;
-                for (int q = 0; q < 90; ++q) d->step();
-                Order o = stroke(k);
-                o.hold = true;
-                bool let = false;
-                double natural = 0;
-                for (int q = 0; q < 700; ++q) {
-                    const Combatant& A = d->man[0];
-                    if (A.doing == Doing::Raised && A.t > 0.02 && !let && absd(d->beat.off(A.lands) - at / 240.0) < 0.0022) { let = true; o.hold = false; natural = at / 240.0; }
-                    d->order[0] = o;
-                    d->step();
-                    bool hit = false;
-                    for (const auto& e : d->events) hit = hit || e.kind == Event::Hit;
-                    d->events.clear();
-                    if (hit) {
-                        const bool should = natural > -Beat::early + 0.01 && natural < Beat::late - 0.01, shouldnt = natural < -Beat::early - 0.01 || natural > Beat::late + 0.01;
-                        near += should; far += shouldnt;
-                        on += should && A.in_time; off += shouldnt && !A.in_time;
-                        // (It was a blow, so the beat begins anew with it: how much earlier or later than it would have?)
-                        if (should) worst = max2(worst, absd(A.t - A.lands + min2(natural, 0)));
-                        break;
-                    }
-                }
-            }
-    check::that(on == near && off == far && near > 80 && far > 40, "let go about when the ring closes it is in time, and not otherwise", "%.0f times, and not %.0f others", on, off);
-    check::that(worst < 0.075, "and then it lands on the beat", "%.3f s from it at most", worst);
-    // Flow is only for strokes really made: not for four of them pressed within one beat, nor for any put down again.
-    int most = 0;
-    for (int way = 0; way < 2; ++way) {
-        auto d = apart(Sword::Sabre, Sword::Sabre, 3.5);
-        d->beat.blow(d->w.tick, true);
-        const long from = d->w.tick;
-        Order o;
-        for (int q = 0; q < 500; ++q) {
-            const long s = d->w.tick - from;
-            if (way == 0 && s >= 84 && s < 108 && s % 6 == 0) { o.act = Act::Cut; o.cut = static_cast<Cut>(s / 6 % 6); ++o.press; }
-            if (way == 1 && s % 96 == 0 && s > 0) { o.act = Act::Cut; o.cut = static_cast<Cut>(s / 96 % 6); ++o.press; }
-            if (way == 1 && s % 96 == 6) o.act = Act::None;
-            d->order[0] = o;
-            d->step();
-            most = d->man[0].flow > most ? d->man[0].flow : most;
-        }
-    }
-    check::that(most <= 1, "and only a stroke really made counts, once", "%.0f at most", most);
-    // In time it is worth more and costs less; and after four different ones in time the fifth has all he can put into it.
-    double worth[2] = {0, 0}, breath[2] = {0, 0};
-    int full = 0;
-    for (int w = 0; w < 3; ++w) {
-        auto d = apart(Sword::Sabre, Sword::Sabre, w < 2 ? reaches(Sword::Sabre, 1) : 3.5);
+    double heat[8];
+    for (int k = 0; k < 8; ++k) { x.blow(t); heat[k] = x.heat(); for (int j = 0; j < 200; ++j) x.step(t++); }
+    bool grows = heat[0] == 0 && heat[7] == 1;
+    for (int k = 1; k < 8; ++k) grows = grows && heat[k] >= heat[k - 1];
+    const int blows = x.blows;
+    for (int j = 0; j < 300; ++j) x.step(t++);
+    check::that(grows && blows == 8 && x.blows == 0 && x.heat() == 0, "blow upon blow it grows, and a pause ends it");
+    // Whenever a stroke is let go, it takes the same time to land and tells the same.
+    double soonest = 9, latest = 0, least = 9, most = 0;
+    int tried = 0, landed = 0;
+    for (int held = 0; held < 100; held += 7) {
+        ++tried;
+        auto d = apart(Sword::Sabre, Sword::Sabre, reaches(Sword::Sabre, 1));
         d->order[1].guard = Guard::Low;
         for (int q = 0; q < 90; ++q) d->step();
-        d->beat.heat = 0.5;
-        Order o;
-        int made = 0;
-        for (int q = 0; q < 240 * 14; ++q) {
-            const Combatant& A = d->man[0];
-            if (A.doing == Doing::Guarding && made < (w < 2 ? 1 : 5)) { o.act = Act::Cut; o.cut = static_cast<Cut>(1 + made); o.hold = true; ++o.press; ++made; d->man[0].wind = 1; }
-            else if (o.hold && A.doing == Doing::Raised && absd(d->beat.off(A.lands) - (w == 1 ? -0.15 : 0)) < 0.004) { o.hold = false; if (w < 2) breath[w] = A.wind; }
-            d->beat.heat = max2(d->beat.heat, 0.4);
-            if (w < 2) d->man[0].charge = 0;       // (Only the time is to make the difference.)
+        Order o = stroke(1);
+        o.hold = true;
+        long let = -1;
+        for (int q = 0; q < 500; ++q) {
+            if (let < 0 && d->man[0].doing == Doing::Raised && d->man[0].t * 240 >= held) { o.hold = false; let = q; }
             d->order[0] = o;
             d->step();
-            if (w < 2 && !o.hold && A.through() == 0 && breath[w] > 0.5) breath[w] = A.wind - breath[w];
-            full += w == 2 && A.full && A.strong && A.through() == 0;
-            for (const auto& e : d->events) if (e.kind == Event::Hit && w < 2) worth[w] = e.strength;
+            for (const auto& e : d->events)
+                if (e.kind == Event::Hit) {
+                    const double took = (q - let) / 240.0;
+                    ++landed;
+                    soonest = min2(soonest, took); latest = max2(latest, took);
+                    least = min2(least, e.strength); most = max2(most, e.strength);
+                }
             d->events.clear();
         }
     }
-    check::that(worth[0] > 1.2 * worth[1] && breath[0] > breath[1], "a stroke in time is worth more and costs less", "%.3f against %.3f", breath[0], breath[1]);
-    check::that(full > 0, "and after four in time, all different, the fifth has all he can put into it");
+    check::that(landed == tried && latest - soonest < 0.03 && most - least < 0.05, "it is all one when a stroke is let go: it lands as soon and tells as much", "%.3f to %.3f s", soonest, latest);
+    // In a long exchange both raise quicker and tell more, but no stroke comes too quick to be answered.
+    double raise[2], worth[2];
+    int late = 0;
+    for (int hot = 0; hot < 2; ++hot) {
+        auto d = apart(Sword::Sabre, Sword::Sabre, reaches(Sword::Sabre, 1));
+        d->order[1].guard = Guard::Low;
+        for (int q = 0; q < 90; ++q) d->step();
+        d->order[0] = stroke(1);
+        worth[hot] = 0;
+        for (int q = 0; q < 300; ++q) {
+            if (hot && worth[hot] == 0) { d->exchange.blows = 9; d->exchange.last = d->w.tick; }
+            d->step();
+            if (d->man[0].doing == Doing::Raising) raise[hot] = d->man[0].takes;
+            for (const auto& e : d->events) if (e.kind == Event::Hit) worth[hot] = e.strength;
+            d->events.clear();
+        }
+    }
+    // What answers in the heat of it: a parry pressed as soon as he may saves the man beaten back, but is never perfect.
+    int met = 0, perfect = 0, answers = 0;
+    for (Sword s : carried)
+        for (int k = 0; k < 8; ++k) {
+            auto d = apart(Sword::Sabre, s, 1.75);
+            d->order[1].guard = Guard::Low;
+            d->order[0] = stroke(1);
+            bool beaten = false;
+            for (int q = 0; q < 600; ++q) {
+                d->exchange.blows = 9;
+                d->exchange.last = d->w.tick;
+                if (!beaten && d->man[0].doing == Doing::Raising && d->man[0].t > 0.2) { d->order[1].act = Act::Parry; d->order[1].cut = static_cast<Cut>(1); d->order[1].hold = true; ++d->order[1].press; beaten = true; }
+                if (beaten && d->man[0].doing == Doing::Beaten && d->order[0].act != Act::Parry) {
+                    const int press = d->order[1].press + 1;
+                    d->order[1] = stroke(k);
+                    d->order[1].press = press;
+                    d->order[0].act = Act::Parry;
+                    d->order[0].cut = static_cast<Cut>(std::min(k, 6));
+                    d->order[0].hold = true;
+                    ++d->order[0].press;
+                }
+                d->step();
+                for (const auto& e : d->events) {
+                    if (e.who == 0 && e.kind == Event::Parried) ++met;
+                    if (e.who == 0 && e.kind == Event::Perfect) ++perfect;
+                }
+                d->events.clear();
+            }
+            ++answers;
+            late += !d->man[0].flesh.wounds.empty();
+        }
+    check::that(raise[1] < 0.90 * raise[0] && worth[1] > 1.25 * worth[0], "a long one makes both quicker, and what lands tells more", "%.2f s to raise against %.2f", raise[1], raise[0]);
+    check::that(late == 0 && perfect == 0 && met >= answers - 2, "an answer in the heat of it is parried by a man who still reels, but never perfectly", "%.0f of 24 parried, %.0f perfectly", met, perfect);
 }
 
 // An exchange goes to and fro: a man whose stroke is parried can still parry an answer that
@@ -971,18 +969,16 @@ static void dishonour() {
         // Lunge after lunge with the same button is the same thing again, and earns nothing.
         auto e = apart(Sword::Sabre, Sword::Sabre, 4.5);
         Order o;
-        int flow = 0, same = 0;
+        int same = 0;
         for (int t = 0; t < 240 * 12; ++t) {
             const Combatant& A = e->man[0];
             if (A.doing == Doing::Guarding) { e->man[0].wind = 1; o.act = Act::Thrust; o.hold = true; if (t % 8 == 0) ++o.press; }
-            if (A.doing == Doing::Raised && A.act == Act::Lunge && absd(e->beat.off(A.lands)) < 0.01) o.hold = false;
-            e->beat.heat = 0.5;
+            if (A.doing == Doing::Raised && A.act == Act::Lunge && A.t > 0.02) o.hold = false;
             e->order[0] = o;
             e->step();
-            flow = A.flow > flow ? A.flow : flow;
             same = A.same > same ? A.same : same;
         }
-        check::that(flow <= 1 && same >= 3, "a lunge over and over is known for what it is", "%.0f in time running, %.0f alike", flow, same);
+        check::that(same >= 3, "a lunge over and over is known for what it is", "%.0f alike", same);
     }
     // A right parry holds in the face of all of them; and he fights fair till the other does not.
     int fair = 0, foul = 0;
@@ -1252,7 +1248,8 @@ int main(int argc, char** argv) {
     if (part == 0 || part == 1) {
         strokes();
         parries();
-        reactions();
+        reactions(false);
+        reactions(true);
         pointing();
         moving_man();
         guards();
@@ -1261,7 +1258,7 @@ int main(int argc, char** argv) {
     }
     if (part == 0 || part == 4) {
         skipping();
-        in_time();
+        exchanges();
         to_and_fro();
         from_every_side();
         never_hangs();

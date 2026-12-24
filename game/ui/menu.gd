@@ -103,7 +103,7 @@ func settings():
 	tick("Turn by hand (arrow keys)","faces",true)
 	tick("Show where he strikes","warns",false)
 	tick("Show where he is open","opens",false)
-	tick("Beat","beats",false)
+	tick("Drum in an exchange","beats",false)
 	var h=row("Blood")
 	var c=CheckButton.new()
 	c.button_pressed=game.setup.gore

@@ -305,10 +305,9 @@ void Duel::fouls() {
                 }
                 if (!met) break;
                 shaken_off();
-                B.lose_time();
                 // (Thrown back already, he is not the sooner himself again for it.)
                 B.wounded(max2(0.16 + 0.24 * much, B.doing == Doing::Beaten ? B.takes - B.t : 0), n * 3.0);
-                beat.blow(w.tick, false);
+                exchange.blow(w.tick);
                 break;
             case Foul::Grab: {
                 if (now[i].caught) {
