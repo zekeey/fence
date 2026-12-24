@@ -445,7 +445,11 @@ after the change, but not before 0.70 s in all), a throw can be given up till 0.
 whatever the winner strikes as they come apart is parried by a man who sees it 0.35 s after it is begun.
 
 **Measured.** Six players who do nothing else than one trick with it won none of 24 duels each against the master. A scripted player with a hand's delays won 43, 35 and 20 of 45 against the three levels
-fighting fair; taking hold now and then and mixing his acts, 39, 31 and 16; always the dagger, 42, 33 and 14; always the throw, 41, 29 and 10. So it wins moments, not duels.
+fighting fair; taking hold now and then and mixing his acts, 40, 32 and 11; always the dagger, 42, 28 and 13; always the throw, 40, 32 and 9. So it wins moments, not duels, and against the master it is a risk.
+
+Three reviews found 24 faults, 21 confirmed. Mended: the partner in lesson 12 held on for ever once the player had failed; the thrown man fell into the splits; the hand flew aside as it drew the dagger;
+the drawing man's own sword went through the other's face; words and lights that were wrong or too late; dust taken up while standing in a clinch; an answer pressed while dazed was forgotten. How fast hands, dagger and legs
+move, that no blade goes through a head, and that the thrown man's hips stay above 0.62 m is now held by a test.
 
 **Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
 `core/control.*` and `core/wholebody.*`, and the arms and grip of `Swordsman` in `core/weapon.*`. What is
