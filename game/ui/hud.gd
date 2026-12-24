@@ -312,7 +312,7 @@ var both=Vector2.ZERO    # Where the middle of the two of them is seen.
 var warned=true          # The marks that warn are wanted.
 func body_to_body(screen,me):
 	var him=state.m[1]
-	var c=both.clamp(Vector2(330,280),screen-Vector2(330,230))
+	var c=both.clamp(Vector2(330,280),Vector2(screen.x-330,maxf(screen.y*.5,281)))
 	var his=str(him.lock)
 	var answer=""
 	var near=0.
