@@ -25,6 +25,7 @@ var pulse=0.             # He has just struck in time.
 var hits=[]              # What his hits have cost: [where, how much, words, aimed, how long it is still shown].
 var marked=0.            # The cross that says a hit has told.
 var marked_well=false
+var hint=-1              # The side a lesson wants him to point to, or -1.
 var swing=1              # The side an attack would go in on: main.gd, SIDES.
 var coming_near=0.       # How near it is, 0..1.
 var coming=-1            # The side his stroke is to be parried on, or -1.
@@ -267,6 +268,10 @@ func field(screen,me):
 		pts.append(pts[0])
 		draw_polyline(pts,Color(0,0,0,.5),4.,true)
 		draw_polyline(pts,GOLD,2.,true)
+	if hint>=0 and foe.x>-900.:
+		var beats=.55+.35*sin(Time.get_ticks_msec()*.006)
+		if hint==0: draw_arc(c,R*.36,0,TAU,40,Color(1,1,1,beats),3.,true)
+		else: wedge(c,R*1.62,R*1.62+wide*.8,SIDES[hint][1],SIDES[hint][2],Color(1,1,1,beats))
 	# The side his attack goes in on: faint while he only points, plain when he is drawn back for it.
 	if me.armed and foe.x>-900. and not parrying:
 		var s=SIDES[swing]

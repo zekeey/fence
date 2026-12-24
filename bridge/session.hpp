@@ -11,6 +11,14 @@
 //   place FAR                     the other man so far off (only after demo 2)
 //   drop                          his sword on the floor (only after demo 2)
 //   suffer F                      he does foul F (only after demo 2)
+//   practice                      from now on he is a partner for the lessons: nobody dies, and he
+//                                 faces the player and does what these tell him (only after demo 2):
+//     keep FAR                    keeps so far off, root to root; 0: stands
+//     ward 0|1                    parries, or not, the first side he is shown
+//     he ACT CUT STRONG           makes that stroke, once
+//     pace X                      takes so many times as long to raise one
+//     mend                        both are whole and rested again
+//     lose                        the player's sword is on the floor
 //   beat                          a blow is struck now, to try the beat (only after demo 2)
 #include <cstdio>
 #include <memory>
@@ -24,6 +32,46 @@ class Session {
     std::unique_ptr<Duel> duel = std::make_unique<Duel>();
     bool started = false, alone = false;
     std::string out;
+
+    // The partner in the lessons.
+    struct {
+        bool on = false, wards = false, warding = false;
+        double keep = 0;
+        int seen = -1;
+        long ward_at = 0;
+    } partner;
+    void partner_acts() {
+        const Combatant &A = duel->man[0], &B = duel->man[1];
+        Order& o = duel->order[1];
+        const V3 to = flat(A.p.root - B.p.root);
+        const double far = len(to);
+        o.turn = clamp(wrap_angle(datan2(-to.x, -to.z) - B.faces) * 6, -1, 1);
+        o.fwd = partner.keep > 0 && absd(far - partner.keep) > 0.06 ? clamp((far - partner.keep) * 4, -1, 1) : 0;
+        if (o.which != Foul::Shove || !o.marked) o.mark = A.h.b(Thorax).x;
+        // (His sword is never in the way of what the player is to learn.)
+        o.guard = A.cut == Cut::Rising ? Guard::High : Guard::Low;
+        if (!B.armed()) { o.act = Act::TakeUp; o.hold = true; return; }
+        if (o.act == Act::TakeUp) { o.act = Act::None; o.hold = false; }
+        const bool shows = A.doing == Doing::Raising || A.doing == Doing::Raised, comes = A.doing == Doing::Striking || A.doing == Doing::Lunging;
+        if (partner.wards && shows && !partner.warding && A.pressed != partner.seen) {
+            // He goes by the first he sees, and stays with it.
+            if (partner.ward_at == 0) partner.ward_at = duel->w.tick + 50;
+            else if (duel->w.tick >= partner.ward_at) {
+                o.act = Act::Parry;
+                o.cut = A.act == Act::Cut ? A.cut : Cut::Thrust;
+                o.hold = true;
+                ++o.press;
+                partner.warding = true;
+            }
+        }
+        if (!shows && !comes) {
+            if (partner.warding) { o.act = Act::None; o.hold = false; partner.warding = false; }
+            partner.seen = A.pressed;
+            partner.ward_at = 0;
+        }
+        duel->man[0].wind = max2(duel->man[0].wind, 0.45);
+        duel->man[1].wind = 1;
+    }
 
     void put(const char* s) { out += s; }
     void num(double v, int digits = 4) {
@@ -184,6 +232,7 @@ public:
             // (Left alone he stands open, his sword low.)
             if (demo == 2) { duel->minded[1] = false; duel->order[1].guard = Guard::Low; }
             alone = demo == 2;
+            partner = {};
             started = true;
             return state();
         }
@@ -207,9 +256,30 @@ public:
             Order& o = duel->order[1];
             o.which = static_cast<Foul>(f < 0 || f >= foul_count ? 0 : f);
             o.keep = true;
-            if (f == 4) { o.which = Foul::Shove; o.marked = true; o.mark = duel->man[0].h.b(Head).x; }
+            o.mark = duel->man[0].h.b(f == 4 ? Head : Thorax).x;
+            if (f == 4) { o.which = Foul::Shove; o.marked = true; }
             ++o.foul;
             return state();
+        }
+        if (w == "practice" && alone) { partner.on = duel->practice = true; duel->order[1].marked = true; return state(); }
+        if (partner.on) {
+            Order& o = duel->order[1];
+            if (w == "keep") { std::sscanf(line, "%*s %lf", &partner.keep); return state(); }
+            if (w == "ward") { int on = 0; std::sscanf(line, "%*s %d", &on); partner.wards = on; return state(); }
+            if (w == "pace") { double x = 1; std::sscanf(line, "%*s %lf", &x); duel->man[1].tempo = clamp(x, 0.5, 4); return state(); }
+            if (w == "mend") { for (auto& m : duel->man) m.mend(); return state(); }
+            if (w == "lose") { duel->man[0].disarm(duel->w, V3{0.35, 0, 0.25}); return state(); }
+            if (w == "he") {
+                int act = 0, cut = 0, strong = 0;
+                std::sscanf(line, "%*s %d %d %d", &act, &cut, &strong);
+                o.act = act == 1 ? Act::Cut : act == 2 ? Act::Thrust : act == 3 ? Act::Lunge : Act::None;
+                o.cut = static_cast<Cut>(cut < 0 || cut >= cut_count ? 0 : cut);
+                o.strong = strong;
+                o.hold = false;
+                o.which = Foul::None;
+                ++o.press;
+                return state();
+            }
         }
         if (w == "state") return state();
         if (w == "step") {
@@ -228,6 +298,7 @@ public:
             o.cut = static_cast<Cut>(cut < 0 || cut >= cut_count ? 0 : cut);
             for (int i = 0; i < n && i < 240; ++i) {
                 if (!duel->minded[0]) duel->order[0] = o;
+                if (partner.on) partner_acts();
                 duel->step();
             }
             return state();

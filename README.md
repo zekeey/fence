@@ -10,6 +10,9 @@ branch `misura-0.18-mac`.
 
 ## Play
 
+New to it? **Learn to fight**, in the start menu, is thirteen short lessons against a partner who does what each one needs. They
+show where to point, tell you what went wrong, and nobody dies in them.
+
 ```bash
 tools/app.sh
 ```

@@ -18,7 +18,7 @@ namespace {
 
 // The part of a blade a hand would close on, from the cross, m.
 constexpr double hold_from = 0.12, hold_to = 0.50;
-constexpr double hold_least = 0.30, hold_most = 0.90;     // Held, he cannot pull free before the one; nobody holds on after the other, s.
+constexpr double hold_least = 0.30, hold_most = 1.30;     // Held, he cannot pull free before the one; nobody holds on after the other, s.
 constexpr double arm_long = 0.80;                         // So far from the shoulder a blade can still be caught, m.
 // What an edge does to the hand that holds it, J: a sabre's most, a rapier's less; an epee has none.
 double bites(Sword s) { return s == Sword::Sabre ? 42 : s == Sword::Rapier ? 32 : 0; }
@@ -161,7 +161,8 @@ void Combatant::body_for_foul(const World& w, const Combatant& him, Wish& in) {
     if (holds) {
         in.left = Wish::Fist;
         in.left_to = blade_for(w, him);
-        in.twist = -0.75;
+        // (Striking, his chest goes with his sword again, and the hand hangs on as it can.)
+        in.twist = doing == Doing::Striking || doing == Doing::Lunging || doing == Doing::Raised ? 0 : doing == Doing::Raising ? -0.75 * (1 - clamp(t / takes, 0, 1)) : -0.75;
         in.bow = 0.10;
         return;
     }

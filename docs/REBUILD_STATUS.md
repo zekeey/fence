@@ -405,7 +405,7 @@ The player asked for things considered dishonourable, the seizing of a sword amo
 What they are is in the README; here is how they work (`core/foul.cpp`) and what was measured.
 
 - They are done with the free hand, the front foot or the hilt, over whatever the legs are doing. Each has a moment at which it meets him (0.20 to 0.26 s) and a reach (1.1 m, root to root; dust 2.3 m); the last half metre he steps in with it.
-- Seized, a man tears free 0.30 s later at the soonest, and is let go after 0.90 s at the latest.
+- Seized, a man tears free 0.30 s later at the soonest, and is let go after 1.30 s at the latest.
 - Every time one meets the same man it tells 0.7 times as much as the time before, down to a third.
 - The books: Gelli and Châteauvillard forbid them, Marozzo, Capo Ferro, Labat and Angelo teach them, and McBane does both (named in `core/foul.cpp`). Marozzo's kicks are higher than ours, and for kicking away a fallen sword no book was found.
 
@@ -416,6 +416,12 @@ as he could 15. So they are no easy win. Whether a man who chooses his moment ga
 **What two reviews found**, all fixed and held by tests or by the window's own checks: following the other man with the cursor turned a thrust into a cut; a parry held down was lost after a foul; the lunge over and over earned the full rhythm;
 a shove, a kick and the hilt could not reach a man walking away; the sword did not always come away after a perfect parry; a hilt or a seizure did a stunned man a service; of two fouls at once only the player's told.
 The computer's sparing a man without a sword made one trick win 14 to 20 of 24, till the blow that follows at once was allowed, as Gelli allows it, and the sparing kept to once.
+
+### The lessons (`game/lessons.gd`)
+
+Thirteen, from the start menu, against a partner told what to do through the bridge (`practice` and the words after it in `bridge/session.hpp`); nobody dies in them, and duels know nothing of it. The simulation judges what the
+player does. `--qa lessons FOLDER [ONLY] [WEAPON]` plays them all as they ask, and then does what a newcomer does wrong. Two reviewers, one of them playing badly on purpose, found 15 faults, 14 confirmed, all mended.
+Writing them showed that strokes at a man whose sword was held went past him, all but a few: the holder's chest was turned away from his own sword. That is mended too, and held by a test.
 
 **Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
 `core/control.*` and `core/wholebody.*`, and the arms and grip of `Swordsman` in `core/weapon.*`. What is

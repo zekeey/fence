@@ -46,6 +46,7 @@ PASS  each has its name and the book it is from  (18 of 18)
 PASS  a shove sends him back, a kick keeps him from getting away, dust blinds him, a hilt stops his stroke, a hand holds his sword
 PASS  none of them wounds him, each costs breath, and a sabre or a rapier cuts the hand that holds it  (15 of 15, 2 of 3 swords)
 PASS  and what is struck on the heels of any of them can still be parried  (0 of 315 could not)
+PASS  a man whose sword is held, and who does not pull, is struck from any side  (63 of 63)
 PASS  each tells less the oftener it is done to him  (0.90 s, then 0.63)
 PASS  a shove, a kick and a hilt catch a man who walks away from them  (9 of 9)
 PASS  and done by both at once they do the same to both  (15 of 15)

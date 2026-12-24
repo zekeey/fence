@@ -190,6 +190,29 @@ func _ready():
 			game.menu.open("over")
 			game.menu.judge()
 			await shot(folder+"/suffer_end.png")
+		"lessons":
+			# Every lesson played as it asks, with a picture of each: --qa lessons FOLDER [ONLY, or -1] [WEAPON]
+			game.setup.learned=0
+			if args.size()>4: game.setup.mine=int(args[4]); game.setup.his=int(args[4])
+			var only=int(args[3]) if args.size()>3 else -1
+			var bad=0
+			game.menu.close()
+			for i in game.lessons.ALL.size():
+				if only>=0 and i!=only: continue
+				game.lessons.begin(i)
+				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+				view=0
+				wait(30)
+				await shot("%s/lesson_%02d.png" % [folder,i])
+				var frames=await learn(i)
+				bad+=check(int(game.setup.learned)>>i&1==1,"%d %s: learned in %.0f s" % [i+1,game.lessons.ALL[i].name,frames/60.])
+			if only<0: bad+=await clumsy()
+			game.lessons.leave()
+			game.begin(true); game.show_menu(); game.menu.open("learn")
+			await shot(folder+"/learn.png")
+			game.menu.open("learned")
+			await shot(folder+"/learned.png")
+			print("%d FAILED" % bad if bad else "all passed")
 		"skip":
 			# A skip forward and the lunge out of it, and one back, from the side; and the beat as the player sees it.
 			alone=true
@@ -784,3 +807,91 @@ func faults(seed_value):
 	fresh_duel(seed_value)
 	failed+=check(not game.last_word.has("0_4_1"),"what was said in the last duel is forgotten")
 	return failed
+
+# Does what a lesson asks for, till it is learned or a minute has gone.
+func learn(i):
+	var l=game.lessons
+	var n=0
+	var wards=false
+	while l.on and l.at==i and l.done<=0. and n<3600:
+		var m=game.state.m[0]
+		var him=game.state.m[1]
+		match i:
+			0:
+				tap(KEY_W,l.step==0)
+				if l.step==1: tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(20); n+=20
+			1:
+				if m.doing=="on guard":
+					point_at_side([3,5,1][l.step]); wait(4); button(MOUSE_BUTTON_LEFT,true); wait(8); button(MOUSE_BUTTON_LEFT,false); wait(60); n+=72
+			2:
+				if m.doing=="on guard":
+					if l.step==1: wait(40); n+=40
+					point_at_side(0); wait(4); button(MOUSE_BUTTON_LEFT,true); wait(4 if l.step==0 else 62); button(MOUSE_BUTTON_LEFT,false); wait(60); n+=72
+			3,4:
+				if game.hud.coming>=0: point_at_side(game.hud.coming)
+				if game.hud.coming>=0 and not wards and him.doing=="raising" and him.through>.7: button(MOUSE_BUTTON_RIGHT,true); wards=true
+				if m.open>0. and i==4:
+					button(MOUSE_BUTTON_RIGHT,false); wards=false; point_at_side(3); button(MOUSE_BUTTON_LEFT,true); wait(2); button(MOUSE_BUTTON_LEFT,false); wait(50); n+=52
+				if game.hud.coming<0 and wards: button(MOUSE_BUTTON_RIGHT,false); wards=false
+			5:
+				if m.doing=="on guard":
+					point_at_side(3); wait(4); button(MOUSE_BUTTON_LEFT,true); wait(40); point_at_side(5); wait(8); button(MOUSE_BUTTON_LEFT,false); wait(60); n+=112
+			6:
+				if m.doing=="on guard": point_at_side(1+n%6); wait(3); button(MOUSE_BUTTON_LEFT,true)
+				if m.doing=="raised" and game.hud.on_beat: button(MOUSE_BUTTON_LEFT,false); wait(50); n+=50
+			7:
+				if m.doing=="on guard":
+					point_at_side(0); tap(KEY_W,true); wait(1); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(8); tap(KEY_W,false)
+					point_at_side(0); click_now(); wait(60); n+=70
+			8:
+				point_at_side(0)
+				if m.doing=="on guard" and int(m.foul)==0 and int(m.holds)==0: tap(KEY_Q,true); wait(14); n+=14; button(MOUSE_BUTTON_LEFT,true); wait(2); button(MOUSE_BUTTON_LEFT,false); wait(60); tap(KEY_Q,false); wait(30); n+=92
+			9:
+				var k=KEY_F if l.step==1 else KEY_E
+				if l.step==2: point_to(game.camera.unproject_position(game.men[1].bone(4).origin)-game.get_viewport().get_visible_rect().size*.5)
+				else: point_at_side(0)
+				wait(2); tap(k,true); tap(k,false); wait(70); n+=72
+			10:
+				if l.step==0: tap(KEY_R,true); tap(KEY_R,false); wait(40); n+=40
+				tap(KEY_B,l.step==1)
+			11:
+				if m.doing=="held": wait(10); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(30); n+=40
+			12: tap(KEY_G,true)
+		wait(1); n+=1
+		if OS.has_environment("SAY") and n%30==0: print(n," step ",l.step," said ",l.said," clock %.1f parried %.1f " % [l.clock,l.parried],him.doing," ",m.doing," act ",game.act," far %.2f" % l.far()," coming ",game.hud.coming," foul ",m.foul," dust ",m.dust)
+	for k in [KEY_W,KEY_Q,KEY_B,KEY_G]: tap(k,false)
+	button(MOUSE_BUTTON_LEFT,false)
+	button(MOUSE_BUTTON_RIGHT,false)
+	await get_tree().process_frame
+	return n
+
+# What a newcomer does wrong, and what he is told.
+func clumsy():
+	var l=game.lessons
+	var bad=0
+	var lesson=func(i): l.begin(i); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE; wait(30)
+	lesson.call(0); tap(KEY_W,true); wait(60); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(10); tap(KEY_W,false)
+	bad+=check(l.at==0 and l.step==1 and l.said.contains("forward"),"a skip into him is no skip away: "+l.said)
+	lesson.call(2); point_at_side(0); click(); wait(50); wait(60); point_at_side(0); button(MOUSE_BUTTON_LEFT,true); wait(12); button(MOUSE_BUTTON_LEFT,false); wait(60)
+	bad+=check(l.step==1 and l.said.contains("till it says Lunge"),"let go too soon for the lunge: "+l.said)
+	lesson.call(3); point_at_side(1); button(MOUSE_BUTTON_RIGHT,true); wait(300); button(MOUSE_BUTTON_RIGHT,false)
+	bad+=check(l.step>0 or l.said!="","with the right button down from the start he is still struck at: "+l.said)
+	lesson.call(5); point_at_side(3); button(MOUSE_BUTTON_LEFT,true); wait(6); point_at_side(5); wait(6); button(MOUSE_BUTTON_LEFT,false); wait(70)
+	bad+=check(l.step==0 and l.said.contains("Too quick"),"a feint too quick for him: "+l.said)
+	lesson.call(5); point_at_side(3); button(MOUSE_BUTTON_LEFT,true); wait(35); point_at_side(5); wait(12)
+	var stays=game.hud.hint
+	wait(20); stays=stays==5 and game.hud.hint==5
+	button(MOUSE_BUTTON_LEFT,false)
+	bad+=check(stays,"the mark stays on the second side")
+	lesson.call(8); point_at_side(0); tap(KEY_Q,true); wait(6); tap(KEY_Q,false); wait(110)
+	bad+=check(l.step==0 and l.said.contains("let go of Q"),"Q only tapped: "+l.said)
+	var ran=0
+	for held in [25,30,40]:
+		lesson.call(7); point_at_side(0); tap(KEY_W,true); wait(held); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(2); point_at_side(0); click_now(); tap(KEY_W,false); wait(60)
+		ran+=int(l.done>0. or l.at!=7)
+	bad+=check(ran==3,"a running lunge from nearer than he need: %d of 3 strike him" % ran)
+	game.setup.warns=false; game.setup.beats=false
+	lesson.call(6); wait(20)
+	bad+=check(game.hud.beat>=0.,"the beat is seen in its lesson though it is turned off")
+	game.setup.warns=true; game.setup.beats=true
+	return bad

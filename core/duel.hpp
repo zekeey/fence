@@ -223,6 +223,7 @@ struct Combatant {
     void wounded(double seconds, const V3& push);   // He is hit.
     void gather_again();                            // Through his guard, he is quickly ready to go on.
     void disarm(World& w, const V3& push);
+    void mend();                                    // Whole, rested and knowing nothing yet, for practice.
     void shove(const V3& v) { shoved_ = v; shoved_for_ = 0.24; }
     void seized(World& w);                          // The other has his sword by the blade,
     void freed();                                   // and lets it go, or has to.
@@ -344,6 +345,7 @@ public:
     bool minded[2] = {false, true};
     Order order[2];
     Beat beat;
+    bool practice = false;         // Nobody dies of it.
     long over = -1;                // The tick it ended, or -1.
     int winner = -1;               // 0 or 1; -1 for both dead, should the other follow him.
     std::vector<Event> events;     // Since they were last taken.

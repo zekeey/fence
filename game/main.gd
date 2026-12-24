@@ -19,12 +19,13 @@ var camera
 var hud
 var layer
 var menu
+var lessons
 var mode="menu"          # menu, duel, paused, over
 var demo=false
 var ended=0.
 var debt=0.
 var slow=false
-var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true,"opens":true,"beats":true}
+var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true,"opens":true,"beats":true,"learned":0}
 # The player's hand.
 var cursor=Vector2.ZERO  # Where he points, on the screen, from its middle; the sword's point goes there.
 var point=Vector2.ZERO   # The same place on a plane before him: to his right, and above his chest, m.
@@ -44,6 +45,7 @@ var swing=1              # The side of the other man the attack goes in on: see 
 var left_down=false      # The left button itself, whatever has come of it.
 var held_at=Vector2.UP   # Where he points from the middle of the other man, in rings; while he is drawn back only his hand moves it.
 var turning=0.           # So long he has pointed to another side than the one he is drawn back for, s.
+var meant=Vector3.ZERO   # Where on the other man he pointed as he let go.
 var drawn_side=0         # The side he is drawn back for.
 var his_was=Vector3.ZERO # Where the other man was, and how fast he goes.
 var his_pace=Vector3.ZERO
@@ -137,6 +139,9 @@ func _ready():
 	hud=preload("res://ui/hud.gd").new()
 	layer.add_child(hud)
 	recall()
+	lessons=preload("res://lessons.gd").new()
+	lessons.game=self
+	layer.add_child(lessons)
 	menu=preload("res://ui/menu.gd").new()
 	menu.game=self
 	layer.add_child(menu)
@@ -178,7 +183,7 @@ func begin(watch,seed_value=-1):
 	var seed_now=seed_value if seed_value>=0 else randi()%1000000
 	var his=setup.his
 	var mine=setup.mine
-	state=ask("start %d %d %d %d %d" % [mine,his,setup.level,seed_now,1 if watch else 2 if qa!=null and qa.alone else 0])
+	state=ask("start %d %d %d %d %d" % [mine,his,setup.level,seed_now,1 if watch else 2 if lessons.on or qa!=null and qa.alone else 0])
 	shapes=ask("shapes")
 	for i in 2:
 		men[i].build(shapes,i,DRESS[i])
@@ -208,6 +213,7 @@ func begin(watch,seed_value=-1):
 	beat_was=0
 	his_blood=[1.,1.]
 	hud.hits=[]
+	hud.said=["",Color.WHITE,0.]
 	stopped=0.
 	drawn_out=0.
 	ended=0.
@@ -306,6 +312,8 @@ func aim():
 	# Pointing at him he means him, and he is moving: a little of the way he goes is added.
 	if Vector2(mark.x-him.x,mark.z-him.z).length()<.45:
 		mark+=his_pace*.10
+	# (Thrown out of a skip he flies past where he pointed: the point stays on the place on the other man it was meant for.)
+	if act==2 and not drawing and (m.doing=="skipping" or int(m.running)==1): mark=him+meant
 	var centre=chest+ahead*deep+Vector3.UP*-.05
 	middle=camera.unproject_position(centre)
 	span=maxf(camera.unproject_position(centre+right*.5).distance_to(middle)*2.,60.)
@@ -401,6 +409,10 @@ func turn_over(dt):
 func _input(e):
 	if mode=="menu" or mode=="paused" or mode=="over" and ended>1.2:
 		return
+	if lessons.input(e):
+		# (Or the same press would go on to the button that has just come up.)
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_ESCAPE:
@@ -445,6 +457,7 @@ func _input(e):
 				if drawing:
 					aim()
 					drawing=false
+					meant=mark-men[1].bone(2).origin
 					# (Gone over to another side, or knocked out of it meanwhile, it is told anew: it comes as soon as it can.)
 					if act in [1,2]:
 						if swing!=drawn_side or not state.m[0].doing in ["raising","raised"]: strike_from(swing,false)
@@ -535,6 +548,7 @@ func advance(dt):
 		var words=qa.order() if qa!=null and qa.plays else ("0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" if demo else order())
 		state=ask("step %d %s" % [n,words])
 	frame_state(dt*pace)
+	lessons.think(dt*pace,dt)
 	follow(dt)
 	# (The camera has moved: the ring is drawn where he is seen now, if he is seen.)
 	var body=men[1].bone(2).origin
@@ -646,12 +660,13 @@ func frame_state(dt):
 	hud.coming=-1
 	hud.coming_near=his_near()
 	var his=state.m[1]
-	if setup.warns and not demo and his.doing in ["raising","raised","striking","lunging"] and men[1].bone(0).origin.distance_to(men[0].bone(0).origin)<3.2:
+	if (setup.warns or lessons.on) and not demo and his.doing in ["raising","raised","striking","lunging"] and men[1].bone(0).origin.distance_to(men[0].bone(0).origin)<3.2:
 		for k in SIDES.size():
 			if SIDES[k].parry==(int(his.cut) if int(his.act)==1 else 6): hud.coming=k
 	for i in 2: his_blood[i]=maxf(his_blood[i],state.m[i].blood) if state.t<2 else his_blood[i]
 	for e in state.e:
 		happen(e)
+		lessons.saw(e)
 	for i in 2: his_blood[i]=state.m[i].blood
 	state.e=[]
 
@@ -659,7 +674,7 @@ func frame_state(dt):
 func keep_beat():
 	var b=state.beat
 	hud.beat=-1.
-	if not setup.beats or state.over>=0:
+	if not (setup.beats or lessons.on) or state.over>=0:
 		beat_was=int(b[3])
 		return
 	# The ring closes when it is time to let go (on guard: to thrust), so that the stroke lands on the beat.
@@ -736,7 +751,7 @@ func happen(e):
 		2:
 			hud.say("Your sword is struck from your hand" if who==0 else "You strike the sword from his hand",hud.INK,true)
 			# (Core: Mind::answer_in_kind.)
-			if who==0 and not demo and conduct_of(0)=="":
+			if who==0 and not demo and not lessons.on and conduct_of(0)=="":
 				lost_it+=1
 				hud.say("Get clear, then hold G: he will wait, once" if lost_it==1 else "He has waited once. He will not again",hud.INK if lost_it==1 else hud.RED)
 		3:

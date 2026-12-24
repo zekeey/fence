@@ -258,6 +258,17 @@ void Combatant::disarm(World& w, const V3& push) {
         if (g.weapon == weapon) { g.on = false; g.free_for = 0; }
 }
 
+void Combatant::mend() {
+    flesh = Flesh{};
+    for (double& x : h.limb_strength) x = 1;
+    h.vigor = 1;
+    wind = 1;
+    dust = 1;
+    blind = hobbled = shaken = numb = 0;
+    for (int k = 0; k < foul_count; ++k) fouled[k] = knows[k] = 0;
+    unarmed_hits = 0;
+}
+
 void Combatant::begin(World& w, const Order& o, bool again, const Beat& beat, const Human& him) {
     auto refuse = [&](Refused why) {
         // (Told a moment too soon, or still told, he keeps it in mind.)
@@ -1075,7 +1086,7 @@ void Duel::meet() {
             const School& art = school(A.sword);
             const Technique* q = A.technique();
             const double force = q ? q->force * (!A.strong ? 1 : q->point ? 1.5 : 2.1) : A.act == Act::Lunge ? art.lunge_depth * (1 + 0.55 * A.charge) : art.thrust_depth;
-            const Wound& x = B.flesh.blow(w, B.h, met[i].seg, met[i].at, met[i].in, met[i].along, thrust, force, A.strong || A.charge > 0.9, met[i].speed, A.weapon, worth);
+            const Wound& x = B.flesh.blow(w, B.h, met[i].seg, met[i].at, met[i].in, met[i].along, thrust, force, !practice && (A.strong || A.charge > 0.9), met[i].speed, A.weapon, worth);
             events.push_back({Event::Hit, w.tick, 1 - i, met[i].at, worth, x, how});
             B.lose_time();
             A.spent = true;
@@ -1133,6 +1144,11 @@ void Duel::step() {
     openings();
     w.step();
     if (over < 0) meet();
+    if (practice)
+        for (auto& M : man) {
+            M.flesh.blood = max2(M.flesh.blood, 0.94);
+            for (double& x : M.flesh.left) x = max2(x, 0.80);
+        }
     for (int i = 0; i < 2; ++i) {
         Combatant& M = man[i];
         const bool was_dead = M.flesh.dead;

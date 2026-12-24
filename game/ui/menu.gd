@@ -47,6 +47,18 @@ func button(s,f):
 	box.add_child(b)
 	return b
 
+func two(a,f,b,g):
+	var h=HBoxContainer.new()
+	h.add_theme_constant_override("separation",8)
+	box.add_child(h)
+	for t in [[a,f],[b,g]]:
+		var x=Button.new()
+		x.text=t[0]
+		x.custom_minimum_size=Vector2(0,42)
+		x.size_flags_horizontal=SIZE_EXPAND_FILL
+		x.pressed.connect(t[1])
+		h.add_child(x)
+
 func row(name):
 	var h=HBoxContainer.new()
 	var l=Label.new()
@@ -120,11 +132,11 @@ func open(which):
 			choice("His sword","his",game.SWORDS)
 			choice("Opponent","level",game.LEVELS)
 			button("Fight",func(): close(); game.begin(false)).grab_focus()
-			button("The attacks, and the books they are from",func(): shown=-1; open("books"))
+			two("Learn to fight",func(): open("learn"),"The attacks",func(): shown=-1; open("books"))
 			choice("View","view",game.VIEWS)
 			settings()
 			button("Quit",func(): get_tree().quit())
-			label("In the duel, H shows the controls.",14,null,Color(.95,.93,.88,.6))
+			label("New here? Learn to fight. In the duel, H shows the controls.",14,null,Color(.95,.93,.88,.6))
 		"books":
 			books()
 		"pause":
@@ -133,7 +145,27 @@ func open(which):
 			button("The attacks",func(): shown=-1; open("books"))
 			choice("View","view",game.VIEWS)
 			settings()
-			button("Give up, back to the menu",func(): close(); game.begin(true); game.show_menu())
+			if game.lessons.on: button("The lessons",func(): open("learn"))
+			button("Give up, back to the menu",func(): close(); game.lessons.leave(); game.begin(true); game.show_menu())
+		"learn":
+			label("Learn to fight",40,title)
+			label("Short lessons, one thing at a time. Nobody dies in them.",15,null,Color(.95,.93,.88,.7))
+			box.add_theme_constant_override("separation",5)
+			var first=null
+			for i in game.lessons.ALL.size():
+				var known=int(game.setup.learned)>>i&1
+				var b=button("%d   %s%s" % [i+1,game.lessons.ALL[i].name,"      learned" if known else ""],func(): close(); game.lessons.begin(i))
+				b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+				b.custom_minimum_size.y=36
+				if first==null and not known: first=b
+			var back=button("Back",func(): open("pause" if game.mode=="paused" else "start"))
+			(first if first!=null else back).grab_focus()
+		"learned":
+			label("That is all of it",40,title)
+			label("Now a real duel. The Apprentice shows his attacks plainly and is slow to see yours. He fights fair for as long as you do.",15,null,Color(.95,.93,.88,.7))
+			button("Fight the Apprentice",func(): game.setup.level=0; game.keep(); close(); game.begin(false)).grab_focus()
+			button("The lessons again",func(): open("learn"))
+			button("Back to the menu",func(): open("start"))
 		"over":
 			var w=int(game.state.winner)
 			verdict=[label("",44,title),label("",16,null,Color(.95,.93,.88,.7))]

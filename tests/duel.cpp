@@ -4,6 +4,7 @@
 #include "fighter.hpp"
 
 #include <cstring>
+#include <numeric>
 
 // Two men so far apart, neither with a mind of his own.
 static std::unique_ptr<Duel> apart(Sword a, Sword b, double far) {
@@ -852,11 +853,11 @@ static void dishonour() {
     if (back + held_up + blind + stopped + seized != 15) std::printf("      (%d %d %d %d %d of 3)\n", back, held_up, blind, stopped, seized);
     check::that(clean == 15 && torn == 2, "none of them wounds him, each costs breath, and a sabre or a rapier cuts the hand that holds it", "%.0f of 15, %.0f of 3 swords", clean, torn);
     // And whatever is struck on the heels of it can be parried by a man who sees it 0.35 s after it is begun.
-    int struck = 0, tried = 0;
-    for (Sword s : carried)
-        for (int f = 0; f < 5; ++f)
-            for (int k = 0; k < 7; ++k)
-                for (int wait = 0; wait < 3; ++wait) {
+    constexpr int tried = 3 * 5 * 7 * 3;
+    std::vector<int> through(tried);
+    side_by_side(tried, [&](int i) {
+                    const Sword s = carried[i % 3];
+                    const int f = i / 3 % 5, k = i / 15 % 7, wait = i / 105;
                     auto d = with(s, Sword::Sabre, 1.4);
                     Order &a = d->order[0], &b = d->order[1];
                     a.which = all[f];
@@ -875,10 +876,36 @@ static void dishonour() {
                         d->step();
                         count(*d, c);
                     }
-                    ++tried;
-                    struck += !d->man[1].flesh.wounds.empty();
-                }
+                    through[i] = !d->man[1].flesh.wounds.empty();
+    });
+    const int struck = std::accumulate(through.begin(), through.end(), 0);
     check::that(struck == 0, "and what is struck on the heels of any of them can still be parried", "%.0f of %.0f could not", struck, tried);
+    // A man whose sword is held is really struck, from every side.
+    int on_him_ = 0, at_him = 0;
+    static const V3 way[7] = {{0, 0.3, 0}, {0.2, 0.2, 0}, {-0.2, 0.2, 0}, {0.3, 0, 0}, {-0.3, 0, 0}, {0, -0.3, 0}, {0, 0, 0}};
+    for (Sword s : carried)
+        for (int k = 0; k < 7; ++k)
+            for (double far : {1.2, 1.35, 1.5}) {
+                auto d = apart(s, Sword::Sabre, far);
+                d->order[1].guard = k == 5 ? Guard::High : Guard::Low;
+                for (int t = 0; t < 60; ++t) d->step();
+                d->events.clear();
+                Order& o = d->order[0];
+                o.which = Foul::Grab;
+                o.foul = 1;
+                o.keep = o.marked = true;
+                bool hit = false;
+                for (int t = 0; t < 330; ++t) {
+                    o.mark = d->man[1].h.b(Thorax).x + way[k];
+                    if (o.press == 0 && d->man[1].doing == Doing::Held) { o.act = k < 6 ? Act::Cut : Act::Thrust; o.cut = static_cast<Cut>(k); o.press = 1; }
+                    d->step();
+                    for (const auto& e : d->events) hit = hit || (e.kind == Event::Hit && e.who == 1);
+                    d->events.clear();
+                }
+                ++at_him;
+                on_him_ += hit;
+            }
+    check::that(on_him_ >= 0.95 * at_him, "a man whose sword is held, and who does not pull, is struck from any side", "%.0f of %.0f", on_him_, at_him);
     // The second time he is the readier for it.
     double blinded[3];
     {
