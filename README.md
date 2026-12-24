@@ -20,15 +20,18 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | | |
 | --- | --- |
 | Move the mouse | the point of your sword follows the cursor, a little behind it |
-| R | thrust where you point |
-| Q, then R | draw back, then lunge where you point: the longer you wait, the harder, and the plainer to see. Q again to leave it |
 | Press left | draw back for an attack on the side of him you point to |
 | Turn to another side while you hold | a feint: he sees one attack, and it comes from the other side |
 | Let go of left | strike |
+| The same, pointed at his middle | a thrust exactly where you point; held a little longer it is a lunge, and longer still one with all your strength |
 | Hold right | parry on the side of him you point to |
 | W A S D | step |
 | Space, with W A S D | skip that way; back, if none is held |
-| W and Space, then R | a running lunge |
+| W and Space, then a thrust | a running lunge |
+| Q, held | seize his sword |
+| E | shove him; pointed at his face, your hilt goes in it |
+| F | kick his leg; or his fallen sword, out of his reach |
+| R | a handful of dust in his eyes. Kneel (B) to take up another |
 | Z X | lean |
 | C, B | crouch, kneel |
 | Hold G | take up your sword |
@@ -74,6 +77,25 @@ The names, the targets and how the body moves are from the books. Which attack a
 
 An attack kept drawn back for more than half a second has all your strength in it. It breaks through a sword that only stands in the way, and it costs more breath.
 
+### Without honour
+
+The masters teach these things and the duelling codes forbid them. Each wins you a moment and no more: whatever you strike on the
+heels of one can still be parried, and each tells less the oftener it is done to the same man.
+
+| | What it does | What it costs |
+| --- | --- | --- |
+| Seize his sword (Q, held) | he can neither strike nor parry till he tears it free, a third of a second at the least | both of you are held; a sabre or a rapier cuts your hand, and torn out of it cuts it so that you cannot do it again. An épée has no edge. Catch at a blade on its way and you are only cut |
+| The same straight after a perfect parry | the sword comes away from him | you have to have parried perfectly |
+| Shove (E) | half a step back, off his balance: a stroke on its way may fall short, and one he is drawn back for is put down | |
+| Hilt in the face (E at his head) | stops what he is about | the shortest reach of them all, and his parry stops it |
+| Kick (F) | he can hardly step, and not lunge far, for most of a second | |
+| Dust (R) | he sees badly for most of a second. Thrown at you, the marks are gone | one handful |
+
+All of them want him near (dust: within 2.3 m) and cost breath, twice as much for two within three seconds. You cannot parry while you are at it, a stroke you were drawn back for is put
+down, and if it misses you are off your balance, and can neither strike nor parry for most of a second. Held by the sword yourself, press anything to tear it free; or shove or kick him off.
+
+The computer fights fair until you do not: struck out of your hand, your sword is yours to take up in peace, once, if you get clear of the blow that follows. After your first foul the Rival and the Master answer in kind. How each of you fought is told at the end.
+
 ### Time
 
 There is always a beat: slow while the two of you only look at each other, quicker and louder with every blow. The blows make it. How
@@ -102,7 +124,7 @@ About a metre in a quarter of a second.
 | Any skip | out of the way at once | a sixth of your breath, and no breath back for 0.7 s; a second within 1.2 s costs twice that and goes less far. In the air you can neither strike nor parry, a hit then is worth 1.4 times as much, and you land with your aim wide open |
 | Back | any stroke falls short | you are out of your own reach too |
 | Aside | downward and slanting cuts miss; a thrust or lunge does too, unless his aim keeps up with you | a level cut often still finds you |
-| Forward, then R | a lunge that reaches about a metre farther, and quicker | if it is parried you are open for a third longer; if it meets nothing you can neither parry nor skip for most of a second |
+| Forward, then a thrust | a lunge that reaches about a metre farther, and quicker | if it is parried you are open for a third longer; if it meets nothing you can neither parry nor skip for most of a second |
 
 A stroke at nothing takes half as long again to come back from as one that lands.
 

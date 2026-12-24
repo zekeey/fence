@@ -10,6 +10,7 @@ var court
 var blood
 var sound
 var sparks
+var dust
 var men=[]
 var swords=[]
 var trails=[]
@@ -43,8 +44,7 @@ var swing=1              # The side of the other man the attack goes in on: see 
 var left_down=false      # The left button itself, whatever has come of it.
 var held_at=Vector2.UP   # Where he points from the middle of the other man, in rings; while he is drawn back only his hand moves it.
 var turning=0.           # So long he has pointed to another side than the one he is drawn back for, s.
-var charging=false       # Q: he gathers himself for a lunge,
-var began=false          # and has really begun to.
+var drawn_side=0         # The side he is drawn back for.
 var his_was=Vector3.ZERO # Where the other man was, and how fast he goes.
 var his_pace=Vector3.ZERO
 # The marks go with the other man: the middle of his chest on the screen, and how big the ring round him is.
@@ -55,6 +55,9 @@ var skip_way=Vector2.ZERO
 var leaping=0.           # So long he still waits to be told the way of one, s.
 var foe_met=Vector2.ZERO # Where the ring was as his stroke was let go, and how big: the side is taken from there.
 var foe_met_ring=100.
+var foul=0               # How many fouls he has been told to try, and which the last was: see FOULS.
+var foul_kind=0
+var lost_it=0            # How often he has lost his sword while he fought fair.
 var was_timed=0          # How many of his strokes have been in time.
 var leaves=false         # What he was drawing back for before the skip is given up when it comes.
 var beat_was=0           # The last beat that was sounded.
@@ -112,6 +115,8 @@ func _ready():
 	add_child(sound)
 	sparks=preload("res://view/sparks.gd").new()
 	add_child(sparks)
+	dust=preload("res://view/dust.gd").new()
+	add_child(dust)
 	for i in 2:
 		var f=preload("res://view/figure.gd").new()
 		add_child(f)
@@ -182,6 +187,9 @@ func begin(watch,seed_value=-1):
 		was_doing[i]=""
 		had_steps[i]=0
 	sparks.clear()
+	dust.clear()
+	foul=0
+	lost_it=0
 	knock=Vector3.ZERO
 	knock_v=Vector3.ZERO
 	closer=0.
@@ -222,7 +230,6 @@ func let_go():
 	hold=false
 	drawing=false
 	turning=0.
-	charging=false
 
 func show_menu():
 	mode="menu"
@@ -260,8 +267,6 @@ func give(what,which=0,keep_up=false,hard=false):
 	leaves=false
 	press+=1
 	gave=state.t
-	charging=what==3 and keep_up
-	began=false
 	turning=0.
 	act=what
 	cut=which
@@ -356,10 +361,10 @@ func side_at(d):
 			next=k
 	return next
 
-# The side of him an attack goes in on: the way to the cursor from the middle of him.
-# (Right in the middle, and near the line between two sides, it stays as it was.)
+# The side of him an attack goes in on: the way to the cursor from the middle of him; in the middle it is a thrust.
+# (Near the line between two sides, or on the edge of the middle, it stays as it was.)
 func swing_at(d):
-	if d.length()<.16: return swing
+	if d.length()<(.50 if swing==0 else .36): return 0
 	var best=-9.
 	var next=swing
 	for k in range(1,SIDES.size()):
@@ -369,11 +374,15 @@ func swing_at(d):
 			next=k
 	return next
 
+# He is told to make the attack from that side, or the thrust.
+func strike_from(k,keep_up):
+	drawn_side=k
+	give(2 if k==0 else 1,SIDES[k].cut,keep_up)
+
 func draw_back():
 	aim()
-	charging=false
 	drawing=true
-	give(1,SIDES[swing].cut,true)
+	strike_from(swing,true)
 
 # While the button is down he may go over to another side: he shows him one, and it comes on the other.
 # (A moment on the way past a side is not yet that side.)
@@ -381,13 +390,13 @@ func turn_over(dt):
 	var m=state.m[0]
 	# (After a skip, too, with the button still down.)
 	if left_down and not drawing and act==0 and m.doing in ["on guard","recovering"]: draw_back()
-	if not drawing or act!=1: return
-	if SIDES[swing].cut!=cut:
+	if not drawing or not act in [1,2]: return
+	if swing!=drawn_side:
 		turning+=dt
-		if turning>.045: give(1,SIDES[swing].cut,true)
+		if turning>.045: strike_from(swing,true)
 	else: turning=0.
 	# (Struck or stopped while he held it, he draws back again as soon as he can.)
-	if m.doing=="on guard" and state.t-gave>36 and m.wind>.15: give(1,SIDES[swing].cut,true)
+	if m.doing=="on guard" and state.t-gave>36 and m.wind>.15 and int(m.foul)==0: strike_from(swing,true)
 
 func _input(e):
 	if mode=="menu" or mode=="paused" or mode=="over" and ended>1.2:
@@ -402,8 +411,10 @@ func _input(e):
 			KEY_H: hud.show_help=not hud.show_help
 			KEY_V: setup.view=(int(setup.view)+1)%VIEWS.size(); keep(); hud.say(VIEWS[setup.view],Color(1,1,1,.8))
 			KEY_T: slow=not slow; hud.say("Slow" if slow else "Full speed",Color(1,1,1,.8))
-			KEY_R: if not demo: thrust()
-			KEY_Q: if not demo: gather()
+			KEY_Q: if not demo: foul_play(5)
+			KEY_E: if not demo: foul_play(1)
+			KEY_R: if not demo: foul_play(3)
+			KEY_F: if not demo: foul_play(2)
 			KEY_SPACE: if not demo: leap()
 			KEY_G: if not demo and state.m[0].armed: hud.say("Your sword is in your hand",Color(1,1,1,.8))
 	if demo:
@@ -412,7 +423,13 @@ func _input(e):
 		var d=e.relative*float(setup.sensitivity)
 		var half=get_viewport().get_visible_rect().size*.5-Vector2(12,12)
 		cursor=(cursor+d).clamp(-half,half)
-		if drawing: held_at=(held_at+Vector2(d.x,-d.y)/foe_ring).limit_length(1.6)
+		if drawing:
+			# (Where he points on him now, if that is still the same side: then he is only following him.)
+			held_at=(held_at+Vector2(d.x,-d.y)/foe_ring).limit_length(1.6)
+			var at=get_viewport().get_visible_rect().size*.5+cursor
+			var now=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
+			if swing_at(now)==swing: held_at=now
+			elif swing_at(held_at)!=swing: held_at=now
 		if act==4 and hold:
 			# A parry goes along to the side he points to.
 			aim()
@@ -429,14 +446,13 @@ func _input(e):
 					aim()
 					drawing=false
 					# (Gone over to another side, or knocked out of it meanwhile, it is told anew: it comes as soon as it can.)
-					if act==1:
-						if SIDES[swing].cut!=cut or not state.m[0].doing in ["raising","raised"]: give(1,SIDES[swing].cut)
+					if act in [1,2]:
+						if swing!=drawn_side or not state.m[0].doing in ["raising","raised"]: strike_from(swing,false)
 						hold=false
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			if e.pressed:
 				# (What he was about is given up for it.)
 				drawing=false
-				charging=false
 				aim()
 				give(4,SIDES[side].parry,true)
 			elif act==4:
@@ -449,7 +465,7 @@ func _input(e):
 # (Space may come a moment before the key that says where: he waits a blink for it.)
 func leap():
 	leaping=.045
-	leaves=drawing or charging
+	leaves=drawing
 	if way_pressed()!=Vector2.ZERO: spring_off()
 
 func way_pressed():
@@ -460,23 +476,11 @@ func spring_off():
 	skip+=1
 	skip_way=way_pressed()
 
-# Q: he draws back for a lunge, and gathers himself as long as he waits. Again, and he leaves it.
-func gather():
-	if charging:
-		charging=false
-		act=0
-		hold=false
-		return
-	leaves=false
-	give(3,0,true)
-
-# R: a thrust to where he points; or, drawn back for it, the lunge.
-func thrust():
-	if charging and act==3:
-		hold=false
-		charging=false
-		return
-	give(2)
+# What no gentleman does. (Told while he is drawn back, it puts that down; with the button still held he draws back again after it.)
+func foul_play(kind):
+	aim()
+	foul+=1
+	foul_kind=kind
 
 func key(a):
 	return 1. if Input.is_physical_key_pressed(a) else 0.
@@ -491,15 +495,6 @@ func order():
 		turn=clampf(wrapf(atan2(-to.x,-to.z)-state.m[0].faces,-PI,PI)*6.,-1.,1.)
 	var lean=key(KEY_X)-key(KEY_Z)
 	aim()
-	# (Put down for want of breath, or knocked out of it, he is not charging any more.)
-	var ready=state.m[0].doing in ["raising","raised"] and int(state.m[0].act)==3
-	began=began or charging and ready
-	if charging and (began and not ready or state.m[0].doing in ["unarmed","taking up his sword","down"] or state.m[0].refused!="" and int(state.m[0].no_skip)==0 and state.m[0].refused_at>=gave):
-		charging=false
-		act=0
-		hold=false
-	# (Struck or stopped before he could begin, he begins as soon as he can.)
-	if charging and not began and state.m[0].doing=="on guard" and state.t-gave>36: give(3,0,true)
 	if taking_up():
 		if act!=5:
 			press+=1
@@ -509,7 +504,7 @@ func order():
 		act=0
 		hold=false
 		press+=1
-	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y]
+	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,int(key(KEY_Q))]
 
 # ---- Every frame. ----
 func _process(dt):
@@ -537,7 +532,7 @@ func advance(dt):
 	var n=int(debt)
 	debt-=n
 	if n>0:
-		var words=qa.order() if qa!=null and qa.plays else ("0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" if demo else order())
+		var words=qa.order() if qa!=null and qa.plays else ("0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" if demo else order())
 		state=ask("step %d %s" % [n,words])
 	frame_state(dt*pace)
 	follow(dt)
@@ -623,6 +618,7 @@ func frame_state(dt):
 	if dt>0.:
 		blood.advance(dt)
 		sparks.advance(dt)
+		dust.advance(dt)
 	hud.state=state
 	hud.cursor=cursor
 	# (A skip has taken him out of what he was drawing back for.)
@@ -643,9 +639,8 @@ func frame_state(dt):
 	hud.parried=0
 	for k in SIDES.size():
 		if SIDES[k].parry==int(state.m[0].cut): hud.parried=k
-	hud.raised=drawing and act==1
+	hud.raised=drawing and act in [1,2]
 	hud.swing=swing
-	hud.charging=charging
 	hud.parrying=act==4
 	# Where his stroke is coming from: the side to parry on.
 	hud.coming=-1
@@ -740,6 +735,10 @@ func happen(e):
 			hud.banners[0].append(key_now)
 		2:
 			hud.say("Your sword is struck from your hand" if who==0 else "You strike the sword from his hand",hud.INK,true)
+			# (Core: Mind::answer_in_kind.)
+			if who==0 and not demo and conduct_of(0)=="":
+				lost_it+=1
+				hud.say("Get clear, then hold G: he will wait, once" if lost_it==1 else "He has waited once. He will not again",hud.INK if lost_it==1 else hud.RED)
 		3:
 			hud.say("You have it again" if who==0 else "He has his sword again",hud.INK)
 		4:
@@ -764,6 +763,42 @@ func happen(e):
 			sound.tone(1,.55,1.5)
 		13:
 			if who==0: hud.word("With all you have",hud.GOLD)
+		14: fouled(who,int(e[3]),int(e[12])==1,at)
+		15:
+			sound.clash(weapon_of(who),weapon_of(who),.5)
+			if e[3]>.5: hud.word("You tear your sword free" if who==0 else "He tears his sword free",hud.INK)
+
+# What no gentleman does: shove, kick, dust, hilt, grab, and his fallen sword kicked away.
+const FOULS=["","shove","kick","dust","hilt","grab","sword kicked away"]
+func fouled(who,which,met,at):
+	var mine=who==0
+	match which:
+		1:
+			sound.hit(false,.45 if met else .1)
+			if met: strike_eye((men[1-who].bone(2).origin-men[who].bone(2).origin).normalized(),.6 if mine else 2.2)
+		2: sound.foot(1. if met else .5)
+		3:
+			var way=(men[1-who].bone(4).origin-at).normalized()
+			dust.throw_at(at,way)
+			sound.tone(1,.5,1.7)
+		4:
+			sound.hit(false,1. if met else .1)
+			if met:
+				stopped=.08
+				strike_eye((men[1-who].bone(2).origin-men[who].bone(2).origin).normalized(),1. if mine else 2.8)
+		6: sound.clash(weapon_of(1-who),weapon_of(1-who),.8)
+	var said=[["Missed him","He misses"],["You shove him back","He shoves you"],["His leg gives","He kicks your leg"],["Dust in his eyes","Dust in your eyes"],["Your hilt in his face","His hilt in your face"],["You have his sword: strike!","He has your sword! Press anything to pull free"] if state.m[1-who].armed else ["You tear the sword from his hand","He tears your sword from your hand: hold G"],["You kick his sword away","He kicks your sword away"]]
+	hud.word(said[which if met else 0][0 if mine else 1],hud.INK if not met else hud.GOLD if mine else hud.RED)
+
+# How he has fought, in a line, for the end.
+func conduct_of(who):
+	var m=state.m[who]
+	var did=[]
+	for k in range(1,FOULS.size()):
+		var n=int(m.fouled[k])
+		if n>0: did.append(FOULS[k] if n==1 else "%s x%d" % [FOULS[k],n])
+	if int(m.unarmed_hits)>0: did.append("struck an unarmed man")
+	return ", ".join(did)
 
 # And the parry he has just made.
 func parry_of(who):

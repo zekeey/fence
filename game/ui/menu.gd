@@ -142,7 +142,7 @@ func open(which):
 			button("Back to the menu",func(): close(); game.begin(true); game.show_menu())
 
 # Each weapon's attacks, where to point for each, and the book it is out of.
-const WHERE=["Above","Upper right","Upper left","Right","Left","Below","R","Q, then R"]
+const WHERE=["Above","Upper right","Upper left","Right","Left","Below","Middle","Middle, held"]
 const ORDER=[0,1,3,5,4,2,6,7]
 var shown=-1
 func books():
@@ -183,6 +183,10 @@ func judge():
 	var more=""
 	if w==0 and me.loses>.001:
 		more=" You are senseless, and still bleeding." if me.out else " You are still bleeding: %d%% of your blood is left." % int(me.blood*100.)
+	var mine=game.conduct_of(0)
+	var his=game.conduct_of(1)
+	more+="\n\n"+("You fought with honour." if mine=="" else "Not in the books of honour: %s." % mine)
+	if his!="": more+=("\nNor was he any better: %s." if mine!="" else "\nHe did not: %s.") % his
 	verdict[1].text="%d seconds.%s" % [int(game.state.over/240.),more]
 
 func _process(_dt):

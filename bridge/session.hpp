@@ -6,9 +6,11 @@
 //   start A B LEVEL SEED [demo]   A and B are 0 sabre, 1 epee, 2 rapier; demo 1: both by the computer; 2: neither
 //   shapes                        what every body is made of, once after start
 //   step N FWD SIDE TURN LEAN CROUCH KNEEL GUARD ACT CUT HOLD PRESS STRONG
-//       X Y MARKED MX MY MZ SKIP SX SY   N ticks of 1/240 s with these orders, then the state
+//       X Y MARKED MX MY MZ SKIP SX SY FOUL WHICH KEEP   N ticks of 1/240 s with these orders, then the state
 //   state                         the state as it is
 //   place FAR                     the other man so far off (only after demo 2)
+//   drop                          his sword on the floor (only after demo 2)
+//   suffer F                      he does foul F (only after demo 2)
 //   beat                          a blow is struck now, to try the beat (only after demo 2)
 #include <cstdio>
 #include <memory>
@@ -122,6 +124,12 @@ class Session {
             put(s);
             v3(m.opening);
             close(']');
+            // What he is at with his other hand, and what has been done to him.
+            std::snprintf(s, sizeof s, ",\"foul\":%d,\"dust\":%d,\"blind\":%.3f,\"hobbled\":%.2f,\"holds\":%d,\"wrests\":%d,\"unarmed_hits\":%d,\"fouled\":[",
+                          static_cast<int>(m.foul), m.dust, m.blind, m.hobbled, m.holds ? 1 : 0, m.wrests > 0 ? 1 : 0, m.unarmed_hits);
+            put(s);
+            for (int k : m.fouled) num(k, 0);
+            close(']');
             put(",\"tip\":[");
             v3(W.point(V3{0, sword_def(m.sword).blade, sword_def(m.sword).curve} - sword_def(m.sword).com));
             close(']');
@@ -190,15 +198,30 @@ public:
             duel->man[1].p.root = duel->man[0].p.root + V3{0, 0, -far};
             return state();
         }
+        // (Or his sword on the floor before him.)
+        if (w == "drop" && alone) { duel->man[1].disarm(duel->w, V3{0, 0, 0.35}); return state(); }
+        // (Or he does one of the fouls, by number.)
+        if (w == "suffer" && alone) {
+            int f = 0;
+            std::sscanf(line, "%*s %d", &f);
+            Order& o = duel->order[1];
+            o.which = static_cast<Foul>(f < 0 || f >= foul_count ? 0 : f);
+            o.keep = true;
+            if (f == 4) { o.which = Foul::Shove; o.marked = true; o.mark = duel->man[0].h.b(Head).x; }
+            ++o.foul;
+            return state();
+        }
         if (w == "state") return state();
         if (w == "step") {
             int n = 0, crouch = 0, kneel = 0, guard = 0, act = 0, cut = 0, hold = 0, press = 0, strong = 0;
             Order o;
-            int marked = 0;
-            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %d %lf %lf", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.skip, &o.skip_x, &o.skip_y) != 22)
-                return "{\"error\":\"step wants twenty-two numbers\"}";
+            int marked = 0, keep = 0, which = 0;
+            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %d %lf %lf %d %d %d", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.skip, &o.skip_x, &o.skip_y, &o.foul, &which, &keep) != 25)
+                return "{\"error\":\"step wants twenty-five numbers\"}";
             o.points = true;
             o.marked = marked;
+            o.keep = keep;
+            o.which = static_cast<Foul>(which < 0 || which >= foul_count ? 0 : which);
             o.crouch = crouch; o.kneel = kneel; o.hold = hold; o.press = press; o.strong = strong;
             o.guard = static_cast<Guard>(guard < 0 || guard >= static_cast<int>(Guard::Hanging) ? 0 : guard);
             o.act = static_cast<Act>(act < 0 || act > 5 ? 0 : act);

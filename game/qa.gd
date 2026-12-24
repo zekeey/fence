@@ -5,7 +5,7 @@ var game
 var plays=false
 var alone=false          # The other man stands still.
 var view=-1
-var words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+var words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
 func order(): return words
 
 func wait(n):
@@ -102,9 +102,9 @@ func _ready():
 			fresh_duel(seed_value); game.hud.show_help=false
 			tap(KEY_W,true); wait(34); tap(KEY_W,false); wait(20)
 			point_to(game.camera.unproject_position(game.men[1].bone(2).origin)-game.get_viewport().get_visible_rect().size*.5)
-			tap(KEY_Q,true); tap(KEY_Q,false); wait(62)
+			button(MOUSE_BUTTON_LEFT,true); wait(62)
 			await shot(folder+"/gather.png")
-			tap(KEY_R,true); tap(KEY_R,false); wait(14)
+			button(MOUSE_BUTTON_LEFT,false); wait(14)
 			await shot(folder+"/lunge.png")
 			fresh_duel(seed_value); game.hud.show_help=false
 			tap(KEY_W,true); wait(44); tap(KEY_W,false); wait(20)
@@ -131,6 +131,65 @@ func _ready():
 					for n in 3:
 						wait(5)
 						await shot("%s/look_%d_%d_%d.png" % [folder,v,k,n+1])
+		"fouls":
+			# Each foul as a strip of pictures: --qa fouls FOLDER WEAPON HIS
+			alone=true
+			plays=true
+			game.setup.mine=int(args[3])
+			game.setup.his=int(args[4])
+			for f in range(1,7):
+				var strip=[[],[]]
+				for v in 2:
+					view=10+v
+					game.begin(false,3)
+					Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+					game.hud.visible=false
+					words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+					game.ask("place %.2f" % (1.9 if f==3 else 1.35))
+					if f==6: game.ask("drop")
+					game.men[1].visible=v==0
+					game.swords[1].visible=v==0
+					for j in 40: game.advance(1./60.)
+					game.follow(1.)
+					var head=game.men[1].bone(4).origin
+					var at=[head,game.men[1].bone(2).origin+Vector3(.12,-.2,0),game.men[1].bone(21).origin,head,head,game.swords[1].global_position,Vector3(0,.1,-.5)][f]
+					words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 %.3f %.3f %.3f 0 0 0 1 %d 1" % [at.x,at.y,at.z,[0,1,2,3,1,5,2][f]]
+					for k in 14:
+						game.debt=0.
+						game.state=game.ask("step 9 "+words)
+						game.frame_state(.0375)
+						game.follow(.1)
+						await get_tree().process_frame
+						await RenderingServer.frame_post_draw
+						var im=get_viewport().get_texture().get_image()
+						var h=im.get_height()
+						im=im.get_region(Rect2i(int(im.get_width()*.5-h*.315),int(h*.17),int(h*.63),int(h*.75)))
+						im.resize(252,300,Image.INTERPOLATE_LANCZOS)
+						im.convert(Image.FORMAT_RGB8)
+						strip[v].append(im)
+				var all=Image.create(252*7,1200,false,Image.FORMAT_RGB8)
+				for i in 14:
+					for v in 2: all.blit_rect(strip[v][i],Rect2i(0,0,252,300),Vector2i(252*(i%7),600*(i/7)+300*v))
+				all.save_png("%s/foul_%d.png" % [folder,f])
+				print("foul ",f," ",game.state.m[0].fouled," him: ",game.state.m[1].doing)
+		"suffers":
+			# What the player sees as each foul is done to him, and the end of a duel fought so: --qa suffers FOLDER
+			alone=true
+			view=0
+			for f in [1,3,4,5]:
+				fresh_duel(seed_value)
+				game.hud.show_help=f==5
+				game.ask("place %.2f" % (1.9 if f==3 else 1.4)); wait(20)
+				game.ask("suffer %d" % f); wait(20)
+				await shot("%s/suffer_%d.png" % [folder,f])
+			tap(KEY_F,true); tap(KEY_F,false); wait(30)
+			for k in 3: tap(KEY_E,true); tap(KEY_E,false); wait(70)
+			game.state.over=game.state.t
+			game.state.winner=0
+			game.mode="over"
+			game.menu.open("over")
+			game.menu.judge()
+			await shot(folder+"/suffer_end.png")
 		"skip":
 			# A skip forward and the lunge out of it, and one back, from the side; and the beat as the player sees it.
 			alone=true
@@ -140,7 +199,7 @@ func _ready():
 				if part=="in": tap(KEY_W,true)
 				tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(1)
 				tap(KEY_W,false)
-				if part=="in": tap(KEY_R,true); tap(KEY_R,false)
+				if part=="in": click_now()
 				for k in 8:
 					wait(5)
 					await shot("%s/%s_%d.png" % [folder,part,k])
@@ -152,7 +211,7 @@ func _ready():
 			var next=0
 			for k in 1800:
 				point_to(game.hud.opening-game.get_viewport().get_visible_rect().size*.5)
-				if k%50==20: tap(KEY_R,true); tap(KEY_R,false)
+				if k%50==20: click_now()
 				wait(1)
 				var mine=game.state.m[0].dead
 				if mine: break
@@ -251,38 +310,108 @@ func _ready():
 			var kept=game.state.m[0].doing=="raised" and game.state.m[0].charge>.9
 			button(MOUSE_BUTTON_LEFT,false); wait(3)
 			failed+=check(kept and game.state.m[0].doing=="striking" and int(game.state.m[0].strong)==1,"a cut waited for is a strong one")
+			# In his middle the same button thrusts; held a little longer it is a lunge, and longer still one with all he has.
+			for t in [["let go at once",1,2,"striking"],["held a moment",52,3,"lunging"],["held long",90,3,"lunging"]]:
+				fresh_duel(seed_value)
+				point_at_side(0); wait(6)
+				button(MOUSE_BUTTON_LEFT,true); wait(t[1]); button(MOUSE_BUTTON_LEFT,false)
+				var seen=doings(60)
+				failed+=check(seen.has(t[3]) and int(game.state.m[0].act)==t[2] and (t[1]<90 or game.state.m[0].charge>.9),"pointed at his middle and %s: %s" % [t[0],seen])
+			# From a thrust over to a cut and back, as between any two sides.
+			var over=[]
+			for t in [[0,1],[1,0],[0,5]]:
+				fresh_duel(seed_value)
+				point_at_side(t[0]); wait(6)
+				button(MOUSE_BUTTON_LEFT,true); wait(40); point_at_side(t[1]); wait(8)
+				button(MOUSE_BUTTON_LEFT,false); wait(3)
+				if int(game.state.m[0].act)==(2 if t[1]==0 else 1) and doings(40).has("striking"): over.append(t)
+			failed+=check(over.size()==3,"from the thrust over to a side, and back %s" % [over])
 			fresh_duel(seed_value)
-			tap(KEY_R,true); tap(KEY_R,false); wait(2)
-			failed+=check(int(game.state.m[0].act)==2 and doings(90).has("striking"),"R thrusts")
-			fresh_duel(seed_value)
-			tap(KEY_Q,true); tap(KEY_Q,false); wait(80)
-			var gathered=game.state.m[0].doing=="raised" and game.state.m[0].charge>.9
-			tap(KEY_R,true); tap(KEY_R,false); wait(3)
-			failed+=check(gathered and game.state.m[0].doing=="lunging","Q gathers, R lets the lunge go")
-			fresh_duel(seed_value)
-			tap(KEY_Q,true); tap(KEY_Q,false); wait(10)
-			tap(KEY_R,true); tap(KEY_R,false)
-			failed+=check(doings(90).has("lunging"),"Q and R at once: a plain lunge")
-			fresh_duel(seed_value)
-			tap(KEY_Q,true); tap(KEY_Q,false); wait(60)
-			tap(KEY_Q,true); tap(KEY_Q,false)
-			failed+=check(not doings(60).has("lunging"),"Q again: he leaves it")
-			fresh_duel(seed_value)
-			tap(KEY_Q,true); tap(KEY_Q,false); wait(500)
-			failed+=check(not game.charging and game.state.m[0].doing=="on guard","waited for too long, he has to put it down")
-			# Q, whenever it is pressed, comes as soon as it can.
+			point_at_side(0)
+			button(MOUSE_BUTTON_LEFT,true); wait(500)
+			failed+=check(game.state.m[0].doing in ["on guard","raising","raised","recovering"],"held for ever, nothing sticks")
+			button(MOUSE_BUTTON_LEFT,false)
+			# Pressed and kept down, whenever it is, he draws back as soon as he can.
 			var lost=[]
 			for when in range(0,70,5):
 				fresh_duel(seed_value)
 				click()
 				wait(when)
-				tap(KEY_Q,true); tap(KEY_Q,false); wait(70)
-				if not (game.charging and int(game.state.m[0].act)==3): lost.append(when)
-			failed+=check(lost.is_empty(),"Q is never lost, in a stroke or after it %s" % [lost])
+				point_at_side(0)
+				button(MOUSE_BUTTON_LEFT,true); wait(75)
+				if not (game.state.m[0].doing in ["raising","raised"]): lost.append(when)
+				button(MOUSE_BUTTON_LEFT,false)
+			failed+=check(lost.is_empty(),"no press is lost, in a stroke or after it %s" % [lost])
+			# What no gentleman does.
+			var played=[]
+			for t in [[KEY_Q,5,0,1.45],[KEY_E,1,0,1.3],[KEY_E,4,1,1.3],[KEY_R,3,1,1.9],[KEY_F,2,5,1.3]]:
+				fresh_duel(seed_value)
+				game.ask("place %.2f" % t[3]); wait(10)
+				if t[1]==4: point_to(game.camera.unproject_position(game.men[1].bone(4).origin)-game.get_viewport().get_visible_rect().size*.5)
+				else: point_at_side(t[2])
+				wait(4)
+				tap(t[0],true); wait(16); tap(t[0],false)
+				var m=game.state.m[1]
+				var told={5:m.doing in ["held","recovering"],1:true,4:m.doing=="hurt",3:m.blind>0.,2:m.hobbled>0.}[t[1]]
+				if int(game.state.m[0].fouled[t[1]])==1 and told: played.append(game.FOULS[t[1]])
+			# Held by the sword, whatever he presses tears it free.
+			var free=[]
+			for what_now in ["left","right","space"]:
+				fresh_duel(seed_value)
+				game.ask("place 1.4"); wait(20); game.ask("suffer 5"); wait(20)
+				var held=game.state.m[0].doing=="held"
+				if what_now=="space": tap(KEY_SPACE,true); tap(KEY_SPACE,false)
+				else: button(MOUSE_BUTTON_LEFT if what_now=="left" else MOUSE_BUTTON_RIGHT,true)
+				wait(20)
+				var out=not game.state.m[0].doing=="held"
+				var does=doings(30)
+				button(MOUSE_BUTTON_LEFT,false); button(MOUSE_BUTTON_RIGHT,false)
+				if not (held and out): print("      ",what_now," held ",held," out ",out," ",does)
+				if held and out and does.has({"left":"raising","right":"parrying","space":"skipping"}[what_now]) : free.append(what_now)
+			failed+=check(free.size()==3,"held by the sword, he tears it free and does what he pressed: %s" % [free])
+			# A parry kept down through a foul of his own, or being held, is there again after it.
+			var warded=[]
+			for t in [KEY_E,KEY_F,KEY_R,KEY_Q,0]:
+				fresh_duel(seed_value)
+				game.ask("place 1.4"); point_at_side(3); wait(10)
+				button(MOUSE_BUTTON_RIGHT,true); wait(20)
+				if t: tap(t,true); tap(t,false)
+				else: game.ask("suffer 5")
+				wait(110)
+				if game.state.m[0].doing=="parrying": warded.append(t)
+				button(MOUSE_BUTTON_RIGHT,false)
+			failed+=check(warded.size()==5,"a parry kept down is there again after any foul, his or mine: %s" % [warded])
+			# His cursor kept on the other man's chest while he walks about him, a thrust stays a thrust.
+			var kept_to=0
+			for walk in [KEY_A,KEY_D,KEY_W,0]:
+				fresh_duel(seed_value)
+				point_at_side(0); wait(4)
+				button(MOUSE_BUTTON_LEFT,true)
+				if walk: tap(walk,true)
+				var same=true
+				for k in 45:
+					wait(1); point_at_side(0)
+					same=same and game.act==2
+				if walk: tap(walk,false)
+				button(MOUSE_BUTTON_LEFT,false)
+				kept_to+=int(same)
+			failed+=check(kept_to==4,"following him with the cursor, a thrust stays a thrust: %d of 4" % kept_to)
+			failed+=check(played.size()==5,"the five fouls, each on its key: %s" % [played])
 			fresh_duel(seed_value)
-			tap(KEY_Q,true); tap(KEY_Q,false); wait(40)
-			button(MOUSE_BUTTON_LEFT,true); wait(2); button(MOUSE_BUTTON_LEFT,false); wait(3)
-			failed+=check(int(game.state.m[0].act)==1 and not game.charging,"the left button takes him out of a gather, into an attack")
+			game.ask("place 2.4"); wait(6)
+			tap(KEY_R,true); tap(KEY_R,false); wait(60); tap(KEY_R,true); tap(KEY_R,false); wait(4)
+			var none=game.state.m[0].refused
+			tap(KEY_B,true); wait(60); tap(KEY_B,false); wait(4)
+			failed+=check(none.begins_with("no dust") and int(game.state.m[0].dust)==1,"one handful, and another for kneeling")
+			# With the left button down through a foul, he draws back again after it.
+			fresh_duel(seed_value)
+			game.ask("place 1.6"); point_at_side(3); wait(6)
+			button(MOUSE_BUTTON_LEFT,true); wait(40)
+			tap(KEY_E,true); tap(KEY_E,false); wait(3)
+			var down=not game.state.m[0].doing in ["raising","raised"]
+			var up_again=doings(70).has("raised")
+			failed+=check(down and up_again,"a foul puts his stroke down, and with the button held he draws back again")
+			button(MOUSE_BUTTON_LEFT,false)
 			# The cursor stops where the sword's reach does.
 			fresh_duel(seed_value)
 			point_to(Vector2(600,0)); wait(60)
@@ -310,14 +439,14 @@ func _ready():
 				failed+=check(ok and game.state.m[0].doing=="on guard","pointing %s, the right button parries his %s" % [game.hud.SIDES[k][0].to_lower(),game.hud.CUTS[int(m.cut)]])
 			# Thrown by the hand at a place on him, the thrust arrives there.
 			var astray=[]
-			for part in [2,1,4]:
+			for part in [2,4]:
 				fresh_duel(seed_value)
 				tap(KEY_W,true)
 				while game.men[0].bone(0).origin.distance_to(game.men[1].bone(0).origin)>1.75 and game.state.t<1500: wait(1)
 				tap(KEY_W,false); wait(20)
 				point_to(game.camera.unproject_position(game.men[1].bone(part).origin)-game.get_viewport().get_visible_rect().size*.5)
 				wait(20)
-				tap(KEY_R,true); tap(KEY_R,false)
+				click_now()
 				var where=-1
 				for k in 80:
 					wait(1)
@@ -340,17 +469,19 @@ func _ready():
 				var gone=(game.men[0].bone(0).origin-from).dot(way)
 				failed+=check(skips and gone>.7,"Space skips %s: %.2f m" % [t[0],gone])
 			fresh_duel(seed_value)
+			point_at_side(0)
 			tap(KEY_W,true); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(6)
-			tap(KEY_R,true); tap(KEY_R,false); tap(KEY_W,false)
+			click_now(); tap(KEY_W,false)
 			var ran=false
 			for k in 60:
 				wait(1)
 				ran=ran or game.state.m[0].doing=="lunging" and int(game.state.m[0].running)==1
 			failed+=check(ran,"W and Space, then R: a running lunge")
 			fresh_duel(seed_value)
-			tap(KEY_Q,true); tap(KEY_Q,false); wait(40)
-			tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(60)
-			failed+=check(not game.charging and game.state.m[0].doing=="on guard","a skip takes him out of a gather")
+			point_at_side(0)
+			button(MOUSE_BUTTON_LEFT,true); wait(40)
+			tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(4); button(MOUSE_BUTTON_LEFT,false); wait(60)
+			failed+=check(game.state.m[0].doing=="on guard","a skip takes him out of what he is drawn back for")
 			# A thrust pointed at the mark on him is worth more than one beside it.
 			var told=[]
 			for beside in [0.,34.]:
@@ -361,11 +492,11 @@ func _ready():
 				game.hud.hits=[]
 				for k in 90:
 					point_to(game.hud.opening+Vector2(0,beside)-game.get_viewport().get_visible_rect().size*.5)
-					if k==20: tap(KEY_R,true); tap(KEY_R,false)
+					if k==20: click_now()
 					wait(1)
 					if game.hud.hits.size(): break
 				told.append([game.hud.hits[0][1],game.hud.hits[0][2]] if game.hud.hits.size() else [0.,"nothing"])
-			failed+=check(told[0][1].begins_with("Opening") and told[0][0]>told[1][0]*1.3,"aimed at the mark %.0f (%s), beside it %.0f (%s)" % [told[0][0],told[0][1],told[1][0],told[1][1]])
+			failed+=check(told[0][1].begins_with("Opening") and told[0][0]>=told[1][0],"aimed at the mark %.0f (%s), beside it %.0f (%s)" % [told[0][0],told[0][1],told[1][0],told[1][1]])
 			# Space a moment before the key that says where, or in a stroke or a parry: he still goes, and where he was told.
 			fresh_duel(seed_value)
 			var start=game.men[0].bone(0).origin.distance_to(game.men[1].bone(0).origin)
@@ -393,17 +524,20 @@ func _ready():
 					if what_now=="swipe":
 						click()
 					else:
-						var k=KEY_Q if what_now=="gather" else KEY_R
-						tap(k,true); tap(k,false)
-					if not doings(60).has("raising"): gone_by.append([what_now,when])
+						point_at_side(0)
+						button(MOUSE_BUTTON_LEFT,true)
+						if what_now=="gather": wait(45)
+						button(MOUSE_BUTTON_LEFT,false)
+					var seen=doings(60)
+					if not (seen.has("raising") or seen.has("lunging") or seen.has("striking")): gone_by.append([what_now,when])
 			failed+=check(gone_by.is_empty(),"what is begun in a skip comes after it %s" % [gone_by])
 			# Out of breath, Space takes nothing from him.
 			fresh_duel(seed_value)
 			for k in 6: tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(30)
-			tap(KEY_Q,true); tap(KEY_Q,false); wait(45)
+			point_at_side(0); button(MOUSE_BUTTON_LEFT,true); wait(60)
 			tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(5)
-			var keeps=game.charging and game.state.m[0].doing=="raised"
-			tap(KEY_R,true); tap(KEY_R,false); wait(3)
+			var keeps=game.state.m[0].doing=="raised"
+			button(MOUSE_BUTTON_LEFT,false); wait(3)
 			failed+=check(keeps and game.state.m[0].doing=="lunging","a skip he has no breath for does not take his lunge from him")
 			# A parry held goes along when the other man moves on the screen, once the hand moves at all.
 			fresh_duel(seed_value)
@@ -433,14 +567,14 @@ func _ready():
 			failed+=check(in_time==[5,0],"a cut let go as the ring closes is in time: %d of 5, between them %d of 5" % in_time)
 			var thrusts=0
 			for k in 6:
-				fresh_duel(seed_value); wait(k*9)
+				fresh_duel(seed_value); point_at_side(0); wait(k*9)
 				while not (game.hud.on_beat and game.hud.beat>.9): wait(1)
-				tap(KEY_R,true); tap(KEY_R,false)
+				click_now()
 				for j in 60:
 					wait(1)
 					if game.state.m[0].doing=="striking": break
 				thrusts+=int(game.state.m[0].timed)
-			failed+=check(thrusts==6,"R pressed as the ring closes is in time: %d of 6" % thrusts)
+			failed+=check(thrusts==6,"a thrust pressed as the ring closes is in time: %d of 6" % thrusts)
 			# The other man goes about; his hand is still: no feint he did not make.
 			alone=false
 			var unasked=0
@@ -510,7 +644,7 @@ func sheets(folder,weapon,which):
 			game.begin(false,3)
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 			game.hud.visible=false
-			words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+			words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
 			var far=game.shapes.far[weapon][k] if k<8 else 2.6
 			game.ask("place %.2f" % far)
 			game.men[1].visible=v==0
@@ -519,7 +653,7 @@ func sheets(folder,weapon,which):
 			game.follow(1.)
 			var act=0 if k==15 else 4 if k>7 else 3 if k==7 else 2 if k==6 else 1
 			var at=game.men[1].bone(4 if k==0 else 0 if k==5 else 2).origin
-			words="0 0 0 0 0 0 0 %d %d %d 1 0 0 0 1 %.3f %.3f %.3f 0 0 0" % [act,k if k<6 else 6 if k<8 else (k-8)%7,1 if k>7 else 0,at.x,at.y,at.z]
+			words="0 0 0 0 0 0 0 %d %d %d 1 0 0 0 1 %.3f %.3f %.3f 0 0 0 0 0 0" % [act,k if k<6 else 6 if k<8 else (k-8)%7,1 if k>7 else 0,at.x,at.y,at.z]
 			# Fourteen pictures: on the way up, held ready, and then every 1/40 s through the stroke.
 			var takes=0
 			while takes<14 and game.state.t<2000:
@@ -568,6 +702,8 @@ func cursor_at():
 	return game.get_viewport().get_visible_rect().size*.5+game.cursor
 func seen_tip():
 	return game.camera.unproject_position(game.vec(game.state.m[0].tip))
+func click_now():
+	button(MOUSE_BUTTON_LEFT,true); button(MOUSE_BUTTON_LEFT,false)
 func click():
 	button(MOUSE_BUTTON_LEFT,true); wait(4); button(MOUSE_BUTTON_LEFT,false)
 

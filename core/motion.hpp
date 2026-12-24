@@ -62,7 +62,8 @@ struct Drawn {
     // `a` and `b`: the way to the place it is meant for.
     Swing attack(int c, double a, double b) const;
     ArmPose parry[cut_count];
-    ArmPose low;                      // His sword beaten down.
+    ArmPose low;                      // His sword beaten down,
+    ArmPose hilt;                     // and his hilt thrust in the other man's face.
     // The point held at any place on a plane before him, and a thrust drawn back and
     // sent out any way: worked out on a grid, and run between.
     static constexpr int wide = 9, high = 9, ways = 7;
@@ -103,6 +104,14 @@ struct Wish {
     // Stooping for something: his right hand goes to `grab`, as far as `stoop` (0..1).
     double stoop = 0;
     V3 grab;
+    // The hand without a sword goes to a place, world, open palm foremost or to close on something;
+    // the chest turns that shoulder forward (-) for it, rad.
+    enum { Idle, Palm, Fist } left = Idle;
+    V3 left_to;
+    double twist = 0;
+    // The front foot goes up to a place and back: how far through that he is, 0..1, or -1.
+    double kick = -1;
+    V3 kick_to;
 };
 
 class Performer {
@@ -149,7 +158,9 @@ private:
     double seized_ = 1;
     double tip_ = 0, roll_ = 0;
     double bow_ = 0, bow_v_ = 0, side_ = 0, side_v_ = 0, low_ = 0, low_v_ = 0;
-    bool skips_ = false;
+    double twist_ = 0, twist_v_ = 0;
+    V3 kick_from_;
+    bool skips_ = false, kicks_ = false;
     int last_ = 1;            // The foot that stepped last.
 };
 

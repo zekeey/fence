@@ -26,7 +26,12 @@
 //     to and fro; after a perfect parry he cannot;
 //   a stroke at nothing leaves him open longer than one that lands;
 //   a skip takes him out of reach, aside or in, but he can neither strike nor ward while
-//     he is off the ground, comes down unsteady, and pays for it in breath, twice over for two at once.
+//     he is off the ground, comes down unsteady, and pays for it in breath, twice over for two at once;
+//   and there are the things no gentleman does (Foul): they wound little or not at all, but each
+//     wins a moment. No parry is any use against them, nor do they undo one; they want him near,
+//     whoever tries one can ward nothing while he is at it, and a stroke he was drawn back for is put
+//     down. The moment is never long enough to make the next stroke sure, and he who has had
+//     one done to him is the readier for it when it comes again.
 //
 // Whether a stroke arrives at all is for the blades and bodies to say: it
 // has to reach him. There is no die rolled anywhere but in the computer's
@@ -37,6 +42,18 @@
 #include "motion.hpp"
 
 namespace misura {
+
+// What is done with the hand that has no sword, a foot, or the hilt.
+enum class Foul { None, Shove, Kick, Dust, Hilt, Grab, Spurn };
+constexpr int foul_count = 7;
+struct FoulDef {
+    const char* name;
+    double touches, lasts;         // When it meets him, and when it is over, s.
+    double reach;                  // How near he has to be as it does, root to root, m,
+    double from;                   // and from how far off it can be begun: he steps in with it.
+    double costs;                  // Breath; twice as much for two on each other's heels.
+};
+const FoulDef& foul_def(Foul f);
 
 enum class Act { None, Cut, Thrust, Lunge, Parry, TakeUp };
 
@@ -61,14 +78,17 @@ struct Order {
     bool strong = false;           // Drawn farther back and put all he has into.
     int skip = 0;                  // A number that changes with each skip he is to make,
     double skip_x = 0, skip_y = 0; // and the way: to his right, and ahead; none is back.
+    int foul = 0;                  // A number that changes with each foul he is to try,
+    Foul which = Foul::None;       // and which. (A shove meant for the face is the hilt; a kick near his fallen sword is for that.)
+    bool keep = false;             // The other man's sword, once seized, is held as long as this is.
 };
 
 // What he is doing with his sword.
-enum class Doing { Guarding, Raising, Raised, Striking, Recovering, Parrying, Lunging, Beaten, Hurt, TakingUp, Unarmed, Down, Skipping };
+enum class Doing { Guarding, Raising, Raised, Striking, Recovering, Parrying, Lunging, Beaten, Hurt, TakingUp, Unarmed, Down, Skipping, Held };
 const char* doing_name(Doing d);
 
 // Why he did not do what he was told, for the player to see.
-enum class Refused { No, NoSword, Down, Busy, Spent };
+enum class Refused { No, NoSword, Down, Busy, Spent, NoDust, CutHand };
 const char* refused_name(Refused r);
 
 // How long things take, in seconds, for a sound man. (The six attacks have their own: school.hpp.)
@@ -85,6 +105,7 @@ constexpr double perfect = 0.13;        // A parry no older than this when the s
 constexpr double wards_again = 0.30;     // Parried, but not perfectly, he can parry again after so long.
 constexpr double beaten = 0.80, beaten_perfect = 1.05, blocked = 0.28, broken = 0.95;
 constexpr double hurt = 0.30, hurt_strong = 0.44;
+constexpr double to_lunge = 0.40;       // A thrust kept back till so much of that is gathered goes out as a lunge.
 constexpr double charge = 0.60;         // Kept drawn back so long, a cut or a lunge has all he can put into it.
 constexpr double riposte = 0.80;        // After a parry he raises in 0.6 of the time, for so long.
 constexpr double loaded = 0.30;         // The last of the raising he is drawn back and still: the sign of what is coming.
@@ -93,7 +114,7 @@ constexpr double skip = 0.24, landing = 0.16;    // Off the ground, and coming t
 constexpr double skip_again = 1.2;      // A second skip sooner than this costs twice as much and goes less far.
 constexpr double tired = 0.7;           // No breath comes back for so long after one.
 constexpr double raise_running = 0.28;  // A lunge or thrust out of a skip forward.
-constexpr double keep = 0.44;           // An order come too soon is remembered so long.
+constexpr double keep = 0.44, keep_parry = 0.60;   // An order come too soon is remembered so long.
 }
 
 // The time the two of them keep. It goes slowly while they only look at each other. Every meeting
@@ -160,6 +181,20 @@ struct Combatant {
     double opening_for = 0;        // How long it has been there, s.
     double tempo = 1;              // How much longer than others he takes to raise a stroke: a beginner shows his.
     double wind = 1;               // Breath: what is left for quick work, 0..1.
+    // The foul he is at, how long he has been, and how long it takes him; and whether it has met him or missed.
+    Foul foul = Foul::None;
+    double foul_t = 0, foul_lasts = 0;
+    bool foul_done = false, foul_missed = false;
+    int fouled[foul_count] = {};   // How many of each he has tried.
+    int knows[foul_count] = {};    // How often each has been done to him: he is the readier for it next time.
+    double wary(Foul f) const;     // So much of it still tells.
+    double gets_free = 0;          // Held, so long till he can pull free, s.
+    int unarmed_hits = 0;          // How often he has struck a man who had no sword.
+    int dust = 1;                  // Handfuls of it. Kneeling he takes up another.
+    double blind = 0, hobbled = 0; // Dust in his eyes, and a leg kicked from under him: for so long still, s.
+    double wrests = 0;             // After a perfect parry, for so long, a sword he seizes comes away in his hand.
+    bool holds = false;            // He has the other man's sword by the blade.
+    double hold_t = 0;
     bool in_him = false;           // His point is in the other man.
     double in_deep = 0;
 
@@ -188,6 +223,20 @@ struct Combatant {
     void wounded(double seconds, const V3& push);   // He is hit.
     void gather_again();                            // Through his guard, he is quickly ready to go on.
     void disarm(World& w, const V3& push);
+    void shove(const V3& v) { shoved_ = v; shoved_for_ = 0.24; }
+    void seized(World& w);                          // The other has his sword by the blade,
+    void freed();                                   // and lets it go, or has to.
+    void lets_go() { holds = false; }
+    bool strikes_unarmed() const { return at_unarmed_; }
+    void misses_foul();
+    void puts_down();                               // He was drawn back for a stroke: no more.
+    bool tugs() const { return doing == Doing::Held && tugs_; }
+    int fouls() const { int n = unarmed_hits; for (int k : fouled) n += k; return n; }
+    // What a foul comes to, as things stand; and whether he could.
+    Foul foul_for(const World& w, const Combatant& him, Foul f, const V3& at) const;
+    bool may_foul(Foul f) const;
+    // The place on his blade a hand could take it by, and how far that is from this man's free shoulder, m.
+    V3 blade_for(const World& w, const Combatant& him, double* far = nullptr) const;
     double fresh() const;          // 1 while he has breath, less as the last of it goes.
     double pace() const;           // How long he takes over things: 1 for a sound man.
 
@@ -199,6 +248,7 @@ private:
     V3 astray_;                    // What has to be added for it really to be there, however he leans.
     int told_ = 0;                 // The order he is keeping for when he can,
     double told_for_ = 0;          // and how long he has kept it, s.
+    bool told_to_ward_ = false;    // It is a parry: that he does not forget though he is struck or stopped meanwhile.
     int skipped_ = 0;              // The last skip he was told of.
     V3 skips_to_;                  // The way he is skipping, world, and how fast.
     double skip_for_ = 0;          // How long he will still remember it, s,
@@ -216,6 +266,17 @@ private:
     void aim(const World& w, const Order& o, const Human& him);
     void begin(World& w, const Order& o, bool again, const Beat& beat, const Human& him);
     void settle();
+    V3 shoved_;                    // Pushed, he goes that way, m/s, for so long, s.
+    double shoved_for_ = 0;
+    int fouls_told_ = 0;           // The last foul he was told of, how long he will still remember it, s, and since the last, s.
+    double foul_for_ = 0, fouled_ago_ = 9;
+    double scoops_ = 0;            // How long he has been down on his knee, s.
+    bool tugs_ = false;            // Held, he has pulled.
+    double reels_for_ = 0;         // Beaten back when his sword was seized, he had so long of it still before him, s.
+    bool takes_up_ = false;        // Free again, he takes up the parry he is still told to hold.
+    bool at_unarmed_ = false;      // The other had no sword when this stroke was let go.
+    void try_foul(World& w, const Order& o, const Combatant& him);
+    void body_for_foul(const World& w, const Combatant& him, struct Wish& in);
     double dear() const;           // What a stroke costs him now, over what it usually does.
     bool skip(World& w, const Order& o, const Beat& beat);
     void go(Doing d, double seconds);
@@ -226,9 +287,15 @@ struct Mind {
     int level = 1;                 // 0 apprentice, 1 rival, 2 master.
     Rng rng{1};
     Order order;
-    Order think(const Combatant& me, const Combatant& him, long tick, const Beat& beat);
+    Order think(const World& w, const Combatant& me, const Combatant& him, long tick, const Beat& beat);
 
 private:
+    // He fights fair for as long as the other does. After that he does not.
+    void answer_in_kind(const World& w, const Combatant& me, const Combatant& him, long tick);
+    long foul_at_ = 0;             // Not before this,
+    bool spares_ = false;          // He is letting him take up his sword,
+    int spared_ = 0;               // and how often he has.
+    long felt_ = -1;               // and since when his sword has been held.
     struct Seen { V3 at, v; Doing doing; Cut cut; Act act; Guard guard; bool strong, armed; int pressed; double t, takes; } seen_[96];
     long parry_at_ = -1;           // When the parry he has decided on is made.
     Cut parry_ = Cut::Down;
@@ -257,7 +324,7 @@ private:
 
 // Things that happened, for the eye and the ear.
 struct Event {
-    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died, Parried, Perfect, Blocked, Broken, InTime, Skip, Full } kind;
+    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died, Parried, Perfect, Blocked, Broken, InTime, Skip, Full, Foul, Freed } kind;
     long tick;
     int who;                       // Whose sword, or who it befell; who parried or blocked.
     V3 at;
@@ -287,6 +354,7 @@ public:
 private:
     bool had_[2] = {true, true};
     void meet();                   // What the strokes under way have met.
+    void fouls();                  // What the fouls under way come to.
     void openings();               // Where each is open to the other.
 };
 

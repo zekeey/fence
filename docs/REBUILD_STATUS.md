@@ -399,6 +399,24 @@ the left button was dead after a parry or a skip.
 **Known faults.** Feet can only step straight, so the inquartata slips aside with the trunk alone. The rapier's overhand thrust comes in nearly level, not falling. A low guard stops the thrusts that go under, as a rule of the game and not of the books.
 How it feels, and how the new sounds sound, nobody has tried but by measurement.
 
+### What no gentleman does (branch `misura-dishonour`)
+
+The player asked for things considered dishonourable, the seizing of a sword among them, that "just give you a tempo, but not ultimately decide the fight"; and for the keys Q and R to be freed of the lunge and the thrust.
+What they are is in the README; here is how they work (`core/foul.cpp`) and what was measured.
+
+- They are done with the free hand, the front foot or the hilt, over whatever the legs are doing. Each has a moment at which it meets him (0.20 to 0.26 s) and a reach (1.1 m, root to root; dust 2.3 m); the last half metre he steps in with it.
+- Seized, a man tears free 0.30 s later at the soonest, and is let go after 0.90 s at the latest.
+- Every time one meets the same man it tells 0.7 times as much as the time before, down to a third.
+- The books: Gelli and Châteauvillard forbid them, Marozzo, Capo Ferro, Labat and Angelo teach them, and McBane does both (named in `core/foul.cpp`). Marozzo's kicks are higher than ours, and for kicking away a fallen sword no book was found.
+
+**Measured.** Struck at the first chance after any of them, in 315 ways, a man who saw it 0.35 s after it was begun parried every time. Players who do nothing but one of them, or all of them, and strike after
+each, won 5 of 24 against the master at most. A scripted player who fights fair won 19 of 36 against the master; with one kind of foul now and then 12 to 20, with all of them now and then 17, and with all of them as often
+as he could 15. So they are no easy win. Whether a man who chooses his moment gains by them is for a man to try.
+
+**What two reviews found**, all fixed and held by tests or by the window's own checks: following the other man with the cursor turned a thrust into a cut; a parry held down was lost after a foul; the lunge over and over earned the full rhythm;
+a shove, a kick and the hilt could not reach a man walking away; the sword did not always come away after a perfect parry; a hilt or a seizure did a stunned man a service; of two fouls at once only the player's told.
+The computer's sparing a man without a sword made one trick win 14 to 20 of 24, till the blow that follows at once was allowed, as Gelli allows it, and the sparing kept to once.
+
 **Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
 `core/control.*` and `core/wholebody.*`, and the arms and grip of `Swordsman` in `core/weapon.*`. What is
 said of them above and below describes that layer and its tests, not the fighters one sees.
