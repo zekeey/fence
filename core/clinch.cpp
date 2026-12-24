@@ -71,8 +71,8 @@ void Combatant::unlocks(Doing d, double seconds, double wards) {
 
 bool Combatant::may_lock(Lock k) const {
     if (settled < 0 || k == Lock::None || k == lock) return false;
-    const double by = k == Lock::Stab ? clinching::stabs : k == Lock::Throw ? clinching::throws * tempo : k == Lock::Loose ? clinching::loosens : 0;
-    if (t + by > clinching::lasts) return false;
+    // (To answer what the other is at there is always time.)
+    if ((k == Lock::Stab && t + clinching::stabs > clinching::lasts) || (k == Lock::Throw && t > clinching::lasts)) return false;
     if (k == Lock::Stab && dagger == Dagger::Lost) return false;
     // Shown and not yet meant, it can still be given up for another.
     return lock == Lock::None || lock == Lock::Pin || (lock == Lock::Stab && lock_t < clinching::stab_till) || (lock == Lock::Throw && lock_t < clinching::throw_till);
@@ -262,7 +262,7 @@ void Duel::lock(int taker) {
 }
 
 // They come apart. `against` is he who has the worst of it, or -1.
-void Duel::part(Parted how, int against) {
+void Duel::part(Parted how, int against, int by) {
     held.on = false;
     const V3 way = rotate(yaw_q(held.way), {0, 0, -1});       // From the first to the second.
     const int won = 1 - against;
@@ -294,7 +294,7 @@ void Duel::part(Parted how, int against) {
         L.dagger = Dagger::Lost;
         L.dagger_v = cross(way, up) * (against ? 1.3 : -1.3) + up * 1.4;
     }
-    events.push_back({Event::Parted, w.tick, against < 0 ? 0 : against, held.mid + up * 1.2, against < 0 ? 0.0 : 1.0, {}, static_cast<int>(how)});
+    events.push_back({Event::Parted, w.tick, against < 0 ? by : against, held.mid + up * 1.2, against < 0 ? 0.0 : 1.0, {}, static_cast<int>(how)});
 }
 
 void Duel::clinch() {
@@ -317,7 +317,7 @@ void Duel::clinch() {
     struct { Lock lock; double t; bool pins, drawn; double heaves; } was[2];
     for (int i = 0; i < 2; ++i) was[i] = {M[i]->lock, M[i]->lock_t, M[i]->pins(), M[i]->has_drawn(), M[i]->heaves};
     double stabbed[2] = {0, 0};              // How much of a stab each gets.
-    int worse = -1, even = 0;
+    int worse = -1, even = 0, loosed = -1;
     Parted how = Parted::Even;
     auto loses = [&](int i, Parted p) { if (worse == 1 - i) ++even; worse = i; how = p; };
     for (int i = 0; i < 2; ++i) {
@@ -341,7 +341,7 @@ void Duel::clinch() {
                 if (b.pins) { M[i]->held_fast(w); break; }
                 if (b.drawn) stabbed[i] = max2(stabbed[i], clinching::catches);
                 else if (b.lock == Lock::Throw) loses(1 - i, Parted::Slipped);
-                else ++even;
+                else { ++even; loosed = i; }
                 break;
             default: break;
         }
@@ -363,7 +363,7 @@ void Duel::clinch() {
         exchange.blow(w.tick);
         return;
     }
-    if (even > 0) return part(Parted::Even, -1);
+    if (even > 0) return loosed >= 0 ? part(Parted::Loosed, -1, loosed) : part(Parted::Even, -1);
     if (worse >= 0) return part(how, worse);
     // Nobody holds on for ever; what is under way is seen through.
     auto at_it = [&](int i) { return was[i].lock != Lock::None && was[i].lock != Lock::Pin; };

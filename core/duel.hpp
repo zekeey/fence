@@ -71,10 +71,11 @@ enum class Lock { None, Stab, Pin, Throw, Loose };
 const char* lock_name(Lock k);
 enum class Dagger { Belt, Hand, Lost };
 // How they came apart: who has the worst of it is told beside it.
-enum class Parted { Even, Stabbed, Cut, Turned, Thrown, Slipped };
+// (Loosed is even too, but one of them has torn loose; the event names him.)
+enum class Parted { Even, Stabbed, Cut, Turned, Thrown, Slipped, Loosed };
 namespace clinching {
 constexpr double near = 0.60;            // Root to root, m.
-constexpr double lasts = 2.3;            // Then they push each other off, s. Nothing is begun that could not be finished by then.
+constexpr double lasts = 2.3;            // Then they push each other off, s. No dagger is drawn that could not be home by then; what is under way is seen through, and can be answered.
 constexpr double again = 2.5;            // So long after one he cannot take hold again.
 constexpr double settles = 0.20, taken = 0.15;   // He who took hold can do something after so long, the other so much later.
 constexpr double dazed = 0.60;           // Taken while he was thrown back from something: that long at most.
@@ -404,7 +405,7 @@ private:
     void fouls();                  // What the fouls under way come to.
     void lock(int taker);
     void clinch();                 // What they do to each other body to body,
-    void part(misura::Parted how, int against);        // and how they come apart.
+    void part(misura::Parted how, int against, int by = 0);        // and how they come apart.
     void openings();               // Where each is open to the other.
 };
 

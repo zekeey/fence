@@ -945,6 +945,18 @@ func clumsy():
 	bad+=check(l.step==1 and l.said.contains("Too long"),"he takes hold and then does nothing: "+l.said)
 	lesson.call(11); wait(300)
 	bad+=check(l.step==0 and l.said.contains("right button"),"he lets himself be stabbed: "+l.said)
+	lesson.call(8); l.step=1; tap(KEY_Q,true); tap(KEY_Q,false); wait(48); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(40)
+	bad+=check(l.step==1 and l.said.contains("tore loose"),"he tears loose where he was to throw: "+l.said)
+	# Failed once, the last step of the twelfth comes again.
+	lesson.call(11); l.step=2
+	var taken=0
+	var had=false
+	for k in 900:
+		wait(1)
+		var now=game.state.m[0].doing=="clinched"
+		if now and not had: taken+=1
+		had=now
+	bad+=check(taken>=2,"he does nothing against the pin, and is taken hold of again: %d times" % taken)
 	var ran=0
 	for held in [25,30,40]:
 		lesson.call(7); point_at_side(0); tap(KEY_W,true); wait(held); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(2); point_at_side(0); click_now(); tap(KEY_W,false); wait(60)

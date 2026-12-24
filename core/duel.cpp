@@ -968,6 +968,8 @@ void Duel::meet() {
             B.p.jolt(back * -0.7);
             say(Event::Clash, 1 - i, met[i].at, perfect ? 2.6 : 1.9);
             say(perfect ? Event::Perfect : Event::Parried, 1 - i, met[i].at, 1);
+            // (Then there is nothing left to tear from him.)
+            if (perfect && heavy) B.wrests = 0;
             if (perfect && heavy) A.disarm(w, back + rotate(yaw_q(A.p.yaw), {0.8, 0, 0}));
         } else if (fate[i].what == 2) {
             const bool breaks = A.strong || B.wind < 0.12 || (A.act == Act::Lunge && A.charge > 0.9);

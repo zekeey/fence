@@ -37,7 +37,7 @@ class Session {
 
     // The partner in the lessons.
     struct {
-        bool on = false, wards = false, warding = false, answers = false, met = false;
+        bool on = false, wards = false, warding = false, answers = false, met = false, told = false;
         double open = 0;
         double keep = 0;
         int side = 0;
@@ -54,6 +54,7 @@ class Session {
         // (His sword is never in the way of what the player is to learn.)
         o.guard = A.cut == Cut::Rising ? Guard::High : Guard::Low;
         // (Body to body he does what he is told, and no more.)
+        if (partner.told && B.doing != Doing::Clinched) { partner.told = false; o.act = Act::None; o.hold = false; }
         if (B.doing == Doing::Clinched) { duel->man[0].wind = max2(duel->man[0].wind, 0.45); duel->man[1].wind = 1; return; }
         if (!B.armed()) { o.act = Act::TakeUp; o.hold = true; return; }
         if (o.act == Act::TakeUp) { o.act = Act::None; o.hold = false; }
@@ -287,6 +288,7 @@ public:
             if (w == "answer") {
                 int k = 0;
                 std::sscanf(line, "%*s %d", &k);
+                partner.told = true;
                 o.act = Act::None;
                 o.hold = false;
                 if (k == 1) { o.act = Act::Thrust; ++o.press; }

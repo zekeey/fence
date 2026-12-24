@@ -340,11 +340,15 @@ func saw(e):
 					if step==0 and which==3: well("He is blinded. Now kneel")
 		13:
 			if at==8 and who==0 and step==0: well("You have hold of him")
-		14: parted(int(e[12]),who if e[3]>0. else -1)
+		14: parted(int(e[12]),who if e[3]>0. else -1,who)
 
 # How the two of them came apart (Core: Parted): was it what he was to learn?
-func parted(how,against):
+func parted(how,against,who):
 	if at==8 and step>0:
+		var asked="E" if step==1 else "left"
+		if how==6 and who==0:
+			say("That was Space: you tore loose. This time press %s" % asked)
+			return
 		if step==1 and how==4 and against==1: well("He is thrown back: strike before he is himself again")
 		elif step==2 and how==1 and against==1: well("That is the dagger. He would pin your arm, had he seen it")
 		elif how==0: say("Too long: you push each other off. Press %s as soon as you have him" % ("E" if step==1 else "left"))
@@ -356,6 +360,7 @@ func parted(how,against):
 		elif step==2 and how==4 and against==1: well("Thrown, for all his holding on")
 		elif step==0: say("You are cut as you go: do not tear loose, hold the right button" if how==2 else "Hold the right button as soon as his hand goes to his belt")
 		elif step==1: say("Space, while he heaves: the red plate fills as it comes" if against==0 else "That works too. Now try Space, while he heaves" )
+		elif how==6: say("Now you have let him go. Hold on, and press E: he goes over")
 		else: say("He only holds on: press E, and he goes over")
 
 func side_name(c):

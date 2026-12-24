@@ -172,7 +172,7 @@ func _draw():
 	elif doing=="unarmed":
 		doing="Your sword is on the floor: hold G"
 	if doing in ["on guard","recovering","parrying","beaten","hurt"]: doing=""
-	if me.open>0. and me.armed: doing="Strike back!  (Q: tear his sword from his hand)" if int(me.wrests)==1 else "Strike back!"
+	if me.open>0. and me.armed: doing="Strike back!  (Q: tear his sword from his hand)" if int(me.wrests)==1 and him.armed else "Strike back!"
 	if me.doing=="clinched": doing=""
 	text(sans,Vector2(W*.5-300,H-62),doing,18,INK,HORIZONTAL_ALIGNMENT_CENTER,600)
 	var since=(state.t-me.refused_at)/240.
@@ -307,7 +307,7 @@ func tell_hits(screen):
 # Body to body: the four things he can do, round the two of them, each where its key lies; what the other
 # man is at, and which of the four answers it. The ring is the time that is left.
 const LOCKS=[["stab","Left button","Dagger",Vector2(-1,0)],["pin","Hold right button","Pin his arm",Vector2(1,0)],["throw","E","Throw him",Vector2(0,-1)],["loose","Space","Tear loose",Vector2(0,1)]]
-const ANSWERS={"stab":["pin","He goes for his dagger",.80],"pin":["throw","He pins your arm",.10],"throw":["loose","He heaves at you",.50],"loose":["","He tears loose",.34]}
+const ANSWERS={"stab":["pin","He goes for his dagger",.70],"pin":["throw","He pins your arm",.10],"throw":["loose","He heaves at you",.50],"loose":["","He tears loose",.34]}
 var both=Vector2.ZERO    # Where the middle of the two of them is seen.
 var warned=true          # The marks that warn are wanted.
 func body_to_body(screen,me):
@@ -318,7 +318,9 @@ func body_to_body(screen,me):
 	var near=0.
 	if his!="" and warned:
 		answer=ANSWERS[his][0]
-		near=clampf(float(him.lock_t)/(float(him.heaves) if his=="throw" else ANSWERS[his][2]),0.,1.)
+		# (Only while it can still be done.)
+		for i in 4: if LOCKS[i][0]==answer and int(me.can)>>i&1==0: answer=""
+		near=clampf(float(him.lock_t)/(float(him.heaves) if his=="throw" else ANSWERS[his][2]),0.,1.) if his!="pin" else 0.
 	# (What is left of the time, over the four.)
 	var left=clampf(1.-float(me.locked)/2.3,0.,1.)
 	draw_rect(Rect2(c+Vector2(-75,-213),Vector2(150,4)),Color(0,0,0,.4))

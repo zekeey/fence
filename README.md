@@ -99,7 +99,7 @@ down, and if it misses you are off your balance, and can neither strike nor parr
 
 #### Body to body
 
-Each of you has the same four things to do, and each sees what the other begins. What answers him lights up in red; there is nothing to time but to do it before it is full.
+Each of you has the same four things to do, and each sees what the other begins. What answers him lights up in red; there is nothing to time, only to do it before the plate is full.
 
 | | | Beaten by |
 | --- | --- | --- |

@@ -844,6 +844,7 @@ static void tell(Order& o, Lock k) {
 }
 static std::unique_ptr<Duel> locked(Sword a, Sword b, int taker, double far = 1.3) {
     auto d = apart(a, b, far);
+    for (auto& m : d->man) m.tempo = 1;      // (Neither a beginner, who shows his throw.)
     d->order[taker].which = Foul::Grab;
     d->order[taker].foul = 1;
     for (int t = 0; t < 200 && !d->held.on; ++t) d->step();
@@ -882,20 +883,28 @@ static void clinches() {
         {Lock::Pin, Lock::Throw, 0.05, 0.60, Parted::Thrown, true},
         {Lock::Pin, Lock::Stab, 0.05, 0.60, Parted::Turned, false},
     };
-    int right = 0, all = 0;
-    for (const auto& q : cases)
-        for (int a = 0; a < 3; ++a)
-            for (int b = 0; b < 3; ++b)
-                for (int one = 0; one < 2; ++one)
-                    for (double after : {q.from, 0.5 * (q.from + q.to), q.to}) {
-                        auto d = locked(carried[a], carried[b], (a + b) % 2);
-                        const Came_apart c = come_apart(*d, one, q.does, q.answers, after);
-                        const bool ok = c.how == q.how && c.against == (q.one_loses ? one : 1 - one);
-                        if (!ok && right == all) std::printf("      (%s against %s after %.2f s: %d, against %d)\n", lock_name(q.does), lock_name(q.answers), after, static_cast<int>(c.how), c.against == one);
-                        ++all;
-                        right += ok;
-                    }
+    constexpr int all = 9 * 9 * 2 * 3;
+    std::vector<int> fine(all);
+    side_by_side(all, [&](int i) {
+        const Case& q = cases[i / 54];
+        const int a = i % 3, b = i / 3 % 3, one = i / 9 % 2;
+        const double after = lerp(q.from, q.to, i / 18 % 3 * 0.5);
+        auto d = locked(carried[a], carried[b], (a + b) % 2);
+        const Came_apart c = come_apart(*d, one, q.does, q.answers, after);
+        fine[i] = c.how == q.how && c.against == (q.one_loses ? one : 1 - one);
+        if (!fine[i]) std::printf("      (%s against %s after %.2f s: %d, against %d)\n", lock_name(q.does), lock_name(q.answers), after, static_cast<int>(c.how), c.against == one);
+    });
+    const int right = std::accumulate(fine.begin(), fine.end(), 0);
     check::that(right == all, "body to body each act beats what it should and loses to what it should, by whichever man, with whatever swords", "%.0f of %.0f", right, all);
+    // However late in it an act is begun, it can still be answered.
+    int late = 0;
+    for (Lock k : {Lock::Stab, Lock::Throw, Lock::Pin}) {
+        auto d = locked(Sword::Epee, Sword::Sabre, 0);
+        while (d->held.t < (k == Lock::Stab ? 1.45 : 2.1)) d->step();
+        const Came_apart c = come_apart(*d, 1, k, k == Lock::Stab ? Lock::Pin : k == Lock::Throw ? Lock::Loose : Lock::Throw, k == Lock::Pin ? 0.12 : 0.35);
+        late += c.against == 1;
+    }
+    check::that(late == 3, "and what is begun at the very end of it can be answered as well", "%.0f of 3", late);
     // Both at once it is the same for both; and nobody is held for ever.
     int alike = 0;
     double longest = 0, near = 9;
@@ -904,6 +913,7 @@ static void clinches() {
         const double already = d->held.t;
         const Came_apart c = come_apart(*d, 0, k, k, 0);
         alike += c.against == -1 && absd(c.lost[0] - c.lost[1]) < 1e-9;
+        if (c.against != -1 || absd(c.lost[0] - c.lost[1]) >= 1e-9) std::printf("      (both %s: %d against %d, %.4f and %.4f)\n", lock_name(k), static_cast<int>(c.how), c.against, c.lost[0], c.lost[1]);
         longest = max2(longest, c.took + already);
         for (int t = 0; t < 120; ++t) d->step();
         near = min2(near, len(flat(d->man[0].p.root - d->man[1].p.root)));

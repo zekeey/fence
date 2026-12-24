@@ -214,6 +214,7 @@ func begin(watch,seed_value=-1):
 	left_down=false
 	let_go()
 	last_word={}
+	by_dagger=-99
 	his_was=Vector3.ZERO
 	his_pace=Vector3.ZERO
 	skip=0
@@ -291,7 +292,7 @@ func give(what,which=0,keep_up=false,hard=false):
 # He holds G, and has no sword in hand yet or is still getting hold of it.
 func taking_up():
 	var m=state.m[0]
-	return Input.is_physical_key_pressed(KEY_G) and (not m.armed or m.doing=="taking up his sword")
+	return Input.is_physical_key_pressed(KEY_G) and m.doing!="clinched" and (not m.armed or m.doing=="taking up his sword")
 
 # ---- Where he points. ----
 # The cursor lies on the screen; the sword's point is sent to the place on a
@@ -483,7 +484,8 @@ func _input(e):
 				# (Tapped, it is still made: the parry lasts its shortest time.)
 				hold=false
 				# The left button still down, he goes over from the parry to his answer.
-				if left_down: draw_back()
+				# (Not body to body: there it would be the dagger. After it he draws back by himself.)
+				if left_down and state.m[0].doing!="clinched": draw_back()
 
 # Space: a skip the way he is going; standing still, back.
 # (Space may come a moment before the key that says where: he waits a blink for it.)
@@ -790,14 +792,14 @@ func happen(e):
 			sound.clash(weapon_of(0),weapon_of(1),.5)
 			strike_eye((men[1].bone(2).origin-men[0].bone(2).origin).normalized(),.8 if who==0 else 1.6)
 			hud.word("You have hold of him" if who==0 else "He has hold of you",hud.GOLD if who==0 else hud.RED)
-		14: parted(who if e[3]>0. else -1,int(e[12]))
+		14: parted(who if e[3]>0. else -1,int(e[12]),who)
 
 # How they came apart, and who has the worst of it (-1: neither). (Core: Parted.)
 var by_dagger=-99
-func parted(against,how):
+func parted(against,how,who):
 	if how in [1,2]: by_dagger=state.t
 	var mine=against==1
-	var say=[["You push each other off",""],["Your dagger is in him","His dagger is in you"],["You cut him as he tears loose","He cuts you as you tear loose"],["You turn his arm: he has lost his dagger","He turns your arm: your dagger is gone"],["You throw him off","He throws you off"],["You slip out of his throw","He slips out of your throw"]][how]
+	var say=[["You push each other off","You push each other off"],["Your dagger is in him","His dagger is in you"],["You cut him as he tears loose","He cuts you as you tear loose"],["You turn his arm: he has lost his dagger","He turns your arm: your dagger is gone"],["You throw him off","He throws you off"],["You slip out of his throw","He slips out of your throw"],["You tear loose","He tears loose"]][how]
 	match how:
 		3:
 			stopped=.07
@@ -807,12 +809,12 @@ func parted(against,how):
 			sound.hit(false,.7)
 			sound.foot(.8)
 			strike_eye((men[1-maxi(against,0)].bone(2).origin-men[maxi(against,0)].bone(2).origin).normalized()*-1.,.6 if mine else 2.4)
-		0: sound.foot(.5)
+		0,6: sound.foot(.5)
 	if against<0:
-		hud.word("You are both stabbed" if how==1 else say[0],hud.RED if how==1 else hud.INK)
+		hud.word("You are both stabbed" if how==1 else say[who],hud.RED if how==1 else hud.INK)
 		return
 	hud.word(say[0 if mine else 1],hud.GOLD if mine else hud.RED)
-	if mine and how in [3,4,5]: hud.say("Strike now!",hud.GOLD)
+	if mine and how in [3,4,5]: hud.say("Strike now!" if state.m[0].armed else "Now hold G: take up your sword",hud.GOLD)
 
 # What no gentleman does: shove, kick, dust, hilt, grab, his fallen sword kicked away, taking hold of him, and the dagger.
 const FOULS=["","shove","kick","dust","hilt","sword torn away","sword kicked away","clinch","dagger"]
