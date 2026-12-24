@@ -442,6 +442,8 @@ func _input(e):
 			KEY_G: if not demo and state.m[0].armed: hud.say("Your sword is in your hand",Color(1,1,1,.8))
 	if demo:
 		return
+	if e is InputEventKey and e.physical_keycode==KEY_SHIFT and not e.echo:
+		ward(e.pressed,Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 	if e is InputEventMouseMotion:
 		var d=e.relative*float(setup.sensitivity)
 		var half=get_viewport().get_visible_rect().size*.5-Vector2(12,12)
@@ -475,17 +477,22 @@ func _input(e):
 						if swing!=drawn_side or not state.m[0].doing in ["raising","raised"]: strike_from(swing,false)
 						hold=false
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
-			if e.pressed:
-				# (What he was about is given up for it.)
-				drawing=false
-				aim()
-				give(4,SIDES[side].parry,true)
-			elif act==4:
-				# (Tapped, it is still made: the parry lasts its shortest time.)
-				hold=false
-				# The left button still down, he goes over from the parry to his answer.
-				# (Not body to body: there it would be the dagger. After it he draws back by himself.)
-				if left_down and state.m[0].doing!="clinched": draw_back()
+			ward(e.pressed,Input.is_physical_key_pressed(KEY_SHIFT))
+
+# The parry: the right button, or Shift for a hand on a trackpad. (With both down, it lasts till both are up.)
+func ward(down,other):
+	if other and act==4 and hold: return
+	if down:
+		# (What he was about is given up for it.)
+		drawing=false
+		aim()
+		give(4,SIDES[side].parry,true)
+	elif act==4:
+		# (Tapped, it is still made: the parry lasts its shortest time.)
+		hold=false
+		# The left button still down, he goes over from the parry to his answer.
+		# (Not body to body: there it would be the dagger. After it he draws back by himself.)
+		if left_down and state.m[0].doing!="clinched": draw_back()
 
 # Space: a skip the way he is going; standing still, back.
 # (Space may come a moment before the key that says where: he waits a blink for it.)

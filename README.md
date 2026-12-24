@@ -27,7 +27,7 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | Turn to another side while you hold | a feint: he sees one attack, and it comes from the other side |
 | Let go of left | strike |
 | The same, pointed at his middle | a thrust exactly where you point; held a little longer it is a lunge, and longer still one with all your strength |
-| Hold right | parry on the side of him you point to |
+| Hold right, or Shift | parry on the side of him you point to |
 | W A S D | step |
 | Space, with W A S D | skip that way; back, if none is held |
 | W and Space, then a thrust | a running lunge |
@@ -41,7 +41,7 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | V, T, H, Esc | change the view, slow time, the list of keys, pause |
 
 The marks are on the other man and go with him: his blood and breath over his head, and a red mark round him on
-the side his stroke is coming from, which fills as it nears. Point there and hold the right button. In the
+the side his stroke is coming from, which fills as it nears. Point there and hold the right button or Shift. In the
 middle, it is a thrust. You keep your front to him by yourself,
 unless you choose in the menu to turn by hand with the arrow keys. The blue bar is your blood and
 the thin one your breath.
@@ -104,7 +104,7 @@ Each of you has the same four things to do, and each sees what the other begins.
 | | | Beaten by |
 | --- | --- | --- |
 | **Dagger** (left button) | your free hand goes to your belt, and 0.8 s after it the dagger is in him. It wounds like an ordinary hit and kills nobody | the pin: your dagger falls to the floor for good, and you are thrown back |
-| **Pin his arm** (right button, held) | stops the dagger, always, and holds a man who would tear himself loose | the throw |
+| **Pin his arm** (right button or Shift, held) | stops the dagger, always, and holds a man who would tear himself loose | the throw |
 | **Throw him** (E) | he staggers back; he can parry before he can strike, so the next attack is yours | tearing loose: you stumble. And a dagger already drawn: you are stabbed |
 | **Tear loose** (Space) | you come apart, even | the pin; and from a dagger already drawn you are cut as you go |
 

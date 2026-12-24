@@ -43,7 +43,7 @@ const HELP=[
 	["Hold left, let go","draw back, then strike on the side of him you point at"],
 	["The same, at his middle","a thrust exactly where you aim; held a little longer, a lunge"],
 	["Turn while you hold","show him one side and strike on another"],
-	["Red mark round him","his stroke: aim there and hold right to parry"],
+	["Red mark round him","his stroke: aim there and hold right, or Shift, to parry"],
 	["Blow upon blow","without a pause both of you get quicker, and hits tell more"],
 	["Space, with W A S D","skip that way; W, then a thrust at once: a running lunge"],
 	["W A S D    Z  X","step, lean"],
@@ -51,7 +51,7 @@ const HELP=[
 	["Hold G","take up your sword"],
 	["Without honour",""],
 	["Q, close to him","take hold of him; after a perfect parry, tear the sword from his hand"],
-	["Body to body","left: your dagger. Right: pin his arm. E: throw him. Space: tear loose"],
+	["Body to body","left: your dagger. Right or Shift: pin his arm. E: throw him. Space: tear loose"],
 	["E    F","shove him, or your hilt in his face if you aim there; kick his leg"],
 	["R","a handful of dust in his eyes; kneel to take up another"],
 	["V   T   H   Esc","view, slow time, this list, pause"],
@@ -189,7 +189,7 @@ func _draw():
 	if show_help:
 		var x=34.
 		var top=H-30.-HELP.size()*21.
-		draw_rect(Rect2(x-14,top-26,560,HELP.size()*21+36),Color(0,0,0,.50))
+		draw_rect(Rect2(x-14,top-26,664,HELP.size()*21+36),Color(0,0,0,.50))
 		for i in HELP.size():
 			text(bold,Vector2(x,top+i*21),HELP[i][0],13,INK)
 			text(sans,Vector2(x+190,top+i*21),HELP[i][1],13,DIM)
@@ -306,7 +306,7 @@ func tell_hits(screen):
 
 # Body to body: the four things he can do, round the two of them, each where its key lies; what the other
 # man is at, and which of the four answers it. The ring is the time that is left.
-const LOCKS=[["stab","Left button","Dagger",Vector2(-1,0)],["pin","Hold right button","Pin his arm",Vector2(1,0)],["throw","E","Throw him",Vector2(0,-1)],["loose","Space","Tear loose",Vector2(0,1)]]
+const LOCKS=[["stab","Left button","Dagger",Vector2(-1,0)],["pin","Hold right / Shift","Pin his arm",Vector2(1,0)],["throw","E","Throw him",Vector2(0,-1)],["loose","Space","Tear loose",Vector2(0,1)]]
 const ANSWERS={"stab":["pin","He goes for his dagger",.70],"pin":["throw","He pins your arm",.10],"throw":["loose","He heaves at you",.50],"loose":["","He tears loose",.34]}
 var both=Vector2.ZERO    # Where the middle of the two of them is seen.
 var warned=true          # The marks that warn are wanted.

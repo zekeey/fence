@@ -13,7 +13,7 @@ const ALL=[
 	{"name":"Distance","steps":["Walk up to him: hold W","Skip away: press Space (alone it goes back; with A or D, aside)"],"why":"Every attack has a reach. Be inside it when you strike, and outside it when he does."},
 	{"name":"Six attacks","steps":["Point at a side of him, hold the left button, let go","Now from another side","And from a third"],"why":"The side you point at is the attack you get. The gold arc shows which."},
 	{"name":"Thrust and lunge","steps":["Point at his chest, inside the small ring; press left and let go","Do it again, but hold until it says Lunge, then let go"],"why":"The thrust goes exactly where you point. The lunge reaches half a metre farther."},
-	{"name":"Parry","steps":["Red mark: point there and hold the right button","Again","Again","And once more"],"why":"On the correct side a parry always works. A red ring in the middle is a thrust: point at his chest."},
+	{"name":"Parry","steps":["Red mark: point there and hold the right button, or Shift","Again","Again","And once more"],"why":"On the correct side a parry always works. A red ring in the middle is a thrust: point at his chest."},
 	{"name":"Answer","steps":["Parry him, then strike at once with the left button","Once more"],"why":"After your parry he is thrown back, and your next attack is quicker. Parry at the last moment and he is helpless."},
 	{"name":"Feint","steps":["Hold left on one side; when his sword goes there, move to another side; let go","Once more"],"why":"He now parries the first side you show him, so strike on another."},
 	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. Blow upon blow without a pause is an exchange: the longer it lasts, the quicker you both get and the more a hit tells."},
@@ -21,7 +21,7 @@ const ALL=[
 	{"name":"Take hold of him","steps":["Close to him, press Q: you take hold of him","Take hold again, and throw him off: press E","Once more, and now the dagger: press left"],"why":"Body to body the swords are useless. You both have the same four choices, and each sees what the other begins."},
 	{"name":"Shove, kick, hilt","steps":["Close to him: E shoves him","F kicks his leg","E while you point at his face: your hilt goes in it"],"why":"Each wins you a moment, and leaves you no guard while you do it."},
 	{"name":"Dust","steps":["Within two metres: R throws dust in his eyes","Kneel with B until you have another handful"],"why":"He sees badly for most of a second. The brown dot by your name shows whether you have any."},
-	{"name":"When he has hold of you","steps":["He goes for his dagger: hold the right button, and pin his arm","He heaves to throw you: press Space, and slip out","He pins your arm: press E, and throw him"],"why":"What answers him is lit in red. Pinned, he drops his dagger and is thrown back: then strike."},
+	{"name":"When he has hold of you","steps":["He goes for his dagger: hold the right button or Shift, and pin his arm","He heaves to throw you: press Space, and slip out","He pins your arm: press E, and throw him"],"why":"What answers him is lit in red. Pinned, he drops his dagger and is thrown back: then strike."},
 	{"name":"Your sword on the floor","steps":["Hold G until it is in your hand"],"why":"Get clear of him first. If you have fought fair he waits for you, once."},
 ]
 var game
@@ -188,7 +188,7 @@ func think(dt,real):
 			if began and was in ["striking","lunging"] and clock>.5: missed()
 		3,4:
 			if clock>(2.4 if at==3 else 2.6) and him.doing=="on guard" and me.doing in ["on guard","parrying","raised"] and parried>1.6: strike()
-			if at==3 and me.doing in ["raised"] and clock>1.: say("Let the left button go: this one is the right button")
+			if at==3 and me.doing in ["raised"] and clock>1.: say("Let the left button go: this one is the right button, or Shift")
 			if at==4 and parried<9. and parried>1.7:
 				say("Quicker: press left as soon as you have parried")
 				parried=9.
@@ -200,7 +200,7 @@ func think(dt,real):
 			if blows==0: met=0
 			if blows>=(4 if step==0 else 6):
 				if met>=(2 if step==0 else 3): well("%d blows" % blows)
-				elif said_for<=0.: say("Parry his answers too: hold the right button on the red mark")
+				elif said_for<=0.: say("Parry his answers too: hold the right button or Shift on the red mark")
 			elif int(game.state.exchange[3])>1 and said_for<=0.: say("%d blows, and then a pause. Strike back as soon as you have parried" % int(game.state.exchange[3]))
 			if clock>2.4 and blows==0 and him.doing=="on guard" and me.doing in ["on guard","parrying","raised"]: strike()
 		7:
@@ -312,7 +312,7 @@ func saw(e):
 			elif at in [3,4,6]:
 				met=0
 				var need=int(game.state.m[1].cut) if int(game.state.m[1].act)==1 else 6
-				if last_parry<0: say("Too late, or not at all: hold the right button before it lands")
+				if last_parry<0: say("Too late, or not at all: hold the right button or Shift before it lands")
 				elif last_parry!=need: say("Wrong side: the red mark was %s" % side_name(need))
 				else: say("Turn to him, and hold it till it has landed")
 		7,8:
@@ -322,7 +322,7 @@ func saw(e):
 				if at==3: well("Perfect: at the last moment" if int(e[0])==8 else "Parried")
 			elif at==5: parried_feint()
 		9:
-			if who==0 and at in [3,4,6]: say("Your sword stood in the way: that costs breath, and a strong blow breaks it. Hold the right button")
+			if who==0 and at in [3,4,6]: say("Your sword stood in the way: that costs breath, and a strong blow breaks it. Hold the right button or Shift")
 		12:
 			if who!=0: return
 			var which=int(e[3])
@@ -358,7 +358,7 @@ func parted(how,against,who):
 		if step==0 and how==3 and against==1: well("Pinned: his dagger is gone, and he is thrown back")
 		elif step==1 and how==5 and against==1: well("You are out of it, and he stumbles")
 		elif step==2 and how==4 and against==1: well("Thrown, for all his holding on")
-		elif step==0: say("You are cut as you go: do not tear loose, hold the right button" if how==2 else "Hold the right button as soon as his hand goes to his belt")
+		elif step==0: say("You are cut as you go: do not tear loose, hold the right button or Shift" if how==2 else "Hold the right button or Shift as soon as his hand goes to his belt")
 		elif step==1: say("Space, while he heaves: the red plate fills as it comes" if against==0 else "That works too. Now try Space, while he heaves" )
 		elif how==6: say("Now you have let him go. Hold on, and press E: he goes over")
 		else: say("He only holds on: press E, and he goes over")

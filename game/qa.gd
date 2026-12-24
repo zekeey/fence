@@ -15,6 +15,8 @@ func move(d):
 	e.relative=d
 	game._input(e)
 func button(which,down):
+	# (With SHIFT set, all that is done with the right button is done with that key instead.)
+	if which==MOUSE_BUTTON_RIGHT and OS.has_environment("SHIFT"): return tap(KEY_SHIFT,down)
 	var e=InputEventMouseButton.new()
 	e.button_index=which
 	e.pressed=down
@@ -253,7 +255,7 @@ func _ready():
 			game.menu.judge()
 			await shot(folder+"/suffer_end.png")
 		"lessons":
-			# Every lesson played as it asks, with a picture of each: --qa lessons FOLDER [ONLY, or -1] [WEAPON]
+			# Every lesson played as it asks, with a picture of each: --qa lessons FOLDER [ONLY, or -1; 13: only what a newcomer does wrong] [WEAPON]
 			game.setup.learned=0
 			if args.size()>4: game.setup.mine=int(args[4]); game.setup.his=int(args[4])
 			var only=int(args[3]) if args.size()>3 else -1
@@ -268,7 +270,7 @@ func _ready():
 				await shot("%s/lesson_%02d.png" % [folder,i])
 				var frames=await learn(i)
 				bad+=check(int(game.setup.learned)>>i&1==1,"%d %s: learned in %.0f s" % [i+1,game.lessons.ALL[i].name,frames/60.])
-			if only<0: bad+=await clumsy()
+			if only<0 or only>=game.lessons.ALL.size(): bad+=await clumsy()
 			game.lessons.leave()
 			game.begin(true); game.show_menu(); game.menu.open("learn")
 			await shot(folder+"/learn.png")
@@ -847,6 +849,7 @@ func faults(seed_value):
 		button(MOUSE_BUTTON_RIGHT,true); wait(held_for); button(MOUSE_BUTTON_RIGHT,false)
 		if not doings(40).has("parrying"): missed.append(100+held_for)
 	failed+=check(missed.is_empty(),"a quick click of the right button is a parry, on guard and at the end of a stroke %s" % [missed])
+	failed+=shift_key(seed_value)
 	view=1
 	fresh_duel(seed_value)
 	fresh_duel(seed_value)
@@ -855,6 +858,61 @@ func faults(seed_value):
 	game.last_word={"0_4_1":99999}
 	fresh_duel(seed_value)
 	failed+=check(not game.last_word.has("0_4_1"),"what was said in the last duel is forgotten")
+	return failed
+
+# Shift does all that the right button does.
+func shift_key(seed_value):
+	var failed=0
+	var wrong=[]
+	for k in 7:
+		fresh_duel(seed_value); wait(10)
+		point_at_side(k)
+		tap(KEY_SHIFT,true); wait(30)
+		var m=game.state.m[0]
+		var ok=m.doing=="parrying" and int(m.cut)==game.SIDES[k].parry
+		tap(KEY_SHIFT,false); wait(60)
+		if not ok or game.state.m[0].doing!="on guard": wrong.append(k)
+	failed+=check(wrong.is_empty(),"Shift parries on each of the seven sides, and lets go %s" % [wrong])
+	# It goes along to the side he points to, and walking on goes with it.
+	fresh_duel(seed_value); wait(10)
+	point_at_side(3); tap(KEY_SHIFT,true); tap(KEY_A,true); wait(20)
+	point_at_side(5); wait(20)
+	var m=game.state.m[0]
+	failed+=check(m.doing=="parrying" and int(m.cut)==game.SIDES[5].parry,"held, the parry on Shift follows the cursor while he walks")
+	tap(KEY_A,false); tap(KEY_SHIFT,false)
+	fresh_duel(seed_value); wait(10)
+	tap(KEY_SHIFT,true); wait(1); tap(KEY_SHIFT,false)
+	failed+=check(doings(30).has("parrying"),"a quick tap of Shift is a parry")
+	# Drawn back, he parries on Shift, and answers with the button still down.
+	fresh_duel(seed_value); wait(10)
+	point_at_side(3); button(MOUSE_BUTTON_LEFT,true); wait(40)
+	tap(KEY_SHIFT,true); wait(20)
+	var wards=game.state.m[0].doing=="parrying"
+	tap(KEY_SHIFT,false)
+	var after=doings(60)
+	button(MOUSE_BUTTON_LEFT,false)
+	failed+=check(wards and after.has("raising"),"with left held, Shift parries, and let go he draws back again: %s" % [after])
+	# With both down, one let go does not end it.
+	fresh_duel(seed_value); wait(10)
+	var right=func(down):
+		var e=InputEventMouseButton.new()
+		e.button_index=MOUSE_BUTTON_RIGHT
+		e.pressed=down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+	tap(KEY_SHIFT,true); wait(10); right.call(true); wait(10); right.call(false); wait(60)
+	var stays=game.state.m[0].doing=="parrying"
+	right.call(true); wait(10); tap(KEY_SHIFT,false); wait(60)
+	stays=stays and game.state.m[0].doing=="parrying"
+	right.call(false); wait(60)
+	failed+=check(stays and game.state.m[0].doing=="on guard","Shift and the right button together: the parry lasts till both are up")
+	# Body to body it pins.
+	fresh_duel(seed_value)
+	game.ask("place 1.4"); wait(20); game.ask("suffer 5"); wait(54)
+	tap(KEY_SHIFT,true); wait(4)
+	var pins=str(game.state.m[0].lock)
+	tap(KEY_SHIFT,false)
+	failed+=check(pins=="pin","body to body, Shift pins his arm: %s" % pins)
 	return failed
 
 # Does what a lesson asks for, till it is learned or a minute has gone.
