@@ -1,0 +1,30 @@
+PASS  a second round in the same world repeats the first, bit for bit
+PASS  a 50 ms loss of all muscle does not put a standing man down
+PASS  a firm arm gives less than a loose one  (0.039 m against 0.145 m)
+PASS  stands for 10 s without stepping or falling  (0 steps)
+PASS  the feet do not creep on the floor  (0.0000 m)
+PASS  the centre of mass stays over the feet  (0.003 m from their middle)
+PASS  at standing height  (pelvis 0.937 m)
+PASS  a 100 N push for 0.1 s forward at the chest is held  (0 steps)
+PASS  a 100 N push for 0.1 s backward at the chest is held  (0 steps)
+PASS  a 100 N push for 0.1 s to the right at the chest is held  (0 steps)
+PASS  a 100 N push for 0.1 s to the left at the chest is held  (0 steps)
+PASS  a 300 N push forward is caught by stepping  (2 steps)
+PASS  a 300 N push backward is caught by stepping  (6 steps)
+PASS  a 300 N push to the right is caught by stepping  (3 steps)
+PASS  a 300 N push to the left is caught by stepping  (5 steps)
+PASS  a 1200 N shove forward knocks him down
+PASS  Q and E lean the trunk both ways without a step  (0 steps)
+PASS  and the head really goes out to each side  (0.140 m)
+PASS  kneels with the knee on the floor and keeps it there  (down 3.1 s after he is told to, 100 % of the time)
+PASS  and stands up again
+PASS  shoved over forward, he gets up again  (12.1 s after going down)
+PASS  shoved over backward, he gets up again  (12.2 s after going down)
+PASS  shoved over sideways, he gets up again  (14.3 s after going down)
+PASS  walks forward at 0.6 m/s for 4 s and stops  (16 steps)
+PASS  walks forward at 1.2 m/s for 4 s and stops  (17 steps)
+PASS  turns to face 90 degrees left by stepping round  (4 steps)
+PASS  crouches and stands again  (0 steps)
+PASS  goes down on one knee and gets up  (2 steps)
+PASS  a controlled run is deterministic, bit for bit
+all passed

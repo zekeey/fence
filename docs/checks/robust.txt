@@ -1,0 +1,17 @@
+ 32 / 32   push 150 N
+ 32 / 32   push 250 N
+ 29 / 32   push 350 N
+ 29 / 32   push 450 N
+ 16 / 16   walk 0.4 m/s
+ 16 / 16   walk 0.8 m/s
+  6 / 6    walk 1.2 m/s
+ 24 / 24   turn
+  8 / 8    crouch
+  8 / 8    kneel and rise
+ 24 / 24   new direction each second
+ 23 / 24   new facing every 1.5 s
+ 23 / 24   both at once, each second
+ 16 / 16   walk crouched
+ 16 / 16   reverse
+ 20 / 24   get up after a fall
+RELIABILITY 322 / 334

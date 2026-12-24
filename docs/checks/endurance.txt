@@ -1,4 +1,0 @@
-Misura 0.10.0, 400 seeds (34000-34399) in all five modes, 840 ticks of settling each. critical counts organs reached.
-seeds 2000 median 29.5 p95 77.8 max 168.2 reasons Counter({'6': 2000}) winner Counter({'0': 1019, '1': 981})
-{'hits': 9.69, 'falls': 1.33, 'recoveries': 0.26, 'cuts': 1.46, 'points': 3.87, 'critical': 3.18, 'arm_losses': 0.08, 'leg_losses': 0.02}
-max {'overlap': 1e-06, 'self_overlap': 1e-06, 'sole_gap': 0.010546, 'grip_gap': 0.00157, 'air_ticks': 2.0, 'body_air_ticks': 16.0, 'body_gap': 0.033473, 'rising_gap': 0.000161, 'highest': 0.966776, 'max_hold_age': 8484.0, 'max_entry': 0.984316}

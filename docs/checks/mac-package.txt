@@ -1,5 +1,0 @@
-MacOS/LINEA Duel x86_64 ad hoc CodeDirectory. Verified 42234 page hashes.
-MacOS/LINEA Duel arm64 ad hoc CodeDirectory. Verified 40168 page hashes.
-Frameworks/liblinea.dylib x86_64 ad hoc CodeDirectory. Verified 170 page hashes.
-Frameworks/liblinea.dylib arm64 ad hoc CodeDirectory. Verified 186 page hashes.
-ZIP integrity, PCK header, executable bit and sealed file hashes verified.

@@ -1,93 +1,103 @@
 extends Node3D
-# Blood that has left the bodies: drops in flight, the floor, and what is on
-# the swords. The native core works it all out for the displayed tick. Here it
-# is only drawn. The floor arrives as the tiles that changed, so every reply
-# from the core passes through receive(), even one that is never shown.
-const SIDE=384
-const TILE=16
-var floor_image=Image.create_empty(SIDE,SIDE,false,Image.FORMAT_RGBAH)
-var floor_texture
-var drops
-var marks
-var mark_data=PackedFloat32Array()
-var mark_material
-var shown=true
+# Blood that has left the body: drops falling from wounds, and where they
+# land, a stain on the paving. For the eye only; how much runs is decided by
+# the simulation. (It does not flow along the channels yet.)
+const CELLS=384
+const HALF=6.
+const MOST=700
+var drops=[]
+var field
+var texture
+var dirty=false
+var since=0.
+var multi
+var rng=RandomNumberGenerator.new()
+var paving
 
-func _ready():
-	floor_texture=ImageTexture.create_from_image(floor_image)
-	var sphere=SphereMesh.new()
-	sphere.radius=1.
-	sphere.height=2.
-	sphere.radial_segments=12
-	sphere.rings=6
-	var m=StandardMaterial3D.new()
-	m.albedo_color=Color("5c0705")
-	m.roughness=.12
-	m.metallic_specular=.7
-	sphere.material=m
-	var multi=MultiMesh.new()
-	multi.transform_format=MultiMesh.TRANSFORM_3D
-	multi.mesh=sphere
-	drops=MultiMeshInstance3D.new()
-	drops.multimesh=multi
-	drops.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(drops)
-	# The marks drops leave on the stone, as flat quads just above it.
-	var plane=PlaneMesh.new()
-	plane.size=Vector2(2,2)
-	mark_material=ShaderMaterial.new()
-	mark_material.shader=preload("res://art/splat.gdshader")
-	plane.material=mark_material
-	var many=MultiMesh.new()
-	many.transform_format=MultiMesh.TRANSFORM_3D
-	many.use_custom_data=true
-	many.mesh=plane
-	marks=MultiMeshInstance3D.new()
-	marks.multimesh=many
-	marks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(marks)
+func setup(material):
+	paving=material
+	field=PackedFloat32Array()
+	field.resize(CELLS*CELLS*4)
+	clear()
+	multi=MultiMeshInstance3D.new()
+	var m=MultiMesh.new()
+	m.transform_format=MultiMesh.TRANSFORM_3D
+	var s=SphereMesh.new()
+	s.radial_segments=8
+	s.rings=4
+	s.radius=.5
+	s.height=1.
+	var c=StandardMaterial3D.new()
+	c.albedo_color=Color(.36,.012,.010)
+	c.roughness=.12
+	s.material=c
+	m.mesh=s
+	m.instance_count=MOST
+	m.visible_instance_count=0
+	multi.multimesh=m
+	multi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(multi)
 
-func receive(b):
-	if b.has("clear"):
-		floor_image.fill(Color(0,0,0,0))
-		mark_data=PackedFloat32Array()
-	# Only new marks come, unless the list starts again from the first.
-	var from=int(b.get("splat_from",-1))
-	if from>=0:
-		var fresh=Marshalls.base64_to_raw(b.splats).to_float32_array()
-		if from==0:
-			mark_data=fresh
-		elif from*16==mark_data.size():
-			mark_data.append_array(fresh)
-		if from==0 or fresh.size()>0:
-			var many=marks.multimesh
-			many.instance_count=0
-			many.instance_count=mark_data.size()/16
-			if mark_data.size()>0:
-				many.buffer=mark_data
-	var tiles=b.get("tiles",[])
-	for t in tiles:
-		var raw=Marshalls.base64_to_raw(t[2])
-		var tile=Image.create_from_data(TILE,TILE,false,Image.FORMAT_RGBAH,raw)
-		floor_image.blit_rect(tile,Rect2i(0,0,TILE,TILE),Vector2i(int(t[0]),int(t[1])))
-	if b.has("clear") or tiles.size()>0:
-		floor_texture.update(floor_image)
+func clear():
+	drops=[]
+	field.fill(0.)
+	for i in range(3,field.size(),4):
+		field[i]=-1.
+	var image=Image.create_from_data(CELLS,CELLS,false,Image.FORMAT_RGBAF,field.to_byte_array())
+	texture=ImageTexture.create_from_image(image)
+	paving.set_shader_parameter("spill",texture)
+	dirty=false
 
-func show_state(s,court,fighters,level):
-	shown=level!=2
-	var m=court.floor_mesh.material_override
-	m.set_shader_parameter("spill",floor_texture)
-	m.set_shader_parameter("now",s.t/240.)
-	m.set_shader_parameter("gore",1. if shown else 0.)
-	mark_material.set_shader_parameter("now",s.t/240.)
-	mark_material.set_shader_parameter("gore",1. if shown else 0.)
-	var b=s.get("blood",null)
-	var count=int(b.n) if b and shown else 0
-	var multi=drops.multimesh
-	if multi.instance_count!=count:
-		multi.instance_count=count
-	if count>0:
-		multi.buffer=Marshalls.base64_to_raw(b.drops).to_float32_array()
-	for i in 2:
-		var row=b.blades[i] if b else [0.,0.,99.]
-		fighters[i].blood_on_blade(float(row[0]) if shown else 0.,float(row[1]),float(row[2]))
+func throw(at,velocity,size):
+	if drops.size()<MOST:
+		drops.append([at,velocity,size])
+
+# From a wound that loses so much, over so long.
+func bleed(at,out,rate,dt):
+	var many=rate*dt*1300.
+	var n=int(many)+(1 if rng.randf()<many-int(many) else 0)
+	for i in mini(n,12):
+		var spurt=clampf(rate*42.,.15,2.6)
+		throw(at+out*.012,out*spurt*rng.randf_range(.5,1.1)+Vector3(rng.randfn(0.,.18),rng.randfn(.1,.18),rng.randfn(0.,.18)),rng.randf_range(.006,.013))
+
+func splash(at,way,strength):
+	for i in int(clampf(strength*30.,4.,46.)):
+		throw(at,way*rng.randf_range(.4,2.4)+Vector3(rng.randfn(0.,.7),rng.randfn(.5,.6),rng.randfn(0.,.7)),rng.randf_range(.004,.012))
+
+func land(p,size,speed):
+	var g=(Vector2(p.x,p.z)+Vector2(HALF,HALF))/(2.*HALF)*CELLS
+	var reach=clampf(size*150.+speed*.12,.6,2.6)
+	for y in range(int(g.y-reach),int(g.y+reach)+1):
+		for x in range(int(g.x-reach),int(g.x+reach)+1):
+			if x<0 or y<0 or x>=CELLS or y>=CELLS:
+				continue
+			var d=Vector2(x+.5,y+.5).distance_to(g)/reach
+			if d<1.:
+				var k=(y*CELLS+x)*4+2
+				field[k]=minf(field[k]+(1.-d*d)*size*9.,1.2)
+	dirty=true
+
+func advance(dt):
+	var left=[]
+	for d in drops:
+		d[1].y-=9.81*dt
+		d[0]+=d[1]*dt
+		if d[0].y<=.004:
+			land(d[0],d[2],d[1].length())
+		else:
+			left.append(d)
+	drops=left
+	since+=dt
+	if dirty and since>.08:
+		since=0.
+		dirty=false
+		texture.update(Image.create_from_data(CELLS,CELLS,false,Image.FORMAT_RGBAF,field.to_byte_array()))
+	var m=multi.multimesh
+	m.visible_instance_count=drops.size()
+	for i in drops.size():
+		var d=drops[i]
+		var v=d[1]
+		var long=clampf(1.+v.length()*.35,1.,3.)
+		var up=v.normalized() if v.length()>.1 else Vector3.UP
+		var side=up.cross(Vector3.RIGHT if absf(up.x)<.9 else Vector3.FORWARD).normalized()
+		m.set_instance_transform(i,Transform3D(Basis(side*d[2],up*d[2]*long,side.cross(up)*d[2]),d[0]))

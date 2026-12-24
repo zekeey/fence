@@ -1,0 +1,531 @@
+# Rebuild status
+
+The rebuild follows [REBUILD_PROMPT.md](REBUILD_PROMPT.md). The previous game is
+not on this branch; it lives on `misura-0.18-mac` (commit `ce6f413`) and is
+there for reference measurements only.
+
+## Where it stands
+
+Stage 1 of 9 (the articulated human body) is **mostly built**: he stands, takes
+pushes, steps, walks at up to 1.25 m/s, turns, leans, crouches, kneels on one
+knee and rises, and gets up from the floor after a fall.
+
+Stage 2 (swords in the hands) is **built, with gaps listed below**: four swords (now used by the tests only: the game has sabre, épée and rapier, see "Three weapons out of the books"), a grip that
+slips and fails, steel on steel and on bodies, guards, cuts, thrusts, parries,
+disarms, the lunge, seizing a blade, and taking a sword up from the floor. A few
+movements still fall short, as listed below.
+
+There is a **playable duel**: one at a time against the computer, in a
+window, until one of them dies, with animated fighters and fixed rules (see "The duel"). For it the least that was needed was built of
+later stages, ahead of their turn:
+
+- **Stage 3 (damage), in a first, plain form**: how deep a cut goes from the energy behind it
+  and the toughness of what it meets; vessels and organs that a wound can
+  reach; bleeding, weakened limbs and death.
+- **Stage 7 (controls)**: guards and named cuts by the mouse, a camera that holds still.
+- **Stage 8 (opponent)**: a computer that uses the same orders as the player, at three levels.
+
+Not begun: wounds that open the body, blood that flows, organs one can see, severing,
+injury behaviour beyond weakness, tutorial, practice, replays and review.
+
+### Works, with tests (`tools/test.sh`)
+
+| Part | Files | Checked by |
+| --- | --- | --- |
+| Deterministic maths: sin, cos, atan2, exp written from + − × ÷ √ only; swing-twist joint angles about any axis | `core/math.hpp` | `tests/solver.cpp` |
+| Body plan: 29 segments (pelvis, abdomen, thorax, neck, head; shoulder girdle, upper arm, forearm, hand, fingers in two segments, thumb in two; thigh, shin, foot, toes), de Leva masses and inertia for a 75 kg, 1.78 m man, anatomical ranges and peak torques per axis, left side mirrored from the right | `core/anatomy.*` | `tests/solver.cpp` |
+| XPBD rigid-body solver at 240 Hz, 8 substeps, 2 passes: ball joints with swing-twist limits, muscle drives with torque caps, force–velocity, feed-forward torque, floor contact with persistent static-friction anchors and dynamic friction | `core/physics.*` | pendulum period within 0.5 %; a body rests on the floor and carries its weight; sliding stops where μ says; elbow stops at its range; a muscle too weak to hold a forearm lets it fall; a limp body falls and settles; bit-identical reruns |
+| Human in the world: spawn, pose, centre of mass, floor loads, support points, fatigue and strength scaling | `core/human.*` | `tests/solver.cpp`, `tests/body.cpp` |
+| Whole-body coordination: from the wanted motion of every segment and the chosen centre of pressure, the joint torques that go with them (inverse dynamics of a floating body). The feet's grip bounds what is asked; twist beyond it is taken up by the upper body | `core/wholebody.*` | through everything below |
+| Balance and gait: capture-point standing, recovery steps planned each tick, walking, turning, crouching, leaning, kneeling, getting up | `core/control.*` | `tests/body.cpp`, `tests/walk.cpp`, `tests/score.cpp`, `tests/robust.cpp` |
+| Four swords (longsword, rapier, scimitar, greatsword): mass, balance and inertia from their parts; a blade has a true edge, a flat and a width | `core/weapon.*` | `tests/steel.cpp` |
+| Contact between blades, bodies and floor, with friction and a little ring of steel; no blade passes through another | `core/touch.cpp` | `tests/steel.cpp` |
+| The grip: friction of the fist, with limits along, across, about and against the handle, that share one budget; beyond them it slips and is lost. Its strength is the fingers' and forearm's | `core/touch.cpp`, `core/human.cpp` | `tests/steel.cpp`, `tests/sword.cpp` |
+| Arms that take a sword to a wanted place (inverse kinematics), one hand or two; guards, seven strokes for each sword, a parry for each | `core/weapon.*` | `tests/sword.cpp`, `tests/strokes.cpp`, `tests/keeping.cpp`, `tests/hands.cpp`, `tests/reach.cpp`, `tests/taking.cpp` |
+| Wounds, bleeding, death; blades that lodge | `core/flesh.*`, `core/touch.cpp` | `tests/duel.cpp` |
+| A duel: orders, techniques, the computer opponent | `core/duel.*` | `tests/duel.cpp` |
+| The game window | `game/`, `bridge/` | `game/qa.gd` (scripted, by hand) |
+| Software renderer for checks (capsules to PNG contact sheets) | `tests/sketch.hpp` | `docs/visual/*.png` |
+
+Performance: one body costs about 0.18 ms a tick on an M6 (two fighters: about
+9 % of one core at 240 Hz) before any swords or damage.
+
+### How reliable it is
+
+`tests/robust.cpp` tries each task many times with direction, size and timing
+varied. A single run of a chaotic system can be luck, so these are rates. The
+way he stands and catches himself was tuned on these very trials; the walk was
+tuned on others, drawn afresh each time, and `tests/walk.cpp` tries it on more.
+
+| Task | No sword | Longsword | Rapier | Scimitar | Greatsword |
+| --- | --- | --- | --- | --- | --- |
+| Push at the chest for 0.1 s, 150 N, 16 directions | 32 / 32 | 32 / 32 | 32 / 32 | 32 / 32 | 32 / 32 |
+| 250 N | 31 / 32 | 32 / 32 | 32 / 32 | 32 / 32 | 32 / 32 |
+| 350 N | 31 / 32 | 32 / 32 | 30 / 32 | 32 / 32 | 32 / 32 |
+| 450 N | 29 / 32 | 28 / 32 | 28 / 32 | 29 / 32 | 30 / 32 |
+| Walk at 0.4 m/s, 8 directions (at least 60 % of the distance) | 16 / 16 | 16 / 16 | 16 / 16 | 16 / 16 | 16 / 16 |
+| Walk at 0.8 m/s | 16 / 16 | 16 / 16 | 16 / 16 | 16 / 16 | 16 / 16 |
+| Walk at 1.2 m/s, forward and forward diagonals | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 | 6 / 6 |
+| Walk crouched | 15 / 16 | 16 / 16 | 14 / 16 | 15 / 16 | 16 / 16 |
+| Turn, 30 to 180 degrees either way | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 |
+| Crouch and stand | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 |
+| Kneel, the knee on the floor, and rise | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 | 8 / 8 |
+| A new walking direction each second for 9 s | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 |
+| A new facing every 1.5 s for 9 s | 24 / 24 | 24 / 24 | 24 / 24 | 24 / 24 | 22 / 24 |
+| Both at once, each second | 24 / 24 | 22 / 24 | 23 / 24 | 22 / 24 | 22 / 24 |
+| Reverse from 0.6 m/s | 16 / 16 | 15 / 16 | 16 / 16 | 16 / 16 | 15 / 16 |
+| Get up after a fall: any direction, 1100 to 2000 N, facing anywhere | 23 / 24 | 19 / 24 | 23 / 24 | 23 / 24 | 18 / 24 |
+| Of those (falls apart), the sword still held as it should be | | 301 of 303 | 301 of 301 | 304 of 304 | 294 of 303 |
+
+(With a sword: held in the middle guard throughout. `build/tests/robust --sword 0..3`.
+24 falls are few: over 560 he got up 89 % of the time with the longsword and 88 %
+with the greatsword, against 91 % with each before the latest work on swords.)
+
+The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One body now costs about 0.2 ms a tick.
+
+### Not working yet, in the duel
+
+- **The figures are plain**, their faces still, and their clothes are paint.
+- **Blades pass through what a rule does not stop**: a cut goes on through the man it has wounded, and two
+  swords cross where neither man is parrying.
+- **The computer never truly learns the player**; its three levels differ in how late it sees, how well it
+  reads a stroke and how it answers.
+
+### Not working yet, in the simulated body
+
+(None of this is seen in the duel any more: there the fighters are animated.)
+
+- **He walks like a fencer, not a stroller**: knees bent 30 to 40 degrees, feet flat,
+  short quick steps (a third of a second each). It tires his hips fast, so he
+  slows down: asked for 1.1 to 1.25 m/s he is at some nine tenths of that after 20 s. He
+  cannot run.
+- **He is slow to gather speed and to stop**: some 3 s to 1 m/s, and nearly
+  another metre when told to stop from there.
+- **A foot sometimes twists as it lands**, mostly going backward or sideways: 10 to 12 degrees
+  in a usual walk, more in the worst.
+- **Kneeling is slow**: about 3 s to the knee.
+- **Getting up is slow**: 10 to 12 s from going down to standing still, where a
+  fit man takes 3 or 4.
+- **The greatsword does not last a long exchange.** Swung eight times in a row,
+  even without hurry, it is out of his hands 18 times in 40. Four in a row he
+  keeps it 35 times in 40, but all four would have struck a man only 28 times:
+  the later ones go wide. The longsword is lost 9 times in 40 over eight, the
+  scimitar 3, the rapier 2.
+- **Raising a two-handed sword to strike just after a turn** spoils one stroke in five or
+  so; with the greatsword, 11 times in 144 he loses it or his feet.
+- **A greatsword stroke made while walking** at 0.5 m/s costs him the sword or his
+  feet about one time in six; standing, hardly ever.
+- **He cannot strike from one knee**: of 84 strokes tried with the two-handed swords none
+  both struck well and left him up with the sword in hand. With the greatsword
+  he also falls 8 times in 40 taking it into the hanging guard and back there,
+  and about 1 time in 6 when he rises with it held high.
+- **He lets go of his sword when he is thrown down**, and takes it up again.
+- **A sword on the floor trips him** if he walks over it: 18 falls in 48 taking up one between his feet.
+- **The greatsword just taken up**: his first stroke with it is good 26 times in 35 (longsword 32).
+- **Parries are narrow.** They were found for a longsword against a longsword
+  from the middle guard. From other guards, or with or against another sword, they stop
+  12 to 23 cuts in 48. Even at home the diagonal cut from the left is stopped
+  only 9 times in 24.
+- **The hanging guard with a two-handed sword** is some 16 cm lower than he means it.
+- After a fast change of guard a two-handed sword may sit up to 19 degrees
+  askew in his fists.
+- **A free hand does not open before it takes the handle.** Its fingers stay shut,
+  and the handle passes through them to the palm (fingers stop nothing in this model).
+  (Taking a sword up from the floor he does open it.)
+- **Drawing a seized blade aside** mostly moves it little: more than 0.3 m 10 times
+  in 36.
+- **After a lunge** he is still shuffling his feet 4 s later 1 time in 10.
+- **The lunge is short**, half a metre: his weight cannot yet follow a longer
+  one. Cuts are still made from where he stands.
+
+### What was learned about the body
+
+- Pushing with one leg while swinging the other cannot be done leg by leg: the
+  swinging leg's reaction has to be anticipated. This took the scorecard from
+  12 to 19 in one step.
+- A sole holds little turning moment (about 20 N m at full weight). Asked for
+  more, the planted foot spins; most falls while walking began so.
+- A leg swung forward carries him with it. That was why he fell when he walked
+  fast: the plan for where to step left it out. (This page used to blame the
+  stiff ankle and a heel that did not rise. Letting the heel rise was tried,
+  measured, and made no difference, so it is not in the code. Leaving the leg
+  out again fells him in 76 of 80 fast walks, against none.)
+- An upright trunk drives the ankles to their stop when crouching or lowering
+  on one leg; the trunk has to come forward.
+
+### How he walks
+
+Each step is planned from where his weight will be when the foot lands, his
+own swinging leg reckoned in. Going aslant he turns his hips toward the way he goes
+and keeps his chest to the front. Told to turn far, he steps round on the
+spot. Told to stop, he takes the steps it needs (five or so).
+
+| `tests/walk.cpp`, empty hands and every sword | Still standing at the end | Speed kept, of that asked, mean (worst) | Goes on when told to stop |
+| --- | --- | --- | --- |
+| Walks forward or aslant at 0.3 to 0.8 m/s | 40 of 40 | 91 % (89 %) | 0.54 m |
+| Backward at 0.3 to 0.75 m/s | 40 of 40 | 90 % (88 %) | 0.41 m |
+| Sideways at 0.3 to 0.7 m/s | 40 of 40 | 98 % (91 %) | 0.37 m |
+| Forward or aslant at 0.8 to 1.1 m/s, for 20 s | 40 of 40 | 97 % (89 %) | 1.03 m |
+| Forward or aslant at 1.1 to 1.25 m/s, for 20 s, slowing as he tires | 40 of 40 | 89 % (78 %) | 1.20 m |
+
+(Aslant and sideways he cannot go as fast as forward: 0.9 m/s sideways at most.)
+
+- Turns right about on the spot 40 times in 40, in 2.0 s (it was some 4 s).
+- Goes one way and back 40 of 40; round a bend 39 of 40.
+- Asked for more speed than he has, he goes as fast as he can: 40 of 40 kept
+  their feet sideways, 39 of 40 any other way.
+- Facing a man who circles him he is behind by 15 degrees on average at 0.6 rad/s and
+  34 at 0.8, standing; 22 at 1 rad/s, walking.
+- Shoved and at once told to turn about, he fails 0 times in 60 at 300 N and
+  1 in 60 at 400 N.
+
+### Swords
+
+| | Longsword | Rapier | Scimitar | Greatsword |
+| --- | --- | --- | --- | --- |
+| Mass, kg | 1.38 | 1.12 | 0.85 | 2.62 |
+| Balance, from the cross, m | 0.12 | 0.14 | 0.21 | 0.17 |
+| Downward cut, m/s | 26 | 33 | 29 | 23 |
+| Diagonal cut from the right, m/s | 26 | 28 | 23 | 21 |
+| Diagonal cut from the left, m/s | 23 | 25 | 22 | 21 |
+| Level cut from the right, m/s | 19 | 20 | 17 | 12 |
+| Level cut from the left, m/s | 20 | 24 | 19 | 12 |
+| Rising cut, m/s | 16 | 19 | 16 | 10 |
+| Thrust, m/s | 5.3 | 5.0 | 4.7 | 3.3 |
+| Good strokes, of 280 at any moment | 275 | 276 | 278 | 262 |
+
+Speeds are of the blade near its point as it passes in front of him, measured
+once each; the edge leads within 15 degrees in every stroke. "At any moment" means
+facing a little off, now and then walking or crouched, begun after any
+wait. The hands' paths and the parries were found by search, which also asked
+that a stroke reach a man at striking distance and slip little; muscles,
+grip and contact decide what comes of them. Each kind of
+longsword stroke lands on an open man at least 20 times in 24.
+
+- **Parries**: a blade brought from the middle guard into the way of a stroke
+  as it starts stops 100 cuts in 144 and 20 lunging thrusts in 24, at distances and
+  offsets not searched on; merely standing in that guard stops 10 of the
+  cuts and 2 of the thrusts. The defender is told which stroke is coming; seeing it
+  is for later.
+- **Disarms**: a stroke beaten into a loosely held sword knocks it from the
+  hands 18 times in 27; from a firm grip, 0 in 27.
+- **The lunge** carries the point 0.19 m or more beyond the same thrust made
+  standing, 2.10 m out with the rapier. Asked for while crouched, turning or
+  drawing back, he kept his feet in 63 of 64 tries. In 240 lunges, held for half a
+  second or for ten, he fell in none and dropped the sword in one.
+- **Seizing a blade**: with the free hand he catches the other man's blade 36
+  times in 64 and can haul it aside. It holds less than a handle does, runs
+  out past the point, and can be torn free. What it costs the hand comes with
+  the damage model.
+- **Taking a sword up**: told to, he stoops, leans, turns, steps and reaches by as
+  much as it needs from wherever he is, and rises with it. There is no fixed
+  sequence. See below.
+- The grip holds at most 380 N along the handle, 650 N across it, 9 N m about
+  it and 24 N m against levering, less when tired, hurt or loose. A fist
+  tightens by reflex a tenth of a second after it feels a slip, and before a
+  fast movement of its own. A handle pressed into the palm bears on bone.
+  Fingers can roll a handle or draw it in, with at most 0.6 N m, never against
+  a real load.
+- A slip stays while the sword is in use. In a quiet moment, his feet under
+  him, his fingers work the handle back to its place, a hand at a time, at up to
+  ten centimetres a second, holding it at less than half strength the while. The cross
+  stops a fist driven forward, and the pommel helps against a pull.
+- Two hands drive the sword to one place, gently except in a stroke, and he
+  asks no more of a hold than it can carry. A hand that cannot follow opens,
+  and takes hold again when it can; if after a second and a half it still cannot
+  reach, he brings the sword where it can. A hand hurt past use, busy with the
+  other man's blade, or that does not come back, he does without.
+- A heavy sword held far out is drawn in toward him while he turns or steps,
+  and its point is kept off the floor when he crouches or kneels. Before this he
+  dropped the greatsword 31 times in 120 when told to face one way after
+  another; now 0 in 120.
+
+### Taking up a sword, and the one help in the game
+
+Everything else here is done by muscles, grip and contact alone. Picking up a sword
+was too slow that way (20 s and more, kneeling), so by the owner's decision it has
+a help, and it alone. Once the handle is within half a metre of his open
+hand, a force of at most 90 N (180 N while he is falling), and a turning moment of at
+most 20 N m, draw it there and turn it the way he holds it. It is a force like any other: he
+bears all of it himself, his legs and the floor stop the blade, and a sword that
+is stood on or that another man holds does not come. Of two who reach for one sword
+the nearer hand gets the help. If the blade catches on him he steps back from it, and if that does not
+free it he lets it drop and tries again. The stooping, reaching, balance
+and grip are the ordinary ones, worked out afresh each tick from where things are.
+
+| `tests/taking.cpp`, 48 tries each, all four swords | Has it in guard | Half of those within | Nine in ten within |
+| --- | --- | --- | --- |
+| Lying anywhere within 1.6 m | 46 | 3.9 s | 4.8 s |
+| Lying between his feet | 45 | 4.1 s | 18.9 s |
+| Lying by his way as he walks at 0.5 to 1.1 m/s, without stopping (from 3 s before he is there) | 46 | 6.2 s | 7.8 s |
+| Thrown down: up from the floor, and has it again | 40 | 16.0 s | 18.6 s |
+| Falling where it lies | 43 | 17.3 s | 26.5 s |
+
+On more draws: 159 of 160 lying anywhere, 131 of 144 thrown down. In a stumbling fall he
+catches it in the air about every other time the handle comes within half a
+metre of his hand (13 of 28 here); in a hard one, 11 times in 76. To rise he has
+to let go of it again. The slow ones between his feet are those where he trips on it first.
+
+### The duel: animated, and decided by rules
+
+After the first playable version the player asked for polished, animated movement and a competitive
+game without randomness, in place of motion worked out by muscles and balance. That overrides the brief
+(`REBUILD_PROMPT.md`: "physics decides everything", "not animated") for the fighters in the duel.
+
+**Movement** (`core/motion.*`). A fighter's whole body is drawn anew every tick from what he is
+doing. He is off and stopped again in about a tenth of a second; his feet step to keep up and
+stay where they are put; his trunk leans, turns and gives to a blow. Every posture of the sword arm
+(guards, the start, middle and end of each stroke, each parry) was drawn as a place for the
+sword and worked out once as joint angles; movements run through those angles. The handle may
+pivot in the fist, as a fencer's does, or no arm could lay the blade forward. His hand never
+leaves the sword and his limbs hang together to within a millimetre. Dead, he is let go and
+falls by the physics.
+
+**The hand on the sword.** The player asked that the sword's point go to the cursor, on a plane across the
+screen, "not instant but not slow". The window finds the place on that plane seen under the
+cursor, and the simulation sends the point after it: a tenth of the way after 0.05 s, nine tenths after
+0.3 s, and within a centimetre in the end (`Drawn::point_at`: arm postures worked out on a 9 by 9 grid,
+and run between). A thrust or a lunge goes to the place on the other man seen under the cursor: in
+24 tried, with every sword, at chest, belly and head, 4 cm off at most. He sees to it for the first 0.4 of the
+stroke, so a man who walks aside is met too, if he is pointed at. In the view from the side the plane is seen on edge: there the
+point can match the cursor only up and down. The brief says an earlier scheme of
+this kind was disliked; this one keeps the drawn strokes for the cuts.
+
+**Rules** (`core/duel.*`). The blades and bodies say whether and where a stroke arrives; the rest is in the
+table. Times are for a longsword and a sound man; the greatsword takes 1.08 times as long, the rapier
+0.92, the scimitar 0.96. An apprentice takes 1.3 times as long to raise a stroke, a rival 1.12 times: they show
+what they are about.
+
+| | Raised in | Strikes for | From the order to the blow |
+| --- | --- | --- | --- |
+| Cut | 0.50 s | 0.27 s | about 0.62 s |
+| Cut kept drawn back | 0.50 s and 0.6 s more | 0.27 s | 1.2 s, and strong |
+| Thrust | 0.48 s | 0.27 s | about 0.60 s |
+| Lunge | 0.48 s | 0.32 s | about 0.65 s |
+| Lunge gathered for | 0.48 s and up to 0.6 s more | 0.32 s | up to 1.25 s, 22 cm deep instead of 14 |
+
+A stroke is drawn back in the first 0.7 of its raising and held still for the rest, so that it can be read. A man
+who answers 0.45 s after it is begun still parries every kind of it. A parry is in the way 0.05 s after it
+is told, and is perfect if it is no older than 0.13 s when the stroke lands. Parried, a man is open for
+0.70 s, perfectly parried for 0.96 s; the other raises his next stroke in 0.6 of the time.
+
+**Wounds** go by what the stroke is: 70 J for a cut, 150 J for a strong one (more with the greatsword, less with the
+rapier), 10 cm for a thrust, 14 to 22 cm for a lunge. Where the blade meets him decides
+which organs and vessels are reached, and so the bleeding. Only a strong cut or a lunge fully gathered for can kill at one
+blow. A hurt limb is slower, by a fifth at most; it never fails him.
+
+**What the sword is knocked out by**: a strong cut or a lunge that meets a perfect parry; a strong cut into
+the guard of a man out of breath; a strong cut that hits a man whose own stroke has just been parried.
+Nothing else.
+
+**Measured** (`tests/duel.cpp`). A right parry stopped 768 strokes of 768, with every sword against every sword; on
+the wrong side none. The same stroke lands in the same place at the same tick every time. Between two
+masters half the duels end within 15 s, nine in ten within 21. Each sword wins 42 to 57 % of its duels against
+the others (the longsword and the scimitar most, the rapier least; 144 duels each, so some 4 % either way). A master beats an apprentice 46
+times in 48, and is beaten at most 5 times in 24 by any one trick tried: a cut kept raised, giving ground for ever,
+only lunges, only strong cuts, one cut over and over, a held parry, walking round him, or only holding the sword
+in the way of every stroke. (That last was a free and perfect defence till blocks were made to cost breath that does not
+come back for a second, and a broken guard to leave a man open for 0.95 s.)
+
+### Aim, the beat and the skip (an experiment, on the branch `misura-aim-rhythm`)
+
+The player asked for as much of an aim game as Valorant, for rhythm that comes of the fighting itself, for the marks
+to follow the other man, and for a quick skip any way, with nothing simply spammable. What it is for the player is in
+the README; here is how it works and what was measured. Where numbers here differ from the ones above, these hold on this branch.
+
+**Aim** (`Duel::openings`, `Duel::meet`). Ten places on the body; he is open at the one farthest from his blade as the
+other sees it, weighted by what it is worth, and the mark stays 0.4 s at least. A thrust sent to the mark counted 2.25,
+one seven centimetres beside it 0.52. A sword merely held out stops a thrust only if the blades really come within 10 cm.
+
+**The beat** (`Beat`). Every parry, block, clash and hit is a blow. The beat is 0.30 to 0.60 s, a whole number of which fit between
+the blows, chosen nearest to the beat already going; it is felt for 2.4 s after the last blow. Even blows from
+0.3 to 1.5 s apart are all in time. A stroke is in time if the hand presses, or lets go, within 0.06 s of the beat, even
+when the sword can act on it only later. Flow (0 to 4) changes only when a stroke is really made.
+
+**The skip** (`Combatant::skip`). 0.95 m forward, 1.05 m back, 0.90 m aside in 0.24 s and 0.16 s to land. Back, it escaped all of 160
+strokes; aside, all downward and slanting cuts, and thrusts and lunges from a hand that aims 0.2 s late in 71 of 80. The lunge out of a skip
+forward meets a man 3.7 m off, a plain one 2.6 m. Told up to 0.36 s too soon it is still made.
+
+**The computer** goes for the opening, waits for the beat, and skips, the more the better he is. He aims where he saw the other
+going a quarter of a second ago, so a skip aside deceives him as it would a man.
+
+**Measured.** Eighteen players of one idea each (skipping each way for ever, skipping in and lunging, lunging on every beat, pressing
+everything, feinting blindly, a cut held till he parries and then a thrust, a gathered lunge again and again, and so on)
+won at most 3 duels of 24 each against the master. A scripted player who parries, varies and aims exactly won 23 of 48 against the master and
+35 of 48 against the rival; aiming 12 cm off, 17 and 27. Striking in time makes each hit worth
+half as much again (1.8 against 1.2), but for that player waiting for the beat cost about as much as it gave: he won as often without. Each sword wins 43 to 58 % of its
+duels against the others (120 duels each, twice). In live duels a player whose cursor was on the red mark, standing or circling, was hit by none of 365 strokes, and no
+parry that was right when the stroke was let go was lost.
+
+**What two reviews of it found**, all fixed and held by tests: a cut was judged for time when the sword was up instead of when the hand let go;
+flow could be had for strokes never made; blind feints, and a cut held till he parried, switched off the
+computer's defence; a gathered lunge over and over beat the rival; a skip told too soon was lost, or took down a parry told after it; a swipe or Q begun in the air was lost; and a right parry could be
+made wrong by the ring moving under the cursor as he lunged.
+
+**Not known yet:** how it feels in the hand. The numbers come from scripted players.
+
+### Three weapons out of the books (branch `misura-three-weapons`)
+
+After playing the aim and rhythm version the player asked for sabre, épée and rapier only, each with attacks of its own taken from fencing
+books; for swings that are held ready with the left button and let go, with a feint by turning to another side meanwhile, in place of drawing the cut; for
+more force; and for more rhythm. Parrying was to stay as it was. Where this differs from the two sections above, this holds.
+
+**The weapons** (`core/school.hpp`, `core/school_sabre.cpp`, `core/school_epee.cpp`, `core/school_rapier.cpp`). Each file holds a guard and stance, six attacks, a thrust, a lunge
+and seven parries, with the name and the book and page of each. An attack is four to seven places the sword goes through, with what the trunk, hips and front foot do at each;
+the arm is found for them once and run through as one curve, and again for marks beside, above and below, so that it goes where it is pointed. Readers gathered the attacks from the texts online and others checked them against the texts; four claims
+about attacks were struck out or renamed. The books are named in the README and in the game. What they do not say, and what is therefore ours: which side of the
+other man chooses which attack, all measures and times, the deep lunge to the thigh, and the sword running on past the man it has hit, where the masters stop it. The longsword, the scimitar and the greatsword are gone from the game; their steel is kept for the tests of the physics.
+
+**The swing.** Pressed, he draws back (0.45 to 0.58 s); let go, the blow lands 0.15 to 0.21 s later. Turned to another side once drawn back, he goes over to it in 0.29 s, for a
+fourteenth of his breath; so does leaving it. A man shown one side and struck at on another has 0.3 s to answer, and a stroke that is not changed can be answered 0.45 s after it is begun, as before.
+Only the player's own hand changes the side, not the other man's moving about.
+
+**The beat** (`Beat`) always goes: 0.62 s when they rest, down to 0.42 s in a hot exchange, a little slower with the rapier. The blows heat it and the time between them pulls it. A stroke that would land from 0.09 s before the
+beat to 0.05 s after it is brought exactly onto it, by a short wait of the arm or a quicker swing; how much sooner each stroke meets a man who is near was measured (`core/meets.inc`). Two computers at the rival's level strike
+two blows in three or more on the beat; the time from one blow to the next in an exchange was one beat or two, hardly ever anything between; and about half the exchanges are of two blows or more, the longest eleven.
+
+**To and fro.** Parried, but not perfectly, a man can parry again after 0.30 s, though he can do nothing else for 0.80 s.
+
+**Aim** is judged by where he points, not by the few centimetres the arm is off (3 to 4 on average).
+
+**Measured.** All 432 right parries stopped their stroke. Pointed at any side, near or far, every attack met a man standing open. Twenty-two players of one trick each, each with all three weapons,
+won 6 of 24 against the master at most (parrying everything 0.35 s after it shows, with a lunge after each), the rest 4 or fewer. Each weapon wins 42 to 60 % of its duels against the others; which is ahead changes with the level of the computers. A scripted player with a
+hand's delays wins about half his duels against the master and four in five against the rival. Striking in time he won no more often than striking as it came: what the beat gives he pays in waiting.
+
+**What the reviews found**, all fixed and held by tests: a quick answer after a parry could not be parried by anyone; drawing back and leaving it again locked up the computer; the computer could stand there drawn back for four seconds;
+the side changed by itself as the other man moved; the ring closed at the wrong moment while the sword was still going up; attacks from above passed over a man close by; the épée's attacks all counted as grazing;
+the left button was dead after a parry or a skip.
+
+**Known faults.** Feet can only step straight, so the inquartata slips aside with the trunk alone. The rapier's overhand thrust comes in nearly level, not falling. A low guard stops the thrusts that go under, as a rule of the game and not of the books.
+How it feels, and how the new sounds sound, nobody has tried but by measurement.
+
+### What no gentleman does (branch `misura-dishonour`)
+
+The player asked for things considered dishonourable, the seizing of a sword among them, that "just give you a tempo, but not ultimately decide the fight"; and for the keys Q and R to be freed of the lunge and the thrust.
+What they are is in the README; here is how they work (`core/foul.cpp`) and what was measured.
+
+- They are done with the free hand, the front foot or the hilt, over whatever the legs are doing. Each has a moment at which it meets him (0.20 to 0.26 s) and a reach (1.1 m, root to root; dust 2.3 m); the last half metre he steps in with it.
+- Seized, a man tears free 0.30 s later at the soonest, and is let go after 1.30 s at the latest.
+- Every time one meets the same man it tells 0.7 times as much as the time before, down to a third.
+- The books: Gelli and Châteauvillard forbid them, Marozzo, Capo Ferro, Labat and Angelo teach them, and McBane does both (named in `core/foul.cpp`). Marozzo's kicks are higher than ours, and for kicking away a fallen sword no book was found.
+
+**Measured.** Struck at the first chance after any of them, in 315 ways, a man who saw it 0.35 s after it was begun parried every time. Players who do nothing but one of them, or all of them, and strike after
+each, won 5 of 24 against the master at most. A scripted player who fights fair won 19 of 36 against the master; with one kind of foul now and then 12 to 20, with all of them now and then 17, and with all of them as often
+as he could 15. So they are no easy win. Whether a man who chooses his moment gains by them is for a man to try.
+
+**What two reviews found**, all fixed and held by tests or by the window's own checks: following the other man with the cursor turned a thrust into a cut; a parry held down was lost after a foul; the lunge over and over earned the full rhythm;
+a shove, a kick and the hilt could not reach a man walking away; the sword did not always come away after a perfect parry; a hilt or a seizure did a stunned man a service; of two fouls at once only the player's told.
+The computer's sparing a man without a sword made one trick win 14 to 20 of 24, till the blow that follows at once was allowed, as Gelli allows it, and the sparing kept to once.
+
+### The lessons (`game/lessons.gd`)
+
+Thirteen, from the start menu, against a partner told what to do through the bridge (`practice` and the words after it in `bridge/session.hpp`); nobody dies in them, and duels know nothing of it. The simulation judges what the
+player does. `--qa lessons FOLDER [ONLY] [WEAPON]` plays them all as they ask, and then does what a newcomer does wrong. Two reviewers, one of them playing badly on purpose, found 15 faults, 14 confirmed, all mended.
+Writing them showed that strokes at a man whose sword was held went past him, all but a few: the holder's chest was turned away from his own sword. That is mended too, and held by a test.
+
+### The exchange, in place of the beat (branch `misura-exchange`)
+
+The player found keeping time very hard in a game already hard, and asked for a rhythm that comes of the two of them clashing swords. So the beat is gone, with its ring, its streak and
+its reward for letting go in time; what is said of it above is history. An `Exchange` counts the blows that follow one another within 1.7 s and gives both men the same: strokes
+raised up to 15 % quicker, hits worth up to 35 % more, in full from the sixth blow. When a stroke is let go changes neither how soon it lands nor what it is worth, and even in the longest exchange a
+stroke answered 0.45 s after it begins is parried; `tests/duel.cpp` holds both. A parry by a man still reeling from the last one is never perfect: quick answers used to run into perfect parries
+nobody had timed, and that ended the exchange. Between two computers at the master's level about two exchanges in five are of three blows or more, the longest eight in 27 duels. The computer keeps a stroke drawn back for a time that differs every time, and answers a parry at once. The seventh
+lesson, once "The drum", is now "The exchange", against a partner who parries and answers. Two reviews found eleven faults, all mended (the partner did not see an answer
+clicked early; the lesson could be passed by being struck; the computer let its strong cuts go without a wait; and two of the new tests passed with nothing landing).
+
+### Body to body (branch `misura-clinch`, `core/clinch.cpp`)
+
+The player liked the dirty tricks but not the seizing of the sword, and asked for grappling, "and someone chose to try and stab". So Q takes hold of the man; only after a perfect parry does it still take
+the sword. Both are then led as one (`Duel::held`) and each has the same four acts (`Lock`), told in the same words as ever: a stroke is the dagger, a parry the pin, a shove the throw, a skip to
+tear loose. All of it is drawn, nothing left to physics, but the dagger falling. The eye goes round to the right in the two views from behind, so that both free hands are seen.
+
+The rules were first solved as a game of hidden plans by a reviewer, whose numbers were taken: waiting and answering was nearly perfect, so a throw out of a shown dagger comes sooner (0.30 s
+after the change, but not before 0.70 s in all), a throw can be given up till 0.30 s, giving either up costs breath, a miss leaves him open longer, and the computer learns with each clinch.
+`tests/duel.cpp` (part 6) holds what beats what (486 cases: every pair of swords, either man, early and late), that it ends in 2.4 s, what the dagger costs (13 of 100, less the second time), and that
+whatever the winner strikes as they come apart is parried by a man who sees it 0.35 s after it is begun.
+
+**Measured.** Six players who do nothing else than one trick with it won none of 24 duels each against the master. A scripted player with a hand's delays won 43, 35 and 20 of 45 against the three levels
+fighting fair; taking hold now and then and mixing his acts, 40, 32 and 11; always the dagger, 42, 28 and 13; always the throw, 40, 32 and 9. So it wins moments, not duels, and against the master it is a risk.
+
+Three reviews found 24 faults, 21 confirmed. Mended: the partner in lesson 12 held on for ever once the player had failed; the thrown man fell into the splits; the hand flew aside as it drew the dagger;
+the drawing man's own sword went through the other's face; words and lights that were wrong or too late; dust taken up while standing in a clinch; an answer pressed while dazed was forgotten. How fast hands, dagger and legs
+move, that no blade goes through a head, and that the thrown man's hips stay above 0.62 m is now held by a test.
+
+**Kept, but no longer used by the game**: the muscles, balance, walking, falling and getting up of
+`core/control.*` and `core/wholebody.*`, and the arms and grip of `Swordsman` in `core/weapon.*`. What is
+said of them above and below describes that layer and its tests, not the fighters one sees.
+
+### The edge of the court
+
+Four walls 5.78 m from the middle; in the window they are an iron grille between the columns. He stops
+short of them.
+
+### How he gets up
+
+Six postures lead him from flat on the floor to a foot planted in front with
+the hands still down: gather and roll over (two), prop on the forearms, hands
+and knees, lean and tuck a leg, set its foot down. The balance controller then takes
+over, straightens the trunk over foot and knee, and he rises as from a kneel.
+
+The postures were found by a search that dropped him 40 different ways and
+scored how far each candidate got him. Only the targets were searched; the
+muscles, with their real limits, and the floor decide what comes of them. The
+falls in the table are not among the 40. Thrown back down on the way, he
+starts again. He clenches on his sword as he falls and lets it go once down. His limbs still pass through each other, so an arm caught under the
+body does not hinder him as it would a real man.
+
+Rising is steadier since his weight, once a knee is down and he is bent, is all
+his to share out: what merely dropped onto the knee could not be balanced.
+
+Coming up from the floor he passes through a low lunge without resting on the
+knee; kneeling on purpose puts the knee on the floor and his weight inside the
+triangle of foot, knee and toes. For a while a search had found it easier to
+hover with the knee 8 cm up, and no test noticed: now they all ask for the
+knee's load on the floor. He balances over where his feet are, and makes up
+the difference between the pressure he means under him and what he feels.
+
+### What the review found
+
+Three independent reviews (December 2026) found 14 separate faults, all
+confirmed by a fourth reviewer and since fixed. The ones that broke the rule that
+physics decides are held by `tests/honest.cpp`:
+
+- Muscles could give up to twice their peak torque, and full torque beyond
+  their top speed.
+- The floor could grip well beyond its friction, and pinned round parts that
+  should roll.
+- The shoulder's end stop could throw a limp arm with 400 J.
+- A body placed slightly inside the floor was launched.
+
+Balance was measured again on the corrected physics; it did not depend on them.
+
+Three more reviews, of the swords, found 23 faults, each reproduced by a
+second reviewer and fixed, and two that checked the fixes found 12 more, since
+fixed or listed above. Two more, of falling, fetching, lunging and seizing,
+found 15: 13 confirmed by a second reviewer, two already mended, all fixed.
+Two rounds on the walk found 21, of which a second reviewer confirmed 20; those
+are fixed, or listed above. Four rounds on the greatsword and on keeping hold of a sword
+found 32 faults that a second reviewer confirmed; those are fixed or listed above. One on
+taking up a sword found 8; what it found is fixed, and the test that counted men already lying down as
+catching it in the air counts them no more. Several were tests that a man standing still, or
+one who had dropped his sword, would have passed; `tests/steel.cpp` holds the physical ones: rubbing
+harder than friction allows, flesh giving way without end under a man's
+weight, a fast-spinning sword gaining energy by itself, a slipped handle
+creeping back through the fist, a grip reflex with no delay.
+
+### Measured limits of the solver
+
+- First-order XPBD damps a free pendulum by about 0.7 % of its energy a
+  second at 8 substeps (0.2 % at 32).
+- In a limp fall, end stops give up to 12° under impact and finger joints up
+  to 45° and 1 cm, transiently; they recover. Energy can rise by up to 14 J
+  within a tick at such an impact (a fall holds about 700 J).
+
+## Building and checking
+
+```bash
+tools/test.sh
+```
+
+Builds `core/` with `-ffp-contract=off` (no fused multiply-add, no fast-math)
+and runs every program in `tests/`, writing results to `docs/checks/`.
