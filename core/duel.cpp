@@ -360,7 +360,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
     fouled_ago_ += dt;
     wrests = max2(0, wrests - dt);
     // Down on his knee he takes up a handful of dust.
-    scoops_ = o.kneel && foul == Foul::None ? scoops_ + dt : 0;
+    scoops_ = o.kneel && foul == Foul::None && doing != Doing::Clinched ? scoops_ + dt : 0;
     if (scoops_ > 0.70 && dust == 0) dust = 1;
     heat = ex.heat();
     unclinched += dt;
@@ -441,6 +441,8 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
                 if (toward > 0) in.move -= n * toward;
             }
         }
+        // (The dagger he still has in his hand he puts back.)
+        if (dagger == Dagger::Hand) { in.left = Wish::Fist; in.left_quick = 12; in.left_to = vlerp(h.b(HandL).x, sheath(), smoothstep(t / 0.24)); }
         body_for_foul(w, him, in);
         // Pushed, he goes where he is pushed.
         if (shoved_for_ > 0) {

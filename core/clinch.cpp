@@ -108,7 +108,8 @@ void Combatant::in_clinch(World& w, const Order& o, const Combatant& him) {
     if (next_lock_ == Lock::None && wards && lock == Lock::None) { next_lock_ = Lock::Pin; next_for_ = dt; }
     if (next_lock_ != Lock::None) {
         const Lock k = next_lock_;
-        next_for_ -= dt;
+        // (While he can do nothing yet he goes on meaning it.)
+        if (settled >= 0) next_for_ -= dt;
         if (may_lock(k)) {
             next_lock_ = Lock::None;
             const bool gives_up = lock == Lock::Stab || lock == Lock::Throw;
@@ -122,7 +123,12 @@ void Combatant::in_clinch(World& w, const Order& o, const Combatant& him) {
                 lock_t = 0;
                 refused = Refused::No;
             }
-        } else if (next_for_ <= 0) next_lock_ = Lock::None;
+        } else if (next_for_ <= 0) {
+            next_lock_ = Lock::None;
+            refused = Refused::Busy;
+            refused_at = w.tick;
+            no_skip = true;
+        }
     }
     if (lock == Lock::Stab && lock_t >= clinching::stab_till && lock_t - dt < clinching::stab_till) { ++fouled[static_cast<int>(Foul::Stab)]; fouled_ago_ = 0; }
     dagger = dagger == Dagger::Lost ? Dagger::Lost : has_drawn() ? Dagger::Hand : Dagger::Belt;
@@ -153,7 +159,9 @@ void Combatant::in_clinch(World& w, const Order& o, const Combatant& him) {
     in.right = !has_;
     in.right_to = him.h.b(Thorax).x + side * 0.15 + V3{0, 0.10, 0} - way * 0.06;
     in.left = Wish::Fist;
-    in.left_to = his_wrist;
+    in.left_quick = 11;
+    // (He gets hold of it by and by, as with all the rest.)
+    in.left_to = lock == Lock::None ? vlerp(h.b(HandL).point(left_fist), his_wrist, grips) : his_wrist;
     const double u = lock_t;
     switch (lock) {
         case Lock::None: in.twist = 0.10; break;
@@ -165,23 +173,25 @@ void Combatant::in_clinch(World& w, const Order& o, const Combatant& him) {
             const double draws = clinching::drawn, goes = clinching::stabs - 0.20;
             if (u < draws) {
                 in.left_to = vlerp(his_wrist, hilt, smoothstep(u / (0.62 * draws)));
-                in.twist = 0.34 * smoothstep(u / draws);
+                in.twist = 0.12 * smoothstep(u / draws);     // (No more, or his own sword goes into the other's face.)
+                draws_ = rotate(h.b(HandL).q * in_left_hand(), axis_y);
                 in.roll -= 0.06 * smoothstep(u / draws);
             } else {
                 in.left = Wish::Blade;
-                const double b = smoothstep((u - draws) / (goes - draws)), f = smoothstep((u - goes) / (clinching::stabs - goes));
+                const double b = smoothstep((u - draws) / (goes - draws)), home = smoothstep((u - goes) / (clinching::stabs - goes)),
+                             f = him.pins() ? min2(home, 0.35) : home;      // (Held, he strains and does not get there.)
                 in.left_to = vlerp(vlerp(hilt, back, b), in_him, f);
                 // Out backward and down, round under his hand, and forward.
                 const V3 down = normalize(way * 0.55 - up * 0.80 - side * 0.20);
-                in.left_blade = normalize(b < 0.5 ? vlerp(rotate(h.b(Pelvis).q * sheath_lies(), axis_y), down, 2 * b) : vlerp(down, low, 2 * b - 1));
-                in.twist = lerp(0.34 + 0.06 * b, -0.70, f);
+                in.left_blade = normalize(b < 0.5 ? vlerp(draws_, down, 2 * b) : vlerp(down, low, 2 * b - 1));
+                in.twist = lerp(0.12, -0.70, f);
                 in.bow += 0.10 * f;
                 in.sink += 0.03 * f;
             }
             break;
         }
         case Lock::Pin: {
-            const double k = smoothstep(u / clinching::pinned);
+            const double k = smoothstep(u / 0.19);
             const V3 wrist = him.h.b(HandL).point(V3{0, 0.03, 0});
             // (Both at it, they have each other by the hand between them.)
             const V3 between = (chest + him.h.b(Thorax).x) * 0.5 - up * 0.26 - way * 0.02;
@@ -195,7 +205,7 @@ void Combatant::in_clinch(World& w, const Order& o, const Combatant& him) {
             // He turns his hip in, and then heaves.
             const double turns = 0.56 * heaves, a = smoothstep(u / turns), b = smoothstep((u - turns) / (heaves - turns));
             in.left = Wish::Palm;
-            in.left_to = vlerp(vlerp(his_wrist, him.h.b(Thorax).x - side * 0.12 - way * 0.12 + up * 0.05, a), him.h.b(Thorax).x + way * 0.10 - side * 0.05, b);
+            in.left_to = vlerp(vlerp(his_wrist, him.h.b(Thorax).x - side * 0.12 - way * 0.12 + up * 0.05, a), him.h.b(Thorax).x - way * 0.11 - side * 0.05, b);
             in.twist = lerp(0.40 * a, -0.95, b);
             in.bow = lerp(in.bow - 0.10 * a, 0.34, b);
             in.sink = lerp(0.05 + 0.10 * a, 0.02, b);
@@ -216,6 +226,8 @@ void Combatant::in_clinch(World& w, const Order& o, const Combatant& him) {
     p.step(w, h, weapon, in);
 }
 
+V3 Combatant::sheath() const { return h.b(Pelvis).point(sheath_at); }
+
 // The dagger goes with him, in his belt or in his hand; lost, it falls and lies where it falls.
 void Combatant::carry_dagger(double dt) {
     if (dagger == Dagger::Hand && doing != Doing::Clinched && t > 0.28) dagger = Dagger::Belt;
@@ -227,7 +239,11 @@ void Combatant::carry_dagger(double dt) {
         const Body& B = h.b(out ? HandL : Pelvis);
         dagger_q = qslerp(dagger_q, qnormalize(B.q * (out ? in_left_hand() : sheath_lies())), dagger_k_);
         dagger_x = vlerp(dagger_x, B.point(out ? left_fist : sheath_at), dagger_k_);
-    } else if (dagger_v.x != 0 || dagger_v.y != 0 || dagger_v.z != 0) {
+    } else if (dagger_v.x == 0 && dagger_v.y == 0 && dagger_v.z == 0) {
+        // It comes to lie flat.
+        const V3 lies = normalize(flat(rotate(dagger_q, axis_y)), {1, 0, 0});
+        dagger_q = qslerp(dagger_q, from_axes(cross(lies, up), lies, up), 1 - dexp(-22 * dt));
+    } else {
         dagger_v.y -= 9.81 * dt;
         dagger_x += dagger_v * dt;
         dagger_q = qnormalize(axis_angle(normalize(cross(up, dagger_v), axis_x), 9 * dt) * dagger_q);
@@ -237,12 +253,7 @@ void Combatant::carry_dagger(double dt) {
         if (dagger_x.y < 0.012 && dagger_v.y < 0) {
             dagger_x.y = 0.012;
             if (dagger_v.y < -1.2) dagger_v = V3{dagger_v.x * 0.4, -dagger_v.y * 0.22, dagger_v.z * 0.4};
-            else {
-                // It lies flat.
-                dagger_v = {};
-                const V3 lies = normalize(flat(rotate(dagger_q, axis_y)), {1, 0, 0});
-                dagger_q = from_axes(cross(lies, up), lies, up);
-            }
+            else dagger_v = {};
         }
     }
 }
@@ -258,6 +269,7 @@ void Duel::lock(int taker) {
     const double much = man[1 - taker].wary(Foul::Clinch);
     man[taker].locks(clinching::settles);
     man[1 - taker].locks(clinching::settles + clinching::taken * much);
+    ++man[1 - taker].knows[static_cast<int>(Foul::Clinch)];
     events.push_back({Event::Locked, w.tick, taker, held.mid + up * 1.3, 1, {}});
 }
 
@@ -280,7 +292,7 @@ void Duel::part(Parted how, int against, int by) {
         push[against] = how == Parted::Thrown ? 3.4 : 2.2;
         push[won] = how == Parted::Thrown ? 0.3 : 1.2;
         secs[won] = 0.12;
-        ++L.knows[static_cast<int>(f)];
+        if (f == Foul::Shove) ++L.knows[static_cast<int>(f)];
     }
     for (int i = 0; i < 2; ++i) {
         const V3 out = way * (i ? 1.0 : -1.0);

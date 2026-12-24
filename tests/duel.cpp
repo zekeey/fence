@@ -928,11 +928,18 @@ static void clinches() {
             const double lost = come_apart(*d, one, Lock::Stab, Lock::None, 0).lost[1 - one];
             least = min2(least, lost);
             most = max2(most, lost);
-            for (int t = 0; t < 240 * 20; ++t) d->step();
+            for (int t = 0; t < 240 * 12; ++t) d->step();
             dead += d->man[1 - one].flesh.dead;
-            auto e = locked(Sword::Sabre, carried[b], 0);
-            e->man[1 - one].knows[static_cast<int>(Foul::Stab)] = 1;
-            second = max2(second, come_apart(*e, one, Lock::Stab, Lock::None, 0).lost[1 - one] / lost);
+            // (And really a second time.)
+            Order& o = d->order[one];
+            o.act = Act::None;
+            o.which = Foul::Grab;
+            o.fwd = 1;
+            ++o.foul;
+            d->man[one].wind = 1;
+            for (int t = 0; t < 480 && !d->held.on; ++t) { d->step(); if (t % 100 == 99) ++o.foul; }
+            for (int t = 0; t < 80; ++t) d->step();
+            second = max2(second, d->held.on ? come_apart(*d, one, Lock::Stab, Lock::None, 0).lost[1 - one] / lost : 9);
         }
     check::that(least > 0.04 && most < 0.11 && dead == 0 && second < 0.8, "a dagger costs him what an ordinary hit does, the second less, and it does not kill", "%.0f to %.0f of 100", least / 0.55 * 100, most / 0.55 * 100);
     // Whatever the winner strikes when they come apart, a man who sees it 0.35 s after it is begun can still parry.
@@ -966,7 +973,6 @@ static void clinches() {
                 d->step();
                 count(*d, c);
             }
-            if (open == 0 && c.hits && wait == 0 && std::getenv("SHOW")) std::printf("      sword %d after %d stroke %d parried %d broken %d\n", i % 3, f, k, c.parried, c.broken);
             if (open == 0) through[i] = c.hits > 0; else landed[i] = c.hits > 0;
         });
     const int struck = std::accumulate(through.begin(), through.end(), 0), lands = std::accumulate(landed.begin(), landed.end(), 0);
@@ -1014,6 +1020,79 @@ static void clinches() {
     for (int t = 0; t < 480; ++t) e->step();
     const bool lies = e->man[0].dagger == Dagger::Lost && e->man[0].dagger_x.y < 0.05;
     check::that(bare.how == Parted::Stabbed && bare.against == 1 && lies && !e->man[0].may_lock(Lock::Stab), "a man without his sword still has his dagger; pinned, he loses that, and it lies on the floor");
+    {
+        // Held, he does not tear loose; caught while he was thrown back he is the slower to act, but does what he was told
+        // meanwhile; no breath comes back in there; and to give up one act for another costs some.
+        auto p = locked(Sword::Sabre, Sword::Sabre, 0);
+        tell(p->order[0], Lock::Pin);
+        for (int t = 0; t < 40; ++t) p->step();
+        tell(p->order[1], Lock::Loose);
+        for (int t = 0; t < 120; ++t) p->step();
+        const bool fast = p->held.on && p->man[1].refused == Refused::Pinned;
+        auto q = apart(Sword::Sabre, Sword::Sabre, 1.3);
+        q->man[1].stop(1.05, {});
+        q->order[0].which = Foul::Grab;
+        q->order[0].foul = 1;
+        while (!q->held.on) q->step();
+        const double dazed = -q->man[1].settled;
+        tell(q->order[1], Lock::Throw);
+        bool throws = false;
+        for (int t = 0; t < 200 && q->held.on; ++t) { q->step(); throws = throws || q->man[1].lock == Lock::Throw; }
+        auto g = locked(Sword::Sabre, Sword::Sabre, 0);
+        for (auto& m : g->man) m.wind = 0.5;
+        for (int t = 0; t < 200; ++t) g->step();
+        const bool none = g->man[0].wind <= 0.5 && g->man[1].wind <= 0.5;
+        double left[2];
+        for (int k = 0; k < 2; ++k) {
+            auto c = locked(Sword::Sabre, Sword::Sabre, 0);
+            c->man[0].wind = 0.8;
+            tell(c->order[0], k ? Lock::Stab : Lock::Throw);
+            for (int t = 0; t < 50; ++t) c->step();
+            if (k) tell(c->order[0], Lock::Throw);
+            for (int t = 0; t < 10; ++t) c->step();
+            left[k] = c->man[0].wind;
+        }
+        check::that(fast && dazed > 0.45 && throws && none && left[0] - left[1] > 0.10, "a pin holds him who would tear loose; dazed he is slower, but what he was told he does; no breath comes back, and changing his mind costs some", "%.2f s, %.2f", dazed, left[0] - left[1]);
+    }
+    // How it looks. No limb leaps, neither blade goes through a head, and he who is thrown keeps his feet.
+    double fastest = 0, into = 0, lowest = 9, flies = 0, turns = 0;
+    const char* where = "";
+    for (int a = 0; a < 3; ++a)
+        for (int b = 0; b < 3; ++b)
+            for (int k = 0; k < 5; ++k)
+                for (int one = 0; one < 2; ++one) {
+                    auto g = locked(carried[a], carried[b], 0);
+                    static const Lock does[5] = {Lock::Stab, Lock::Stab, Lock::Throw, Lock::Throw, Lock::Loose}, answers[5] = {Lock::None, Lock::Pin, Lock::None, Lock::Loose, Lock::None};
+                    tell(g->order[one], does[k]);
+                    V3 was[2] = {g->man[0].dagger_x, g->man[1].dagger_x};
+                    Q lay[2] = {g->man[0].dagger_q, g->man[1].dagger_q};
+                    for (int t = 0; t < 520; ++t) {
+                        if (t == 60) tell(g->order[1 - one], answers[k]);
+                        if (!g->held.on) for (auto& o : g->order) { o.act = Act::None; o.hold = false; }
+                        g->step();
+                        for (int i = 0; i < 2; ++i) {
+                            const Combatant &A = g->man[i], &B = g->man[1 - i];
+                            if (g->held.on && len(A.h.b(HandL).v) > fastest) { fastest = len(A.h.b(HandL).v); where = lock_name(A.lock); }
+                            lowest = min2(lowest, A.h.b(Pelvis).x.y);
+                            turns = max2(turns, len(A.h.b(ThighR).w));
+                            flies = max2(flies, len(A.dagger_x - was[i]) * 240);
+                            const Q by = A.dagger_q * conj(lay[i]);
+                            turns = max2(turns, 0.25 * 2 * dacos(min2(1, absd(by.w))) * 240);      // (A small thing may turn quicker.)
+                            was[i] = A.dagger_x;
+                            lay[i] = A.dagger_q;
+                            if (g->held.on && g->held.t > 0.3) {
+                                const Body& W = g->w.bodies[A.weapon];
+                                const SwordDef& d = sword_def(A.sword);
+                                const V3 h0 = W.point(V3{} - d.com), h1 = W.point(V3{0, d.blade, d.curve} - d.com), head = B.h.b(Head).x;
+                                const double u = clamp(dot(head - h0, h1 - h0) / len2(h1 - h0), 0, 1);
+                                into = max2(into, 0.087 - len(head - (h0 + (h1 - h0) * u)));
+                            }
+                        }
+                    }
+                }
+    std::printf("      (left hand at most %.1f m/s (%s), dagger %.1f m/s, turning %.0f rad/s, hips no lower than %.2f m, a blade %.3f m into a head)\n", fastest, where, flies, turns, lowest, into);
+    check::that(fastest < 11 && flies < 9 && turns < 60, "body to body no hand leaps, nor the dagger, nor a leg", "%.1f m/s, %.1f m/s", fastest, flies);
+    check::that(into < 0.01 && lowest > 0.62, "no blade goes through the other's head, and he who is thrown keeps his feet", "%.3f m, %.2f m", into, lowest);
     // The dagger is in the hand it is drawn with, and goes where the wound is.
     double off = 0;
     for (Sword s : carried) {

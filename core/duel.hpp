@@ -309,10 +309,12 @@ private:
     double next_for_ = 0;
     Dagger was_dagger_ = Dagger::Belt;
     double dagger_k_ = 1;
+    V3 draws_;                     // The way the dagger points in his fist as it closes on it.
     bool takes_up_ = false;        // Free again, he takes up the parry he is still told to hold.
     bool at_unarmed_ = false;      // The other had no sword when this stroke was let go.
     void in_clinch(World& w, const Order& o, const Combatant& him);
     void carry_dagger(double dt);
+    V3 sheath() const;             // Where the hilt is at his belt.
     void try_foul(World& w, const Order& o, const Combatant& him);
     void body_for_foul(const World& w, const Combatant& him, struct Wish& in);
     double dear() const;           // What a stroke costs him now, over what it usually does.

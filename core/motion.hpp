@@ -109,6 +109,7 @@ struct Wish {
     // the chest turns that shoulder forward (-) for it, rad.
     enum { Idle, Palm, Fist, Blade } left = Idle;
     V3 left_to, left_blade;   // (With a dagger in it: the way that points.)
+    double left_quick = 20;   // How fast its joints may turn for it, rad/s.
     // Without a sword his right hand too can go to a place.
     bool right = false;
     V3 right_to;

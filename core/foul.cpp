@@ -203,6 +203,9 @@ void Duel::fouls() {
         if (A.foul == Foul::Clinch) q.met = q.met && B.doing != Doing::Skipping && (B.through() < 0 || B.spent);
         if (A.foul == Foul::Spurn) q.met = !B.armed() && len(flat(w.bodies[B.weapon].x - A.p.root)) < foul_def(A.foul).reach;
     }
+    // (A hilt in his face at the same moment, and he does not get hold.)
+    for (int i = 0; i < 2; ++i)
+        if (now_foul[i] == Foul::Clinch && now_foul[1 - i] == Foul::Hilt && now[1 - i].met && !now[1 - i].wards) now[i].met = false;
     const bool both_hold = now[0].met && now[1].met && now_foul[0] == Foul::Clinch && now_foul[1] == Foul::Clinch;
     for (int i = 0; i < 2; ++i) {
         if (!now[i].due) continue;
@@ -252,7 +255,7 @@ void Duel::fouls() {
                 if (!met) { met = held.on && both_hold; if (met) break; }
                 if (!met) break;
                 lock(i);
-                if (both_hold) for (auto& M : man) M.settled = -clinching::settles;
+                if (both_hold) { for (auto& M : man) M.settled = -clinching::settles; ++man[i].knows[static_cast<int>(Foul::Clinch)]; }
                 break;
             case Foul::Spurn: {
                 Body& W = w.bodies[B.weapon];

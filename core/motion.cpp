@@ -487,7 +487,10 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     // Carried far, the back foot leaves the floor before it would be dragged, though the front one is still in the air.
     // (The faster he goes the sooner.)
     const double dragged = 0.30 - 0.07 * clamp(speed - 1.5, 0, 2);
-    const bool springs = lunging && foot_[0].air && !foot_[1].air && off[1] > dragged;
+    // (Flung back he saves himself the same way, on whichever foot still stands.)
+    const int stays = foot_[0].air ? 1 : 0;
+    const bool flung = !lunging && in.skip < 0 && in.kick < 0 && in.brisk >= 70 && speed > 1.2 && foot_[0].air != foot_[1].air && off[stays] > dragged;
+    const bool springs = (lunging && foot_[0].air && !foot_[1].air && off[1] > dragged) || flung;
     if (springs || (!foot_[0].air && !foot_[1].air)) {
         const double bears = speed > 0.3 ? 0.055 + 0.03 * speed : 0.045;
         int s = off[0] > off[1] ? 0 : 1;
@@ -496,6 +499,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         // Out in a lunge only the front foot goes; the other stays and pushes.
         // (Till it would be dragged: then it is drawn up after him.)
         if (lunging) s = springs || off[1] > dragged ? 1 : 0;
+        if (flung) s = stays;
         if (off[s] > bears) {
             Foot& f = foot_[s];
             f.air = true;
@@ -627,7 +631,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             const Q lies = axis_angle(axis_x, -(half_pi + 0.20));
             const Q turn = from_to(rotate(lies, axis_y), mirror(rotate(in_chest, in.left_blade)));
             arm_reach(plan, {-0.030, -0.028, 0}, want, turn, rotate(lies, axis_y), 0, now, 12);
-            for (int k = 0; k < 4; ++k) arm_[1][k] = arm_[1][k] + clamp_len(now[k] - arm_[1][k], 24 * dt);
+            for (int k = 0; k < 4; ++k) arm_[1][k] = arm_[1][k] + clamp_len(now[k] - arm_[1][k], 1.4 * in.left_quick * dt);
             return;
         }
         const V3 way = normalize(want - V3{0.18, 0.12, 0});
@@ -638,7 +642,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             turn = from_axes(px, py, cross(px, py));
         } else turn = from_to(-axis_y, way);
         arm_reach(plan, {-0.030, -0.028, 0}, want, turn, axis_y, in.left == Wish::Palm ? 0.6 : 0, now, 12);
-        for (int k = 0; k < 4; ++k) arm_[1][k] = arm_[1][k] + clamp_len(now[k] - arm_[1][k], 20 * dt);
+        for (int k = 0; k < 4; ++k) arm_[1][k] = arm_[1][k] + clamp_len(now[k] - arm_[1][k], in.left_quick * dt);
     };
     const bool armed = in.armed && hold[0];
     Q sword_q;
