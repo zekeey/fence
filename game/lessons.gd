@@ -18,10 +18,10 @@ const ALL=[
 	{"name":"Feint","steps":["Hold left on one side; when his sword goes there, move to another side; let go","Once more"],"why":"He now parries the first side you show him, so strike on another."},
 	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. Blow upon blow without a pause is an exchange: the longer it lasts, the quicker you both get and the more a hit tells."},
 	{"name":"Running lunge","steps":["Hold W and press Space; then at once click left on his chest"],"why":"The longest reach there is. If it misses you are open for most of a second."},
-	{"name":"Take hold of him","steps":["Close to him, press Q: you take hold of him","Take hold again, and throw him off: press E","Once more, and now the dagger: press left"],"why":"Body to body the swords are useless. You both have the same four choices, and each sees what the other begins."},
+	{"name":"Where you wound him","steps":["Cut his sword arm: strike from his upper left","Now another place: draw back, and read what it goes for","And a third"],"why":"Each attack goes for its own place. A hurt sword arm strikes slowly, a hurt leg cannot lunge far, blood in his eye hides that side, a wound in the chest takes his breath, and one in the belly goes on bleeding."},
 	{"name":"Shove, kick, hilt","steps":["Close to him: E shoves him","F kicks his leg","E while you point at his face: your hilt goes in it"],"why":"Each wins you a moment, and leaves you no guard while you do it."},
 	{"name":"Dust","steps":["Within two metres: R throws dust in his eyes","Kneel with B until you have another handful"],"why":"He sees badly for most of a second. The brown dot by your name shows whether you have any."},
-	{"name":"When he has hold of you","steps":["He goes for his dagger: hold the right button or Shift, and pin his arm","He heaves to throw you: press Space, and slip out","He pins your arm: press E, and throw him"],"why":"What answers him is lit in red. Pinned, he drops his dagger and is thrown back: then strike."},
+	{"name":"Bind your wounds","steps":["Your sword arm is cut. Hold Q until it is bound","There is blood in your eye, and he comes from that side. Parry him, then hold Q"],"why":"The little figure under your name shows where you are hurt. Bound, a wound is one better and almost stops bleeding. You cannot strike meanwhile, and a hit undoes it."},
 	{"name":"Your sword on the floor","steps":["Hold G until it is in your hand"],"why":"Get clear of him first. If you have fought fair he waits for you, once."},
 ]
 var game
@@ -40,7 +40,6 @@ var last_parry=-1        # What he was parrying a moment ago: a side's cut, or -
 var was=""               # What he was doing a moment ago,
 var first_side=-1        # The side he drew back for first, and whether he has gone over to another since.
 var turned=false
-var told_him=false       # The partner has been told what to do body to body.
 var tried=false          # He has tried the running lunge.
 var fouls_seen={}
 var next_side=1
@@ -99,14 +98,17 @@ func set_up():
 		5: keep=1.65; ward=1
 		6: keep=1.7; ward=1
 		7: game.ask("place 3.4")
-		8,9: keep=1.35
+		8: keep=1.6
+		9: keep=1.35
 		10: keep=1.9
-		11: keep=1.35
+		11:
+			keep=2.6 if step==0 else 1.75
+			game.ask("hurt 1 1 0" if step==0 else "hurt 0 2 1")
 		12: game.ask("place 3.0"); game.ask("lose")
 	game.ask("keep %.2f" % keep)
 	game.ask("ward %d" % ward)
 	game.ask("answers %d" % int(at==6))
-	game.ask("pace %.2f" % (1.7 if at==3 else 2.4 if at==6 else 1.45))
+	game.ask("pace %.2f" % (1.7 if at==3 or at==11 else 2.4 if at==6 else 1.45))
 	game.state=game.ask("state")
 
 func say(text,good=false):
@@ -214,26 +216,21 @@ func think(dt,real):
 				again()
 				said=word[0]; said_color=word[1]; said_for=maxf(word[2],1.5)
 		8:
-			if began and me.doing=="clinched" and step==1: say("Now E",true)
-			elif began and me.doing=="clinched" and step==2: say("Now the left button",true)
+			if began and was in ["striking","lunging"] and clock>.5: missed()
 		10:
 			if step==1 and int(me.dust)>0: well()
 		11:
-			if him.doing in ["on guard","recovering"] and me.doing in ["on guard","parrying","raising","raised"] and clock>2.2 and int(him.foul)==0:
+			# (In the second he strikes from the side of the bad eye, and leaves time enough between.)
+			if step==1 and clock>3.4 and him.doing=="on guard" and me.doing in ["on guard","parrying","raised"] and parried>1.6:
 				clock=0.
-				told_him=false
-				game.ask("mend")
-				game.state=game.ask("suffer 5")
-			# (Once he has hold of him, and the player has had a moment to look, he does the one thing.)
-			if me.doing=="clinched":
-				clock=0.
-				if not told_him and float(me.settled)>.25:
-					told_him=true
-					game.state=game.ask("answer %d" % [1,3,4][mini(step,2)])
+				next_side=(next_side+1)%2
+				game.state=game.ask("he 1 %d 0" % [3,1][next_side])
+			if step==0 and clock>4. and int(me.binding)<0 and said_for<=0.: say("Hold Q down, and keep it down till the ring is full")
+			elif step==1 and parried>1.2 and parried<6. and int(me.binding)<0 and said_for<=0.: say("Now, while he recovers: hold Q")
 		12:
 			if me.armed: well()
 	# Between whiles they are made whole again.
-	if at in [1,2,3,4,5,8,9] and int(me.foul)==0 and clock>(3.5 if at<8 else 1.2) and me.doing=="on guard" and him.doing=="on guard":
+	if at in [1,2,3,4,5,8,9] and int(me.foul)==0 and clock>(3.5 if at<9 else 1.2) and me.doing=="on guard" and him.doing=="on guard":
 		game.ask("mend")
 		if not at in [3,4]: clock=0.
 	was=me.doing
@@ -269,6 +266,7 @@ func hint():
 			for k in [3,5,1,2,6,4]:
 				if not sides.has(int(game.SIDES[k].cut)): h=k; break
 		2,7: h=0
+		8: h=6 if step==0 else -1
 		5:
 			# (The first side; and once he has gone to parry there, the other, and that it stays.)
 			var parries=game.state.m[1].doing=="parrying"
@@ -309,6 +307,15 @@ func saw(e):
 						else: say("That was quick, but show him one side first, then move to another")
 					7:
 						if int(me.running)==1: well()
+					8:
+						var place=PLACE_OF[int(e[4])]
+						if step==0 and place!=1: say("That was %s. Point at his upper left, outside the small ring" % game.HIS_PLACES[place])
+						elif sides.has(place):
+							if said_for<=0. or said_color!=GOOD: say("That was %s again: strike from another side" % game.HIS_PLACES[place])
+						else:
+							sides.append(place)
+							well(["Blood in his eye","Now he strikes slowly","That arm is weak now","That takes his breath","That goes on bleeding","Now he cannot lunge so far"][place])
+			elif at==11: say("A hit undoes it: parry him first, and hold Q after it")
 			elif at in [3,4,6]:
 				met=0
 				var need=int(game.state.m[1].cut) if int(game.state.m[1].act)==1 else 6
@@ -327,7 +334,7 @@ func saw(e):
 			if who!=0: return
 			var which=int(e[3])
 			var met=int(e[12])==1
-			if at in [8,9,10] and not met:
+			if at in [9,10] and not met:
 				say("Too far off: come closer")
 				return
 			match at:
@@ -339,29 +346,21 @@ func saw(e):
 				10:
 					if step==0 and which==3: well("He is blinded. Now kneel")
 		13:
-			if at==8 and who==0 and step==0: well("You have hold of him")
-		14: parted(int(e[12]),who if e[3]>0. else -1,who)
+			if at==11 and who==0:
+				if step==1 and parried>8.:
+					# (Not before he has come.)
+					say("That was quick. Now with him upon you: parry first, then hold Q")
+					game.state=game.ask("hurt 0 2 1")
+					return
+				well("Bound: your arm is quick again" if step==0 else "You can see again")
+				if done<=0.:
+					again()
+					clock=1.6
+					say("Bound: your arm is quick again. Now your eye",true)
+					said_for=2.6
 
-# How the two of them came apart (Core: Parted): was it what he was to learn?
-func parted(how,against,who):
-	if at==8 and step>0:
-		var asked="E" if step==1 else "left"
-		if how==6 and who==0:
-			say("That was Space: you tore loose. This time press %s" % asked)
-			return
-		if step==1 and how==4 and against==1: well("He is thrown back: strike before he is himself again")
-		elif step==2 and how==1 and against==1: well("That is the dagger. He would pin your arm, had he seen it")
-		elif how==0: say("Too long: you push each other off. Press %s as soon as you have him" % ("E" if step==1 else "left"))
-		elif step==1: say("That was the dagger: this time E, the throw")
-		else: say("That was the throw: this time the left button")
-	elif at==11:
-		if step==0 and how==3 and against==1: well("Pinned: his dagger is gone, and he is thrown back")
-		elif step==1 and how==5 and against==1: well("You are out of it, and he stumbles")
-		elif step==2 and how==4 and against==1: well("Thrown, for all his holding on")
-		elif step==0: say("You are cut as you go: do not tear loose, hold the right button or Shift" if how==2 else "Hold the right button or Shift as soon as his hand goes to his belt")
-		elif step==1: say("Space, while he heaves: the red plate fills as it comes" if against==0 else "That works too. Now try Space, while he heaves" )
-		elif how==6: say("Now you have let him go. Hold on, and press E: he goes over")
-		else: say("He only holds on: press E, and he goes over")
+# The place each part of him belongs to (Core: Where, where_of).
+const PLACE_OF=[4,4,3,3,0,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,5,5,5,5,5,5,5,5]
 
 func side_name(c):
 	for k in game.SIDES.size():

@@ -6,7 +6,7 @@
 //   start A B LEVEL SEED [demo]   A and B are 0 sabre, 1 epee, 2 rapier; demo 1: both by the computer; 2: neither
 //   shapes                        what every body is made of, once after start
 //   step N FWD SIDE TURN LEAN CROUCH KNEEL GUARD ACT CUT HOLD PRESS STRONG
-//       X Y MARKED MX MY MZ SKIP SX SY FOUL WHICH KEEP   N ticks of 1/240 s with these orders, then the state
+//       X Y MARKED MX MY MZ SKIP SX SY FOUL WHICH BIND   N ticks of 1/240 s with these orders, then the state
 //   state                         the state as it is
 //   place FAR                     the other man so far off (only after demo 2)
 //   drop                          his sword on the floor (only after demo 2)
@@ -19,7 +19,7 @@
 //     pace X                      takes so many times as long to raise one
 //     mend                        both are whole and rested again
 //     answers 0|1                 strikes back, or not, when he has parried
-//     answer K                    body to body he does that: 1 dagger, 3 throw, 4 pin, 9 tears loose, 0 nothing
+//     hurt P M SIDE               the player is hurt at place P (Where) so badly, 0..2; SIDE is which eye or leg
 //     lose                        the player's sword is on the floor
 #include <array>
 #include <cstdio>
@@ -37,7 +37,7 @@ class Session {
 
     // The partner in the lessons.
     struct {
-        bool on = false, wards = false, warding = false, answers = false, met = false, told = false;
+        bool on = false, wards = false, warding = false, answers = false, met = false;
         double open = 0;
         double keep = 0;
         int side = 0;
@@ -53,9 +53,6 @@ class Session {
         if (o.which != Foul::Shove || !o.marked) o.mark = A.h.b(Thorax).x;
         // (His sword is never in the way of what the player is to learn.)
         o.guard = A.cut == Cut::Rising ? Guard::High : Guard::Low;
-        // (Body to body he does what he is told, and no more.)
-        if (partner.told && B.doing != Doing::Clinched) { partner.told = false; o.act = Act::None; o.hold = false; }
-        if (B.doing == Doing::Clinched) { duel->man[0].wind = max2(duel->man[0].wind, 0.45); duel->man[1].wind = 1; return; }
         if (!B.armed()) { o.act = Act::TakeUp; o.hold = true; return; }
         if (o.act == Act::TakeUp) { o.act = Act::None; o.hold = false; }
         const bool shows = A.doing == Doing::Raising || A.doing == Doing::Raised, comes = A.doing == Doing::Striking || A.doing == Doing::Lunging;
@@ -140,9 +137,9 @@ class Session {
             put("{\"name\":"); text(a.name);
             put("\"guard\":["); text(a.guard_name); text(a.guard_book); close(']');
             put(",\"lines\":[");
-            for (const auto& t : a.line) { put("["); text(t.name); text(t.plain); text(t.book); put(t.point ? "1" : "0"); put("],"); }
-            put("["); text(a.thrust_name); text(a.thrust_plain); text(a.thrust_book); put("1],");
-            put("["); text(a.lunge_name); text(a.lunge_plain); text(a.lunge_book); put("1]");
+            for (int c = 0; c < cut_count - 1; ++c) { const Technique& t = a.line[c]; put("["); text(t.name); text(t.plain); text(t.book); put(t.point ? "1," : "0,"); num(static_cast<int>(goes_for(k, static_cast<Cut>(c))), 0); close(']'); put(","); }
+            put("["); text(a.thrust_name); text(a.thrust_plain); text(a.thrust_book); put("1,3],");
+            put("["); text(a.lunge_name); text(a.lunge_plain); text(a.lunge_book); put("1,3]");
             put("],\"parries\":[");
             for (const char* q : a.parry_name) text(q);
             close(']');
@@ -194,8 +191,14 @@ class Session {
             put(s);
             for (int k : m.fouled) num(k, 0);
             close(']');
-            std::snprintf(s, sizeof s, ",\"lock\":\"%s\",\"can\":%d,\"heaves\":%.3f,\"locked\":%.3f,\"lock_t\":%.3f,\"settled\":%.3f,\"unclinched\":%.2f,\"dagger\":[%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f]", lock_name(m.lock), (m.may_lock(Lock::Stab) ? 1 : 0) | (m.may_lock(Lock::Pin) ? 2 : 0) | (m.may_lock(Lock::Throw) ? 4 : 0) | (m.may_lock(Lock::Loose) ? 8 : 0), m.heaves, d.held.on ? d.held.t : 0.0, m.lock_t, m.settled, m.unclinched,
-                          static_cast<int>(m.dagger), m.dagger_x.x, m.dagger_x.y, m.dagger_x.z, m.dagger_q.x, m.dagger_q.y, m.dagger_q.z, m.dagger_q.w);
+            // How each place on him is hurt (Where), which of them are bound, and what he is at about it.
+            put(",\"hurt\":[");
+            for (int k : m.hurt) num(k, 0);
+            close(']');
+            put(",\"bound\":[");
+            for (bool k : m.bound) num(k ? 1 : 0, 0);
+            close(']');
+            std::snprintf(s, sizeof s, ",\"eye\":%d,\"lame\":%d,\"binding\":%d,\"binds\":%.3f,\"to_bind\":%d,\"aims\":%d", m.eye, m.lame, m.binding, m.binds, m.to_bind(), m.doing == Doing::Raising || m.doing == Doing::Raised ? m.aims : -1);
             put(s);
             put(",\"tip\":[");
             v3(W.point(V3{0, sword_def(m.sword).blade, sword_def(m.sword).curve} - sword_def(m.sword).com));
@@ -272,7 +275,6 @@ public:
             std::sscanf(line, "%*s %d", &f);
             Order& o = duel->order[1];
             o.which = static_cast<Foul>(f < 0 || f >= foul_count ? 0 : f);
-            o.keep = true;
             o.mark = duel->man[0].h.b(f == 4 ? Head : Thorax).x;
             if (f == 4) { o.which = Foul::Shove; o.marked = true; }
             ++o.foul;
@@ -284,17 +286,13 @@ public:
             if (w == "keep") { std::sscanf(line, "%*s %lf", &partner.keep); return state(); }
             if (w == "ward") { int on = 0; std::sscanf(line, "%*s %d", &on); partner.wards = on; return state(); }
             if (w == "answers") { int on = 0; std::sscanf(line, "%*s %d", &on); partner.answers = duel->plain = on; return state(); }
-            // (Body to body: 1 the dagger, 4 the pin, 3 the throw, 9 he tears loose, 0 nothing.)
-            if (w == "answer") {
-                int k = 0;
-                std::sscanf(line, "%*s %d", &k);
-                partner.told = true;
-                o.act = Act::None;
-                o.hold = false;
-                if (k == 1) { o.act = Act::Thrust; ++o.press; }
-                if (k == 4) { o.act = Act::Parry; o.hold = true; ++o.press; }
-                if (k == 3) { o.which = Foul::Shove; o.marked = false; ++o.foul; }
-                if (k == 9) { o.skip_x = 0; o.skip_y = -1; ++o.skip; }
+            if (w == "hurt") {
+                int p = 0, much = 0, side = 0;
+                std::sscanf(line, "%*s %d %d %d", &p, &much, &side);
+                Combatant& M = duel->man[0];
+                if (p >= 0 && p < where_count) { M.hurt[p] = much < 0 ? 0 : much > 2 ? 2 : much; M.bound[p] = false; M.binds = 0; }
+                if (p == static_cast<int>(Where::Brow)) M.eye = side ? 1 : 0;
+                if (p == static_cast<int>(Where::Legs)) M.lame = side ? 1 : 0;
                 return state();
             }
             if (w == "pace") { double x = 1; std::sscanf(line, "%*s %lf", &x); duel->man[1].tempo = clamp(x, 0.5, 4); return state(); }
@@ -316,12 +314,12 @@ public:
         if (w == "step") {
             int n = 0, crouch = 0, kneel = 0, guard = 0, act = 0, cut = 0, hold = 0, press = 0, strong = 0;
             Order o;
-            int marked = 0, keep = 0, which = 0;
-            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %d %lf %lf %d %d %d", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.skip, &o.skip_x, &o.skip_y, &o.foul, &which, &keep) != 25)
+            int marked = 0, bind = 0, which = 0;
+            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %d %lf %lf %d %d %d", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.skip, &o.skip_x, &o.skip_y, &o.foul, &which, &bind) != 25)
                 return "{\"error\":\"step wants twenty-five numbers\"}";
             o.points = true;
             o.marked = marked;
-            o.keep = keep;
+            o.bind = bind;
             o.which = static_cast<Foul>(which < 0 || which >= foul_count ? 0 : which);
             o.crouch = crouch; o.kneel = kneel; o.hold = hold; o.press = press; o.strong = strong;
             o.guard = static_cast<Guard>(guard < 0 || guard >= static_cast<int>(Guard::Hanging) ? 0 : guard);

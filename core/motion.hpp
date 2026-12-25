@@ -64,7 +64,6 @@ struct Drawn {
     ArmPose parry[cut_count];
     ArmPose low;                      // His sword beaten down,
     ArmPose hilt;                     // and his hilt thrust in the other man's face.
-    ArmPose lock, lock_low;           // Body to body, his sword arm held up and away: he strains it to and fro between the two.
     // The point held at any place on a plane before him, and a thrust drawn back and
     // sent out any way: worked out on a grid, and run between.
     static constexpr int wide = 9, high = 9, ways = 7;
@@ -105,18 +104,18 @@ struct Wish {
     // Stooping for something: his right hand goes to `grab`, as far as `stoop` (0..1).
     double stoop = 0;
     V3 grab;
-    // The hand without a sword goes to a place, world, open palm foremost or to close on something;
-    // the chest turns that shoulder forward (-) for it, rad.
-    enum { Idle, Palm, Fist, Blade } left = Idle;
-    V3 left_to, left_blade;   // (With a dagger in it: the way that points.)
+    // The hand without a sword goes to a place, world, open palm foremost, or to close on something, or
+    // to be laid on himself; the chest turns that shoulder forward (-) for it, rad.
+    enum { Idle, Palm, Fist, Press } left = Idle;
+    V3 left_to, left_in, left_along;     // (Laid on himself: the way into him, and the way the fingers go, if it is not as the arm comes.)
     double left_quick = 20;   // How fast its joints may turn for it, rad/s.
-    // Without a sword his right hand too can go to a place.
-    bool right = false;
-    V3 right_to;
     double twist = 0;
     // The front foot goes up to a place and back: how far through that he is, 0..1, or -1.
     double kick = -1;
     V3 kick_to;
+    // A leg is hurt, so badly (0..1), and which: 0 the right, 1 the left.
+    double limp = 0;
+    int lame = 0;
 };
 
 class Performer {
@@ -163,7 +162,7 @@ private:
     double seized_ = 1;
     double tip_ = 0, roll_ = 0;
     double bow_ = 0, bow_v_ = 0, side_ = 0, side_v_ = 0, low_ = 0, low_v_ = 0;
-    double twist_ = 0, twist_v_ = 0;
+    double twist_ = 0, twist_v_ = 0, limp_ = 0;
     V3 kick_from_;
     bool skips_ = false, kicks_ = false;
     int last_ = 1;            // The foot that stepped last.

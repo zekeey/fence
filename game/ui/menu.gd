@@ -200,7 +200,8 @@ func books():
 	for k in ORDER:
 		var l=a.lines[k]
 		label("%s:  %s%s" % [WHERE[k],l[0],"  (%s)" % l[1] if l[1]!=l[0] else ""],16,bold)
-		if l[2]!="": label(l[2],12,null,Color(.95,.93,.88,.55))
+		var goes="Goes for "+game.HIS_PLACES[int(l[4])] if k<6 else "Goes where you point"
+		label(goes+(".  "+l[2] if l[2]!="" else ""),12,null,Color(.95,.93,.88,.55))
 	var back="pause" if game.mode=="paused" else "start"
 	button("Back",func(): shown=-1; open(back)).grab_focus()
 
