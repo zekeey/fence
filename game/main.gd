@@ -165,6 +165,9 @@ func recall():
 	# (The seventh lesson was another one before, and so were the ninth and the twelfth.)
 	if not c.has_section_key("setup","exchange"): setup.learned=int(setup.learned)&~64
 	if not c.has_section_key("setup","wounds"): setup.learned=int(setup.learned)&~(256|2048)
+	# (Turning by hand was easily switched on without its being known what it does: the view then goes with him and
+	# not with the other man. Once, it is put back; whoever wants it can have it again.)
+	if not c.has_section_key("setup","facing"): setup.faces=true
 	sound.volume=setup.volume
 
 func keep():
@@ -176,6 +179,7 @@ func keep():
 	c.set_value("setup","three",true)
 	c.set_value("setup","exchange",true)
 	c.set_value("setup","wounds",true)
+	c.set_value("setup","facing",true)
 	c.save("user://misura1.cfg")
 
 # ---- A duel. ----
@@ -231,6 +235,7 @@ func begin(watch,seed_value=-1):
 	look=Vector3(0,1.2,0)
 	mode="duel"
 	hud.visible=not watch
+	if not watch and not setup.faces: hud.say("You turn by hand, with the left and right arrows. (Esc, Always face him, to change it)",Color(1,1,1,.8))
 	frame_state(0.)
 	follow(1.)
 	if not watch:
@@ -906,7 +911,9 @@ func follow(dt):
 		var off=wrapf(bearing-view_yaw,-PI,PI)
 		var most=deg_to_rad(12. if v==0 else 20.)
 		if absf(off)>most:
-			view_yaw=wrapf(view_yaw+clampf(off-signf(off)*most*.4,-1.*dt,1.*dt),-PI,PI)
+			# (Gently, but the quicker the farther he gets: he is not to go out of the picture.)
+			var fast=1.+3.*clampf((absf(off)-most)/.30,0.,1.)
+			view_yaw=wrapf(view_yaw+clampf(off-signf(off)*most*.4,-fast*dt,fast*dt),-PI,PI)
 		var ahead=Vector3(-sin(view_yaw),0,-cos(view_yaw))
 		var right=Vector3(cos(view_yaw),0,-sin(view_yaw))
 		match v:

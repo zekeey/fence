@@ -571,3 +571,9 @@ The kick was the front foot pushed out on a straight leg while the back one stay
 is thrown out from it, and it is drawn back the same way. The sole meets the shin (0.02 m), and the foot he stands on stays where it is. The man who is kicked gives at that knee. When it meets him, and what it does, has not changed.
 
 By the way the hand of a man taking up his sword no longer shakes near the floor. `--qa wards FOLDER WEAPON` and `--qa fouls` show both, picture by picture; `tests/duel.cpp`, part 5, holds the speeds.
+
+### The view follows him
+
+"The camera now doesn't really follow the opponent as it did before." The player's settings had turning by hand switched on, and with it the view goes with his own heading: a man going round him was soon out of the picture. The switch was called "Turn by hand (arrow keys)"
+and said nothing of the view. It is now "Always face him", on; it is put back on once for whoever had it the other way, and with it off each duel begins by saying so. The view also catches up quicker the farther he gets
+from the middle: going round him he now strays at most 16 % of the way to the edge over the shoulder, 33 % through his eyes and 7 % from above (before 37, 74 and 13). `--qa follows FOLDER` measures it.

@@ -43,8 +43,8 @@ later, from Steam or in Applications). It is signed for this Mac only.
 
 The marks are on the other man and go with him: his blood and breath over his head, and a red mark round him on
 the side his stroke is coming from, which fills as it nears. Point there and hold the right button or Shift. In the
-middle, it is a thrust. You keep your front to him by yourself,
-unless you choose in the menu to turn by hand with the arrow keys. The blue bar is your blood and
+middle, it is a thrust. You keep your front to him by yourself, and the
+view follows him, unless you switch off "Always face him" in the menu: then you turn by hand with the arrow keys, and the view goes with you. The blue bar is your blood and
 the thin one your breath.
 
 ### What beats what

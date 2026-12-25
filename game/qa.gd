@@ -212,6 +212,29 @@ func _ready():
 				for i in 14:
 					for v in 2: all.blit_rect(strip[v][i],Rect2i(0,0,252,300),Vector2i(252*(i%7),600*(i/7)+300*v))
 				all.save_png("%s/ward_%d.png" % [folder,f])
+		"follows":
+			# How far from the middle of the screen the other man gets as the player goes round him, in each view: --qa follows FOLDER
+			alone=true
+			var lost=0
+			for by_hand in [false,true]:
+				game.setup.faces=not by_hand
+				for v in [0,1,3]:
+					view=v
+					var worst=0.
+					for way in [KEY_A,KEY_D]:
+						for near in [1.5,2.4]:
+							game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+							game.ask("place %.2f" % near); wait(30)
+							tap(way,true)
+							for k in 300:
+								wait(1)
+								var him=game.men[1].bone(2).origin
+								var off=1. if game.camera.is_position_behind(him) else absf(game.camera.unproject_position(him).x/game.get_viewport().get_visible_rect().size.x-.5)*2.
+								worst=maxf(worst,off)
+							tap(way,false)
+					print("%s, %s: he gets %.0f %% of the way to the edge" % [game.VIEWS[v],"turning by hand" if by_hand else "facing him",minf(worst,9.)*100.])
+					if not by_hand: lost+=check(worst<.62,"going round him he stays well in the picture")
+			print("%d FAILED" % lost if lost else "all passed")
 		"binds":
 			# His hand to each of his wounds, and how he limps, as strips from in front and from his right: --qa binds FOLDER WEAPON
 			alone=true

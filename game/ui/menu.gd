@@ -100,7 +100,7 @@ func tick(name,key,turned):
 func settings():
 	slider("Mouse speed","sensitivity",.2,3.)
 	slider("Sound","volume",0.,1.)
-	tick("Turn by hand (arrow keys)","faces",true)
+	tick("Always face him","faces",false)
 	tick("Show where he strikes","warns",false)
 	tick("Show where he is open","opens",false)
 	tick("Drum in an exchange","beats",false)

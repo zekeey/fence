@@ -41,7 +41,7 @@ The core loop: keep your distance, draw an attack or a mistake out of the oppone
 
 - **Sides:** attacks have six: above, upper left, upper right, left, right, below. Parries have the same six plus the middle.
 - **Side selection:** the side is the direction from the opponent's chest to the cursor. While left is held, only the player's own mouse movement changes it.
-- **Facing:** you turn toward the opponent automatically. A menu option switches to turning by hand with the arrow keys.
+- **Facing:** you turn toward the opponent automatically. Switching off "Always face him" in the menu leaves the turning to the arrow keys.
 - **Buffering:** an input pressed too early is remembered for 0.44 s.
 - **Views:** over the shoulder (default), first person, side, and from above.
 
