@@ -158,7 +158,7 @@ func _ready():
 					words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 %.3f %.3f %.3f 0 0 0 1 %d 1" % [at.x,at.y,at.z,[0,1,2,3,1,5,2][f]]
 					for k in 14:
 						game.debt=0.
-						game.state=game.ask("step 9 "+words)
+						game.state=game.ask("step 7 "+words)
 						game.frame_state(.0375)
 						game.follow(.1)
 						await get_tree().process_frame
@@ -174,6 +174,44 @@ func _ready():
 					for v in 2: all.blit_rect(strip[v][i],Rect2i(0,0,252,300),Vector2i(252*(i%7),600*(i/7)+300*v))
 				all.save_png("%s/foul_%d.png" % [folder,f])
 				print("foul ",f," ",game.state.m[0].fouled," him: ",game.state.m[1].doing)
+		"wards":
+			# A parry held and taken round from side to side, a picture every 1/30 s, from his right and from in front: --qa wards FOLDER WEAPON
+			alone=true
+			plays=true
+			game.setup.mine=int(args[3])
+			var turns_=[[0,4,5],[1,3,5],[2,6,3],[0,2,1]]
+			for f in turns_.size():
+				var strip=[[],[]]
+				for v in 2:
+					view=10+v
+					game.begin(false,3)
+					Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+					game.hud.visible=false
+					words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+					game.ask("practice"); game.ask("place 4.2")
+					game.men[1].visible=false
+					game.swords[1].visible=false
+					for j in 40: game.advance(1./60.)
+					game.follow(1.)
+					for k in 14:
+						var c=turns_[f][mini(k/5,2)]
+						words="0 0 0 0 0 0 0 4 %d 1 %d 0 0 0 0 0 0 0 0 0 0 0 0 0" % [c,mini(k/5,2)+1]
+						game.debt=0.
+						game.state=game.ask("step 8 %s" % words)
+						game.frame_state(.0333)
+						game.follow(.1)
+						await get_tree().process_frame
+						await RenderingServer.frame_post_draw
+						var im=get_viewport().get_texture().get_image()
+						var h=im.get_height()
+						im=im.get_region(Rect2i(int(im.get_width()*.5-h*.315),int(h*.17),int(h*.63),int(h*.75)))
+						im.resize(252,300,Image.INTERPOLATE_LANCZOS)
+						im.convert(Image.FORMAT_RGB8)
+						strip[v].append(im)
+				var all=Image.create(252*7,1200,false,Image.FORMAT_RGB8)
+				for i in 14:
+					for v in 2: all.blit_rect(strip[v][i],Rect2i(0,0,252,300),Vector2i(252*(i%7),600*(i/7)+300*v))
+				all.save_png("%s/ward_%d.png" % [folder,f])
 		"binds":
 			# His hand to each of his wounds, and how he limps, as strips from in front and from his right: --qa binds FOLDER WEAPON
 			alone=true

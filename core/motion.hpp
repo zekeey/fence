@@ -27,6 +27,27 @@ struct ArmPose {
     Q in_hand(Sword s) const;
 };
 ArmPose mix(const ArmPose& a, const ArmPose& b, double t);
+
+// The arm on its way to where a parry has it, or back on guard: no faster than a man can bring it there, and without
+// a stop or a start when it is sent on to another place before it has come to the first.
+class ArmFlow {
+public:
+    // The most a quick hand does with a sword: the point, m/s, the hand, m/s, and the turning of the blade, rad/s;
+    static constexpr double tip = 24, hand = 6.5, turns = 27;
+    // and when the stroke it is to meet is nearly there, so many times that.
+    static constexpr double hurried = 1.6;
+    // It sets out; it is there in no less than `least`, and if it can be when the stroke comes, `due` from now, s.
+    void begin(Sword s, const ArmPose& now, const ArmPose& to, double least, double due = 9);
+    // One tick on. (The place may move meanwhile.)
+    ArmPose step(const ArmPose& to, double dt);
+    bool on() const { return left_ > 0; }
+    void stop() { left_ = 0; }
+
+private:
+    ArmPose at_;
+    double v_[15] = {};
+    double left_ = 0;
+};
 // What the rest of him does with it: see Key.
 struct Carriage {
     double reach = 0, bow = 0, roll = 0, sink = 0;
@@ -110,7 +131,7 @@ struct Wish {
     V3 left_to, left_in, left_along;     // (Laid on himself: the way into him, and the way the fingers go, if it is not as the arm comes.)
     double left_quick = 20;   // How fast its joints may turn for it, rad/s.
     double twist = 0;
-    // The front foot goes up to a place and back: how far through that he is, 0..1, or -1.
+    // The foot that is behind comes through to a place (its heel's) and goes back: how far through that he is, 0..1, or -1.
     double kick = -1;
     V3 kick_to;
     // A leg is hurt, so badly (0..1), and which: 0 the right, 1 the left.
@@ -164,6 +185,7 @@ private:
     double bow_ = 0, bow_v_ = 0, side_ = 0, side_v_ = 0, low_ = 0, low_v_ = 0;
     double twist_ = 0, twist_v_ = 0, limp_ = 0;
     V3 kick_from_;
+    double kick_toes_ = 0;    // The foot's pitch in it: + pointed, - drawn up.
     bool skips_ = false, kicks_ = false;
     int last_ = 1;            // The foot that stepped last.
 };

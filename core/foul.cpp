@@ -158,11 +158,23 @@ void Combatant::body_for_foul(const World& w, const Combatant& him, Wish& in) {
         case Foul::Kick:
         case Foul::Spurn: {
             in.kick = foul_t < there ? 0.5 * u : 0.5 + 0.5 * clamp((foul_t - there) / max2(d.lasts - there, 0.1), 0, 1);
-            const V3 at = foul == Foul::Kick ? him.h.b(ShinR).x - way * 0.06 : w.bodies[him.weapon].x + V3{0, 0.03, 0};
-            // (No farther than his leg is long.)
-            in.kick_to = p.root + clamp_len(flat(at - p.root), 0.88) + V3{0, clamp(at.y - 0.05, 0.04, 0.42), 0};
+// The sole goes to the front of his shin, or to the sword: the heel stays a foot's length short of it,
+            // and no farther out than his leg is long.
+            const V3 at = foul == Foul::Kick ? him.h.b(ShinR).x - way * 0.17 : w.bodies[him.weapon].x - way * 0.10;
+            const V3 hip = h.joint_world(ThighL);
+            V3 to_it = V3{at.x, foul == Foul::Kick ? clamp(at.y - 0.06, 0.12, 0.34) : 0.05, at.z} - hip;
+            const double leg = 0.955 * (h.plan.thigh_len + h.plan.shin_len);
+            if (len(to_it) > leg) {
+                const double down = -to_it.y, out = dsqrt(max2(0, leg * leg - down * down));
+                to_it = clamp_len(flat(to_it), out) + V3{0, to_it.y, 0};
+            }
+            in.kick_to = hip + to_it;
             if (in.kick >= 1) in.kick = -1;
-            in.bow -= 0.10 * k;
+            // His weight over the other foot, that hip thrown forward, the trunk a little back from it.
+            in.twist = -0.38 * k;
+            in.bow -= 0.17 * k;
+            in.roll += 0.07 * k;
+            if (foul_t >= there) in.move = in.move * 0.3;
             break;
         }
         default: break;

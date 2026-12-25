@@ -4,6 +4,7 @@
 #include "fighter.hpp"
 
 #include <cstring>
+#include <mutex>
 #include <numeric>
 
 // Two men so far apart, neither with a mind of his own.
@@ -1150,6 +1151,102 @@ static void wounds() {
     }
 }
 
+// A parry held and taken from side to side goes no faster than an arm can, and flows; and a kick is a kick.
+static void like_a_man() {
+    double tip = 0, hand = 0, turns = 0, starts = 0;
+    int in_place = 0, all = 0;
+    std::mutex lock;
+    side_by_side(3 * 8, [&](int i) {
+        auto d = apart(carried[i % 3], Sword::Sabre, 4.2);
+        Combatant& M = d->man[0];
+        Order& o = d->order[0];
+        Rng r(i);
+        const SwordDef& s = sword_def(M.sword);
+        V3 p0, h0, v0;
+        Q q0;
+        double t1 = 0, h1 = 0, q1 = 0, a1 = 0;
+        int there = 0, n = 0;
+        o.act = Act::Parry;
+        o.hold = true;
+        // Every 1/12 s to another side, or as he likes, or round and round; at times he lets go of it.
+        static const int ring[6] = {0, 2, 4, 5, 3, 1};
+        long next = 1;
+        int k = 0;
+        for (int t = 0; t < 240 * 12; ++t) {
+            M.wind = 1;
+            if (t == next) {
+                if (i / 3 == 7 && k % 3 == 2) { o.act = Act::None; o.hold = false; }
+                else {
+                    o.act = Act::Parry;
+                    o.hold = true;
+                    o.cut = static_cast<Cut>(i / 3 < 2 ? ring[k % 6] : static_cast<int>(r.range(0, 6.99)));
+                    ++o.press;
+                }
+                ++k;
+                next = t + (i / 3 < 2 ? 20 + 12 * (i / 3) : 8 + static_cast<int>(r.range(0, 100)));
+            }
+            d->step();
+            const Body& W = d->w.bodies[M.weapon];
+            const V3 p = W.point(V3{0, s.blade, 0} - s.com), h = M.h.b(HandR).x, v = h - h0;
+            if (t > 2) {
+                t1 = max2(t1, len(p - p0) * 240);
+                h1 = max2(h1, len(v) * 240);
+                q1 = max2(q1, len(qlog(W.q * conj(q0))) * 240);
+                if (t > 3) a1 = max2(a1, len(v - v0));
+            }
+            p0 = p; h0 = h; q0 = W.q; v0 = v;
+            // (Two fifths of a second on it is where it belongs, however far it had to come.)
+            if (M.doing == Doing::Parrying && M.t > 0.42) { ++n; const ArmPose now = M.p.now(); double off = 0; for (int j = 0; j < 4; ++j) off += len(now.a[j] - drawn(M.sword).parry[static_cast<int>(M.cut)].a[j]); there += off < 0.02; }
+        }
+        std::lock_guard<std::mutex> g(lock);
+        tip = max2(tip, t1); hand = max2(hand, h1); turns = max2(turns, q1); starts = max2(starts, a1);
+        in_place += there; all += n;
+    });
+    check::that(tip < 36 && hand < 11 && turns < 42, "taken from side to side a parry goes no faster than an arm can take it", "the point at most %.0f m/s, the hand %.1f m/s", tip, hand);
+    check::that(starts < 0.02 && in_place == all && all > 100, "without a jump on the way, and it comes to where it belongs", "%.3f m from one tick to the next; there %.0f times", starts, in_place);
+    // The kick: with the leg that is behind, the other foot stands, and the sole meets his shin.
+    double far_off = 0, slides = 0, leaps = 0;
+    int met = 0, kicks = 0;
+    for (Sword s : carried)
+        for (int walk = -1; walk < 2; ++walk)
+            for (double far : {1.05, 1.25, 1.45}) {
+                auto d = apart(s, Sword::Sabre, far);
+                Combatant &A = d->man[0], &B = d->man[1];
+                for (int t = 0; t < 40; ++t) { d->order[0].fwd = walk; d->step(); B.p.root = A.p.root + V3{0, 0, -far}; }
+                d->order[0].which = Foul::Kick;
+                d->order[0].foul = 1;
+                V3 was[3], v[3], stood;
+                bool stands = false, bent_ = false;
+                double gap = 9;
+                for (int t = 0; t < 200; ++t) {
+                    d->step();
+                    const int seg[3] = {FootL, ShinL, FootR};
+                    for (int k = 0; k < 3; ++k) {
+                        const V3 now = A.h.b(seg[k]).x, went = now - was[k];
+                        if (t > 1) leaps = max2(leaps, len(went - v[k]));
+                        v[k] = went;
+                        was[k] = now;
+                    }
+                    if (A.foul == Foul::Kick) {
+                        if (A.p.planted(0)) { const V3 f = A.h.b(FootR).x; if (stands) slides = max2(slides, len(flat(f - stood))); stood = f; stands = true; } else stands = false;
+                        // (His knee comes up before the foot goes out.)
+                        const double bend = dot(rotate(A.h.b(ThighL).q, axis_y), rotate(A.h.b(ShinL).q, axis_y));
+                        if (!A.foul_done) bent_ = bent_ || bend < 0.45;
+                        if (A.foul_done && gap == 9) {
+                            const V3 sole = A.h.b(FootL).point({0, 0, -0.12});
+                            const Body& S = B.h.b(ShinR);
+                            for (int k = 0; k <= 10; ++k) gap = min2(gap, len(vlerp(S.point(S.shapes[0].a), S.point(S.shapes[0].b), k / 10.0) - sole) - S.shapes[0].r);
+                        }
+                    }
+                }
+                ++kicks;
+                met += B.knows[static_cast<int>(Foul::Kick)] == 1 && bent_;
+                far_off = max2(far_off, absd(gap));
+            }
+    check::that(met == kicks && far_off < 0.08, "a kick comes from a bent knee, and the foot meets his shin", "%.0f of 27, %.2f m off at the worst", met, far_off);
+    check::that(slides < 0.012 && leaps < 0.04, "the other foot stands, and neither leg jumps", "%.3f m, %.3f m from one tick to the next", slides, leaps);
+}
+
 // What no gentleman does wins a moment, each its own; and never so much of one that what follows is sure.
 static void dishonour() {
     static const Foul all[5] = {Foul::Shove, Foul::Kick, Foul::Dust, Foul::Hilt, Foul::Grab};
@@ -1570,7 +1667,7 @@ int main(int argc, char** argv) {
         never_hangs();
         their_own();
     }
-    if (part == 0 || part == 5) dishonour();
+    if (part == 0 || part == 5) { like_a_man(); dishonour(); }
     if (part == 0 || part == 6) wounds();
     if (part == 0 || part == 2) no_easy_way(0, 16);
     if (part == 0 || part == 7) no_easy_way(16, 33);

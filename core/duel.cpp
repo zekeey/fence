@@ -152,6 +152,7 @@ void Combatant::go(Doing d, double seconds) {
     t = 0;
     takes = max2(seconds, 1e-3);
     if (d != Doing::Striking && d != Doing::Lunging) in_him = false;
+    if (d != Doing::Parrying && d != Doing::Recovering && d != Doing::Guarding) flow_.stop();
     // (Struck, stopped or off the ground, he gives up whatever else he was at.)
     if (d == Doing::Beaten || d == Doing::Hurt || d == Doing::Skipping) foul = Foul::None;
     exposed_ = 0;
@@ -269,6 +270,7 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     if (parry_too) {
         if (doing == Doing::Beaten) owed_ = takes - t;
         go(Doing::Parrying, timing::parry * (0.7 + 0.3 * pace()));
+        flow_.begin(sword, from, drawn(sword).parry[static_cast<int>(cut)], takes, due_ - 0.07);   // (There a little before it.)
         wind -= 0.035;
         return;
     }
@@ -346,6 +348,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
     const double dt = w.params.dt;
     t += dt;
     away_ = len(flat(him.p.root - p.root));
+    due_ = him.through() >= 0 && !him.spent ? him.should() - him.t : him.doing == Doing::Raising ? him.takes - him.t + him.lands : him.doing == Doing::Raised ? him.lands + 0.05 : 9;
     numb = max2(0, numb - dt);
     open_for = max2(0, open_for - dt);
     shaken = max2(0, shaken - dt);
@@ -458,6 +461,8 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
     in.kneel = o.kneel;
     in.limp = 0.5 * is_hurt(Where::Legs);
     in.lame = lame;
+    // (Kicked, it is the front leg that gives under him.)
+    if (hobbled > 0) { in.limp = max2(in.limp, clamp(hobbled * 2.5, 0, 1)); in.lame = 0; }
 
     // ---- Without his sword. ----
     if (!has_) {
@@ -578,10 +583,13 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
             break;
         }
         case Doing::Parrying:
-            in.arm = mix(from, d.parry[static_cast<int>(cut)], smoothstep(u));
+            in.arm = flow_.on() ? flow_.step(d.parry[static_cast<int>(cut)], dt) : d.parry[static_cast<int>(cut)];
             in.press = 0.15;
             if (o.hold && o.act == Act::Parry) wind -= 0.06 * dt;
-            if (t > timing::parry_least && (!(o.act == Act::Parry && o.hold) || wind < 0.03)) go(Doing::Recovering, timing::parry_after * pace());
+            if (t > timing::parry_least && (!(o.act == Act::Parry && o.hold) || wind < 0.03)) {
+                go(Doing::Recovering, timing::parry_after * pace());
+                flow_.begin(sword, in.arm, rest, takes);
+            }
             break;
         case Doing::Beaten: {
             const double first = min2(0.12 / takes, 0.4);
@@ -601,8 +609,9 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
             break;
         case Doing::Recovering:
             // (Out of a lunge the foot comes back with the arm.)
-            in.arm = mix(from, rest, smoothstep(u));
+            in.arm = flow_.on() ? flow_.step(rest, dt) : mix(from, rest, smoothstep(u));
             if (foul == Foul::Hilt) {
+                flow_.stop();
                 // His hilt goes into the other man's face, and comes back.
                 const double there = foul_def(foul).touches;
                 in.arm = foul_t < there ? mix(from, d.hilt, smoothstep(foul_t / there)) : mix(d.hilt, rest, smoothstep((foul_t - there) / max2(foul_lasts - there, 0.1)));
@@ -616,7 +625,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
             doing = Doing::Guarding;
             const ArmPose now = p.now();
             const double k = 1 - dexp(-30 / pace() * dt);
-            in.arm = mix(now, rest, k);
+            in.arm = flow_.on() ? flow_.step(rest, dt) : mix(now, rest, k);
         }
     }
     p.step(w, h, weapon, in);

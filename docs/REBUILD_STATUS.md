@@ -558,3 +558,16 @@ over each other or off the screen; two names for one target; the hand opened in 
 
 **Known.** From where the player stands a thrust can only be pointed at the chest and the belly, for farther out the cursor means one of the six; so with the rapier he can reach neither brow nor legs on purpose. How it feels
 nobody has tried. On its way from the sabre's hip to a hurt leg the free arm still brushes through the hip.
+
+### Parries that flow, and a kick (`ArmFlow`, `Performer`)
+
+The player: "Holding parry/guard and switching directions creates a very abrupt movement that is physically impossible. The legs for the kick are also very weird in their animation." Both were so. Taken from one side to
+another a parry was there in 0.09 s whatever the way: the sabre's point went 89 m/s and the hand 29, from a dead stop to a dead stop. Now the arm goes no faster than a man's (`ArmFlow`: about 25 m/s for the point, 7 for the
+hand, half as much again if the stroke is nearly there), and sent on to another side before it has come to the first it goes on from the speed it has. The long ways take up to 0.4 s. The parries were also drawn anew nearer to each other, for
+some asked the arm to twist nearly all the way round between two that look alike. What a parry stops, and from when, is as it was: with one begun in the last tenth of a second the blades may be farther apart than they
+were as it stops the stroke (in one case out of ten 0.36 m, before 0.23).
+
+The kick was the front foot pushed out on a straight leg while the back one stayed behind, so that he ended in the splits. Now his weight goes over the front foot, the back leg comes through with the knee bent and high, the shin
+is thrown out from it, and it is drawn back the same way. The sole meets the shin (0.02 m), and the foot he stands on stays where it is. The man who is kicked gives at that knee. When it meets him, and what it does, has not changed.
+
+By the way the hand of a man taking up his sword no longer shakes near the floor. `--qa wards FOLDER WEAPON` and `--qa fouls` show both, picture by picture; `tests/duel.cpp`, part 5, holds the speeds.

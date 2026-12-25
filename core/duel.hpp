@@ -292,6 +292,8 @@ private:
     double run_ = 0.3;             // The stroke under way takes so long, s.
     Swing up_;                     // The way his sword goes up for it.
     double away_ = 9;              // How far off the other is, m.
+    double due_ = 9;               // And how soon a stroke of his would land, s.
+    ArmFlow flow_;                 // His arm on its way into a parry, from one to another, and back on guard.
     double runs() const;           // How long the stroke he is drawn back for takes, s.
     void aim(const World& w, const Order& o, const Human& him);
     void begin(World& w, const Order& o, bool again, const Exchange& ex, const Human& him);

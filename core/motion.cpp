@@ -114,6 +114,13 @@ void through(int n, const double* when, int numbers, const double* v, double u, 
     }
 }
 
+// How far one posture of the arm is from another, all its angles together, rad.
+double apart(const ArmPose& a, const ArmPose& b) {
+    double sum = 0.5 * absd(a.turn - b.turn) + 0.5 * absd(a.tip - b.tip) + 0.5 * absd(a.roll - b.roll);
+    for (int k = 0; k < 4; ++k) sum += len(a.a[k] - b.a[k]);
+    return sum;
+}
+
 // The way from the shoulder to a place before him, as the two angles of a thrust.
 void angles_to(const V3& to, double& a, double& b) {
     const double far = max2(len(to), 0.05);
@@ -165,6 +172,23 @@ Drawn work_out(Sword kind) {
     grid(Drawn::wide, Drawn::high, [&](int i, int j) { return on_guard(lerp(-tip_wide, tip_wide, i / (Drawn::wide - 1.0)), lerp(tip_low, tip_high, j / (Drawn::high - 1.0))); },
          [&](int i, int j) -> ArmPose& { return d.tip[i][j]; }, guard);
     for (int c = 0; c < cut_count; ++c) d.parry[c] = on(sc.parry[c], &guard, sc.parry_name[c], 60, 0.14);   // (Near to the guard: he is there in an instant.)
+    // And near to each other: of all the ways an arm can take one of them, that from which it has the least way to the rest.
+    for (int c = 0; c < cut_count; ++c) {
+        auto way = [&](const ArmPose& p) {
+            double sum = 2 * apart(p, guard);
+            for (int k = 0; k < cut_count; ++k) if (k != c) sum += apart(p, d.parry[k]);
+            return sum;
+        };
+        double off = 0;
+        ArmPose best = take(plan, kind, sc.parry[c], &d.parry[c], &off, 6, 0.04);
+        double least = 300 * off + way(best);
+        for (int k = 0; k < cut_count; ++k) {
+            if (k == c) continue;
+            const ArmPose p = take(plan, kind, sc.parry[c], &d.parry[k], &off, 12, 0.04);
+            if (const double cost = 300 * off + way(p); cost < least) { least = cost; best = p; }
+        }
+        d.parry[c] = best;
+    }
     // A thrust: the hand beside the hip and the point already on its line; half way; at full stretch.
     for (int part = 2; part >= 0; --part)
         grid(Drawn::ways, Drawn::ways, [&](int i, int j) {
@@ -326,6 +350,65 @@ Carriage Swing::carriage(double u) const {
     return {out[0], out[1], out[2], out[3]};
 }
 
+// Where hand, blade and point are in a posture, as he faces, from the middle of his chest.
+static void lies_at(const BodyPlan& plan, Sword kind, const ArmPose& p, V3& hand, V3& point, Q& blade) {
+    static const int seg[4] = {ClavR, UpperArmR, ForearmR, HandR};
+    const SwordDef& d = sword_def(kind);
+    Q q = yaw_q(p.turn);
+    V3 x{};
+    for (int i = 0; i < 4; ++i) {
+        const V3 anchor = x + rotate(q, plan.anchor_parent(seg[i]));
+        q = q * joint_rotation(p.a[i], plan.seg[seg[i]].j.twist);
+        x = anchor - rotate(q, plan.anchor_child(seg[i]));
+    }
+    hand = x + rotate(q, V3{-0.030, -0.028, 0});
+    blade = q * p.in_hand(kind);
+    point = hand + rotate(blade, V3{0, d.blade - d.lead, 0});
+}
+
+void ArmFlow::begin(Sword s, const ArmPose& now, const ArmPose& to, double least, double due) {
+    static const BodyPlan plan = make_body_plan();
+    // (Still on its way it keeps its speed.)
+    if (left_ <= 0) for (double& v : v_) v = 0;
+    at_ = now;
+    // How long the way is: it goes through the angles.
+    double far = 0, reach = 0, round = 0;
+    V3 h0, p0;
+    Q q0;
+    lies_at(plan, s, now, h0, p0, q0);
+    for (int k = 1; k <= 8; ++k) {
+        V3 h, p;
+        Q q;
+        lies_at(plan, s, mix(now, to, k / 8.0), h, p, q);
+        far += len(p - p0);
+        reach += len(h - h0);
+        round += len(qlog(q * conj(q0)));
+        h0 = h; p0 = p; q0 = q;
+    }
+    // (Its speed on the way is half as much again as the mean of it.)
+    const double wants = 1.5 * max2(far / tip, max2(reach / hand, round / turns));
+    left_ = max2(least, max2(wants / hurried, min2(wants, due)));
+}
+
+ArmPose ArmFlow::step(const ArmPose& to, double dt) {
+    double x[15], goal[15];
+    spread(at_, x);
+    spread(to, goal);
+    if (left_ <= dt) {
+        left_ = 0;
+        return at_ = to;
+    }
+    // The curve that is there at rest when the time is up, from where it is and as fast as it goes now.
+    for (int k = 0; k < 15; ++k) {
+        const double a = 6 * (goal[k] - x[k]) / (left_ * left_) - 4 * v_[k] / left_;
+        const double j = 6 * v_[k] / (left_ * left_) - 12 * (goal[k] - x[k]) / (left_ * left_ * left_);
+        x[k] += v_[k] * dt + a * dt * dt / 2 + j * dt * dt * dt / 6;
+        v_[k] += a * dt + j * dt * dt / 2;
+    }
+    left_ -= dt;
+    return at_ = gather(x);
+}
+
 V3 Performer::tip(const World& w, int weapon, Sword kind) const {
     const SwordDef& d = sword_def(kind);
     const V3 at = w.bodies[weapon].point(V3{0, d.blade, d.curve} - d.com);
@@ -435,7 +518,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     skips_ = in.skip >= 0;
     for (int s = 0; s < 2; ++s) {
         Foot& f = foot_[s];
-        if (!f.air || (s == 0 && in.kick >= 0)) continue;
+        if (!f.air || (s == 1 && in.kick >= 0)) continue;
         f.t += dt;
         // It is steered on the way, so that it comes down in place.
         const double left = max2(0, f.takes - f.t);
@@ -453,25 +536,52 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             ++steps;
         }
     }
-    // A kick: up and out to it, and back under him. The other foot stands.
+    // A kick, with the leg that is behind: his weight goes over the front foot, the knee comes through bent and
+    // high, the shin is thrown out from it, and it is drawn back the same way and set down behind him.
     if (in.kick >= 0) {
-        Foot& f = foot_[0];
-        if (!kicks_) kick_from_ = f.at;
+        Foot& f = foot_[1];
+        if (!kicks_) {
+            kick_from_ = f.at;
+            // (He stands on the other: if that was in the air it comes down first.)
+            if (Foot& g = foot_[0]; g.air) {
+                const V3 under = home[0] + vel * 0.06;
+                g.from = g.at;
+                g.turned_from = g.turned;
+                g.to = flat(g.at) + clamp_len(flat(under - g.at), 0.22);
+                g.t = 0;
+                g.takes = 0.09;
+            }
+        }
         f.air = true;
         f.t = 0;
         f.takes = 1;
         const double u = clamp(in.kick, 0, 1);
-        f.at = u < 0.5 ? vlerp(kick_from_, in.kick_to, smoothstep(u * 2)) : vlerp(in.kick_to, home[0], smoothstep(u * 2 - 1));
+        const V3 knee_up = root + rotate(Qy, V3{stance[1].x, 0.44, -0.20});
+        auto curve = [](const V3& a, const V3& b, const V3& c, const V3& d, double t) {
+            const double r = 1 - t;
+            return a * (r * r * r) + b * (3 * r * r * t) + c * (3 * r * t * t) + d * (t * t * t);
+        };
+        if (u < 0.5) {
+            // (Slow to leave the floor, quickest as it meets him.)
+            const double t = u * 2, e = t * (0.45 + 0.55 * t);
+            f.at = curve(kick_from_, kick_from_ + (knee_up - kick_from_) * 0.35 + up * 0.14, knee_up, in.kick_to, e);
+            kick_toes_ = t < 0.55 ? 0.75 * smoothstep(t / 0.55) : lerp(0.75, -0.30, smoothstep((t - 0.55) / 0.45));
+        } else {
+            const double t = smoothstep(u * 2 - 1);
+            f.at = curve(in.kick_to, knee_up, home[1] + (knee_up - home[1]) * 0.45, home[1], t);
+            kick_toes_ = t < 0.4 ? lerp(-0.30, 0.55, t / 0.4) : lerp(0.55, 0.12, (t - 0.4) / 0.6);
+        }
         f.from = f.to = f.at;
-        f.turned_from = f.turned_to = f.turned = yaw + turned_out[0];
+        const double ahead = u < 0.5 ? smoothstep(u * 2) : 1 - smoothstep(u * 2 - 1);
+        f.turned_from = f.turned_to = f.turned = yaw + lerp(turned_out[1], 0.12, ahead);
     } else if (kicks_) {
         // (Cut short, it comes down as a step does.)
-        Foot& f = foot_[0];
+        Foot& f = foot_[1];
         if (f.at.y > 0.02) {
             f.from = f.at;
-            f.to = home[0];
+            f.to = home[1];
             f.t = 0;
-            f.takes = 0.15;
+            f.takes = 0.18;
         } else {
             f.at.y = 0;
             f.air = false;
@@ -545,7 +655,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         // The heel comes up when the leg would not reach, about the ball of the foot.
         const Q turned = yaw_q(f.turned);
         const V3 to_ankle = V3{0, plan.seg[foot(s)].joint.y, 0}, ball = V3{0, plan.seg[toes(s)].joint.y, plan.seg[toes(s)].joint.z - plan.seg[foot(s)].joint.z};
-        const double flat_on = f.air ? 0.35 * dsin(pi * clamp(f.t / f.takes, 0, 1)) * (s == 1 ? 1 : 0.4) : s == 1 ? 0.12 + 0.75 * knelt : 0;
+        const double flat_on = s == 1 && in.kick >= 0 ? kick_toes_ : f.air ? 0.35 * dsin(pi * clamp(f.t / f.takes, 0, 1)) * (s == 1 ? 1 : 0.4) : s == 1 ? 0.12 + 0.75 * knelt : 0;
         auto lifted = [&](double pitch) {
             sole_q[s] = turned * axis_angle(axis_x, -pitch);
             ankle[s] = f.at + rotate(turned, ball) + rotate(sole_q[s], to_ankle - ball);
@@ -721,7 +831,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
                 V3 was[4];
                 for (int k = 0; k < 4; ++k) was[k] = arm_[0][k];
                 arm_reach(plan, {-0.030, -0.028, 0}, want, down, axis_y, 0, arm_[0], 12);
-                for (int k = 0; k < 4; ++k) arm_[0][k] = was[k] + clamp_len(arm_[0][k] - was[k], 12 * dt);
+                for (int k = 0; k < 4; ++k) arm_[0][k] = was[k] + clamp_len((arm_[0][k] - was[k]) * 0.22, 11 * dt);   // (Not all of it at once: near the floor it would shake.)
             } else if (s == 1 && in.left != Wish::Idle) send_left();
             else ease_arm(s, bare_arm);
             pose_arm(s, s == 0 ? bare_arm + 4 : fingers(in.left == Wish::Fist ? closed_hand : bare_arm + 4));
