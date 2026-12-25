@@ -529,3 +529,26 @@ tools/test.sh
 
 Builds `core/` with `-ffp-contract=off` (no fused multiply-add, no fast-math)
 and runs every program in `tests/`, writing results to `docs/checks/`.
+
+The player then played it: "I don't really like the clinching. It's not very interesting." So it is gone, with the dagger, and what is said of it above is history. It had stopped the fencing for a
+choice between four keys, one of them lit.
+
+### Wounds that matter (`core/hurt.cpp`)
+
+Chosen by the player out of five ideas. Six places (`Where`), each whole, hurt or badly hurt, and each takes something else (`hurting`): sight on one side, speed and strength of a stroke, the
+free hand, breath, blood, legs. Which place it is can be chosen, for each of the six attacks now goes for one of its own (`goes_for`), and the window names it as he draws back. A hand held to a wound (`Order::bind`,
+the key Q) makes the place one better, once, and stops four fifths of its blood; that is the way back for the man who was hit first.
+
+No parry is touched by any of it: with every place badly hurt a right parry still stops every stroke, and is as quick.
+
+**Measured** (`tests/duel.cpp`, part 6, and between two computers). The attack goes in at its own place 91 times in 100 against a standing man, whatever the weapons and the guard; least surely the sabre's
+level sweep, 61, which may find the left arm. A master with one place badly hurt from the start, and never bound, wins 33 (sword arm) to 45 (brow) duels in 100 against his like, so no place decides it. He who hits
+first wins about 71 in 100, as before there was any of this (72). Of two alike, he who binds and he who never does win equally often; one whose wounds were bound for nothing would win 82, so
+what it gives depends on finding the moment. The weapons win 47 to 55 of 100 at the master's level. A duel takes 25 to 38 s and some six hits, a little longer than before.
+
+A player who parried everything and always gave the same answer won 13 of 24 against the master. The computer now learns what a man strikes with who has little else (`Mind::known_`); he wins 11 at most.
+
+**Mended by the way.** The heel of a walking man jumped up and down again within a tick as he stopped or turned back.
+
+**Known.** From where the player stands a thrust can only be pointed at the chest and the belly, for farther out the cursor means one of the six; so with the rapier he can reach neither brow nor legs on purpose. How it feels
+nobody has tried.

@@ -31,7 +31,8 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | W A S D | step |
 | Space, with W A S D | skip that way; back, if none is held |
 | W and Space, then a thrust | a running lunge |
-| Q | take hold of him; straight after a perfect parry, tear the sword from his hand |
+| Hold Q, clear of him | hold your free hand to the worst of your wounds till it is bound |
+| Q, straight after a perfect parry | tear the sword from his hand |
 | E | shove him; pointed at his face, your hilt goes in it |
 | F | kick his leg; or his fallen sword, out of his reach |
 | R | a handful of dust in his eyes. Kneel (B) to take up another |
@@ -80,6 +81,36 @@ The names, the targets and how the body moves are from the books. Which attack a
 
 An attack kept drawn back for more than half a second has all your strength in it. It breaks through a sword that only stands in the way, and it costs more breath.
 
+### Wounds
+
+A wound is more than blood: it takes something from you. The little figure under your name shows where you are hurt, and the one over his head where he is: orange is hurt, red is badly
+hurt. A hit makes a place one worse; one on the gold diamond, or with all your strength, makes it badly hurt at once.
+
+| Hurt in | What it takes |
+| --- | --- |
+| Brow | blood runs into the eye on that side: half darkened, and the red mark there is faint. The computer sees what comes from that side late, and often takes it for something else |
+| Sword arm | every stroke takes a fifth longer to raise, badly hurt two fifths, and then there is no full strength in it. Parries are as quick as ever |
+| Left arm | shoves, dust and binding are weak and slow; badly hurt it can do none of them |
+| Chest | breath comes back slowly |
+| Belly | it bleeds, and goes on bleeding |
+| Legs | slower steps, and shorter skips and lunges |
+
+Each attack goes for a place of its own, whose name lights up as you draw back:
+
+| Point at | Sabre | Épée | Rapier |
+| --- | --- | --- | --- |
+| above | brow | brow | chest |
+| upper right | left arm | chest | left arm |
+| upper left | sword arm | sword arm | sword arm |
+| right | belly | belly | belly |
+| left | belly | belly | sword arm |
+| below | legs | legs | belly |
+
+A thrust goes where you point it. What is in the way is hit first: a cut to the belly may find an arm held low.
+
+**Binding.** Get clear of him and hold Q for about a second: the place gets one better and all but stops bleeding. Each place can be bound once, till it is hit again. Meanwhile you go slowly and
+cannot strike, but you can parry at once and go on after it. A hit undoes what you have not finished. The computer binds its wounds too, and comes at you when it sees you at yours.
+
 ### Without honour
 
 The masters teach these things and the duelling codes forbid them. Each wins you a moment and no more: whatever you strike on the
@@ -87,7 +118,6 @@ heels of one can still be parried, and each tells less the oftener it is done to
 
 | | What it does | What it costs |
 | --- | --- | --- |
-| Take hold of him (Q) | you are body to body, and no sword is of use: see below | miss him, and you can ward nothing for a good half second. Not again within 2.5 s |
 | Q straight after a perfect parry | the sword comes away from him | you have to have parried perfectly |
 | Shove (E) | half a step back, off his balance: a stroke on its way may fall short, and one he is drawn back for is put down | |
 | Hilt in the face (E at his head) | stops what he is about | the shortest reach of them all, and his parry stops it |
@@ -96,20 +126,6 @@ heels of one can still be parried, and each tells less the oftener it is done to
 
 All of them want him near (dust: within 2.3 m) and cost breath, twice as much for two within three seconds. You cannot parry while you are at it, a stroke you were drawn back for is put
 down, and if it misses you are off your balance, and can neither strike nor parry for most of a second.
-
-#### Body to body
-
-Each of you has the same four things to do, and each sees what the other begins. What answers him lights up in red; there is nothing to time, only to do it before the plate is full.
-
-| | | Beaten by |
-| --- | --- | --- |
-| **Dagger** (left button) | your free hand goes to your belt, and 0.8 s after it the dagger is in him. It wounds like an ordinary hit and kills nobody | the pin: your dagger falls to the floor for good, and you are thrown back |
-| **Pin his arm** (right button or Shift, held) | stops the dagger, always, and holds a man who would tear himself loose | the throw |
-| **Throw him** (E) | he staggers back; he can parry before he can strike, so the next attack is yours | tearing loose: you stumble. And a dagger already drawn: you are stabbed |
-| **Tear loose** (Space) | you come apart, even | the pin; and from a dagger already drawn you are cut as you go |
-
-The dagger and the throw can be shown and given up for another while they have only begun: show him the dagger, and throw him as he reaches for your arm. After 2.3 s you push each other
-off. A man who has lost his sword still has his dagger. The Apprentice draws his only on a man who has drawn on him; the Rival and the Master need no asking once you have taken hold of them, and take hold of you in their turn.
 
 The computer fights fair until you do not: struck out of your hand, your sword is yours to take up in peace, once, if you get clear of the blow that follows. After your first foul the Rival and the Master answer in kind. How each of you fought is told at the end.
 
