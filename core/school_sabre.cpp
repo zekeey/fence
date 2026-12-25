@@ -43,7 +43,7 @@ const School& sabre_school() {
              },
              false, {}, 4, 0.52, 0.35, 0.36, 1.75, 0.10, 74, true},
             // The coupé: no wheel, but the point lifted back over the shoulder and thrown, as a hammer is.
-            {"Coupé di figura", "Hammer cut to the cheek", "Del Frate, Istruzione per maneggio e scherma della sciabola, 1868, pp. 44-45, fig. 36; its slant after Hutton, Cold Steel, 1889, cut 1, p. 31", false, 6,
+            {"Coupé di figura", "Hammer cut, slanting down", "Del Frate, Istruzione per maneggio e scherma della sciabola, 1868, pp. 44-45, fig. 36; its slant after Hutton, Cold Steel, 1889, cut 1, p. 31", false, 6,
              {
                  {0.00, {{0.24, 0.40, -0.18}, {0.30, 0.28, 0.91}, {0.10, 0.94, -0.32}, 0.25}, 0.00, -0.18, 0.05, 0.02},
                  {0.14, {{0.24, 0.42, -0.18}, {0.36, 0.50, 0.79}, {0.05, 0.84, -0.54}, 0.30}, 0.05, -0.15, 0.04, 0.02},
@@ -54,7 +54,7 @@ const School& sabre_school() {
              },
              false, {}, 3, 0.45, 0.28, 0.25, 1.65, 0.08, 54, true},
             // The blade upright over the left temple, thrown backhand down to his sword side and on past him.
-            {"Cut 2", "Slanting backhand to the cheek", "Hutton, Cold Steel, 1889, pp. 27 and 31; drawn back as in Del Frate, 1868, fig. 23", false, 6,
+            {"Cut 2", "Slanting backhand", "Hutton, Cold Steel, 1889, pp. 27 and 31; drawn back as in Del Frate, 1868, fig. 23", false, 6,
              {
                  {0.00, {{-0.16, 0.32, -0.24}, {-0.16, 0.97, 0.16}, {-0.20, 0.13, 0.97}, 0.95}, 0.00, -0.12, -0.06, 0.02},
                  {0.20, {{-0.18, 0.33, -0.22}, {-0.55, 0.66, 0.50}, {-0.20, 0.45, -0.87}, 1.00}, 0.00, -0.12, -0.06, 0.03},

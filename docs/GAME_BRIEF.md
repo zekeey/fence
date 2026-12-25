@@ -121,11 +121,11 @@ Times are drawing back plus the swing. Distance is centre to centre, where the a
 | Point at | Attack | Time | Distance |
 | --- | --- | --- | --- |
 | Above | *Molinello di testa*, wheeling cut to the head | 0.52 + 0.20 s | 1.75 m |
-| Upper right | *Coupé di figura*, hammer cut to the cheek | 0.45 + 0.16 s | 1.65 m |
+| Upper right | *Coupé di figura*, slanting hammer cut | 0.45 + 0.16 s | 1.65 m |
 | Right | *Traversone*, level sweep to the belly; the hardest sabre cut | 0.56 + 0.21 s | 1.65 m |
 | Below | *Montante interno*, rising cut | 0.55 + 0.20 s | 1.85 m |
 | Left | *Molinello di fianco*, backhand to the flank | 0.45 + 0.16 s | 1.70 m |
-| Upper left | *Cut 2*, slanting backhand to the cheek | 0.48 + 0.18 s | 1.70 m |
+| Upper left | *Cut 2*, slanting backhand | 0.48 + 0.18 s | 1.70 m |
 
 ### Épée: point only, long arm, attacks go around the opponent's hand
 
@@ -147,7 +147,7 @@ Times are drawing back plus the swing. Distance is centre to centre, where the a
 | Right | *Inquartata*, thrust while slipping aside | 0.47 + 0.19 s | 1.65 m |
 | Below | *Ferire sotto la spada*, ducking thrust | 0.54 + 0.20 s | 1.90 m |
 | Left | *Rovescio tondo*, level backhand; the hardest cut in the game | 0.58 + 0.21 s | 1.50 m |
-| Upper left | *Mezzo mandritto, riverso*, beat, then backhand to the face | 0.56 + 0.19 s | 1.70 m |
+| Upper left | *Mezzo mandritto, riverso*, beat, then backhand | 0.56 + 0.19 s | 1.70 m |
 
 The books give the names, targets and body mechanics. Which side triggers which attack, and all timings, are game decisions and can change.
 

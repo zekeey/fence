@@ -151,7 +151,7 @@ private:
         double turned = 0, turned_from = 0, turned_to = 0, t = 0, takes = 0.2, pitch = 0;
         bool air = false;
     } foot_[2];
-    V3 arm_[2][4];
+    V3 arm_[2][4], fingers_[4];
     bool arms_known_ = false, fresh_ = true, both_hands_ = true;
     V3 sway_, sway_v;
     V3 pace_;                 // His speed, smoothed: what his trunk leans by.

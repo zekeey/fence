@@ -21,7 +21,7 @@ const ALL=[
 	{"name":"Where you wound him","steps":["Cut his sword arm: strike from his upper left","Now another place: draw back, and read what it goes for","And a third"],"why":"Each attack goes for its own place. A hurt sword arm strikes slowly, a hurt leg cannot lunge far, blood in his eye hides that side, a wound in the chest takes his breath, and one in the belly goes on bleeding."},
 	{"name":"Shove, kick, hilt","steps":["Close to him: E shoves him","F kicks his leg","E while you point at his face: your hilt goes in it"],"why":"Each wins you a moment, and leaves you no guard while you do it."},
 	{"name":"Dust","steps":["Within two metres: R throws dust in his eyes","Kneel with B until you have another handful"],"why":"He sees badly for most of a second. The brown dot by your name shows whether you have any."},
-	{"name":"Bind your wounds","steps":["Your sword arm is cut. Hold Q until it is bound","There is blood in your eye, and he comes from that side. Parry him, then hold Q"],"why":"The little figure under your name shows where you are hurt. Bound, a wound is one better and almost stops bleeding. You cannot strike meanwhile, and a hit undoes it."},
+	{"name":"Bind your wounds","steps":["Your sword arm is cut. Hold Q until it is bound","There is blood in your eye, and he comes from that side. Parry him, then hold Q"],"why":"The little figure under your name shows where you are hurt. Bound, a wound is one better and almost stops bleeding; each place once. If your hand comes away you begin again."},
 	{"name":"Your sword on the floor","steps":["Hold G until it is in your hand"],"why":"Get clear of him first. If you have fought fair he waits for you, once."},
 ]
 var game
@@ -315,7 +315,11 @@ func saw(e):
 						else:
 							sides.append(place)
 							well(["Blood in his eye","Now he strikes slowly","That arm is weak now","That takes his breath","That goes on bleeding","Now he cannot lunge so far"][place])
-			elif at==11: say("A hit undoes it: parry him first, and hold Q after it")
+			elif at==11:
+				# (Only the eye is his to bind here.)
+				game.ask("mend")
+				game.state=game.ask("hurt 0 2 1")
+				say("A hit undoes it: parry him first, and hold Q after it")
 			elif at in [3,4,6]:
 				met=0
 				var need=int(game.state.m[1].cut) if int(game.state.m[1].act)==1 else 6
@@ -346,7 +350,7 @@ func saw(e):
 				10:
 					if step==0 and which==3: well("He is blinded. Now kneel")
 		13:
-			if at==11 and who==0:
+			if at==11 and who==0 and int(e[3])==(1 if step==0 else 0):
 				if step==1 and parried>8.:
 					# (Not before he has come.)
 					say("That was quick. Now with him upon you: parry first, then hold Q")
@@ -374,7 +378,8 @@ func _draw():
 	var wide=430.
 	var x=W-wide-26.
 	var lines=[]
-	for i in l.steps.size(): lines.append(sans.get_multiline_string_size(l.steps[i],HORIZONTAL_ALIGNMENT_LEFT,wide-62.,17).y+7.)
+	# (The one he is at is bold, and may take a line more.)
+	for i in l.steps.size(): lines.append((bold if i==step and done<=0. else sans).get_multiline_string_size(l.steps[i],HORIZONTAL_ALIGNMENT_LEFT,wide-62.,17).y+7.)
 	var why=sans.get_multiline_string_size(l.why,HORIZONTAL_ALIGNMENT_LEFT,wide-32.,14).y
 	var tall=66.+why+38.
 	for h in lines: tall+=h

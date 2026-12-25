@@ -44,7 +44,7 @@ const School& rapier_school() {
             // Two blows in one breath: down to the left upon his sword, round by the left shoulder without a
             // stop, and the back of the hand across his face, while he carries himself away again. (The book
             // does not say that the second blow falls, and once it has it rise: the falling line is ours.)
-            {"Mezzo mandritto, riverso", "Beat, then backhand to the face", "Ridolfo Capo Ferro, Gran Simulacro, 1610, The Use, 47 and 72", false, 5,
+            {"Mezzo mandritto, riverso", "Beat, then backhand", "Ridolfo Capo Ferro, Gran Simulacro, 1610, The Use, 47 and 72", false, 5,
              {{0, {{-0.13, 0.28, -0.28}, {-0.42, 0.72, 0.55}, {0.20, 0.68, -0.70}, 0.95}, 0.15, -0.02, 0.03, 0.03},
               {0.31, {{-0.05, 0.26, -0.47}, {-0.45, 0.92, 0.37}, {0.30, 0.52, -0.80}, 0.89}, 0.47, 0.06, 0, 0.05},
               {0.6, {{0.04, 0.12, -0.55}, {-0.05, 0.29, -1.02}, {0.72, -0.66, -0.25}, 0.47}, 0.53, 0.1, 0.06, 0.02},

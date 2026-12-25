@@ -82,7 +82,8 @@ V3 on_him(const Human& h, const V3& at, Sword s, Cut c, const V3& from) {
     switch (goes_for(s, c)) {
         case Where::Brow: return about(high, clamp(at.y, high.y - 0.05, high.y + (point ? -0.02 : 0.03)), point ? 0.03 : 0.06);
         case Where::Chest: return level(0.30, 0.46);
-        case Where::Belly: return level(0.02, 0.22);
+        // (A sweep comes in low, under the arm that hangs or is held out there.)
+        case Where::Belly: return !point ? level(0.0, 0.06) : level(0.02, 0.22);
         case Where::Legs: {
             const double y = clamp(at.y, low.y - 0.36, low.y - 0.16);
             const int leg = absd(dot(h.b(ThighR).x - at, right)) < absd(dot(h.b(ThighL).x - at, right)) ? ThighR : ThighL;
@@ -102,13 +103,13 @@ V3 on_him(const Human& h, const V3& at, Sword s, Cut c, const V3& from) {
 
 void Combatant::hurts(int seg, const V3& at, int much) {
     const int k = static_cast<int>(where_of(seg));
+    const bool first = hurt[k] == 0;
     hurt[k] = hurt[k] + much > 2 ? 2 : hurt[k] + much;
-    bound[k] = false;
     binds = 0;
     binding = -1;
-    // (To his right is +x.)
-    if (seg == Head) eye = at.x < 0 ? 1 : 0;
-    if (static_cast<Where>(k) == Where::Legs) lame = seg >= ThighL ? 1 : 0;
+    // (To his right is +x. Hurt on the other side as well, it stays with the first.)
+    if (seg == Head && first) eye = at.x < 0 ? 1 : 0;
+    if (static_cast<Where>(k) == Where::Legs && first) lame = seg >= ThighL ? 1 : 0;
     if (static_cast<Where>(k) == Where::Belly && !flesh.wounds.empty()) flesh.wounds.back().pours += hurting::pours[much > 2 ? 2 : much];
 }
 
@@ -129,7 +130,7 @@ V3 Combatant::press_at(int place) const {
     for (const auto& q : flesh.wounds) if (static_cast<int>(where_of(q.seg)) == place) x = clamp(q.at.x, -0.09, 0.09);
     switch (static_cast<Where>(place)) {
         case Where::Brow: return h.b(Head).point({eye ? -0.045 : 0.040, 0.015, -0.105});
-        case Where::SwordArm: return h.b(UpperArmR).point({-0.035, 0.0, -0.045});
+        case Where::SwordArm: return h.b(UpperArmR).point({0, -0.08, -0.06});
         case Where::Chest: return h.b(Thorax).point({x, 0.03, -0.125});
         case Where::Belly: return h.b(Abdomen).point({x, -0.02, -0.125});
         default: return h.b(lame ? ThighL : ThighR).point({0, 0.12, -0.075});
@@ -142,7 +143,7 @@ void Combatant::hold_wound(World& w, const Order& o, Wish& in) {
     binding = -1;
     const int k = to_bind();
     const bool free = doing == Doing::Guarding || doing == Doing::Unarmed || (doing == Doing::Recovering && exposed_ <= 0 && t > 0.5 * takes);
-    if (!o.bind || k < 0 || !free || foul != Foul::None || owed_ > 0 || shoved_for_ > 0) return;
+    if (!o.bind || k < 0 || !free || foul != Foul::None || owed_ > 0 || shoved_for_ > 0) { binds = 0; return; }
     binding = k;
     binds += dt / (hurting::binds * hurting::fumbles[is_hurt(Where::LeftArm)]);
     in.move = in.move * 0.45;
@@ -170,6 +171,8 @@ void Combatant::hold_wound(World& w, const Order& o, Wish& in) {
 
 void Mind::sees_to_wounds(const Combatant& me, const Combatant& him, double far, double safe, long tick) {
     order.bind = false;
+    // (A stroke that is over is no order any more.)
+    if ((order.act == Act::Cut || order.act == Act::Thrust || order.act == Act::Lunge) && !order.hold && me.doing == Doing::Guarding && me.pressed == order.press && me.t > 0.1) order.act = Act::None;
     const int k = me.to_bind();
     const bool helpless = !him.armed() || him.doing == Doing::Beaten;
     if (k < 0 || !me.armed()) { nurses_ = false; return; }

@@ -177,6 +177,8 @@ void Combatant::wounded(double seconds, const V3& push) {
     go(Doing::Hurt, seconds);
     spent = true;
     if (!told_to_ward_) told_ = 0;
+    binds = 0;
+    binding = -1;
     open_for = 0;
     p.jolt(push);
 }
@@ -539,13 +541,14 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
             // (Left too long, he has to put it down: his breath is gone.)
             if (o.act == Act::None || (o.hold && wind < 0.06)) { wind = max2(0, wind - 0.07); go(Doing::Recovering, 0.22); in.arm = from; break; }
             if (o.hold) {
-                charge = min2(hurting::gathers[is_hurt(Where::SwordArm)], charge + dt / timing::charge);
+                const double most = hurting::gathers[is_hurt(Where::SwordArm)];
+                charge = min2(most, charge + dt / timing::charge);
                 // (A thrust kept back so long goes out as a lunge.)
                 if (act == Act::Thrust && charge >= timing::to_lunge) {
                     act = Act::Lunge;
                     same = sort_of(act, cut) == last_sort_ && since_ < 4.5 ? again_ : 0;
                 }
-                wind -= (charge < 1 ? 0.10 : 0.24) * dt;
+                wind -= (charge < most ? 0.10 : 0.24) * dt;
             } else {
                 if (act == Act::Cut && charge > 0.9) strong = true;
                 const bool lunge = act == Act::Lunge;
@@ -676,6 +679,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
     const double longer = sword_def(me.sword).blade - 0.93;
     const double thrusts_at = 1.88 + longer, lunges_at = 2.35 + longer;
     auto attacks_at = [&](Cut c) { return art.line[static_cast<int>(c)].far + 0.10; };
+    const double shorter = 0.25 * (1 - hurting::springs[me.is_hurt(Where::Legs)]);     // (He knows what his legs still do.)
     const double cuts_at = attacks_at(order.cut == Cut::Thrust ? Cut::Down : order.cut);
     if (tick < 2) next_ = static_cast<long>(rng.range(130, 330));   // They take each other's measure first.
     if (tick >= until_) {
@@ -722,7 +726,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
             ++known_all_;
         }
         // (What comes slowly, from a hurt arm, is the more easily met.)
-        const double roll = rng.range(0, 1), meets = min2(0.95, (level == 0 ? 0.30 : level == 1 ? 0.52 : 0.74) + 0.09 * level * him.same + 0.12 * level * habit + 0.5 * (hurting::raises[him.is_hurt(Where::SwordArm)] - 1)) * (parries ? 0.75 : 1) * (empty_ > 1 ? 1.0 / empty_ : 1) * (me.blind > 0 ? 0.55 : 1);
+        const double roll = rng.range(0, 1), meets = min2(0.95, (level == 0 ? 0.30 : level == 1 ? 0.52 : 0.74) + 0.09 * level * him.same + 0.17 * level * habit + 0.5 * (hurting::raises[him.is_hurt(Where::SwordArm)] - 1)) * (parries ? 0.75 : 1) * (empty_ > 1 ? 1.0 / empty_ : 1) * (me.blind > 0 ? 0.55 : 1);
         if (roll < meets) {
             parry_ = o.act == Act::Cut ? o.cut : Cut::Thrust;
             // The apprentice often reads it wrong.
@@ -804,6 +808,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
                 if (plan_ == Act::Cut && him.is_hurt(Where::Brow) > 0 && rng.range(0, 1) < 0.25 * level) order.cut = him.eye ? (rng.range(0, 1) < 0.5 ? Cut::RightDown : Cut::RightLevel) : (rng.range(0, 1) < 0.5 ? Cut::LeftDown : Cut::LeftLevel);
                 feints_ = plan_ == Act::Cut && level > 0 && rng.range(0, 1) < 0.10 * level;
                 means_ = true;
+                meant_at_ = tick;
                 given_up_ = tick + 300;
             } else {
                 // Between whiles he shifts his guard.
@@ -813,8 +818,11 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
         }
         if (means_) {
             // (Going after a man who gives ground, he strikes for where he will be.)
-            const double flees = max2(0, dot(him.p.vel, normalize(to)));
-            const double need = max2(1.05, (plan_ == Act::Lunge ? lunges_at : plan_ == Act::Thrust ? thrusts_at : attacks_at(order.cut)) - 0.30 * flees);
+            // (And cannot come up with him, he lunges from where he is.)
+            const bool long_enough = level > 0 && tick > meant_at_ + 300 && far < lunges_at + 0.3;
+            if (long_enough) { plan_ = Act::Lunge; feints_ = false; order.strong = false; }
+            const double flees = long_enough ? 0 : max2(0, dot(him.p.vel, normalize(to)));
+            const double need = max2(1.05, (plan_ == Act::Lunge ? lunges_at : plan_ == Act::Thrust ? thrusts_at : attacks_at(order.cut)) - 0.30 * flees - shorter);
             if (far < lunges_at + 0.3 && given_up_ < tick + 60) given_up_ = tick + 60;
             want_ = need - 0.12;
             until_ = tick + 40;
@@ -872,7 +880,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
     }
     // Winded, he keeps off a while. Drawing back to strike, he stays where the stroke reaches.
     double want = want_;
-    if ((me.doing == Doing::Raising || me.doing == Doing::Raised) && order.act != Act::Parry) want = (order.act == Act::Lunge ? lunges_at - 0.35 : order.act == Act::Thrust ? thrusts_at - 0.30 : attacks_at(order.cut) - 0.22);
+    if ((me.doing == Doing::Raising || me.doing == Doing::Raised) && order.act != Act::Parry) want = (order.act == Act::Lunge ? lunges_at - 0.35 : order.act == Act::Thrust ? thrusts_at - 0.30 : attacks_at(order.cut) - 0.22) - shorter;
     else if (me.wind < 0.3) want = max2(want, lunges_at + 0.4);
     const double gap = far - want;
     order.fwd = absd(gap) < 0.05 ? 0 : clamp(gap * 4, -1, 1);

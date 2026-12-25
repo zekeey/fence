@@ -441,10 +441,10 @@ func _ready():
 			button(MOUSE_BUTTON_RIGHT,true); wait(8)
 			var wards_first=game.state.m[0].doing=="parrying"
 			button(MOUSE_BUTTON_RIGHT,false); wait(80); tap(KEY_Q,false); wait(5)
-			failed+=check(at_it and wards_first and int(game.state.m[0].hurt[1])==1 and int(game.state.m[0].bound[1])==1,"Q held binds the wound, a parry comes before it, and it goes on after")
+			failed+=check(at_it and wards_first and int(game.state.m[0].hurt[1])==1 and int(game.state.m[0].bound[1])==1,"Q held binds the wound, a parry comes before it, and it is begun again after")
 			game.hud.banners=[]
 			tap(KEY_Q,true); tap(KEY_Q,false); wait(2)
-			failed+=check(game.hud.banners.size()>0 and str(game.hud.banners[0][0]).contains("no wound"),"with nothing left to bind he is told so")
+			failed+=check(game.hud.banners.size()>0 and str(game.hud.banners[0][0]).contains("It is bound"),"with nothing left to bind he is told so")
 			# Drawn back, the place it goes for is named, and it is hurt when it lands.
 			var named=[]
 			for k in range(1,7):

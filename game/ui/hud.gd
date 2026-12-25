@@ -160,8 +160,8 @@ func doll(at,size,right,m,told,aimed):
 	if int(m.binding)>=0:
 		draw_arc(at+Vector2(0,24)*size,40.*size,-PI*.5,-PI*.5+TAU*clampf(m.binds,.01,1.),40,GOOD,4.*size,true)
 	if told[2]>0. and told[1]!="":
+		# (Of the other man it is said with the hit.)
 		if size>=1.: text(bold,at+Vector2(52,20),told[1],15,Color("f0b7a4",minf(told[2]*2.,1.)))
-		else: text(bold,at+Vector2(-120,-28),told[1],15,Color(GOLD,minf(told[2]*2.,1.)),HORIZONTAL_ALIGNMENT_CENTER,400)
 
 func stroke(pts,wide,color):
 	if pts.size()==2 and pts[0]==pts[1]:
@@ -277,7 +277,8 @@ func wedge(c,from_r,to_r,mid,half,color):
 func his_bar(m):
 	if over_him.x<-900.: return
 	var w=132.
-	var at=over_him-Vector2(w*.5,0)
+	# (Close to him his head may be above the edge: these stay on the screen.)
+	var at=Vector2(clampf(over_him.x,130.,get_viewport_rect().size.x-130.),maxf(over_him.y,70.))-Vector2(w*.5,0)
 	var fill=clampf((m.blood-.45)/.55,0.,1.)
 	draw_rect(Rect2(at-Vector2(1,1),Vector2(w+2,15)),Color(0,0,0,.45))
 	draw_rect(Rect2(at,Vector2(w*fill,8)),RED)

@@ -434,7 +434,10 @@ func _input(e):
 				var m=state.m[0]
 				if demo: pass
 				elif int(m.wrests)==1 and state.m[1].armed: foul_play(5)
-				elif int(m.to_bind)<0: hud.say("Your left arm is no use: you cannot bind a wound" if int(m.hurt[2])==2 and m.hurt.max()>0 else "You have no wound to bind",Color(1,1,1,.8))
+				elif int(m.to_bind)<0:
+					var bound_one=false
+					for k in 6: bound_one=bound_one or int(m.hurt[k])>0 and int(m.bound[k])==1
+					hud.say("Your left arm is no use: you cannot bind a wound" if int(m.hurt[2])==2 else "It is bound: that is all you can do for it" if bound_one else "You cannot bind the arm you bind with" if int(m.hurt[2])>0 else "You have no wound to bind",Color(1,1,1,.8))
 			KEY_E: if not demo: foul_play(1)
 			KEY_R: if not demo: foul_play(3)
 			KEY_F: if not demo: foul_play(2)
@@ -606,6 +609,9 @@ func vec(a,k=0):
 	return Vector3(a[k],a[k+1],a[k+2])
 
 func frame_state(dt):
+	# (A wound may have got better: bound, or in a lesson made whole.)
+	for i in 2:
+		for k in 6: hurt_was[i][k]=mini(hurt_was[i][k],int(state.m[i].hurt[k]))
 	if dt>0.:
 		var here=vec(state.m[1].com)
 		if his_was!=Vector3.ZERO: his_pace=his_pace.lerp(((here-his_was)/dt).limit_length(3.),1.-exp(-dt*12.))
@@ -710,6 +716,7 @@ func happen(e):
 			sparks.burst(at,way,e[3])
 			strike_eye(way,.35*e[3] if not demo else 0.)
 		1:
+			var worse=tell_hurt(who)
 			var kind=int(e[5])
 			var seg=int(e[4])
 			var mine=who==1
@@ -749,17 +756,19 @@ func happen(e):
 			if kind==1 and e[6]>.03: word="Deep cut"
 			if kind==2 and e[6]>.18: word="Run through"
 			var line="%s: %s%s" % [word,SEG[seg],(", "+", ".join(organs)) if organs.size() else ""]
+			if not mine: worse=""
+			if worse!="": line+=".  "+worse
 			if kind==0 and not fresh: return
 			var color=hud.BLUE.lightened(.35) if mine else hud.RED.lightened(.3)
 			for b in hud.banners:
 				if b.size()>4 and b[4]==key_now:
-					b[0]=line
+					if worse!="" or b.size()<6 or b[5]=="": b[0]=line
 					b[2]=2.4
 					b[3]=organs.size()>0
 					return
 			hud.say(line,color,organs.size()>0)
 			hud.banners[0].append(key_now)
-			tell_hurt(who)
+			hud.banners[0].append(worse)
 		2:
 			hud.say("Your sword is struck from your hand" if who==0 else "You strike the sword from his hand",hud.INK,true)
 			# (Core: Mind::answer_in_kind.)
@@ -813,9 +822,13 @@ const MY_EFFECTS=[
 var hurt_was=[[0,0,0,0,0,0],[0,0,0,0,0,0]]
 func tell_hurt(who):
 	var now=state.m[who].hurt
+	var words=""
 	for k in 6:
-		if int(now[k])>hurt_was[who][k]: hud.told_hurt(who,k,(MY_EFFECTS if who==0 else EFFECTS)[k][int(now[k])-1])
+		if int(now[k])>hurt_was[who][k]:
+			words=(MY_EFFECTS if who==0 else EFFECTS)[k][int(now[k])-1]
+			hud.told_hurt(who,k,words)
 		hurt_was[who][k]=int(now[k])
+	return words
 
 # What no gentleman does: shove, kick, dust, hilt, his sword torn from his hand, his fallen sword kicked away.
 const FOULS=["","shove","kick","dust","hilt","sword torn away","sword kicked away"]

@@ -68,8 +68,8 @@ const FoulDef& foul_def(Foul f);
 //   Legs: he steps, skips and lunges less far.
 // Which it is can be chosen: a thrust goes where it is pointed, and each of the six attacks goes for a place of its own (goes_for).
 // He can hold his free hand to a wound (Order::bind): held there long enough it is bound. That makes the place one
-// better and all but stops its blood; once, till he is hit there again. Meanwhile he can ward, but not strike, he
-// goes slowly and gets less breath back; and whatever hits him undoes what he has not finished.
+// better and all but stops its blood; once in a duel for each place. Meanwhile he goes slowly and gets less breath back;
+// and if his hand comes away, to ward, to strike, or because he is hit, he has to begin again.
 enum class Where { Brow, SwordArm, LeftArm, Chest, Belly, Legs };
 constexpr int where_count = 6;
 Where where_of(int seg);
@@ -339,6 +339,7 @@ private:
     long until_ = 0;
     bool means_ = false;           // He has made up his mind to attack,
     Act plan_ = Act::None;         // like this,
+    long meant_at_ = 0;            // since then,
     long given_up_ = 0;            // and gives it up if he has not come near enough by then.
     bool feints_ = false, gathers_ = false;
     int shown_ = -1, empty_ = 0;   // The stroke he last saw drawn back, and how many running came to nothing.

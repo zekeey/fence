@@ -626,9 +626,20 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     auto ease_arm = [&](int s, const V3* to, double quick = 14) {
         for (int k = 0; k < 4; ++k) arm_[s][k] = arm_[s][k] + clamp_len((to[k] - arm_[s][k]) * (1 - dexp(-quick * dt)), 9 * dt);
     };
+    // Its fingers open and close, quickly but not at once.
+    auto fingers = [&](const V3* to) {
+        for (int k = 0; k < 4; ++k) fingers_[k] = arms_known_ ? fingers_[k] + clamp_len(to[k] - fingers_[k], 14 * dt) : to[k];
+        return fingers_;
+    };
     // The free hand sent to a place: quickly, but never at a jump.
     auto send_left = [&] {
-        const V3 want = mirror(rotate(in_chest, in.left_to - x[Thorax]));
+        V3 there = in.left_to;
+        if (in.left == Wish::Press) {
+            // It goes round his body and not through it: from before him, and then on to the place.
+            const V3 off = h.b(HandL).point({-0.030, -0.028, 0}) - in.left_to;
+            there += normalize(fwd * 0.8 - in.left_in) * clamp(0.9 * (len(off) - 0.08), 0, 0.22);
+        }
+        const V3 want = mirror(rotate(in_chest, there - x[Thorax]));
         V3 now[4];
         for (int k = 0; k < 4; ++k) now[k] = arm_[1][k];
         const V3 way = normalize(want - V3{0.18, 0.12, 0});
@@ -698,7 +709,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             for (int k = 0; k < 4; ++k) to[k] = vlerp(style.idle[k], style.open[k], out);
             if (in.left != Wish::Idle) send_left();
             else ease_arm(1, to, 14 + 14 * out);
-            pose_arm(1, in.left == Wish::Fist ? closed_hand : in.left != Wish::Idle ? bare_arm + 4 : style.idle + 4);
+            pose_arm(1, fingers(in.left == Wish::Fist ? closed_hand : in.left != Wish::Idle ? bare_arm + 4 : style.idle + 4));
         }
     } else {
         for (int s = 0; s < 2; ++s) {
@@ -713,7 +724,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
                 for (int k = 0; k < 4; ++k) arm_[0][k] = was[k] + clamp_len(arm_[0][k] - was[k], 12 * dt);
             } else if (s == 1 && in.left != Wish::Idle) send_left();
             else ease_arm(s, bare_arm);
-            pose_arm(s, s == 1 && in.left == Wish::Fist ? closed_hand : bare_arm + 4);
+            pose_arm(s, s == 0 ? bare_arm + 4 : fingers(in.left == Wish::Fist ? closed_hand : bare_arm + 4));
         }
     }
     arms_known_ = true;
