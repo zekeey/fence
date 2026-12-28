@@ -1,4 +1,5 @@
 extends Node3D
+const Style=preload("res://art/style.gd")
 # What is inside a man: ribs, spine, lungs that breathe, a heart that beats, liver, stomach, bowel. They lie where
 # the simulation reckons them (core/flesh.cpp), each fast to the part it belongs to, and are drawn only when he is
 # laid open. The loop that hangs out of him is the simulation's own (core/bowel.cpp); here it gets its skin.
@@ -15,14 +16,7 @@ var figure
 var beat=0.
 
 func flesh(tint,other,veins,grain,wet=1.):
-	var m=ShaderMaterial.new()
-	m.shader=preload("res://art/organ.gdshader")
-	m.set_shader_parameter("tint",Color(tint))
-	m.set_shader_parameter("other",Color(other))
-	m.set_shader_parameter("veins",veins)
-	m.set_shader_parameter("grain",grain)
-	m.set_shader_parameter("wet",wet)
-	return m
+	return Style.made("organ",{"tint":Color(tint),"other":Color(other),"veins":veins,"grain":grain,"wet":wet})
 
 func put(part,mesh,mat,at=Vector3.ZERO,size=Vector3.ONE,turn=Vector3.ZERO):
 	var n=MeshInstance3D.new()
@@ -35,6 +29,7 @@ func put(part,mesh,mat,at=Vector3.ZERO,size=Vector3.ONE,turn=Vector3.ZERO):
 		n.material_override=mat.duplicate()
 		n.material_override.set_shader_parameter("size",size)
 	n.visible=false
+	Style.declare(n,"innards","organs",self)
 	figure.parts[part].add_child(n)
 	inside.append(n)
 	return n
@@ -97,6 +92,7 @@ static func smooth(points,between):
 
 var centre={}
 func build(fig,plan):
+	Style.declare(self,"innards","organs")
 	figure=fig
 	for part in [PELVIS,ABDOMEN,THORAX]: centre[part]=Vector3(plan[part][0],plan[part][1],plan[part][2])
 	inside=[]

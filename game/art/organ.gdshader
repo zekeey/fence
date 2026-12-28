@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_back;
+#include "res://art/style.gdshaderinc"
 // Wet flesh: an organ, or bone where `bone` is 1. Everything is worked out from the place in the part itself, so
 // nothing swims as he moves.
 uniform vec3 tint : source_color = vec3(.5,.1,.08);

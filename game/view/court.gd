@@ -1,4 +1,5 @@
 extends Node3D
+const Style=preload("res://art/style.gd")
 var g=preload("res://view/mesh.gd").new()
 var stone={}
 var rng=RandomNumberGenerator.new()
@@ -16,10 +17,7 @@ func update_contacts(points):
 
 func surface(color):
 	if not stone.has(color):
-		var m=ShaderMaterial.new()
-		m.shader=preload("res://art/stone.gdshader")
-		m.set_shader_parameter("tint",Color(color))
-		stone[color]=m
+		stone[color]=Style.made("stone",{"tint":Color(color)})
 	return stone[color]
 
 func block(n,x,y,z,w,h,d,c):
@@ -68,14 +66,14 @@ func prism(n,p,poly,depth,material):
 
 func column(n,x):
 	var m=surface("948b79")
-	g.rod(n,Vector3(x,.25,0),Vector3(x,2.37,0),.149,m,18)
+	g.rod(n,Vector3(x,.25,0),Vector3(x,2.37,0),.149,m,14)
 	for row in [[.09,.18,.52],[.205,.06,.44],[2.405,.08,.40],[2.50,.115,.54],[2.58,.06,.59]]:
 		block(n,x,row[0],0,row[2],row[1],row[2],"877c67")
 	for row in [[.28,.08,.217],[.34,.06,.18],[2.30,.045,.184],[2.355,.065,.212]]:
-		g.rod(n,Vector3(x,row[0]-row[1]*.5,0),Vector3(x,row[0]+row[1]*.5,0),row[2],m,20)
+		g.rod(n,Vector3(x,row[0]-row[1]*.5,0),Vector3(x,row[0]+row[1]*.5,0),row[2],m,14)
 	for k in 4:
 		var angle=k*PI*.5+.7854
-		g.oval(n,Vector3(x+.19*sin(angle),2.39,.19*cos(angle)),Vector3(.12,.14,.12),m,10)
+		g.oval(n,Vector3(x+.19*sin(angle),2.39,.19*cos(angle)),Vector3(.12,.14,.12),m,6)
 
 func wing(parent,i):
 	var n=g.node(parent)
@@ -87,7 +85,7 @@ func wing(parent,i):
 	for h in [.16,1.12,2.08]:
 		g.rod(n,Vector3(-5.8,h,.24),Vector3(5.8,h,.24),.016,iron,6)
 	for j in range(-38,39):
-		g.rod(n,Vector3(j*.152,.0,.24),Vector3(j*.152,2.2,.24),.009,iron,6)
+		g.rod(n,Vector3(j*.152,.0,.24),Vector3(j*.152,2.2,.24),.009,iron,4)
 	block(n,0,4.20,-1.06,14,.23,2.08,"786d58")
 	for j in range(-2,3):
 		var x=2.416*j
@@ -152,6 +150,7 @@ func batch(parent):
 				old.free()
 
 func _ready():
+	Style.declare(self,"place","court")
 	contacts.resize(12)
 	rng.seed=433
 	env=WorldEnvironment.new()
@@ -180,9 +179,7 @@ func _ready():
 	bounce.light_color=Color("cbdff1")
 	bounce.light_energy=.21
 	add_child(bounce)
-	var paving=ShaderMaterial.new()
-	paving.shader=preload("res://art/paving.gdshader")
-	floor_mesh=g.box(self,Vector3(0,-.06,0),Vector3(25,.12,25),paving)
+	floor_mesh=g.box(self,Vector3(0,-.06,0),Vector3(25,.12,25),Style.made("paving"))
 	buildings=g.node(self)
 	for i in 4:
 		wing(buildings,i)

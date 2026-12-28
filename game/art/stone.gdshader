@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://art/style.gdshaderinc"
 uniform vec4 tint : source_color;
 varying vec3 wp;
 float hash(vec3 p){

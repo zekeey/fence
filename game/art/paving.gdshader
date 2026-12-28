@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://art/style.gdshaderinc"
 varying vec3 place;
 // Pairs of solved endpoints (world position and radius). Keep the short
 // contact shadow in the shade of the arcade as well as in full sun.

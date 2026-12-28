@@ -1,5 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://art/style.gdshaderinc"
+// What a man is and wears. The cloth, leather and metal of him are told apart by the dye each corner of the mesh
+// carries, and the thread, ink and folds on them are read from a picture of marks (red, green, blue).
 // Plain shell with open wounds. Each wound is a slit in world space, as long and deep as the blade made it, and it
 // gapes. Where the eye looks into one, the ray is followed in till it meets a wall of it, and what is drawn is what
 // lies there, so deep under the skin: cloth, skin, fat, muscle, bone. Where the trunk is laid open the ray goes on
@@ -36,6 +39,16 @@ uniform vec4 bleed_out[12];
 uniform vec3 bleed_way[12];
 uniform float gore = 1.0;
 uniform float drenched = 0.0;     // A hand that is red all over from a wound it was at.
+uniform bool dyed = false;        // Whether the mesh carries dyes, or is all of the one tint (linen).
+uniform vec4 dyes[16] : source_color;
+uniform float roughs[16];
+uniform sampler2D marks : hint_default_black, filter_linear_mipmap, repeat_disable;
+// Dyes that are not cloth: see view/duellist.gd.
+const int SKIN = 0;
+const int CAPE = 3;                // (And its lining is the next.)
+const int SILVER = 8;
+const int STEEL = 9;
+const int GEM = 10;
 varying vec3 world;
 float mottle(vec3 p){ return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453); }
 float cloudy(vec3 p){
@@ -78,6 +91,11 @@ void fragment() {
 	if (severed && dot(world, plane.xyz) > plane.w) {
 		discard;
 	}
+	int slot = dyed ? int(COLOR.r * 16.0) : -1;
+	vec3 cloth = dyed ? dyes[slot].rgb : tint;
+	float smoothed = dyed ? roughs[slot] : rough;
+	float bright = dyed && slot >= SILVER ? 1.0 : 0.0;
+	vec3 mark = dyed ? texture(marks, UV).rgb : vec3(0.0);
 	float raw = 0.0;
 	float bared = 0.0;
 	int into = -1;
@@ -122,7 +140,7 @@ void fragment() {
 		c = mix(c, vec3(.52, .085, .065), fibre * .8);
 		if (d < layers.x + layers.y + layers.z) c = mix(vec3(.58, .38, .19), vec3(.70, .53, .32), cloudy(p * 330.0));
 		if (d < layers.x + layers.y) c = under * .80;
-		if (d < layers.x) c = tint * .6;
+		if (d < layers.x) c = cloth * .6;
 		if (bone_to.w > .5) {
 			vec3 l = bone_to.xyz - bone_from.xyz;
 			float t = clamp(dot(p - bone_from.xyz, l) / max(dot(l, l), 1e-6), 0.0, 1.0);
@@ -143,9 +161,20 @@ void fragment() {
 		SPECULAR = .45;
 		METALLIC = 0.0;
 	} else {
-	ALBEDO = mix(tint, drained, drain * .8);
-	ROUGHNESS = rough;
+	// Folds lie in the shade, then the seams in ink, and over them the silver thread.
+	cloth = mix(cloth, cloth * cloth * .75 + cloth * .12, mark.b * .75 * (1.0 - bright));
+	cloth = mix(cloth, cloth * (bright > 0.0 ? .30 : .22), mark.g * .85);
+	float thread = mark.r * (bright > 0.0 ? 0.0 : 1.0);
+	cloth = mix(cloth, dyes[SILVER].rgb, thread);
+	bright = max(bright, thread * .55);
+	ALBEDO = mix(cloth, drained, !dyed || slot == SKIN ? drain * .8 : 0.0);
+	ROUGHNESS = mix(smoothed, .45, thread);
 	METALLIC = metal;
+	if (bright > 0.0) {
+		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, normalize(NORMAL)), 0.0)).xyz;
+		EMISSION = cloth * style_mirror(r, ROUGHNESS) * bright * (slot == GEM ? .9 : .55) * (1.0 - bared);
+		ALBEDO *= mix(1.0, .62, bright);
+	}
 	ALBEDO = mix(ALBEDO, mix(under * .72, vec3(.20, .012, .010), smoothstep(.25, .7, cloudy(world * 190.0) + .15) * gore), bared);
 	ALBEDO = mix(ALBEDO, vec3(.27, .020, .017), raw * .85);
 	ROUGHNESS = mix(ROUGHNESS, .32, raw);
@@ -195,10 +224,11 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, mix(vec3(.085, .012, .010), mix(vec3(.13, .010, .009), vec3(.25, .011, .009), stands), fresh), blood * .94);
 	ROUGHNESS = mix(ROUGHNESS, mix(.62, mix(.40, .15, stands), fresh), blood);
 	METALLIC = mix(METALLIC, 0.0, blood);
+	EMISSION *= 1.0 - blood;
 	}
 	if (!FRONT_FACING) {
 		// Through a clean cut the far wall stands in for the cut face.
-		ALBEDO = severed ? inside : vec3(.24, .035, .03);
+		ALBEDO = severed ? inside : dyed && int(COLOR.r * 16.0) == CAPE ? dyes[CAPE + 1].rgb * .5 : vec3(.24, .035, .03);
 		ROUGHNESS = .7;
 		METALLIC = 0.0;
 	}
