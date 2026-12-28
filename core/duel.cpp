@@ -255,6 +255,7 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     // Shown and changed: that too costs breath, or he could show him things all day.
     if (!parry_too && (doing == Doing::Raising || doing == Doing::Raised)) wind = max2(0, wind - 0.07);
     const double was_up = doing == Doing::Raised ? 1 : doing == Doing::Raising ? clamp(t / takes, 0, 1) : 0;
+    const double raised_for = doing == Doing::Raising ? t : 0;
     act = wants;
     cut = o.act == Act::Cut || parry_too ? o.cut : Cut::Thrust;
     strong = o.strong && act == Act::Cut && is_hurt(Where::SwordArm) < 2;
@@ -294,8 +295,8 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     // (Going over he is as quick as anyone.)
     go(Doing::Raising, raise * pace() * lerp(tempo, 1, was_up));
     aim(w, o, him);
-    // (However near he is, an answer comes no sooner than can be met.)
-    if (open_for > 0 && !running && was_up <= 0) takes = max2(takes, (sharp ? timing::least_perfect : timing::least) * tempo * (1 - 0.15 * heat) - lands);
+    // (However near he is, and whichever way he goes over, an answer comes no sooner than can be met.)
+    if (open_for > 0 && !running && was_up < 1) takes = max2(takes, (sharp ? timing::least_perfect : timing::least) * tempo * (1 - 0.15 * heat) - lands - raised_for);
     // The way up: round, if that is how it is made, and straight from one to another.
     up_.n = 2;
     up_.when[0] = 0;
@@ -594,7 +595,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
             in.arm = flow_.on() ? flow_.step(d.parry[static_cast<int>(cut)], dt) : d.parry[static_cast<int>(cut)];
             in.press = 0.15;
             if (o.hold && o.act == Act::Parry) wind -= 0.06 * dt;
-            if (t > timing::parry_least && (!(o.act == Act::Parry && o.hold) || wind < 0.03)) {
+            if (t > timing::parry_least && (!(o.act == Act::Parry && o.hold) || (wind < 0.03 && owed_ <= 0))) {
                 go(Doing::Recovering, timing::parry_after * pace());
                 flow_.begin(sword, in.arm, rest, takes);
             }
@@ -738,7 +739,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
     // His stroke is seen coming: it is met, or he gives ground, or he misses it.
     // (Shown another while he parries the first, he may still go over to it. And what is kept raised he looks at once more.)
     const bool parries = me.doing == Doing::Parrying;
-    const bool afresh = o.pressed != answered_ && (!busy || me.doing == Doing::Raising || parries || (level > 0 && reels));
+    const bool afresh = o.pressed != answered_ && (!busy || me.doing == Doing::Raising || parries || reels);
     const bool once_more = o.pressed == answered_ && o.pressed != twice_ && o.doing == Doing::Raised && o.t > 0.30 && parry_at_ < 0 && !parries && (!busy || me.doing == Doing::Raising);
     if (attacks && (afresh || once_more)) {
         if (once_more) twice_ = o.pressed;
@@ -752,7 +753,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
             ++known_all_;
         }
         // (What comes slowly, from a hurt arm, is the more easily met.)
-        const double roll = rng.range(0, 1), meets = min2(0.96, (level == 0 ? 0.30 : level == 1 ? 0.52 : 0.74) + 0.09 * level * him.same + 0.22 * level * habit + 0.5 * (hurting::raises[him.is_hurt(Where::SwordArm)] - 1)) * (parries ? 0.75 : 1) * (!reels ? 1 : (level == 0 ? 0.7 : level == 1 ? 0.95 : 1.2) * (him.sharp && him.open_for > 0 ? 0.42 + 0.45 * habit : 1)) * (empty_ > 1 ? 1.0 / empty_ : 1) * (me.blind > 0 ? 0.55 : 1);
+        const double roll = rng.range(0, 1), meets = min2(0.96, (level == 0 ? 0.30 : level == 1 ? 0.52 : 0.74) + 0.09 * level * him.same + 0.22 * level * habit + 0.5 * (hurting::raises[him.is_hurt(Where::SwordArm)] - 1)) * (parries ? 0.75 : 1) * (!reels ? 1 : (level == 0 ? 0.7 : level == 1 ? 0.95 : 1.1) * (him.sharp && him.open_for > 0 ? 0.42 + 0.45 * habit : 1)) * (empty_ > 1 ? 1.0 / empty_ : 1) * (me.blind > 0 ? 0.55 : 1);
         if (roll < meets) {
             parry_ = o.act == Act::Cut ? o.cut : Cut::Thrust;
             // The apprentice often reads it wrong.
@@ -1017,7 +1018,7 @@ void Duel::meet() {
             const double longer = A.running ? 1.3 : 1;      // (Run onto it, he takes longer to come to himself.)
             A.stop((perfect ? timing::beaten_perfect : heavy ? timing::beaten_heavy : timing::beaten) * longer, back * 2.4);
             A.wind = max2(0, A.wind - timing::parried_costs);
-            A.wards_from((perfect ? timing::wards_late : heavy ? timing::wards_heavy : timing::wards_again) * (1 - 0.15 * exchange.heat()));   // (As much sooner as the answer comes.)
+            A.wards_from((perfect ? timing::wards_late : heavy ? timing::wards_heavy : timing::wards_again) * (1 - 0.15 * exchange.heat()), perfect);   // (As much sooner as the answer comes.)
             // (He who has only just saved himself has less left to do it with again.)
             if (B.reels()) { ++B.saves; B.wind = max2(0, B.wind - timing::saving * max2(0, B.saves)); }
             B.open_for = timing::riposte;

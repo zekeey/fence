@@ -234,8 +234,12 @@ void Duel::fouls() {
                     met = false;
                 }
                 if (!met) break;
-                // (Thrown back already, he is not the sooner himself again for it.)
-                B.wounded(max2(0.16 + 0.24 * much, B.doing == Doing::Beaten ? B.takes - B.t : 0), n * 3.0);
+                {
+                    // (Thrown back already, he is not the sooner himself again for it; but he can parry.)
+                    const double still = B.doing == Doing::Beaten ? B.takes - B.t : 0;
+                    B.wounded(0.16 + 0.24 * much, n * 3.0);
+                    B.reels_for(still);
+                }
                 exchange.blow(w.tick);
                 break;
             case Foul::Grab:

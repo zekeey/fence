@@ -830,6 +830,23 @@ func _ready():
 				view=v
 				for j in 20: game.follow(.2)
 				await shot("%s/gore_end_%d.png" % [folder,v])
+		"reels":
+			# The player's cut is parried: the ring that says when he can parry again, before and after: --qa reels FOLDER
+			alone=true
+			game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+			view=0
+			game.ask("practice"); game.ask("place 1.6"); game.ask("ward 1"); wait(20)
+			point_at_side(2); button(MOUSE_BUTTON_LEFT,true); wait(40); button(MOUSE_BUTTON_LEFT,false)
+			for k in 60:
+				wait(1)
+				if float(game.state.m[0].wards)>=0.: break
+			wait(7); await shot(folder+"/reel_0.png")
+			print("ring at %.2f" % float(game.state.m[0].wards))
+			for k in 60:
+				wait(1)
+				if float(game.state.m[0].wards)>=1.: break
+			wait(2); await shot(folder+"/reel_1.png")
+			print("ring at %.2f" % float(game.state.m[0].wards))
 		"draws":
 			# How long the window takes to draw two men, whole, then both cut open and bleeding: --qa draws FOLDER
 			alone=true

@@ -623,3 +623,34 @@ behind the result; one killed outright left the screen black; what the deciding 
 
 `--qa holds FOLDER WEAPON` shows the hand at each place, `--qa bouts FOLDER SEED` a match.
 
+### What follows a parry, and the pace (`timing`, `Combatant::saves`)
+
+The player: "I don't really want parrys to be an immediate guaranteed hit. How can I make more counterplay?", "But I dont want some tricky tech that allows the best of players to always wiggle their way out of sticky situations", and then "The charge up feels too slow,
+also, I don't feel like I can react in time to the pace of the game, can we perhaps slow it down a little bit - like, not the actual speed of the game, but the movement".
+
+It was so: at the master's level 94 of 100 answers to a perfect parry went in, and two thirds of all hits came within a second of a parry.
+
+| | before | now |
+| --- | --- | --- |
+| he can parry again after a plain parry | 0.30 s | 0.30 s; 0.36 if he struck with all he had |
+| after a perfect one | never | 0.40 s: he has to guess the side |
+| the answer lands | about 0.55 s | 0.61 s at the soonest; 0.51 after a perfect parry |
+| saving himself again in the same exchange | as before | 0.18 s later each time: he who began it twice, the other once |
+| what a parry costs | nothing | 0.07 of his breath, more against a strong stroke; what it cost him who was parried is less |
+
+A ring at the player's aim fills up while he reels, and turns blue when he can parry.
+
+**Not as it was planned.** A lunge or a strong cut that is parried was to leave a man quite open. Tried, it made parrying everything and answering the best way to play: such a player won 23 and 24 of 24 against the master. So it only comes later.
+That he who only waits tires sooner than he who began has the same reason.
+
+**The pace.** Walking 1.9 m/s forward (2.3 before), 1.55 aside, 1.65 back; a skip takes 0.28 s (0.24); the computer raises its strokes 15, 14 and 12 % more slowly than it did (master, rival, apprentice) and waits a little longer between them. A full charge takes 0.38 s (0.60).
+Nothing of what the player does himself is slower but his feet.
+
+**The computer** parries as soon as it can when it reels, answers with a feint now and then, lunges less at a man on his guard, and shows the more to one who parries everything (`Mind::wards_much`).
+
+**Measured** between two computers: answers to a perfect parry go in 54 of 100 at the master's level; to a plain one 15 there and 41 at the rival's. To the death 35 s at the rival's level as before, 61 at the master's (before 40): masters save themselves the oftener. Weapons at the master's level
+48 (sabre), 50 (épée), 52 (rapier); the épée is 3 % quicker than it was. The best of the 32 players of one trick wins 9 of 24. The one who parries everything and gives one answer is now drawn as a very good man, seeing the side in 0.33 to 0.45 s,
+one in ten wrong; the machine he was before, which never errs at 0.35 s, wins no more (1, 9 and 6 of 24), but is hit in only 14 to 19 of them.
+
+**What a review found**, all six mended and held by tests: in the midst of an exchange a perfect parry was a sure hit after all; an answer told on one side and at once on another came a tenth of a second too soon; the apprentice never threw up a hurried
+parry; out of breath, a parry held on the right side was dropped before the stroke came; the hilt in his face after a perfect parry took his parry from him; the ring said "Parry!" to a man without a sword.

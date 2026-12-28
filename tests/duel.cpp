@@ -766,7 +766,7 @@ static void exchanges() {
 // takes its time, but not a quick one, and not after a perfect parry.
 static void to_and_fro() {
     // A stroke is parried and answered; the man who made it throws up a parry again, on the right side or the wrong, so long after.
-    struct Way { bool perfect; int sort; double after; bool right; int saves; };
+    struct Way { bool perfect; int sort; double after; bool right; int saves; double wind = 1; int flick = 0; bool hilt = false; };
     auto saved = [&](const Way& way) {
         int hits = 0;
         for (Sword s : carried) {
@@ -779,10 +779,17 @@ static void to_and_fro() {
             for (int t = 0; t < 900; ++t) {
                 const Combatant &A = d->man[0], &B = d->man[1];
                 d->man[0].saves = way.saves;
+                if (way.wind < 1 && met < 0) d->man[0].wind = way.wind;
                 if (met < 0) d->exchange.blows = way.saves >= 0 ? 1 : 0, d->exchange.last = d->w.tick - 20;
                 if (b.press == 0 && (way.perfect ? A.strikes() && A.should() - A.t < 0.08 : A.doing == Doing::Raising && A.takes - A.t < 0.06)) { b.act = Act::Parry; b.cut = wards; b.hold = true; b.press = 1; }
                 if (met < 0 && B.open_for > 0) met = t;
                 if (met >= 0 && b.press == 1 && t == met + 2) { b.act = way.sort == 7 ? Act::Thrust : Act::Cut; b.cut = way.sort == 7 ? Cut::Thrust : Cut::LeftDown; b.hold = false; ++b.press; }
+                // (Told one side, and at once the other. Or his hilt first, and then the stroke.)
+                if (way.flick && met >= 0 && t == met + 2) b.cut = Cut::RightDown;
+                if (way.flick && met >= 0 && t == met + 2 + way.flick) { b.cut = Cut::LeftDown; ++b.press; }
+                if (way.hilt && met >= 0 && t == met + 2) { --b.press; b.act = Act::None; b.which = Foul::Shove; b.foul = 1; b.marked = true; }
+                if (way.hilt && met >= 0) b.mark = A.h.b(Head).x;
+                if (way.hilt && met >= 0 && b.press == 1 && t > met + 10 && B.foul == Foul::None) { b.act = Act::Cut; b.cut = Cut::LeftDown; b.marked = false; ++b.press; }
                 if (met >= 0 && a.press == 1 && t >= met + way.after * 240) { a.act = Act::Parry; a.cut = way.sort == 7 ? Cut::Thrust : way.right ? Cut::LeftDown : Cut::RightDown; a.hold = true; ++a.press; }
                 d->order[0] = a;
                 d->order[1] = b;
@@ -797,6 +804,9 @@ static void to_and_fro() {
     check::that(seen == 3 && slow == 0 && wrong == 0, "after a plain parry he who sees the answer in time and on its side saves himself", "%.0f of 3 at 0.42 s, %.0f at 0.65", seen, slow);
     const int guessed = saved({true, 1, 0.05, true, -1}), late = saved({true, 1, 0.50, true, -1}), astray = saved({true, 1, 0.05, false, -1});
     check::that(guessed == 3 && late == 0 && astray == 0, "after a perfect one only he who has guessed the side", "%.0f of 3, %.0f if he waits to see", guessed, late);
+    const int mid = saved({true, 1, 0.05, true, 0}), flicked = saved({true, 1, 0.05, true, -1, 1, 2}), winded = saved({false, 1, 0.30, true, -1, 0.02});
+    check::that(mid == 3 && flicked == 3 && winded == 3, "so it is in the midst of an exchange, however the answer is told, and out of breath too", "%.0f, %.0f of 3", mid, 10 * flicked + winded);
+    check::that(saved({true, 1, 0.05, true, -1, 1, 0, true}) == 3, "and his hilt in between makes no sure hit of it");
     const int second = saved({false, 1, 0.05, true, 0}), third = saved({false, 1, 0.05, true, 1});
     check::that(second == 3 && third == 0, "and nobody saves himself so for ever: he who began it twice, the other once", "%.0f of 3, then %.0f", second, third);
 }

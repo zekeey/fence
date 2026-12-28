@@ -268,7 +268,9 @@ struct Combatant {
     V3 middle() const { return p.root + up; }
     void enter(World& w, int id, V3 at, double yaw, Sword s);
     void think(World& w, const Order& o, const Combatant& him, const Exchange& ex);
-    void wards_from(double s) { wards_ = s + timing::wards_tired * max2(0, saves + 1); }
+    // (Perfectly parried he comes late enough the first time.)
+    void wards_from(double s, bool perfect) { wards_ = s + timing::wards_tired * max2(0, saves + (perfect ? 0 : 1)); }
+    void reels_for(double s) { owed_ = max2(owed_, s); }    // So long he can parry, and nothing else.
     // How far he is on the way to being able to parry again, 0..1; -1 if he has not been beaten back.
     double wards_part() const { return doing != Doing::Beaten || wards_ > 8 ? -1 : clamp(t / wards_, 0, 1); }
     bool reels() const { return doing == Doing::Beaten || owed_ > 0; }
