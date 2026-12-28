@@ -614,8 +614,12 @@ they should move their free hand over their biggest wound, trying to block the b
 - **First blood.** A hit that wounds ends the bout; 2.6 s later the next begins (`Duel::next_bout`). `Combatant::dress`: badly hurt becomes hurt, hurt stays, a wound loses 0.12 of what it did, he has 4 % of his blood back, an open belly is
   closed. One who would be dead within 10 s is not bound, and there is no other bout. Four won ends it, or six fought: 3 to 3 is even, which is what "best of six" says. A bout to break the tie would be easily added.
 
-**Measured** (36 duels at each level between two computers). To the death: 27, 32 and 39 s (apprentice, rival, master), 6 to 7 hits; who hits first wins 61, 80 and 75 of 100. To first blood: 33, 38 and 46 s of fencing and rests, some five
-bouts; who hits first wins about half the matches, so the wounds one keeps do not decide it; a quarter end even, and in one of six somebody dies, of the heart, the great artery or the head.
+**Measured** (36 duels at each level between two computers). To the death: 26, 31 and 41 s (apprentice, rival, master), 6 to 7 hits; who hits first wins 63, 83 and 69 of 100. To first blood: 30, 36 and 41 s of fencing and rests, some
+five bouts; who hits first wins 57 of 100 matches, so the wounds one keeps do not decide it; one in seven ends even, and in nearly one of four somebody dies, of the heart, the great artery or the head.
+
+**What two reviews found**, all mended: whoever had once skipped did so again, unasked, as each bout began; a kick or shove asked for between two bouts was done at the start of the next, and told against him; a parry held through the pause
+was lost; the hand hung in the air before a temple or a hip it could not get to; one mortally hurt took up to 26 s to die while nothing could be done (now under 5.5); after the last bout nobody was bound, and men bled to death
+behind the result; one killed outright left the screen black; what the deciding hit had done was not told; the start menu ran off the screen.
 
 `--qa holds FOLDER WEAPON` shows the hand at each place, `--qa bouts FOLDER SEED` a match.
 

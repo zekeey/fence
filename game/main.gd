@@ -59,7 +59,6 @@ var foe_met=Vector2.ZERO # Where the ring was as his stroke was let go, and how 
 var foe_met_ring=100.
 var foul=0               # How many fouls he has been told to try, and which the last was: see FOULS.
 var foul_kind=0
-var lost_it=0            # How often he has lost his sword while he fought fair.
 var leaves=false         # What he was drawing back for before the skip is given up when it comes.
 var blows_was=0          # The blows of the exchange so far, to hear each new one.
 var his_blood=[1.,1.]    # What each had left, to tell what a hit has cost.
@@ -210,7 +209,6 @@ func begin(watch,seed_value=-1):
 	sparks.clear()
 	dust.clear()
 	foul=0
-	lost_it=0
 	knock=Vector3.ZERO
 	knock_v=Vector3.ZERO
 	closer=0.
@@ -800,8 +798,7 @@ func happen(e):
 			hud.say("Your sword is struck from your hand" if who==0 else "You strike the sword from his hand",hud.INK,true)
 			# (Core: Mind::answer_in_kind.)
 			if who==0 and not demo and not lessons.on and int(state.halted)<0 and conduct_of(0)=="":
-				lost_it+=1
-				hud.say("Get clear, then hold G: he will wait, once" if lost_it==1 else "He has waited once. He will not again",hud.INK if lost_it==1 else hud.RED)
+				hud.say("Get clear, then hold G: he will wait, once" if int(state.waited)==0 else "He has waited once. He will not again",hud.INK if int(state.waited)==0 else hud.RED)
 		3:
 			hud.say("You have it again" if who==0 else "He has his sword again",hud.INK)
 		4:
@@ -836,7 +833,7 @@ func happen(e):
 			# (What this very hit did stays.)
 			hud.banners=hud.banners.filter(func(b): return b[2]>(3.39 if b[3] else 2.39))
 			hud.said[2]=0.
-			hud.say("Both at once: this bout is fought again" if who<0 else "First blood is yours" if who==0 else "First blood is his",hud.INK if who<0 else hud.GOLD if who==0 else hud.RED,true)
+			hud.say(("Both at once" if int(state.mortal)==1 else "Both at once: this bout is fought again") if who<0 else "First blood is yours" if who==0 else "First blood is his",hud.INK if who<0 else hud.GOLD if who==0 else hud.RED,true)
 			if int(state.mortal)==1: hud.say("There will be no other bout: the wound is mortal",hud.INK)
 		15:
 			# And the next begins: both in their places, their wounds bound.

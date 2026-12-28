@@ -330,6 +330,7 @@ struct Mind {
     Rng rng{1};
     Order order;
     Order think(const World& w, const Combatant& me, const Combatant& him, long tick, const Exchange& ex);
+    bool waited() const { return spared_ > 0; }    // Has let him take up his sword in peace, once.
     void again(const Combatant& him, long tick);   // Another bout: he begins afresh, but what he has learned he knows.
 
 private:
