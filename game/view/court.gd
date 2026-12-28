@@ -7,16 +7,11 @@ var env
 var floor_mesh
 var contacts=PackedVector4Array()
 var buildings
-var patches=[]
 
-func update_contacts(players):
-	var index=0
-	for player in players:
-		for joint in [7,15,13,16,0,1]:
-			var p=player.rig[joint]
-			var radius=.144 if joint<2 else (.054 if joint>=15 else .066)
-			contacts[index]=Vector4(p[0],p[1],p[2],radius)
-			index+=1
+# Where the fighters stand on the floor, for the soft shadow under them.
+func update_contacts(points):
+	for i in mini(points.size(),12):
+		contacts[i]=points[i]
 	floor_mesh.material_override.set_shader_parameter("contacts",contacts)
 
 func surface(color):
@@ -87,6 +82,12 @@ func wing(parent,i):
 	n.rotation.y=PI*.5*i
 	n.position=n.basis*Vector3(0,0,-6.04)
 	block(n,0,2.3,-2.12,16.6,4.6,.40,"908168")
+	# An iron grille closes the arches: the fight stays in the court (Duel::yard).
+	var iron=g.mat("2b2826",.55,.7)
+	for h in [.16,1.12,2.08]:
+		g.rod(n,Vector3(-5.8,h,.24),Vector3(5.8,h,.24),.016,iron,6)
+	for j in range(-38,39):
+		g.rod(n,Vector3(j*.152,.0,.24),Vector3(j*.152,2.2,.24),.009,iron,6)
 	block(n,0,4.20,-1.06,14,.23,2.08,"786d58")
 	for j in range(-2,3):
 		var x=2.416*j
@@ -185,7 +186,8 @@ func _ready():
 	buildings=g.node(self)
 	for i in 4:
 		wing(buildings,i)
-	for x in [-5.26,5.26]:
-		for z in [-5.25,5.25]:
+	# (Behind the grille, where nobody walks into them.)
+	for x in [-6.9,6.9]:
+		for z in [-6.9,6.9]:
 			cypress(buildings,x,z)
 	batch(buildings)

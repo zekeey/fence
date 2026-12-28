@@ -1,93 +1,127 @@
 extends Node3D
-# Blood that has left the bodies: drops in flight, the floor, and what is on
-# the swords. The native core works it all out for the displayed tick. Here it
-# is only drawn. The floor arrives as the tiles that changed, so every reply
-# from the core passes through receive(), even one that is never shown.
-const SIDE=384
-const TILE=16
-var floor_image=Image.create_empty(SIDE,SIDE,false,Image.FORMAT_RGBAH)
-var floor_texture
-var drops
-var marks
-var mark_data=PackedFloat32Array()
-var mark_material
-var shown=true
+# Blood that has left the body: drops falling from wounds, and where they
+# land, a liquid that lies on the paving and runs into its joints and channels. For the eye only; how
+# much runs is decided by the simulation.
+const CELLS=384
+const HALF=6.
+const MOST=700
+var drops=[]
+var image
+var texture
+var dirty=false
+var held=0.
+var since=0.
+var multi
+var rng=RandomNumberGenerator.new()
+var paving
 
-func _ready():
-	floor_texture=ImageTexture.create_from_image(floor_image)
-	var sphere=SphereMesh.new()
-	sphere.radius=1.
-	sphere.height=2.
-	sphere.radial_segments=12
-	sphere.rings=6
-	var m=StandardMaterial3D.new()
-	m.albedo_color=Color("5c0705")
-	m.roughness=.12
-	m.metallic_specular=.7
-	sphere.material=m
-	var multi=MultiMesh.new()
-	multi.transform_format=MultiMesh.TRANSFORM_3D
-	multi.mesh=sphere
-	drops=MultiMeshInstance3D.new()
-	drops.multimesh=multi
-	drops.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(drops)
-	# The marks drops leave on the stone, as flat quads just above it.
-	var plane=PlaneMesh.new()
-	plane.size=Vector2(2,2)
-	mark_material=ShaderMaterial.new()
-	mark_material.shader=preload("res://art/splat.gdshader")
-	plane.material=mark_material
-	var many=MultiMesh.new()
-	many.transform_format=MultiMesh.TRANSFORM_3D
-	many.use_custom_data=true
-	many.mesh=plane
-	marks=MultiMeshInstance3D.new()
-	marks.multimesh=many
-	marks.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(marks)
+func setup(material):
+	paving=material
+	# (It works out the stone once, now and not in the middle of a duel.)
+	if core!=null: core.run("floor 0")
+	clear()
+	multi=MultiMeshInstance3D.new()
+	var m=MultiMesh.new()
+	m.transform_format=MultiMesh.TRANSFORM_3D
+	var s=SphereMesh.new()
+	s.radial_segments=8
+	s.rings=4
+	s.radius=.5
+	s.height=1.
+	var c=StandardMaterial3D.new()
+	c.albedo_color=Color(.27,.009,.008)
+	c.roughness=.12
+	s.material=c
+	m.mesh=s
+	m.instance_count=MOST
+	m.visible_instance_count=0
+	multi.multimesh=m
+	multi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(multi)
 
-func receive(b):
-	if b.has("clear"):
-		floor_image.fill(Color(0,0,0,0))
-		mark_data=PackedFloat32Array()
-	# Only new marks come, unless the list starts again from the first.
-	var from=int(b.get("splat_from",-1))
-	if from>=0:
-		var fresh=Marshalls.base64_to_raw(b.splats).to_float32_array()
-		if from==0:
-			mark_data=fresh
-		elif from*16==mark_data.size():
-			mark_data.append_array(fresh)
-		if from==0 or fresh.size()>0:
-			var many=marks.multimesh
-			many.instance_count=0
-			many.instance_count=mark_data.size()/16
-			if mark_data.size()>0:
-				many.buffer=mark_data
-	var tiles=b.get("tiles",[])
+func clear():
+	drops=[]
+	fallen.clear()
+	quiet=99
+	image=Image.create(CELLS,CELLS,false,Image.FORMAT_RGBAH)
+	image.fill(Color(0,0,0,-1))
+	texture=ImageTexture.create_from_image(image)
+	paving.set_shader_parameter("spill",texture)
+	dirty=false
+
+# (`ml` is how much there is in it.)
+func throw(at,velocity,size,ml=.05):
+	if drops.size()<MOST:
+		drops.append([at,velocity,size,ml])
+
+# From a wound that loses so much, over so long.
+func bleed(at,out,rate,dt,artery=false,pressed=false):
+	var many=rate*dt*1300.
+	var n=int(many)+(1 if rng.randf()<many-int(many) else 0)
+	# (Of all his blood a man in a duel loses the half, and what is lost of it here is some 900 ml.)
+	var each=0.
+	held+=rate*dt*1600.
+	for i in mini(n,12):
+		each=held/(mini(n,12)-i)
+		held-=each
+		if pressed:
+			# Round the edge of the hand, and down.
+			var aside=out.cross(Vector3.UP).normalized() if absf(out.y)<.95 else Vector3.RIGHT
+			throw(at+out*.034+aside*rng.randf_range(-.045,.045)+Vector3.DOWN*rng.randf_range(.01,.05),out*rng.randf_range(.02,.16)+aside*rng.randfn(0.,.10)+Vector3.DOWN*.1,rng.randf_range(.0045,.0085),each)
+			continue
+		var spurt=clampf(rate*42.,.15,2.6)
+		if artery: spurt=clampf(rate*95.,.3,4.2)
+		throw(at+out*.012,out*spurt*rng.randf_range(.7 if artery else .5,1.1)+Vector3(rng.randfn(0.,.18),rng.randfn(.35 if artery else .1,.18),rng.randfn(0.,.18)),rng.randf_range(.0045,.0095),each)
+
+func splash(at,way,strength):
+	for i in int(clampf(strength*30.,4.,46.)):
+		throw(at,way*rng.randf_range(.4,2.4)+Vector3(rng.randfn(0.,.7),rng.randfn(.5,.6),rng.randfn(0.,.7)),rng.randf_range(.0035,.0085),.35)
+
+# What falls is given to the floor, which is the simulation library's (bridge/spill.hpp), and flows there.
+var fallen=PackedStringArray()
+var core
+var owed=0.
+func land(d):
+	fallen.append("%.3f %.3f %.4f %.2f" % [d[0].x,d[0].z,d[3],d[1].length()])
+
+func flow(dt):
+	owed=minf(owed+dt*30.,6.)
+	var steps=int(owed)
+	if steps<1 or core==null: return
+	owed-=steps
+	if fallen.is_empty() and quiet>60: return
+	var tiles=JSON.parse_string(core.run("floor %d %s" % [steps," ".join(fallen)]))
+	quiet=quiet+1 if fallen.is_empty() and tiles.is_empty() else 0
+	fallen.clear()
 	for t in tiles:
-		var raw=Marshalls.base64_to_raw(t[2])
-		var tile=Image.create_from_data(TILE,TILE,false,Image.FORMAT_RGBAH,raw)
-		floor_image.blit_rect(tile,Rect2i(0,0,TILE,TILE),Vector2i(int(t[0]),int(t[1])))
-	if b.has("clear") or tiles.size()>0:
-		floor_texture.update(floor_image)
+		var im=Image.create_from_data(16,16,false,Image.FORMAT_RGBAH,Marshalls.base64_to_raw(t[2]))
+		image.blit_rect(im,Rect2i(0,0,16,16),Vector2i(int(t[0]),int(t[1])))
+		dirty=true
+var quiet=99             # How often running nothing on the floor has changed enough to be told: then it rests.
+var flows=true
 
-func show_state(s,court,fighters,level):
-	shown=level!=2
-	var m=court.floor_mesh.material_override
-	m.set_shader_parameter("spill",floor_texture)
-	m.set_shader_parameter("now",s.t/240.)
-	m.set_shader_parameter("gore",1. if shown else 0.)
-	mark_material.set_shader_parameter("now",s.t/240.)
-	mark_material.set_shader_parameter("gore",1. if shown else 0.)
-	var b=s.get("blood",null)
-	var count=int(b.n) if b and shown else 0
-	var multi=drops.multimesh
-	if multi.instance_count!=count:
-		multi.instance_count=count
-	if count>0:
-		multi.buffer=Marshalls.base64_to_raw(b.drops).to_float32_array()
-	for i in 2:
-		var row=b.blades[i] if b else [0.,0.,99.]
-		fighters[i].blood_on_blade(float(row[0]) if shown else 0.,float(row[1]),float(row[2]))
+func advance(dt):
+	var left=[]
+	for d in drops:
+		d[1].y-=9.81*dt
+		d[0]+=d[1]*dt
+		if d[0].y<=.004:
+			land(d)
+		else:
+			left.append(d)
+	drops=left
+	if flows: flow(dt)
+	since+=dt
+	if dirty and since>.045:
+		since=0.
+		dirty=false
+		texture.update(image)
+	var m=multi.multimesh
+	m.visible_instance_count=drops.size()
+	for i in drops.size():
+		var d=drops[i]
+		var v=d[1]
+		var long=clampf(1.+v.length()*.35,1.,3.)
+		var up=v.normalized() if v.length()>.1 else Vector3.UP
+		var side=up.cross(Vector3.RIGHT if absf(up.x)<.9 else Vector3.FORWARD).normalized()
+		m.set_instance_transform(i,Transform3D(Basis(side*d[2],up*d[2]*long,side.cross(up)*d[2]),d[0]))

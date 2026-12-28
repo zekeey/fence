@@ -1,8 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
-// Plain shell with open wounds. Each wound is a flat channel in world space,
-// as wide and thin as the blade that made it. Everything inside it is
-// removed, so one that goes right through can be seen through.
+// Plain shell with open wounds. Each wound is a slit in world space, as long and deep as the blade made it, and it
+// gapes. Where the eye looks into one, the ray is followed in till it meets a wall of it, and what is drawn is what
+// lies there, so deep under the skin: cloth, skin, fat, muscle, bone. Where the trunk is laid open the ray goes on
+// through the wall of it, and the organs inside are seen (view/organs.gd).
 uniform vec3 tint : source_color = vec3(.5);
 uniform vec3 drained : source_color = vec3(.4, .28, .3);
 uniform float drain = 0.0;
@@ -14,6 +15,14 @@ uniform int holes = 0;
 uniform vec4 hole_from[16];
 uniform vec4 hole_to[16];
 uniform vec4 hole_edge[16];
+// Whether it lays him open, and how long it has been there, s.
+uniform vec4 hole_more[16];
+// How thick the cloth is, the skin, the fat under it, and all of it down to the hollow of the trunk, m.
+uniform vec4 layers = vec4(.0012, .0025, .006, .024);
+// The bone in the middle of a limb, or the skull as a shell: from, radius; to, and which (0 none, 1 a limb, 2 the skull).
+uniform vec4 bone_from = vec4(0.0);
+uniform vec4 bone_to = vec4(0.0);
+uniform vec3 under : source_color = vec3(.62, .42, .32);
 // A clean cut. Everything in front of the plane has gone.
 uniform bool severed = false;
 uniform vec4 plane = vec4(0.0, 1.0, 0.0, 1000.0);
@@ -26,7 +35,32 @@ uniform vec4 bleed_at[12];
 uniform vec4 bleed_out[12];
 uniform vec3 bleed_way[12];
 uniform float gore = 1.0;
+uniform float drenched = 0.0;     // A hand that is red all over from a wound it was at.
 varying vec3 world;
+float mottle(vec3 p){ return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453); }
+float cloudy(vec3 p){
+	vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+	return mix(mix(mix(mottle(i),mottle(i+vec3(1,0,0)),f.x),mix(mottle(i+vec3(0,1,0)),mottle(i+vec3(1,1,0)),f.x),f.y),
+		mix(mix(mottle(i+vec3(0,0,1)),mottle(i+vec3(1,0,1)),f.x),mix(mottle(i+vec3(0,1,1)),mottle(i+vec3(1,1,1)),f.x),f.y),f.z);
+}
+// How far outside the slit a place is: less than 0 within it. (It starts .03 before the skin.)
+float beside(int i, vec3 p, out vec3 lies){
+	vec3 line=hole_to[i].xyz-hole_from[i].xyz;
+	float reach=max(length(line),1e-5);
+	vec3 along=line/reach;
+	vec3 d=p-hole_from[i].xyz;
+	float s=dot(d,along);
+	vec3 off=d-along*s;
+	float e=dot(off,hole_edge[i].xyz);
+	float f=dot(off,cross(along,hole_edge[i].xyz));
+	lies=vec3(e,f,s-.03);
+	float deep=max(reach-.03,.002);
+	float left=1.-clamp((s-.03)/deep,0.,1.);
+	float half_e=hole_edge[i].w;
+	// Widest in the middle and at the lips, closing toward its ends and its bottom.
+	float gape=hole_from[i].w*sqrt(left)*sqrt(max(0.,1.-e*e/(half_e*half_e)));
+	return max(max(abs(f)-gape,abs(e)-half_e),max(s-reach,-s));
+}
 float wave(float x){ return fract(sin(x)*43758.5453); }
 float lane(float x){ float i=floor(x); float f=fract(x); f=f*f*(3.-2.*f); return mix(wave(i),wave(i+1.),f); }
 
@@ -45,44 +79,93 @@ void fragment() {
 		discard;
 	}
 	float raw = 0.0;
-	float inner = 0.0;
+	float bared = 0.0;
+	int into = -1;
+	vec3 lies = vec3(0.0);
+	float frayed = holes > 0 ? (cloudy(world * 420.0) - .5) * .0022 : 0.0;
 	for (int i = 0; i < min(holes, 16); i++) {
-		vec3 a = hole_from[i].xyz;
-		vec3 line = hole_to[i].xyz - a;
-		float reach = max(length(line), 1e-5);
-		vec3 along = line / reach;
-		float s = dot(world - a, along);
-		vec3 off = world - a - along * s;
-		float e = dot(off, hole_edge[i].xyz);
-		float f = length(off - hole_edge[i].xyz * e);
-		float past = max(s - reach, -s);
-		vec2 size = vec2(hole_edge[i].w, hole_from[i].w);
-		float d = length(vec2(e, f) / size);
-		if (d < 1.0 && past <= 0.0) {
-			discard;
-		}
-		if (past < .004) {
-			// A few millimetres of raw skin around the opening.
-			float skin = length(vec2(e, f) / (size + vec2(.0042, .0034)));
-			raw = max(raw, (1.0 - smoothstep(.62, 1.0, skin)) * hole_to[i].w);
-		} else if (s > reach && past < .30 && d < 1.5) {
-			inner = max(inner, 1.0 - smoothstep(.24, .30, past));
-		}
+		float d = beside(i, world, lies);
+		if (d < 0.0 && FRONT_FACING) into = i;
+		// The cloth is torn wider than the flesh, and the skin round it is raw.
+		raw = max(raw, (1.0 - smoothstep(.0005, .0045, d)) * hole_to[i].w);
+		bared = max(bared, (1.0 - smoothstep(.0040, .0052, d + frayed)) * hole_to[i].w);
 	}
+	if (into >= 0) {
+		vec3 look = normalize(world - CAMERA_POSITION_WORLD);
+		vec3 along = normalize(hole_to[into].xyz - hole_from[into].xyz);
+		vec3 across = cross(along, hole_edge[into].xyz);
+		bool open = hole_more[into].x > .5;
+		float step_ = open ? .0035 : .0022;
+		float far = 0.0;
+		vec3 p = world;
+		for (int k = 0; k < 28; k++) {
+			vec3 next = world + look * (far + step_);
+			if (beside(into, next, lies) > 0.0) break;
+			far += step_;
+			p = next;
+			if (open && abs(dot(p - world, along)) > layers.w) discard;
+		}
+		// A last little way, to where it really meets the wall.
+		float most = step_;
+		for (int k = 0; k < 4; k++) {
+			most *= .5;
+			vec3 next = world + look * (far + most);
+			if (beside(into, next, lies) < 0.0) { far += most; p = next; }
+		}
+		float ignored = beside(into, p, lies);
+		float deep = abs(dot(p - world, along));
+		float rough_edge = (cloudy(p * 260.0) - .5) * .0022;
+		float d = deep + rough_edge;
+		vec3 c = vec3(.34, .030, .026);
+		// Muscle, its fibres running down the limb.
+		float fibre = cloudy(vec3(dot(p, across), dot(p, hole_edge[into].xyz), dot(p, along) * .3) * 700.0);
+		c = mix(c, vec3(.52, .085, .065), fibre * .8);
+		if (d < layers.x + layers.y + layers.z) c = mix(vec3(.58, .38, .19), vec3(.70, .53, .32), cloudy(p * 330.0));
+		if (d < layers.x + layers.y) c = under * .80;
+		if (d < layers.x) c = tint * .6;
+		if (bone_to.w > .5) {
+			vec3 l = bone_to.xyz - bone_from.xyz;
+			float t = clamp(dot(p - bone_from.xyz, l) / max(dot(l, l), 1e-6), 0.0, 1.0);
+			float r = length(p - bone_from.xyz - l * t);
+			float b = bone_from.w;
+			vec3 ivory = mix(vec3(.80, .74, .60), vec3(.62, .48, .36), cloudy(p * 240.0));
+			if (bone_to.w < 1.5 && r < b) c = r < b * .45 ? vec3(.42, .12, .09) : ivory;
+			if (bone_to.w > 1.5 && r < b) c = r > b - .007 ? ivory : mix(vec3(.60, .40, .38), vec3(.42, .12, .12), cloudy(p * 180.0));
+		}
+		// Blood over all of it, the more the lower and the deeper.
+		float film = smoothstep(.30, .75, cloudy(p * 150.0) + deep * 9.0 + .12);
+		c = mix(c, vec3(.23, .010, .008), film * .62 * gore);
+		ALBEDO = c * mix(1.0, .38, smoothstep(.004, .055, deep));
+		vec3 n = normalize(-sign(lies.y) * across - along * .55);
+		if (lies.z > (length(hole_to[into].xyz - hole_from[into].xyz) - .03) * .85) n = -along;
+		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+		ROUGHNESS = mix(.46, .20, film);
+		SPECULAR = .45;
+		METALLIC = 0.0;
+	} else {
 	ALBEDO = mix(tint, drained, drain * .8);
 	ROUGHNESS = rough;
 	METALLIC = metal;
-	ALBEDO = mix(ALBEDO, vec3(.27, .020, .017), raw);
+	ALBEDO = mix(ALBEDO, mix(under * .72, vec3(.20, .012, .010), smoothstep(.25, .7, cloudy(world * 190.0) + .15) * gore), bared);
+	ALBEDO = mix(ALBEDO, vec3(.27, .020, .017), raw * .85);
 	ROUGHNESS = mix(ROUGHNESS, .32, raw);
-	ALBEDO = mix(ALBEDO, vec3(.10, .012, .010), inner);
 	float blood = 0.0;
+	float ragged = bleeds > 0 ? (cloudy(world * 46.0) - .5) * .034 + (cloudy(world * 160.0) - .5) * .010 : 0.0;
 	float fresh = 0.0;
+	if (drenched > 0.0) {
+		float wet_here = smoothstep(1.0 - drenched * .95, 1.15 - drenched * .75, cloudy(world * 70.0) * .55 + cloudy(world * 210.0) * .45);
+		blood = max(blood, wet_here);
+		fresh = max(fresh, wet_here * .9);
+	}
 	for (int i = 0; i < min(bleeds, 12); i++) {
 		vec3 d = world - bleed_at[i].xyz;
 		float reach = bleed_at[i].w;
 		// Only on the side the wound faces.
 		if (dot(d, bleed_out[i].xyz) < -.035) continue;
-		float near = 1.0 - smoothstep(.012, .028 + reach * .06, length(d));
+		// It soaks into what he wears, farther downward, with an edge like water in cloth.
+		float drop = max(0.0, dot(d, bleed_way[i]));
+		float soaked = length(d) - drop * .45 + ragged;
+		float near = 1.0 - smoothstep(.008 + reach * .10, .017 + reach * .125, soaked);
 		vec3 way = bleed_way[i];
 		vec3 outward = bleed_out[i].xyz;
 		// Down the skin: the way it ran, without any part into the body.
@@ -107,9 +190,12 @@ void fragment() {
 		fresh = max(fresh, here * bleed_out[i].w);
 	}
 	blood *= gore;
-	ALBEDO = mix(ALBEDO, mix(vec3(.16, .022, .016), vec3(.28, .012, .010), fresh), blood);
-	ROUGHNESS = mix(ROUGHNESS, mix(.5, .12, fresh), blood);
+	// (Cloth that has drunk it is dark; where it still stands it is red.)
+	float stands = blood > 0.0 ? smoothstep(.35, .7, cloudy(world * 85.0) * .6 + cloudy(world * 24.0) * .5) : 0.0;
+	ALBEDO = mix(ALBEDO, mix(vec3(.085, .012, .010), mix(vec3(.13, .010, .009), vec3(.25, .011, .009), stands), fresh), blood * .94);
+	ROUGHNESS = mix(ROUGHNESS, mix(.62, mix(.40, .15, stands), fresh), blood);
 	METALLIC = mix(METALLIC, 0.0, blood);
+	}
 	if (!FRONT_FACING) {
 		// Through a clean cut the far wall stands in for the cut face.
 		ALBEDO = severed ? inside : vec3(.24, .035, .03);

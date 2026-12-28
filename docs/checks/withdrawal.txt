@@ -1,8 +1,0 @@
-Handling Input     speed   automatic      pull   step back   (ms from entry to clear)
-Standard Quick     1.86       467       133       238     2 cm deep
-Standard Prepared  2.23      2867       212       317     22 cm deep
-Standard Lunge     1.65      4300       346      1179     37 cm deep
-Weighted Quick     1.79       467       133       238     2 cm deep
-Weighted Prepared  2.18      2954       217       321     27 cm deep
-Weighted Lunge     1.66      4675       325      1258     36 cm deep
-PASS a pull clears sooner, key and wheel agree, both slots match within 3 ticks, or 8% when left alone

@@ -1,9 +1,0 @@
-PASS ongoing damage, recovery, lethal order, simultaneous deaths and final outcome
-PASS wheel bursts, denied input, holds, within-tick edge ordering, fine and checked step
-PASS both slots, sustained moving contact, no passive damage and retreat after branch
-PASS 30/60/120/144 Hz schedules, rewind and branch in a knockdown, both slots
-PASS simultaneous loss, grip transition and attrition without a new impact
-PASS actual interception versus damaging contact and no automatic reply
-PASS palm contact volumes, free hand forward when healthy and lowered after disabled handover
-PASS swept moving endpoints and reduced tangential slip under load
-PASS both slots approach at distance, seed 36001 second hit or death at 2874, maximum separation 1.99 m after contact

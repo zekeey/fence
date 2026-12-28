@@ -1,2 +1,0 @@
-Automatic contacts 2424, cleared 2308, duel ended first 116, ms p50 467 p90 871 p95 1000 p99 7379 max 22988
-Pull      contacts 2416, cleared 2315, duel ended first 101, ms p50 475 p90 867 p95 983 p99 4121 max 30983

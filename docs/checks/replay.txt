@@ -1,3 +1,0 @@
-PASS mixed player and bot recordings from both sides
-PASS trace reconstruction, AI, continuous rules, contacts, results and reverse seeks
-PASS invalid and incompatible recordings leave the session intact
