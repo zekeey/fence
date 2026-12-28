@@ -127,7 +127,8 @@ func open(which):
 	match which:
 		"start":
 			label("Misura",64,title)
-			label("A duel to the death. A right parry always holds; what gets past it wounds.",15,null,Color(.95,.93,.88,.7))
+			label("A right parry always holds; what gets past it wounds.",15,null,Color(.95,.93,.88,.7))
+			choice("The duel","terms",["To the death","First blood, best of six"])
 			choice("Your sword","mine",game.SWORDS)
 			choice("His sword","his",game.SWORDS)
 			choice("Opponent","level",game.LEVELS)
@@ -212,6 +213,14 @@ func judge():
 		return
 	var w=int(game.state.winner)
 	var me=game.state.m[0]
+	if int(game.state.terms)==1 and not me.dead and not game.state.m[1].dead:
+		var won=game.state.won
+		verdict[0].text="Even" if w==-2 else "You have won" if w==0 else "He has won"
+		var tail="Three bouts each." if w==-2 else "%d bouts to %d." % [int(won[0]),int(won[1])] if w==0 else "%d bouts to %d." % [int(won[1]),int(won[0])]
+		var fair=game.conduct_of(0)
+		var his_way=game.conduct_of(1)
+		verdict[1].text=tail+"\n\n"+("You fought with honour." if fair=="" else "Not in the books of honour: %s." % fair)+("" if his_way=="" else "\nHe did not: %s." % his_way if fair=="" else "\nNor was he any better: %s." % his_way)
+		return
 	verdict[0].text="Both are dead" if w<0 else "He is dead" if w==0 and me.loses>.001 else "You live" if w==0 else "You are dead"
 	var more=""
 	if w==0 and me.loses>.001:

@@ -178,8 +178,6 @@ void Combatant::wounded(double seconds, const V3& push) {
     go(Doing::Hurt, seconds);
     spent = true;
     if (!told_to_ward_) told_ = 0;
-    binds = 0;
-    binding = -1;
     open_for = 0;
     p.jolt(push);
 }
@@ -221,8 +219,7 @@ void Combatant::mend() {
     for (int k = 0; k < foul_count; ++k) fouled[k] = knows[k] = 0;
     bowel = Bowel{};
     for (int k = 0; k < where_count; ++k) { hurt[k] = 0; bound[k] = false; }
-    binding = -1;
-    binds = 0;
+    presses = -1;
     unarmed_hits = 0;
 }
 
@@ -439,7 +436,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
             }
         }
         body_for_foul(w, him, in);
-        hold_wound(w, o, in);
+        press_wound(w, in);
         // Pushed, he goes where he is pushed.
         if (shoved_for_ > 0) {
             shoved_for_ -= dt;
@@ -640,6 +637,9 @@ void Combatant::after(World& w) {
     if (flesh.out) {
         if (!was || p.on) {
             // He is let go, and falls.
+            presses = -1;
+            on_it = false;
+            for (auto& q : flesh.wounds) q.leaks = 1;
             p.let_go(w, h, weapon);
             has_ = false;
             doing = Doing::Down;
@@ -652,7 +652,7 @@ void Combatant::after(World& w) {
     }
     // Breath comes back, soonest when he does nothing; slower the more hurt he is.
     const bool quiet = doing == Doing::Guarding || doing == Doing::Unarmed;
-    wind = clamp(wind + w.params.dt * (shaken > 0 ? 0 : binding >= 0 ? 0.08 : quiet ? 0.17 : doing == Doing::Raised || doing == Doing::Raising ? 0 : 0.07) * (0.6 + 0.4 * h.vigor) * hurting::breathes[is_hurt(Where::Chest)], 0, 0.5 + 0.5 * h.vigor);
+    wind = clamp(wind + w.params.dt * (shaken > 0 ? 0 : quiet ? 0.17 : doing == Doing::Raised || doing == Doing::Raising ? 0 : 0.07) * (0.6 + 0.4 * h.vigor) * hurting::breathes[is_hurt(Where::Chest)], 0, 0.5 + 0.5 * h.vigor);
 }
 
 // ---- The computer's judgement. ------------------------------------------------
@@ -660,7 +660,7 @@ void Combatant::after(World& w) {
 Order Mind::think(const World& w, const Combatant& me, const Combatant& him, long tick, const Exchange& ex) {
     // He sees the other as he was a moment ago.
     Seen& s = seen_[tick % 96];
-    s = {him.p.root, him.p.vel, him.doing, him.cut, him.act, him.guard, him.strong, him.armed(), him.pressed, him.t, him.takes, him.binding >= 0};
+    s = {him.p.root, him.p.vel, him.doing, him.cut, him.act, him.guard, him.strong, him.armed(), him.pressed, him.t, him.takes};
     const int late = level == 0 ? 80 : level == 1 ? 62 : 50;
     const Seen& o = seen_[(tick + 96 - (tick < late ? tick : late)) % 96];
     const V3 to = flat(him.p.root - me.p.root);      // (Where he is he knows; what he is about he learns late.)
@@ -701,8 +701,6 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
     if (me.doing == Doing::Hurt || him.doing == Doing::Hurt) stopped_ = 0;
     was_ = me.doing;
     const bool busy = me.doing != Doing::Guarding && me.doing != Doing::Recovering;
-    // (While the other is seeing to a wound he is at him.)
-    if (o.binding && level > 0 && !nurses_) { if (next_ > tick + 24) next_ = tick + 24; want_ = min2(want_, thrusts_at); until_ = tick + 40; }
     // What comes from the side of an eye with blood in it he sees late and badly.
     const bool from_right = o.cut == Cut::LeftDown || o.cut == Cut::LeftLevel, from_left = o.cut == Cut::RightDown || o.cut == Cut::RightLevel;
     const int dark = o.act == Act::Cut && (me.eye ? from_left : from_right) ? me.is_hurt(Where::Brow) : 0;
@@ -897,15 +895,17 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
     if (means_ && gap > 0) order.fwd = 1;
     order.side = absd(gap) < 0.5 && !means_ ? round_ : 0;
     if (absd(off) > 0.9) order.fwd = min2(order.fwd, 0);
-    sees_to_wounds(me, him, far, lunges_at, tick);
+    // (A stroke that is over is no order any more.)
+    if ((order.act == Act::Cut || order.act == Act::Thrust || order.act == Act::Lunge) && !order.hold && me.doing == Doing::Guarding && me.pressed == order.press && me.t > 0.1) order.act = Act::None;
     answer_in_kind(w, me, him, tick);
     return order;
 }
 
 // ---- The duel. ------------------------------------------------------------------
 
-void Duel::start(Sword a, Sword b, int level, uint64_t seed) {
+void Duel::start(Sword a, Sword b, int level, uint64_t seed, Terms t) {
     *this = Duel{};
+    terms = t;
     w.params.yard = yard;
     man[0].enter(w, 0, {0, 0, 1.6}, 0, a);
     man[1].enter(w, 1, {0, 0, -1.6}, pi, b);
@@ -976,6 +976,7 @@ void Duel::meet() {
             return;
         }
     }
+    bool drawn_blood[2] = {false, false};
     for (int i = 0; i < 2; ++i) {
         Combatant &A = man[i], &B = man[1 - i];
         const V3 back = normalize(flat(A.p.root - B.p.root), {0, 0, 1});
@@ -1077,8 +1078,77 @@ void Duel::meet() {
             B.wounded(heavy ? timing::hurt_strong : timing::hurt, push);
             // A strong riposte takes his sword as well.
             if (was_open && A.strong && B.armed()) B.disarm(w, back * -1.0);
+            drawn_blood[i] = true;
         }
     }
+    if (terms == Terms::FirstBlood && (drawn_blood[0] || drawn_blood[1])) halt(drawn_blood[0], drawn_blood[1]);
+}
+
+void Duel::halt(bool first, bool second) {
+    halted = w.tick;
+    drew = first && second ? -1 : first ? 0 : 1;
+    if (drew >= 0) ++won[drew];
+    // (One who has not so long to live is past binding: they wait for his end.)
+    for (const Combatant& M : man) mortal = mortal || M.flesh.blood - M.flesh.loses(w.tick) * hurting::mortal < 0.45;
+    events.push_back({Event::FirstBlood, w.tick, drew, man[drew < 0 ? 0 : 1 - drew].middle(), static_cast<double>(bout), {}});
+}
+
+void Duel::next_bout() {
+    if (drew >= 0) ++bout;
+    halted = -1;
+    exchange = Exchange{};
+    for (int i = 0; i < 2; ++i) {
+        man[i].dress();
+        man[i].again(w, {0, 0, i ? -1.6 : 1.6}, i ? pi : 0);
+        order[i] = Order{};
+        order[i].press = man[i].pressed;
+        had_[i] = true;
+    }
+    for (int i = 0; i < 2; ++i) mind[i].again(man[1 - i], w.tick);
+    events.push_back({Event::Bout, w.tick, 0, {}, static_cast<double>(bout), {}});
+}
+
+void Mind::again(const Combatant& him, long tick) {
+    const int press = order.press, skip = order.skip, foul = order.foul;
+    order = Order{};
+    order.press = press; order.skip = skip; order.foul = foul;
+    for (Seen& s : seen_) { s = Seen{}; s.at = him.p.root; s.armed = true; s.pressed = answered_ = him.pressed; }
+    parry_at_ = skip_at_ = -1;
+    parry_till_ = strike_at_ = until_ = 0;
+    means_ = feints_ = gathers_ = spares_ = false;
+    shown_ = -1;
+    stopped_ = empty_ = 0;
+    was_ = Doing::Guarding;
+    next_ = tick + static_cast<long>(rng.range(130, 330));
+    foul_at_ = foul_at_ > tick + 240 ? foul_at_ : tick + 240;
+}
+
+void Combatant::again(World& w, V3 at, double yaw) {
+    Combatant n;
+    n.h = h; n.flesh = flesh; n.weapon = weapon; n.sword = sword; n.tempo = tempo;
+    for (int k = 0; k < where_count; ++k) { n.hurt[k] = hurt[k]; n.bound[k] = bound[k]; }
+    n.eye = eye; n.lame = lame; n.dries_in = dries_in;
+    for (int k = 0; k < foul_count; ++k) { n.fouled[k] = fouled[k]; n.knows[k] = knows[k]; }
+    n.unarmed_hits = unarmed_hits;
+    // (What he was told last he was told in the bout before.)
+    n.skips = skips; n.pressed = pressed; n.skipped_ = skipped_; n.skip_press_ = skip_press_; n.fouls_told_ = fouls_told_;
+    n.refused_at = refused_at;
+    n.p.root = p.root;
+    n.p.yaw = p.yaw;
+    *this = n;
+    faces = yaw;
+    from = rest_ = drawn(sword).point_at(0, 0);
+    // All of him goes there at once, as he stands, and his sword with him; at the next tick he is on guard.
+    const V3 was = flat(p.root);
+    const Q turned = yaw_q(yaw - p.yaw);
+    const V3 lay = w.bodies[weapon].x - h.b(HandR).x;
+    auto carry = [&](Body& b) { b.x = flat(at) + rotate(turned, b.x - was); b.q = qnormalize(turned * b.q); b.v = b.w = V3{}; };
+    for (int i = 0; i < seg_count; ++i) carry(h.b(i));
+    carry(w.bodies[weapon]);
+    if (len(lay) > 0.7) w.bodies[weapon].x = h.b(HandR).x;
+    w.forget_contacts(h.first_body, seg_count);
+    w.forget_contacts(weapon, 1);
+    p.place(w, h, at, yaw, sword);
 }
 
 void Duel::openings() {
@@ -1107,21 +1177,20 @@ void Duel::openings() {
 
 void Duel::step() {
     for (int i = 0; i < 2; ++i) {
-        if (minded[i] && over < 0) order[i] = mind[i].think(w, man[i], man[1 - i], w.tick, exchange);
-        if (over >= 0 && !man[i].flesh.dead) { order[i] = Order{}; order[i].press = man[i].pressed; order[i].foul = -1; }
+        if (minded[i] && fights()) order[i] = mind[i].think(w, man[i], man[1 - i], w.tick, exchange);
+        if (!fights() && !man[i].flesh.dead) { order[i] = Order{}; order[i].press = man[i].pressed; order[i].foul = -1; }
     }
     for (int i = 0; i < 2; ++i)
         if (!man[i].flesh.out) {
             const int skips = man[i].skips;
             man[i].think(w, order[i], man[1 - i], exchange);
-            if (man[i].just_bound >= 0) events.push_back({Event::Bound, w.tick, i, man[i].p.root, static_cast<double>(man[i].just_bound), {}});
             if (man[i].skips != skips) events.push_back({Event::Skip, w.tick, i, man[i].p.root, 0, {}});
         }
     exchange.step(w.tick);
-    if (over < 0) fouls();
+    if (fights()) fouls();
     openings();
     w.step();
-    if (over < 0) meet();
+    if (fights()) meet();
     if (practice)
         for (auto& M : man) {
             M.flesh.blood = max2(M.flesh.blood, 0.94);
@@ -1131,7 +1200,7 @@ void Duel::step() {
         Combatant& M = man[i];
         const bool was_dead = M.flesh.dead;
         M.after(w);
-        M.bowel.step(w, M.h, !M.flesh.out && M.binding == static_cast<int>(Where::Belly));   // (A dead hand holds nothing.)
+        M.bowel.step(w, M.h, !M.flesh.out && M.on_it && where_of(M.flesh.wounds[M.presses].seg) == Where::Belly);   // (A dead hand holds nothing.)
         if (M.flesh.dead && !was_dead) events.push_back({Event::Died, w.tick, i, M.h.b(Thorax).x, 0, {}});
         const bool has = M.armed();
         if (has != had_[i] && !M.flesh.out) events.push_back({has ? Event::TookUp : Event::Dropped, w.tick, i, w.bodies[M.weapon].x, 0, {}});
@@ -1140,6 +1209,12 @@ void Duel::step() {
     if (over < 0 && (man[0].flesh.dead || man[1].flesh.dead)) {
         over = w.tick;
         winner = man[0].flesh.dead ? 1 : 0;
+    }
+    if (over < 0 && halted >= 0 && w.tick - halted >= static_cast<long>(rests * 240) && !mortal && !man[0].flesh.out && !man[1].flesh.out) {
+        if (won[0] * 2 > bouts || won[1] * 2 > bouts || won[0] + won[1] == bouts) {
+            over = w.tick;
+            winner = won[0] > won[1] ? 0 : won[1] > won[0] ? 1 : -2;
+        } else next_bout();
     }
     // (He who is left may yet die of what he was given.)
     if (over >= 0 && man[0].flesh.dead && man[1].flesh.dead) winner = -1;

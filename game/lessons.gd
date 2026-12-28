@@ -21,7 +21,6 @@ const ALL=[
 	{"name":"Where you wound him","steps":["Cut his sword arm: strike from his upper left","Now another place: draw back, and read what it goes for","And a third"],"why":"Each attack goes for its own place. A hurt sword arm strikes slowly, a hurt leg cannot lunge far, blood in his eye hides that side, a wound in the chest takes his breath, and one in the belly goes on bleeding."},
 	{"name":"Shove, kick, hilt","steps":["Close to him: E shoves him","F kicks his leg","E while you point at his face: your hilt goes in it"],"why":"Each wins you a moment, and leaves you no guard while you do it."},
 	{"name":"Dust","steps":["Within two metres: R throws dust in his eyes","Kneel with B until you have another handful"],"why":"He sees badly for most of a second. The brown dot by your name shows whether you have any."},
-	{"name":"Bind your wounds","steps":["Your sword arm is cut. Hold Q until it is bound","There is blood in your eye, and he comes from that side. Parry him, then hold Q"],"why":"The little figure under your name shows where you are hurt. Bound, a wound is one better and almost stops bleeding; each place once. If your hand comes away you begin again."},
 	{"name":"Your sword on the floor","steps":["Hold G until it is in your hand"],"why":"Get clear of him first. If you have fought fair he waits for you, once."},
 ]
 var game
@@ -101,14 +100,11 @@ func set_up():
 		8: keep=1.6
 		9: keep=1.35
 		10: keep=1.9
-		11:
-			keep=2.6 if step==0 else 1.75
-			game.ask("hurt 1 1 0" if step==0 else "hurt 0 2 1")
-		12: game.ask("place 3.0"); game.ask("lose")
+		11: game.ask("place 3.0"); game.ask("lose")
 	game.ask("keep %.2f" % keep)
 	game.ask("ward %d" % ward)
 	game.ask("answers %d" % int(at==6))
-	game.ask("pace %.2f" % (1.7 if at==3 or at==11 else 2.4 if at==6 else 1.45))
+	game.ask("pace %.2f" % (1.7 if at==3 else 2.4 if at==6 else 1.45))
 	game.state=game.ask("state")
 
 func say(text,good=false):
@@ -220,14 +216,6 @@ func think(dt,real):
 		10:
 			if step==1 and int(me.dust)>0: well()
 		11:
-			# (In the second he strikes from the side of the bad eye, and leaves time enough between.)
-			if step==1 and clock>3.4 and him.doing=="on guard" and me.doing in ["on guard","parrying","raised"] and parried>1.6:
-				clock=0.
-				next_side=(next_side+1)%2
-				game.state=game.ask("he 1 %d 0" % [3,1][next_side])
-			if step==0 and clock>4. and int(me.binding)<0 and said_for<=0.: say("Hold Q down, and keep it down till the ring is full")
-			elif step==1 and parried>1.2 and parried<6. and int(me.binding)<0 and said_for<=0.: say("Now, while he recovers: hold Q")
-		12:
 			if me.armed: well()
 	# Between whiles they are made whole again.
 	if at in [1,2,3,4,5,8,9] and int(me.foul)==0 and clock>(3.5 if at<9 else 1.2) and me.doing=="on guard" and him.doing=="on guard":
@@ -315,11 +303,6 @@ func saw(e):
 						else:
 							sides.append(place)
 							well(["Blood in his eye","Now he strikes slowly","That arm is weak now","That takes his breath","That goes on bleeding","Now he cannot lunge so far"][place])
-			elif at==11:
-				# (Only the eye is his to bind here.)
-				game.ask("mend")
-				game.state=game.ask("hurt 0 2 1")
-				say("A hit undoes it: parry him first, and hold Q after it")
 			elif at in [3,4,6]:
 				met=0
 				var need=int(game.state.m[1].cut) if int(game.state.m[1].act)==1 else 6
@@ -349,19 +332,6 @@ func saw(e):
 					elif which==2: say("That was the kick: now E")
 				10:
 					if step==0 and which==3: well("He is blinded. Now kneel")
-		13:
-			if at==11 and who==0 and int(e[3])==(1 if step==0 else 0):
-				if step==1 and parried>8.:
-					# (Not before he has come.)
-					say("That was quick. Now with him upon you: parry first, then hold Q")
-					game.state=game.ask("hurt 0 2 1")
-					return
-				well("Bound: your arm is quick again" if step==0 else "You can see again")
-				if done<=0.:
-					again()
-					clock=1.6
-					say("Bound: your arm is quick again. Now your eye",true)
-					said_for=2.6
 
 # The place each part of him belongs to (Core: Where, where_of).
 const PLACE_OF=[4,4,3,3,0,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,5,5,5,5,5,5,5,5]

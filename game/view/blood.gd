@@ -55,7 +55,7 @@ func throw(at,velocity,size,ml=.05):
 		drops.append([at,velocity,size,ml])
 
 # From a wound that loses so much, over so long.
-func bleed(at,out,rate,dt):
+func bleed(at,out,rate,dt,artery=false,pressed=false):
 	var many=rate*dt*1300.
 	var n=int(many)+(1 if rng.randf()<many-int(many) else 0)
 	# (Of all his blood a man in a duel loses the half, and what is lost of it here is some 900 ml.)
@@ -64,8 +64,14 @@ func bleed(at,out,rate,dt):
 	for i in mini(n,12):
 		each=held/(mini(n,12)-i)
 		held-=each
+		if pressed:
+			# Round the edge of the hand, and down.
+			var aside=out.cross(Vector3.UP).normalized() if absf(out.y)<.95 else Vector3.RIGHT
+			throw(at+out*.034+aside*rng.randf_range(-.045,.045)+Vector3.DOWN*rng.randf_range(.01,.05),out*rng.randf_range(.02,.16)+aside*rng.randfn(0.,.10)+Vector3.DOWN*.1,rng.randf_range(.0045,.0085),each)
+			continue
 		var spurt=clampf(rate*42.,.15,2.6)
-		throw(at+out*.012,out*spurt*rng.randf_range(.5,1.1)+Vector3(rng.randfn(0.,.18),rng.randfn(.1,.18),rng.randfn(0.,.18)),rng.randf_range(.0045,.0095),each)
+		if artery: spurt=clampf(rate*95.,.3,4.2)
+		throw(at+out*.012,out*spurt*rng.randf_range(.7 if artery else .5,1.1)+Vector3(rng.randfn(0.,.18),rng.randfn(.35 if artery else .1,.18),rng.randfn(0.,.18)),rng.randf_range(.0045,.0095),each)
 
 func splash(at,way,strength):
 	for i in int(clampf(strength*30.,4.,46.)):

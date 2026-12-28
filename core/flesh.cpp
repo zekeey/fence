@@ -100,7 +100,7 @@ double edge_depth(double energy, double radius, double bone, bool* reached_bone)
 
 double Flesh::loses(long tick) const {
     double s = 0;
-    for (const auto& w : wounds) s += w.pours + w.bleeds * dexp(-static_cast<double>(tick - w.tick) / (240 * 35));  // Flesh closes; vessels do not.
+    for (const auto& w : wounds) s += (w.pours + w.bleeds * dexp(-static_cast<double>(tick - w.tick) / (240 * 35))) * w.leaks;  // Flesh closes; vessels do not.
     // Less is driven out as less is left to drive.
     return s * clamp((blood - 0.2) / 0.6, 0.15, 1);
 }

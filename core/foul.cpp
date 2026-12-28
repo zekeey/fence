@@ -264,8 +264,7 @@ void Duel::fouls() {
 void Mind::answer_in_kind(const World& w, const Combatant& me, const Combatant& him, long tick) {
     // Nor does he strike a man who has no sword, so long as that man has fought fair: he waits till he has it again. Once: who
     // loses it a second time has had his chance.
-    // (That peace is for taking up his sword, not for seeing to his wounds.)
-    if ((him.armed() || him.binding >= 0) && spares_) { spares_ = false; ++spared_; }
+    if (him.armed() && spares_) { spares_ = false; ++spared_; }
     // (The answer that follows at once on the loss of it is still fair: so Gelli, art. 367 no. 10.)
     if (!him.armed() && him.fouls() == 0 && spared_ == 0 && him.numb < 0.15) {
         spares_ = true;

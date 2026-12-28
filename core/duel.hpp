@@ -70,9 +70,10 @@ const FoulDef& foul_def(Foul f);
 //    the rules ask no more of him for it than for any bad wound there.)
 //   Legs: he steps, skips and lunges less far.
 // Which it is can be chosen: a thrust goes where it is pointed, and each of the six attacks goes for a place of its own (goes_for).
-// He can hold his free hand to a wound (Order::bind): held there long enough it is bound. That makes the place one
-// better and all but stops its blood; once in a duel for each place. Meanwhile he goes slowly and gets less breath back;
-// and if his hand comes away, to ward, to strike, or because he is hit, he has to begin again.
+// Of himself his free hand goes to the worst of his wounds, an artery before all else, whenever it has nothing better
+// to do (press_wound). It keeps some of the blood in, and no more: in a duel to the death nothing is bound.
+// In one to first blood the wounds are bound between the bouts, by others, and are a little the better for it (dress).
+// Blood in the eye dries by and by.
 enum class Where { Brow, SwordArm, LeftArm, Chest, Belly, Legs };
 constexpr int where_count = 6;
 Where where_of(int seg);
@@ -86,12 +87,14 @@ constexpr double steps[3] = {1, 0.82, 0.64};       // Legs: his pace,
 constexpr double springs[3] = {1, 0.68, 0.38};     // and how far a lunge or a skip takes him.
 constexpr double breathes[3] = {1, 0.80, 0.62};    // Chest: how fast breath comes back.
 constexpr double pours[3] = {0, 0.0022, 0.0048};   // Belly: what such a hit bleeds over the rest, a share of all his blood a second.
-constexpr double fumbles[3] = {1, 1.6, 1.6};       // Left arm: so much longer to bind a wound,
 constexpr double feeble[3] = {1, 0.65, 0};         // and what is left of a shove or a throw.
 constexpr double sees_late[3] = {0, 0.07, 0.13};   // Brow: so much later the computer sees what comes from that side, s,
 constexpr double misreads[3] = {0, 0.18, 0.36};    // and so much oftener takes it for something else. (The player's eye is darkened.)
-constexpr double binds = 0.9;                      // So long his hand has to be there, s.
-constexpr double stops = 0.80;                     // Bound, a place bleeds so much less.
+constexpr double leaks = 0.55;                     // With his hand on it so much of the blood of a wound still comes.
+constexpr double dries = 14;                       // Blood in the eye is the less by one after so long, s.
+constexpr double dressed = 0.12;                   // Bound between two bouts, so much of it still comes,
+constexpr double restores = 0.04;                  // while he has back this share of all his blood;
+constexpr double mortal = 10;                      // but one who would be dead in so long, s, is past binding.
 }
 
 enum class Act { None, Cut, Thrust, Lunge, Parry, TakeUp };
@@ -119,7 +122,6 @@ struct Order {
     double skip_x = 0, skip_y = 0; // and the way: to his right, and ahead; none is back.
     int foul = 0;                  // A number that changes with each foul he is to try,
     Foul which = Foul::None;       // and which. (A shove meant for the face is the hilt; a kick near his fallen sword is for that.)
-    bool bind = false;             // He holds his free hand to the worst of his wounds.
 };
 
 // What he is doing with his sword.
@@ -225,13 +227,15 @@ struct Combatant {
     int hurt[where_count] = {};
     bool bound[where_count] = {};
     int eye = 0, lame = 0;
-    int binding = -1;              // The place he is holding his hand to, or -1,
-    double binds = 0;              // and how far he is with it, 0..1.
-    int just_bound = -1;           // The place whose binding he has finished this very tick.
+    int presses = -1;              // The wound (Flesh::wounds) his free hand is at or on its way to, or -1,
+    bool on_it = false;            // and whether it is there.
+    double dries_in = 0;           // Till the blood in his eye is the less, s.
     int aims = -1;                 // Drawn back, the place the stroke is meant for, or -1.
-    int to_bind() const;           // What he would bind next: the worst of what can be, or -1.
+    void dress();                                  // Bound between two bouts.
+    // For the next bout: in his place again, his sword in his hand, rested; his wounds he keeps.
+    void again(World& w, V3 at, double yaw);
     void hurts(int seg, const V3& at, int much);   // Hit there (the segment's frame).
-    V3 press_at(int place) const;                  // Where his hand goes for it, world.
+    V3 press_at(const Wound& q) const;             // Where his hand goes for it, world.
     int is_hurt(Where p) const { return hurt[static_cast<int>(p)]; }
     bool in_him = false;           // His point is in the other man.
     double in_deep = 0;
@@ -309,7 +313,7 @@ private:
     double scoops_ = 0;            // How long he has been down on his knee, s.
     bool takes_up_ = false;        // Free again, he takes up the parry he is still told to hold.
     bool at_unarmed_ = false;      // The other had no sword when this stroke was let go.
-    void hold_wound(World& w, const Order& o, struct Wish& in);
+    void press_wound(World& w, struct Wish& in);
     void try_foul(World& w, const Order& o, const Combatant& him);
     void body_for_foul(const World& w, const Combatant& him, struct Wish& in);
     double dear() const;           // What a stroke costs him now, over what it usually does.
@@ -323,6 +327,7 @@ struct Mind {
     Rng rng{1};
     Order order;
     Order think(const World& w, const Combatant& me, const Combatant& him, long tick, const Exchange& ex);
+    void again(const Combatant& him, long tick);   // Another bout: he begins afresh, but what he has learned he knows.
 
 private:
     // He fights fair for as long as the other does. After that he does not.
@@ -330,11 +335,7 @@ private:
     long foul_at_ = 0;             // Not before this,
     bool spares_ = false;          // He is letting him take up his sword,
     int spared_ = 0;               // and how often he has.
-    // Hurt, he gets clear and sees to it; and he does not leave the other in peace to do the same.
-    void sees_to_wounds(const Combatant& me, const Combatant& him, double far, double safe, long tick);
-    bool nurses_ = false;          // He is at it, or getting clear for it,
-    long nurses_till_ = 0, nurse_at_ = 0;     // for no longer than this, and not again before that.
-    struct Seen { V3 at, v; Doing doing; Cut cut; Act act; Guard guard; bool strong, armed; int pressed; double t, takes; bool binding; } seen_[96];
+    struct Seen { V3 at, v; Doing doing; Cut cut; Act act; Guard guard; bool strong, armed; int pressed; double t, takes; } seen_[96];
     long parry_at_ = -1;           // When the parry he has decided on is made.
     Cut parry_ = Cut::Down;
     long next_ = 0;                // When he next makes up his mind.
@@ -364,16 +365,22 @@ private:
 
 // Things that happened, for the eye and the ear.
 struct Event {
-    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died, Parried, Perfect, Blocked, Broken, Skip, Foul, Bound, Opened } kind;
+    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died, Parried, Perfect, Blocked, Broken, Skip, Foul, FirstBlood, Opened, Bout } kind;
     long tick;
     int who;                       // Whose sword, or who it befell; who parried or blocked.
     V3 at;
-    double strength;               // Of a clash; for a foul, which it is; for a wound bound, the place.
+    double strength;               // Of a clash; for a foul, which it is; for a bout, its number.
     Wound wound;                   // Of a hit.
     // What there was to it.
     enum { Clean = 1, Open = 2, Caught = 8, Glancing = 16, Running = 32 };
     int how = 0;
 };
+
+// What they fight for: to the death; or to first blood, the best of six bouts. Then whoever is hit, the bout is over and
+// goes to the other; both at once, and it is fought again. Their wounds are bound, and they go on with them. It ends as soon as one has more
+// than half, or after six, which may be even; or with the death of one of them, for a wound may be fatal all the same.
+enum class Terms { Death, FirstBlood };
+constexpr int bouts = 6;
 
 class Duel {
 public:
@@ -387,10 +394,17 @@ public:
     bool practice = false;         // Nobody dies of it.
     bool plain = false;            // No parry is perfect, so that an exchange can go on (for one lesson).
     long over = -1;                // The tick it ended, or -1.
-    int winner = -1;               // 0 or 1; -1 for both dead, should the other follow him.
+    int winner = -1;               // 0 or 1; -1 for both dead, should the other follow him; -2, even, after six bouts.
+    Terms terms = Terms::Death;
+    int bout = 1, won[2] = {0, 0};
+    long halted = -1;              // The tick a bout was decided, till the next begins; or -1.
+    bool mortal = false;           // One of them will die of it: there is no other bout.
+    int drew = -1;                 // Who drew blood then, or -1: both.
+    static constexpr double rests = 2.6;  // From the one to the other, s.
+    bool fights() const { return over < 0 && halted < 0; }
     std::vector<Event> events;     // Since they were last taken.
 
-    void start(Sword a, Sword b, int level, uint64_t seed);
+    void start(Sword a, Sword b, int level, uint64_t seed, Terms t = Terms::Death);
     void step();
 
 private:
@@ -398,6 +412,8 @@ private:
     void meet();                   // What the strokes under way have met.
     void fouls();                  // What the fouls under way come to.
     void openings();               // Where each is open to the other.
+    void halt(bool first, bool second);    // One of them has drawn blood, or both,
+    void next_bout();              // and they begin again.
 };
 
 // Does a parry against `p` stop the stroke `c`? And does standing in guard `g`?

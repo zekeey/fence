@@ -35,6 +35,7 @@ uniform vec4 bleed_at[12];
 uniform vec4 bleed_out[12];
 uniform vec3 bleed_way[12];
 uniform float gore = 1.0;
+uniform float drenched = 0.0;     // A hand that is red all over from a wound it was at.
 varying vec3 world;
 float mottle(vec3 p){ return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453); }
 float cloudy(vec3 p){
@@ -151,6 +152,11 @@ void fragment() {
 	float blood = 0.0;
 	float ragged = bleeds > 0 ? (cloudy(world * 46.0) - .5) * .034 + (cloudy(world * 160.0) - .5) * .010 : 0.0;
 	float fresh = 0.0;
+	if (drenched > 0.0) {
+		float wet_here = smoothstep(1.0 - drenched * .95, 1.15 - drenched * .75, cloudy(world * 70.0) * .55 + cloudy(world * 210.0) * .45);
+		blood = max(blood, wet_here);
+		fresh = max(fresh, wet_here * .9);
+	}
 	for (int i = 0; i < min(bleeds, 12); i++) {
 		vec3 d = world - bleed_at[i].xyz;
 		float reach = bleed_at[i].w;

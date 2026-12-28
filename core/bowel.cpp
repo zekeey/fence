@@ -3,8 +3,7 @@
 namespace misura {
 
 void Bowel::open(const Human& h, int s, const V3& a, const V3& i, const V3& l) {
-    if (on && !closed) return;     // (One such loop is enough. But one that was on its way back in begins anew, from here.)
-    closed = false;
+    if (on) return;                // (One such loop is enough.)
     on = true;
     seg = s;
     at = a; in = i; along = l;
@@ -16,8 +15,7 @@ void Bowel::open(const Human& h, int s, const V3& a, const V3& i, const V3& l) {
 void Bowel::step(const World& w, const Human& h, bool hand) {
     if (!on) return;
     const double dt = w.params.dt;
-    out = clamp(out + (hand || closed ? -back : slips * (1 - 0.6 * out / most)) * dt, 0, most);
-    if (closed && out <= 0) { on = false; return; }
+    out = clamp(out + (hand ? -back : slips * (1 - 0.6 * out / most)) * dt, 0, most);
     const Body& B = h.b(seg);
     const V3 inward = rotate(B.q, in), cut = rotate(B.q, along);
     // (The ends lie a little inside the lips of the wound, and apart; and by its own skin it is tied there once more,

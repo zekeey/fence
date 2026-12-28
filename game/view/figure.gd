@@ -112,6 +112,7 @@ func build(shapes,owner_id,colors):
 	skins=[]
 	centres=[]
 	bands={}
+	bloodied=0.
 	extras={}
 	torn={}
 	first=-1
@@ -189,30 +190,29 @@ func build(shapes,owner_id,colors):
 	add_child(organs)
 	organs.build(self,plan)
 
-# ---- Linen round a place that he has bound (Core: Where): a few turns of it, drawn tight. By place: what is drawn, its stuff, and the part. ----
+# ---- Linen, that was wound round his wounds between two bouts: a few turns on each part that has one, drawn tight. ----
 var bands={}
 var extras={}            # What is worn over a part and is cut with it: his belt, his hair.
 var torn={}              # Of each wound, where it is in the parts beside the one it was made in: there it stays.
+var bloodied=0.          # How long his free hand has been at a wound.
 const SAME={UPPER_L:UPPER_R,FORE_L:FORE_R,HAND_L:HAND_R,THIGH_L:THIGH_R,SHIN_L:SHIN_R}
-const PLACES={0:[HEAD],1:[UPPER_R,FORE_R,HAND_R],3:[THORAX,NECK],4:[ABDOMEN,PELVIS],5:[THIGH_R,SHIN_R,THIGH_L,SHIN_L]}
-# Where the wound is that he has bound: the worst of that place, and where on him it is taken to be if it is
-# somewhere no linen would hold: the shoulder, the fingers, the foot.
-func worst_of(place,m):
-	var best=[{0:HEAD,1:UPPER_R,3:THORAX,4:ABDOMEN,5:THIGH_L if int(m.lame)==1 else THIGH_R}[place],{0:1.739,1:1.288,3:1.355,4:1.12,5:.736}[place]]
-	var worst=0.
+
+func dressed(m):
+	for k in bands: bands[k][0].queue_free()
+	bands={}
+	bloodied=0.
+	var worst={}
 	for w in m.wounds:
 		var seg=int(w[0])
-		if w[2]<=worst: continue
-		var to=seg
 		var y=(parts[seg].global_transform.affine_inverse()*vec(w,7)).y+centres[seg].y
-		if seg==CLAV_R: to=UPPER_R; y=1.36
-		elif seg in [FINGERS_R,TIPS_R,THUMB_R,THUMBTIP_R]: to=HAND_R; y=.82
-		elif seg in [FOOT_R,TOES_R]: to=SHIN_R; y=.13
-		elif seg in [FOOT_L,TOES_L]: to=SHIN_L; y=.13
-		if not to in PLACES[place]: continue
-		worst=w[2]
-		best=[to,y]
-	return best
+		# (Where no linen would hold it goes to the next part: the shoulder, the fingers, the foot.)
+		if seg in [CLAV_R,CLAV_L]: seg=seg+1; y=1.36
+		elif seg in [FINGERS_R,TIPS_R,THUMB_R,THUMBTIP_R]: seg=HAND_R; y=.82
+		elif seg in [FINGERS_L,TIPS_L,THUMB_L,THUMBTIP_L]: seg=HAND_L; y=.82
+		elif seg in [FOOT_R,TOES_R]: seg=SHIN_R; y=.13
+		elif seg in [FOOT_L,TOES_L]: seg=SHIN_L; y=.13
+		if not worst.has(seg) or w[2]>worst[seg][0]: worst[seg]=[w[2],y]
+	for seg in worst: wind(seg,worst[seg][1])
 
 # How stout the part is at that height, as its rings have it.
 func ring_at(seg,y):
@@ -223,14 +223,12 @@ func ring_at(seg,y):
 			return [y,lerpf(rows[i][1],rows[i+1][1],t),lerpf(rows[i][2],rows[i+1][2],t),lerpf(rows[i][3],rows[i+1][3],t)]
 	return rows[0] if y>rows[0][0] else rows[rows.size()-1]
 
-func wind(place,m):
-	var where=worst_of(place,m)
-	var seg=where[0]
+func wind(seg,height):
 	var rows=RINGS[SAME.get(seg,seg)]
-	var half={HEAD:.022,HAND_R:.030,NECK:.030,FORE_R:.042,UPPER_R:.052,SHIN_R:.055,SHIN_L:.055}.get(seg,.060)
+	var half={HEAD:.022,HAND_R:.030,NECK:.030,FORE_R:.042,UPPER_R:.052,SHIN_R:.055}.get(SAME.get(seg,seg),.060)
 	# (Not over the end of the part, where it would stand off.)
-	var y=clampf(where[1],rows[rows.size()-2][0]+half,rows[1][0]-half) if seg!=HEAD else clampf(where[1],1.728,1.752)
-	var x=centres[seg].x if seg in [UPPER_R,FORE_R,HAND_R,THIGH_R,SHIN_R,THIGH_L,SHIN_L] else 0.
+	var y=clampf(height,rows[rows.size()-2][0]+half,rows[1][0]-half) if seg!=HEAD else clampf(height,1.728,1.752)
+	var x=centres[seg].x if SAME.get(seg,seg) in [UPPER_R,FORE_R,HAND_R,THIGH_R,SHIN_R] else 0.
 	var n=Node3D.new()
 	var turns=[]
 	for k in 6:
@@ -240,31 +238,30 @@ func wind(place,m):
 	var mat=material("a89c84",.95)
 	add(n,shell(turns,centres[seg],x),mat)
 	# The end of it, tucked under.
-	if seg!=HAND_R:
+	if not seg in [HAND_R,HAND_L]:
 		var top=ring_at(seg,y+half*.55)
 		add(n,shell([[0.,.012,.003,0],[-half*.8,.010,.003,0]],Vector3.ZERO,0.),mat,Vector3(x+top[1]*.62,top[0],-(top[2]+.0085)*.78+top[3])-centres[seg]).rotation.z=.16
 	parts[seg].add_child(n)
-	bands[place]=[n,mat,seg]
+	bands[seg]=[n,mat]
 
 func bandages(m,gore):
-	for place in PLACES:
-		if int(m.bound[place])==0:
-			if bands.has(place):
-				bands[place][0].queue_free()
-				bands.erase(place)
-			continue
-		# (It stays where it was put, whatever else he gets there.)
-		if not bands.has(place): wind(place,m)
-		var b=bands[place]
+	for seg in bands:
+		var b=bands[seg]
+		# (Laid open anew, it is cut through with the rest.)
 		var cut=false
-		for w in m.wounds: cut=cut or int(w[16])==1 and (int(w[0]) in [PELVIS,ABDOMEN] if place==4 else int(w[0]) in [THORAX,NECK] if place==3 else false)
-		b[0].visible=not cut and not (b[2] in [HEAD,NECK] and hidden_head)
+		for w in m.wounds: cut=cut or int(w[16])==1 and int(w[0])==seg
+		b[0].visible=not cut and not (seg in [HEAD,NECK] and hidden_head)
 		# What bleeds under it comes through.
-		var from=materials_of(b[2])
+		var from=materials_of(seg)
 		b[1].set_shader_parameter("gore",gore)
 		for q in ["bleeds","bleed_at","bleed_out","bleed_way"]:
 			var v=from.get_shader_parameter(q)
 			if v!=null: b[1].set_shader_parameter(q,v)
+
+# His free hand has been at a wound for so much longer.
+func bloody_hand(dt,gore):
+	bloodied=minf(bloodied+dt,6.)
+	for seg in [HAND_L,FINGERS_L,TIPS_L,THUMB_L,THUMBTIP_L]: materials_of(seg).set_shader_parameter("drenched",gore*clampf(bloodied*.5,0.,1.)*(1. if seg!=HAND_L else .85))
 
 func place(b):
 	for seg in SEGS:
@@ -275,7 +272,7 @@ func bone(seg):
 	return parts[seg].global_transform
 
 # His wounds as the simulation has them, for the shells they are in.
-func wound(list,now,gore,hands=-1):
+func wound(list,now,gore,pressed=-1):
 	var holes={}
 	var bleeds={}
 	var open=false
@@ -302,7 +299,7 @@ func wound(list,now,gore,hands=-1):
 					if opened:
 						open=true
 						var t=clampf(age/.9,0.,1.)
-						gape=lerpf(gape,.034 if seg!=THORAX else .026,t*t*(3.-2.*t))*(.45 if hands>=0 else 1.)
+						gape=lerpf(gape,.034 if seg!=THORAX else .026,t*t*(3.-2.*t))*(.45 if pressed==q else 1.)
 					var a=at
 					var b=inward
 					var c=along

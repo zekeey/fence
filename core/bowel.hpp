@@ -17,7 +17,6 @@ struct Bowel {
     int seg = -1;
     V3 at, in, along;              // The opening, as Wound has it.
     double out = 0;                // How much has come out, m.
-    bool closed = false;           // Bound: it goes back in, and stays.
     V3 x[links];
     void open(const Human& h, int seg, const V3& at, const V3& in, const V3& along);
     // One tick. A hand on the wound puts it back.

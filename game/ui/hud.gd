@@ -50,7 +50,6 @@ const HELP=[
 	["W A S D    Z  X","step, lean"],
 	["C   B","crouch, kneel"],
 	["Hold G","take up your sword"],
-	["Hold Q, clear of him","hold your hand to the worst of your wounds till it is bound"],
 	["Without honour",""],
 	["Q, after a perfect parry","tear the sword from his hand"],
 	["E    F","shove him, or your hilt in his face if you aim there; kick his leg"],
@@ -89,6 +88,7 @@ func _process(dt):
 	marked-=dt
 	for h in hits: h[4]-=dt
 	hits=hits.filter(func(h): return h[4]>0.)
+	dawn+=dt
 	me_told[2]-=dt
 	him_told[2]-=dt
 	for b in banners:
@@ -127,6 +127,27 @@ func told_hurt(who,place,words):
 	if who==0: me_told=[place,words,3.6]
 	else: him_told=[place,words,3.6]
 
+# The bouts: three marks and three, and more if it needs them, his own from the middle to the left.
+func score(W):
+	var mid=Vector2(W*.5,40)
+	text(sans,mid+Vector2(-60,5),"Bout %d of 6" % mini(int(state.bout),6),15,INK,HORIZONTAL_ALIGNMENT_CENTER,120)
+	for side_ in 2:
+		var way=-1. if side_==0 else 1.
+		for k in 4:
+			var at=mid+Vector2(way*(78.+k*24.),0)
+			draw_circle(at,8.,Color(0,0,0,.45))
+			draw_arc(at,8.,0,TAU,24,Color(INK,.45),1.5,true)
+			if int(state.won[side_])>k: draw_circle(at,6.5,BLUE if side_==0 else RED)
+
+# Between two bouts it goes dark for a moment.
+func darkness():
+	if state==null or int(state.terms)!=1: return 0.
+	if int(state.halted)>=0:
+		var last=int(state.mortal)==1 or int(state.won[0])>3 or int(state.won[1])>3 or int(state.won[0])+int(state.won[1])==6
+		return 0. if last else clampf(((state.t-state.halted)/240.-2.15)/.42,0.,1.)
+	return clampf(1.-dawn/.45,0.,1.)
+var dawn=9.              # Since the bout began, s.
+
 # A little figure of a man, as he is seen: from behind (`right` 1) or facing (-1). Whole he is pale, a place
 # that is hurt is amber, one badly hurt is red, and a bound one has a white band. `at` is where his neck is.
 const WHOLE=Color("98928a")
@@ -157,8 +178,6 @@ func doll(at,size,right,m,told,aimed):
 		if int(m.bound[k])==1:
 			var mid=at+([Vector2(0,-11),Vector2(15*right,13),Vector2(-15*right,13),Vector2(0,8),Vector2(0,23),Vector2((7. if int(m.lame)==0 else -7.)*right,45)][k])*size
 			draw_line(mid+Vector2(-5.5,1.5)*size,mid+Vector2(5.5,-1.5)*size,Color(1,1,1,.95),2.6*size)
-	if int(m.binding)>=0:
-		draw_arc(at+Vector2(0,24)*size,40.*size,-PI*.5,-PI*.5+TAU*clampf(m.binds,.01,1.),40,GOOD,4.*size,true)
 	if told[2]>0. and told[1]!="":
 		# (Of the other man it is said with the hit.)
 		if size>=1.: text(bold,at+Vector2(52,20),told[1],15,Color("f0b7a4",minf(told[2]*2.,1.)))
@@ -221,9 +240,11 @@ func _draw():
 	bar(Vector2(34,44),330,me,BLUE,"You",false)
 	draw_circle(Vector2(372,53),6.,Color(.62,.50,.34,.95) if int(me.dust)>0 else Color(1,1,1,.12))
 	his_bar(him)
-	field(Vector2(W,H),me)
+	if int(state.halted)<0: field(Vector2(W,H),me)
+	else: tell_hits(Vector2(W,H))
+	if int(state.terms)==1: score(W)
 	# What he is doing, and what he could not do.
-	var doing=me.doing
+	var doing=me.doing if int(state.halted)<0 else ""
 	if me.lodged>.01:
 		doing="your blade is in him, %d cm" % int(me.lodged*100.)
 	elif doing in ["raising","raised","striking","lunging"]:
@@ -241,6 +262,8 @@ func _draw():
 	var since=(state.t-me.refused_at)/240.
 	if me.refused!="" and since<1.3:
 		text(bold,Vector2(W*.5-300,H-90),"Not now: "+me.refused,16,Color("f0b48a",1.-since/1.3),HORIZONTAL_ALIGNMENT_CENTER,600)
+	var dark=darkness()
+	if dark>0.: draw_rect(Rect2(0,0,W,H),Color(.02,.015,.012,dark))
 	var y=112.
 	for b in banners:
 		var a=clampf(b[2],0.,1.)
@@ -285,7 +308,6 @@ func his_bar(m):
 	draw_rect(Rect2(at+Vector2(0,10),Vector2(w*clampf(m.wind,0.,1.),3)),Color("e2c77a") if m.wind>.12 else Color("c06a4c"))
 	doll(at+Vector2(-22,-26),.62,-1.,m,him_told,goes_for if raised else -1)
 	if m.dead: text(sans,at+Vector2(-60,-7),"dead",12,Color("f0b7a4"),HORIZONTAL_ALIGNMENT_CENTER,w+120)
-	elif int(m.binding)>=0: text(sans,at+Vector2(-60,-7),"he is binding a wound",12,GOOD,HORIZONTAL_ALIGNMENT_CENTER,w+120)
 
 # Round the other man: red where his stroke is coming from, blue where it is
 # being parried. He carries it with him; aim there to parry. On him, where he

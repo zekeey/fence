@@ -25,7 +25,7 @@ var demo=false
 var ended=0.
 var debt=0.
 var slow=false
-var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true,"opens":true,"beats":true,"learned":0}
+var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true,"opens":true,"beats":true,"learned":0,"terms":0}
 # The player's hand.
 var cursor=Vector2.ZERO  # Where he points, on the screen, from its middle; the sword's point goes there.
 var point=Vector2.ZERO   # The same place on a plane before him: to his right, and above his chest, m.
@@ -171,6 +171,8 @@ func recall():
 	# (Turning by hand was easily switched on without its being known what it does: the view then goes with him and
 	# not with the other man. Once, it is put back; whoever wants it can have it again.)
 	if not c.has_section_key("setup","facing"): setup.faces=true
+	# (There were thirteen lessons once; the twelfth, on binding wounds, is no more.)
+	if not c.has_section_key("setup","twelve"): setup.learned=int(setup.learned)&2047|(int(setup.learned)>>12&1)<<11
 	sound.volume=setup.volume
 
 func keep():
@@ -183,6 +185,7 @@ func keep():
 	c.set_value("setup","exchange",true)
 	c.set_value("setup","wounds",true)
 	c.set_value("setup","facing",true)
+	c.set_value("setup","twelve",true)
 	c.save("user://misura1.cfg")
 
 # ---- A duel. ----
@@ -194,7 +197,7 @@ func begin(watch,seed_value=-1):
 	var seed_now=seed_value if seed_value>=0 else randi()%1000000
 	var his=setup.his
 	var mine=setup.mine
-	state=ask("start %d %d %d %d %d" % [mine,his,setup.level,seed_now,1 if watch else 2 if lessons.on or qa!=null and qa.alone else 0])
+	state=ask("start %d %d %d %d %d %d" % [mine,his,setup.level,seed_now,1 if watch else 2 if lessons.on or qa!=null and qa.alone else 0,0 if watch and qa==null or lessons.on else int(setup.terms)])
 	shapes=ask("shapes")
 	for i in 2:
 		men[i].build(shapes,i,DRESS[i])
@@ -234,10 +237,12 @@ func begin(watch,seed_value=-1):
 	slow=false
 	view_yaw=0.
 	hud.banners=[]
+	hud.dawn=9.
 	eye=Vector3(0,1.7,4.)
 	look=Vector3(0,1.2,0)
 	mode="duel"
 	hud.visible=not watch
+	if not watch and int(state.terms)==1: hud.say("To first blood, the best of six",hud.GOLD,true)
 	if not watch and not setup.faces: hud.say("You turn by hand, with the left and right arrows. (Esc, Always face him, to change it)",Color(1,1,1,.8))
 	frame_state(0.)
 	follow(1.)
@@ -438,14 +443,9 @@ func _input(e):
 			KEY_V: setup.view=(int(setup.view)+1)%VIEWS.size(); keep(); hud.say(VIEWS[setup.view],Color(1,1,1,.8))
 			KEY_T: slow=not slow; hud.say("Slow" if slow else "Full speed",Color(1,1,1,.8))
 			KEY_Q:
-				# (After a perfect parry his sword; else, held, a hand to the worst of his wounds: see `order`.)
-				var m=state.m[0]
 				if demo: pass
-				elif int(m.wrests)==1 and state.m[1].armed: foul_play(5)
-				elif int(m.to_bind)<0:
-					var bound_one=false
-					for k in 6: bound_one=bound_one or int(m.hurt[k])>0 and int(m.bound[k])==1
-					hud.say("Your left arm is no use: you cannot bind a wound" if int(m.hurt[2])==2 else "It is bound: that is all you can do for it" if bound_one else "You cannot bind the arm you bind with" if int(m.hurt[2])>0 else "You have no wound to bind",Color(1,1,1,.8))
+				elif int(state.m[0].wrests)==1 and state.m[1].armed: foul_play(5)
+				else: hud.say("Q tears his sword from his hand, straight after a perfect parry",Color(1,1,1,.8))
 			KEY_E: if not demo: foul_play(1)
 			KEY_R: if not demo: foul_play(3)
 			KEY_F: if not demo: foul_play(2)
@@ -546,7 +546,7 @@ func order():
 		act=0
 		hold=false
 		press+=1
-	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,int(key(KEY_Q))]   # (Q held: a hand to his wound.)
+	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0]
 
 # ---- Every frame. ----
 func _process(dt):
@@ -596,6 +596,7 @@ func advance(dt):
 			else:
 				mode="over"
 				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+				hud.me_told=[-1,"",0.]
 				menu.open("over")
 	elif mode=="menu" and state.over>=0:
 		ended+=dt
@@ -617,8 +618,9 @@ func vec(a,k=0):
 	return Vector3(a[k],a[k+1],a[k+2])
 
 func frame_state(dt):
-	# (A wound may have got better: bound, or in a lesson made whole.)
+	# (A wound may have got better: blood dries, or in a lesson he is made whole.)
 	for i in 2:
+		if i==0 and hurt_was[0][0]>int(state.m[0].hurt[0]) and not lessons.on and int(state.halted)<0 and int(state.m[0].hurt[0])==0: hud.word("Your eye clears",hud.GOOD)
 		for k in 6: hurt_was[i][k]=mini(hurt_was[i][k],int(state.m[i].hurt[k]))
 	if dt>0.:
 		var here=vec(state.m[1].com)
@@ -647,7 +649,10 @@ func frame_state(dt):
 		had_steps[i]=int(m.steps)
 		was_doing[i]=m.doing
 		# (A hand held to a wound in the belly or the chest draws it together.)
-		var open=men[i].wound(m.wounds,state.t,gore,int(m.binding) if int(m.binding) in [3,4] else -1)
+		var pressed=int(m.presses) if int(m.on_it)==1 else -1
+		var open=men[i].wound(m.wounds,state.t,gore,pressed)
+		# And it grows red with it.
+		men[i].bloody_hand(dt if pressed>=0 else 0.,gore)
 		men[i].organs.update(open,m,dt,gore)
 		men[i].bandages(m,gore)
 		men[i].pale(m.blood)
@@ -657,10 +662,13 @@ func frame_state(dt):
 		if m.lodged>.02:
 			swords[i].stain(m.lodged+.02,state.t)
 		if gore>0. and dt>0. and not m.dead:
-			for w in m.wounds:
+			for k in m.wounds.size():
+				var w=m.wounds[k]
 				if w[4]>.00012:
-					# (What comes from an artery comes with the beat of the heart.)
-					blood.bleed(vec(w,7),-vec(w,10),w[4]*(men[i].organs.pulse() if int(w[5])&1020 else 1.),dt)
+					# What comes from an artery comes with the beat of the heart, in a jet, and there is more of it to be
+					# seen than it costs him. A hand on it stops the jet: then it wells out between the fingers.
+					var artery=int(w[5])&1020!=0
+					blood.bleed(vec(w,7),-vec(w,10),w[4]*(2.2*men[i].organs.pulse() if artery else 1.),dt,artery,k==pressed)
 	court.update_contacts(contacts)
 	var paving=court.floor_mesh.material_override
 	paving.set_shader_parameter("gore",gore)
@@ -816,9 +824,32 @@ func happen(e):
 			stopped=.14
 			hud.say(("Your belly is cut open" if int(e[3])==4 else "Your chest is laid open") if who==0 else "His belly is cut open" if int(e[3])==4 else "His chest is laid open",hud.RED if who==0 else hud.GOLD,true)
 		13:
-			sound.tone(6,.35 if who==0 else .12,.8)
-			hud.word("Bound: "+PLACES[int(e[3])] if who==0 else "He has bound "+HIS_PLACES[int(e[3])],hud.GOOD if who==0 else hud.INK)
-			hurt_was[who][int(e[3])]=int(state.m[who].hurt[int(e[3])])
+			# A bout is decided.
+			sound.tone(6,.5 if who==0 else .25,.7)
+			drawn_out=.7
+			hud.banners=[]
+			hud.said[2]=0.
+			hud.say("Both at once: this bout is fought again" if who<0 else "First blood is yours" if who==0 else "First blood is his",hud.INK if who<0 else hud.GOLD if who==0 else hud.RED,true)
+			if int(state.mortal)==1: hud.say("There will be no other bout: the wound is mortal",hud.INK)
+		15:
+			# And the next begins: both in their places, their wounds bound.
+			for i in 2:
+				men[i].dressed(state.m[i])
+				trails[i].clear()
+				hurt_was[i]=[]
+				for k in 6: hurt_was[i].append(int(state.m[i].hurt[k]))
+			let_go()
+			blows_was=0
+			his_was=Vector3.ZERO
+			view_yaw=0.
+			follow(1.)
+			hud.banners=[]
+			hud.dawn=0.
+			hud.me_told=[-1,"",0.]
+			hud.him_told=[-1,"",0.]
+			hud.hits=[]
+			hud.said[2]=0.
+			hud.say("Bout %d" % int(e[3]),hud.INK,true)
 
 # Where a man can be hurt (Core: Where), and what it does to him: hurt, and badly hurt.
 const PLACES=["your brow","your sword arm","your left arm","your chest","your belly","your leg"]
@@ -826,14 +857,14 @@ const HIS_PLACES=["his brow","his sword arm","his left arm","his chest","his bel
 const EFFECTS=[
 	["Blood in his eye: he sees that side badly","He hardly sees on that side"],
 	["His sword arm: he strikes slowly","His sword arm, badly: slow, and no strength in it"],
-	["His left arm: shoves and binds weakly","His left arm is no use to him"],
+	["His left arm: shoves and throws weakly","His left arm is no use to him"],
 	["His chest: he is short of breath","His chest, badly: he hardly gets his breath"],
 	["His belly: it goes on bleeding","His belly, badly: it bleeds hard"],
 	["His leg: he cannot lunge so far","His leg, badly: he can hardly spring"]]
 const MY_EFFECTS=[
 	["Blood in your eye","You hardly see on that side"],
 	["Your sword arm: you strike slowly","Your sword arm, badly: slow, and no strength in it"],
-	["Your left arm: shoves and binds weakly","Your left arm is no use to you"],
+	["Your left arm: shoves and throws weakly","Your left arm is no use to you"],
 	["Your chest: you are short of breath","Your chest, badly: you hardly get your breath"],
 	["Your belly: it goes on bleeding","Your belly, badly: it bleeds hard"],
 	["Your leg: you cannot lunge so far","Your leg, badly: you can hardly spring"]]

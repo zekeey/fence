@@ -2,7 +2,7 @@
 //
 // That each attack has a place of its own to go for is the books' way of telling them: the cut to
 // the head, to the arm, to the flank, the thrust to the thigh. (Which side of him goes with which is the game's.)
-// A hand held to a wound is no book's advice. It is what anyone does.
+// A hand held to a wound is no book's advice. It is what anyone does, without being told.
 #include "duel.hpp"
 
 namespace misura {
@@ -105,91 +105,79 @@ void Combatant::hurts(int seg, const V3& at, int much) {
     const int k = static_cast<int>(where_of(seg));
     const bool first = hurt[k] == 0;
     hurt[k] = hurt[k] + much > 2 ? 2 : hurt[k] + much;
-    binds = 0;
-    binding = -1;
     // (To his right is +x. Hurt on the other side as well, it stays with the first.)
     if (seg == Head && first) eye = at.x < 0 ? 1 : 0;
+    if (seg == Head) dries_in = hurting::dries;
     if (static_cast<Where>(k) == Where::Legs && first) lame = seg >= ThighL ? 1 : 0;
     if (static_cast<Where>(k) == Where::Belly && !flesh.wounds.empty()) flesh.wounds.back().pours += hurting::pours[much > 2 ? 2 : much];
 }
 
-int Combatant::to_bind() const {
-    // (The one hand he has for it he cannot hold to itself.)
-    if (is_hurt(Where::LeftArm) == 2) return -1;
-    int best = -1;
-    for (Where p : {Where::Belly, Where::SwordArm, Where::Legs, Where::Brow, Where::Chest}) {
-        const int k = static_cast<int>(p);
-        if (hurt[k] > 0 && !bound[k] && (best < 0 || hurt[k] > hurt[best])) best = k;
+void Combatant::dress() {
+    for (int k = 0; k < where_count; ++k) {
+        if (hurt[k] == 0) continue;
+        bound[k] = true;
+        if (hurt[k] == 2) hurt[k] = 1;
     }
-    return best;
+    for (auto& q : flesh.wounds) { q.opens = false; q.leaks = 1; q.pours *= hurting::dressed; q.bleeds *= hurting::dressed; }
+    if (!flesh.wounds.empty()) flesh.blood = min2(1, flesh.blood + hurting::restores);
+    bowel = Bowel{};
 }
 
-V3 Combatant::press_at(int place) const {
-    // Beside the middle of him by as much as the wound is, where that is in front.
-    double x = 0;
-    for (const auto& q : flesh.wounds) if (static_cast<int>(where_of(q.seg)) == place) x = clamp(q.at.x, -0.09, 0.09);
-    switch (static_cast<Where>(place)) {
-        case Where::Brow: return h.b(Head).point({eye ? -0.045 : 0.040, 0.015, -0.105});
-        case Where::SwordArm: return h.b(UpperArmR).point({0, -0.08, -0.06});
-        case Where::Chest: return h.b(Thorax).point({x, 0.03, -0.125});
-        case Where::Belly: return h.b(Abdomen).point({x, -0.02, -0.125});
-        default: return h.b(lame ? ThighL : ThighR).point({0, 0.12, -0.075});
+V3 Combatant::press_at(const Wound& q) const {
+    const Body& B = h.b(q.seg);
+    // On the skin, a little out from where the blade went in. What the hand cannot reach it holds above.
+    switch (q.seg) {
+        case ClavR: return h.b(ClavR).point({0.02, 0, -0.045});
+        case UpperArmR: return B.point({0, clamp(q.at.y, -0.10, 0.06), -0.060});
+        case ThighR: case ThighL: return B.point({clamp(q.at.x, -0.05, 0.05), clamp(q.at.y, 0.03, 0.14), -0.085});
+        default: break;
     }
+    if (q.seg >= ForearmR && q.seg <= ThumbtipR) return h.b(UpperArmR).point({0, -0.09, -0.060});
+    return B.point(q.at - q.in * 0.014);
 }
 
-void Combatant::hold_wound(World& w, const Order& o, Wish& in) {
-    const double dt = w.params.dt;
-    just_bound = -1;
-    binding = -1;
-    const int k = to_bind();
-    const bool free = doing == Doing::Guarding || doing == Doing::Unarmed || (doing == Doing::Recovering && exposed_ <= 0 && t > 0.5 * takes);
-    if (!o.bind || k < 0 || !free || foul != Foul::None || owed_ > 0 || shoved_for_ > 0) { binds = 0; return; }
-    binding = k;
-    binds += dt / (hurting::binds * hurting::fumbles[is_hurt(Where::LeftArm)]);
-    in.move = in.move * 0.45;
+void Combatant::press_wound(World& w, Wish& in) {
+    for (auto& q : flesh.wounds) q.leaks = 1;
+    on_it = false;
+    if (is_hurt(Where::Brow) > 0 && (dries_in -= w.params.dt) <= 0) { --hurt[static_cast<int>(Where::Brow)]; dries_in = hurting::dries; }
+    // (Something better to do: a foul, a lunge, off the ground, or his sword on the floor; or an arm that is of no use.)
+    const bool swings = doing == Doing::Striking || doing == Doing::Lunging;
+    if (in.left != Wish::Idle || doing == Doing::Skipping || doing == Doing::Lunging || doing == Doing::TakingUp || shoved_for_ > 0 || is_hurt(Where::LeftArm) == 2) { presses = -1; return; }
+    constexpr unsigned arteries = 1u << static_cast<int>(Part::Heart) | 1u << static_cast<int>(Part::Aorta) | 1u << static_cast<int>(Part::Carotid) | 1u << static_cast<int>(Part::Subclavian) |
+                                  1u << static_cast<int>(Part::Brachial) | 1u << static_cast<int>(Part::Radial) | 1u << static_cast<int>(Part::Femoral);
+    // The worst he can get at with that hand: not on that arm itself, nor below the knee, nor on his back.
+    auto bad = [&](const Wound& q) {
+        if ((q.seg >= ClavL && q.seg <= ThumbtipL) || (q.seg >= ShinR && q.seg <= ToesR) || q.seg >= ShinL) return 0.0;
+        if (q.seg <= Head && q.at.z > 0.055) return 0.0;
+        // (His sword arm is not to be held while it strikes.)
+        if (swings && q.seg > Head) return 0.0;
+        const double flow = q.pours + q.bleeds * dexp(-static_cast<double>(w.tick - q.tick) / (240 * 35));
+        return flow < 0.0006 ? 0.0 : flow * (q.parts & arteries ? 2.5 : 1);
+    };
+    int best = presses >= 0 && presses < static_cast<int>(flesh.wounds.size()) && bad(flesh.wounds[presses]) > 0 ? presses : -1;
+    double worst = best >= 0 ? 1.3 * bad(flesh.wounds[best]) : 0;      // (He does not go to and fro between two.)
+    for (int k = 0; k < static_cast<int>(flesh.wounds.size()); ++k)
+        if (const double b = bad(flesh.wounds[k]); b > worst) { worst = b; best = k; }
+    presses = best;
+    if (best < 0) return;
+    Wound& q = flesh.wounds[best];
     in.left = Wish::Press;
     in.left_quick = 8;
-    if (k == static_cast<int>(Where::Brow)) in.left_along = up + rotate(yaw_q(this->p.yaw), {0.35, 0, 0});   // (Up to it, from below.)
-    in.left_to = press_at(k);
-    const Where p = static_cast<Where>(k);
-    const int seg = p == Where::Brow ? Head : p == Where::SwordArm ? UpperArmR : p == Where::Chest ? Thorax : p == Where::Belly ? Abdomen : lame ? ThighL : ThighR;
+    if (q.seg == Head || q.seg == Neck) in.left_along = up + rotate(yaw_q(p.yaw), {0.35, 0, 0});   // (Up to it, from below.)
+    if (q.seg == ClavR) in.left_along = up + rotate(yaw_q(p.yaw), {0.8, 0, 0});
+    in.left_to = press_at(q);
+    const bool leg = q.seg == ThighR || q.seg == ThighL;
+    const int seg = q.seg >= ForearmR && q.seg <= ThumbtipR ? UpperArmR : q.seg;
     V3 a, b;
     axis_of(h, seg, a, b);
     const V3 to = b - a;
-    in.left_in = normalize(a + to * clamp(dot(in.left_to - a, to) / max2(len2(to), 1e-9), 0, 1) - in.left_to, rotate(yaw_q(this->p.yaw), {0, 0, 1}));
-    in.twist = p == Where::SwordArm ? -0.30 : -0.10;
-    in.bow += p == Where::Legs ? 0.34 : p == Where::Belly ? 0.14 : 0.04;
-    if (p == Where::Legs) in.crouch = max2(in.crouch, 0.45);
-    if (binds < 1) return;
-    --hurt[k];
-    bound[k] = true;
-    binds = 0;
-    just_bound = k;
-    if (p == Where::Belly) bowel.closed = true;
-    for (auto& q : flesh.wounds)
-        if (static_cast<int>(where_of(q.seg)) == k) { q.opens = false; q.pours *= 1 - hurting::stops; q.bleeds *= 1 - hurting::stops; }
-}
-
-void Mind::sees_to_wounds(const Combatant& me, const Combatant& him, double far, double safe, long tick) {
-    order.bind = false;
-    // (A stroke that is over is no order any more.)
-    if ((order.act == Act::Cut || order.act == Act::Thrust || order.act == Act::Lunge) && !order.hold && me.doing == Doing::Guarding && me.pressed == order.press && me.t > 0.1) order.act = Act::None;
-    const int k = me.to_bind();
-    const bool helpless = !him.armed() || him.doing == Doing::Beaten;
-    if (k < 0 || !me.armed()) { nurses_ = false; return; }
-    if (nurses_ && (tick >= nurses_till_ || (helpless && level > 0 && far < safe))) { nurses_ = false; nurse_at_ = tick + static_cast<long>(rng.range(1.5, 3.0) * 240); }
-    if (!nurses_ && tick >= nurse_at_ && order.act == Act::None && !means_ && !(helpless && far < safe)) {
-        // Not at once: he has to think of it.
-        nurse_at_ = tick + static_cast<long>(rng.range(0.5, 1.3) * 240);
-        const double keen = (level == 0 ? 0.35 : level == 1 ? 0.65 : 0.85) * (me.hurt[k] == 2 ? 1.2 : 0.9);
-        if (rng.range(0, 1) < keen) { nurses_ = true; nurses_till_ = tick + 3 * 240; }
-    }
-    if (!nurses_ || order.act != Act::None) return;
-    means_ = false;
-    if (next_ < tick + 12) next_ = tick + 12;
-    order.side = 0;
-    order.fwd = far < safe + 0.55 ? -1 : 0;
-    order.bind = far > safe + 0.05 || helpless;
+    in.left_in = normalize(a + to * clamp(dot(in.left_to - a, to) / max2(len2(to), 1e-9), 0, 1) - in.left_to, rotate(yaw_q(p.yaw), {0, 0, 1}));
+    // He curls about it a little.
+    in.twist = seg == UpperArmR || seg == ClavR ? -0.28 : -0.08;
+    in.bow += leg ? 0.26 : where_of(seg) == Where::Belly ? 0.12 : 0.03;
+    if (leg) in.crouch = max2(in.crouch, 0.30);
+    on_it = len(h.b(HandL).point({-0.030, -0.028, 0}) - in.left_to) < 0.10;
+    if (on_it) q.leaks = hurting::leaks + (1 - hurting::leaks) * (is_hurt(Where::LeftArm) ? 0.5 : 0);
 }
 
 }  // namespace misura

@@ -3,10 +3,11 @@
 // it is told, as JSON. The window never changes anything but the orders of
 // the player's own fighter.
 //
-//   start A B LEVEL SEED [demo]   A and B are 0 sabre, 1 epee, 2 rapier; demo 1: both by the computer; 2: neither
+//   start A B LEVEL SEED [demo [TERMS]]   A and B are 0 sabre, 1 epee, 2 rapier; demo 1: both by the computer; 2: neither;
+//                                 TERMS 0: to the death; 1: to first blood, the best of six
 //   shapes                        what every body is made of, once after start
 //   step N FWD SIDE TURN LEAN CROUCH KNEEL GUARD ACT CUT HOLD PRESS STRONG
-//       X Y MARKED MX MY MZ SKIP SX SY FOUL WHICH BIND   N ticks of 1/240 s with these orders, then the state
+//       X Y MARKED MX MY MZ SKIP SX SY FOUL WHICH 0   N ticks of 1/240 s with these orders, then the state
 //   state                         the state as it is
 //   floor STEPS [X Z ML SPEED]... blood that has fallen on the floor, and so many 1/30 s of its flowing; what has changed
 //   place FAR                     the other man so far off (only after demo 2)
@@ -168,7 +169,7 @@ class Session {
         Duel& d = *duel;
         char s[512];
         const Exchange& x = d.exchange;
-        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"exchange\":[%d,%.3f,%.3f,%d],\"b\":[", d.w.tick, d.over, d.winner, x.blows, x.heat(), x.gap, x.longest);
+        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"terms\":%d,\"bout\":%d,\"won\":[%d,%d],\"halted\":%ld,\"mortal\":%d,\"exchange\":[%d,%.3f,%.3f,%d],\"b\":[", d.w.tick, d.over, d.winner, static_cast<int>(d.terms), d.bout, d.won[0], d.won[1], d.halted, d.mortal ? 1 : 0, x.blows, x.heat(), x.gap, x.longest);
         out = s;
         for (const auto& b : d.w.bodies) { v3(b.x); num(b.q.x, 5); num(b.q.y, 5); num(b.q.z, 5); num(b.q.w, 5); }
         close(']');
@@ -194,14 +195,14 @@ class Session {
             put(s);
             for (int k : m.fouled) num(k, 0);
             close(']');
-            // How each place on him is hurt (Where), which of them are bound, and what he is at about it.
+            // How each place on him is hurt (Where), which of them are bound; and which wound his hand is at.
             put(",\"hurt\":[");
             for (int k : m.hurt) num(k, 0);
             close(']');
             put(",\"bound\":[");
             for (bool k : m.bound) num(k ? 1 : 0, 0);
             close(']');
-            std::snprintf(s, sizeof s, ",\"eye\":%d,\"lame\":%d,\"binding\":%d,\"binds\":%.3f,\"to_bind\":%d,\"aims\":%d", m.eye, m.lame, m.flesh.out ? -1 : m.binding, m.binds, m.to_bind(), m.doing == Doing::Raising || m.doing == Doing::Raised ? m.aims : -1);
+            std::snprintf(s, sizeof s, ",\"eye\":%d,\"lame\":%d,\"presses\":%d,\"on_it\":%d,\"aims\":%d", m.eye, m.lame, m.flesh.out ? -1 : m.presses, m.on_it && !m.flesh.out ? 1 : 0, m.doing == Doing::Raising || m.doing == Doing::Raised ? m.aims : -1);
             put(s);
             put(",\"tip\":[");
             v3(W.point(V3{0, sword_def(m.sword).blade, sword_def(m.sword).curve} - sword_def(m.sword).com));
@@ -217,7 +218,7 @@ class Session {
             for (const auto& w : m.flesh.wounds) {
                 if (w.kind == Wound::Blunt) continue;
                 const Body& B = m.h.b(w.seg);
-                std::snprintf(s, sizeof s, "[%d,%d,%.4f,%.4f,%.5f,%u,%ld,", w.seg, static_cast<int>(w.kind), w.depth, w.length, w.pours + w.bleeds * dexp(-static_cast<double>(d.w.tick - w.tick) / (240 * 35)), w.parts, w.tick);
+                std::snprintf(s, sizeof s, "[%d,%d,%.4f,%.4f,%.5f,%u,%ld,", w.seg, static_cast<int>(w.kind), w.depth, w.length, (w.pours + w.bleeds * dexp(-static_cast<double>(d.w.tick - w.tick) / (240 * 35))) * w.leaks, w.parts, w.tick);
                 put(s);
                 v3(B.point(w.at)); v3(rotate(B.q, w.in)); v3(rotate(B.q, w.along));
                 num(w.opens ? 1 : 0, 0);
@@ -253,11 +254,11 @@ public:
         if (std::sscanf(line, "%15s", word) != 1) return "{\"error\":\"nothing asked\"}";
         const std::string w = word;
         if (w == "start") {
-            int a = 0, b = 0, level = 1, demo = 0;
+            int a = 0, b = 0, level = 1, demo = 0, terms = 0;
             unsigned long long seed = 1;
-            std::sscanf(line, "%*s %d %d %d %llu %d", &a, &b, &level, &seed, &demo);
+            std::sscanf(line, "%*s %d %d %d %llu %d %d", &a, &b, &level, &seed, &demo, &terms);
             auto one = [](int k) { return carried[k < 0 || k >= carried_count ? 0 : k]; };
-            duel->start(one(a), one(b), level < 0 ? 0 : level > 2 ? 2 : level, seed);
+            duel->start(one(a), one(b), level < 0 ? 0 : level > 2 ? 2 : level, seed, terms == 1 ? Terms::FirstBlood : Terms::Death);
             duel->minded[0] = demo == 1;
             // (Left alone he stands open, his sword low.)
             if (demo == 2) { duel->minded[1] = false; duel->order[1].guard = Guard::Low; }
@@ -296,6 +297,19 @@ public:
             if (w == "keep") { std::sscanf(line, "%*s %lf", &partner.keep); return state(); }
             if (w == "ward") { int on = 0; std::sscanf(line, "%*s %d", &on); partner.wards = on; return state(); }
             if (w == "answers") { int on = 0; std::sscanf(line, "%*s %d", &on); partner.answers = duel->plain = on; return state(); }
+            // (The player is pierced, so deep, at belly 0, chest 1, thigh 2, sword arm 3, head 4 or throat 5, so far to his right; and it is an artery, or not.)
+            if (w == "bleed") {
+                int which = 0, artery = 0;
+                double x = 0, deep = 0.08;
+                std::sscanf(line, "%*s %d %lf %lf %d", &which, &x, &deep, &artery);
+                Combatant& M = duel->man[0];
+                const int seg = std::array{Abdomen, Thorax, ThighR, UpperArmR, Head, Neck}[which < 0 || which > 5 ? 0 : which];
+                const V3 out = rotate(yaw_q(M.p.yaw), {0, 0, -1}), side = rotate(yaw_q(M.p.yaw), {1, 0, 0});
+                M.flesh.blow(duel->w, M.h, seg, M.h.b(seg).x + out * M.h.b(seg).shapes[0].r + side * x, -out, side, true, deep, false, 9, 0, 0.1);
+                Wound& y = M.flesh.wounds.back();
+                if (artery) { y.parts |= 1u << static_cast<int>(Part::Femoral); y.pours = max2(y.pours, 0.018); }
+                return state();
+            }
             // (For whoever draws them: he is cut open, at belly 0 or chest 1, by such a cut: `slant` from level, + down to his left.)
             if (w == "gape") {
                 int which = 0, much = 1;
@@ -315,7 +329,7 @@ public:
                 int p = 0, much = 0, side = 0;
                 std::sscanf(line, "%*s %d %d %d", &p, &much, &side);
                 Combatant& M = duel->man[0];
-                if (p >= 0 && p < where_count) { M.hurt[p] = much < 0 ? 0 : much > 2 ? 2 : much; M.bound[p] = false; M.binds = 0; }
+                if (p >= 0 && p < where_count) { M.hurt[p] = much < 0 ? 0 : much > 2 ? 2 : much; M.bound[p] = false; }
                 if (p == static_cast<int>(Where::Brow)) M.eye = side ? 1 : 0;
                 if (p == static_cast<int>(Where::Legs)) M.lame = side ? 1 : 0;
                 return state();
@@ -339,12 +353,11 @@ public:
         if (w == "step") {
             int n = 0, crouch = 0, kneel = 0, guard = 0, act = 0, cut = 0, hold = 0, press = 0, strong = 0;
             Order o;
-            int marked = 0, bind = 0, which = 0;
-            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %d %lf %lf %d %d %d", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.skip, &o.skip_x, &o.skip_y, &o.foul, &which, &bind) != 25)
+            int marked = 0, spare = 0, which = 0;
+            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %d %lf %lf %d %d %d", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.skip, &o.skip_x, &o.skip_y, &o.foul, &which, &spare) != 25)
                 return "{\"error\":\"step wants twenty-five numbers\"}";
             o.points = true;
             o.marked = marked;
-            o.bind = bind;
             o.which = static_cast<Foul>(which < 0 || which >= foul_count ? 0 : which);
             o.crouch = crouch; o.kneel = kneel; o.hold = hold; o.press = press; o.strong = strong;
             o.guard = static_cast<Guard>(guard < 0 || guard >= static_cast<int>(Guard::Hanging) ? 0 : guard);

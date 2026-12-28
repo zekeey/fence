@@ -255,12 +255,12 @@ func _ready():
 					print("%s, %s: he gets %.0f %% of the way to the edge" % [game.VIEWS[v],"turning by hand" if by_hand else "facing him",minf(worst,9.)*100.])
 					if not by_hand: lost+=check(worst<.62,"going round him he stays well in the picture")
 			print("%d FAILED" % lost if lost else "all passed")
-		"binds":
-			# His hand to each of his wounds, and how he limps, as strips from in front and from his right: --qa binds FOLDER WEAPON
+		"holds":
+			# His free hand at each of his wounds, as he stands, parries, strikes and walks, from his right and from in front: --qa holds FOLDER WEAPON
 			alone=true
 			plays=true
 			game.setup.mine=int(args[3])
-			for f in [0,1,3,4,5]:
+			for f in 6:
 				var strip=[[],[]]
 				for v in 2:
 					view=10+v
@@ -273,12 +273,15 @@ func _ready():
 					game.swords[1].visible=false
 					for j in 40: game.advance(1./60.)
 					game.follow(1.)
-					game.ask("hurt %d 2 %d" % [f,int(f==0)])
+					game.ask("bleed %d %.2f .09 1" % [f,[-.05,.06,0,0,.03,.02][f]])
 					for k in 14:
-						words="%s 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %d" % ["1" if k>9 else "0",int(k<8)]
+						# Stands; wards; stands; cuts; walks.
+						var act_=[0,0,0,4,4,4,0,0,1,1,1,0,0,0][k]
+						words="%s 0 0 0 0 0 0 %d %d %d %d 0 0 0 0 0 0 0 0 0 0 0 0 0" % ["1" if k>11 else "0",act_,3 if act_ else 0,int(act_==4 or act_==1 and k<9),[0,0,0,1,1,1,1,1,2,2,2,2,2,2][k]]
 						game.debt=0.
-						game.state=game.ask("step %d %s" % [30 if k<8 else 24,words])
-						game.frame_state(.0375)
+						for part_ in 4:
+							game.state=game.ask("step 12 %s" % words)
+							game.frame_state(.05)
 						game.follow(.1)
 						await get_tree().process_frame
 						await RenderingServer.frame_post_draw
@@ -291,8 +294,25 @@ func _ready():
 				var all=Image.create(252*7,1200,false,Image.FORMAT_RGB8)
 				for i in 14:
 					for v in 2: all.blit_rect(strip[v][i],Rect2i(0,0,252,300),Vector2i(252*(i%7),600*(i/7)+300*v))
-				all.save_png("%s/bind_%d.png" % [folder,f])
-				print("bound ",f," ",game.state.m[0].bound," ",game.state.m[0].hurt)
+				all.save_png("%s/hold_%d.png" % [folder,f])
+		"bouts":
+			# A match of the computer's to first blood: as blood is drawn, and as each bout begins: --qa bouts FOLDER [SEED]
+			game.setup.terms=1
+			game.begin(true,seed_value); game.hud.visible=true; game.hud.show_help=false; game.menu.close(); game.demo=false; plays=true
+			game.demo=true
+			view=0
+			var shot_=0
+			var was_=-1
+			for k in 60*150:
+				game.advance(1./60.)
+				var h=int(game.state.halted)
+				if h>=0 and was_<0: wait(30); await shot("%s/bout_%02d_a.png" % [folder,shot_])
+				if h<0 and was_>=0: wait(35); await shot("%s/bout_%02d_b.png" % [folder,shot_]); shot_+=1
+				was_=int(game.state.halted)
+				if game.state.over>=0: break
+			game.menu.open("over")
+			await shot(folder+"/end.png")
+			print("won ",game.state.won," winner ",game.state.winner)
 		"hurts":
 			# What the player sees when he is hurt, and as he strikes at a man who is: --qa hurts FOLDER [WEAPON]
 			alone=true
@@ -514,18 +534,37 @@ func _ready():
 				var m=game.state.m[1]
 				var told={1:true,4:m.doing=="hurt",3:m.blind>0.,2:m.hobbled>0.}[t[1]]
 				if int(game.state.m[0].fouled[t[1]])==1 and told: played.append(game.FOULS[t[1]])
-			# Q held is his hand to a wound: it is bound, once; with none to bind he is told so; and a parry comes before it.
+			# Of itself his free hand goes to the worst wound, an artery before a scratch, and away for what else it has to do.
 			fresh_duel(seed_value)
-			game.ask("practice"); game.ask("place 3.5"); game.ask("hurt 1 2 0"); wait(10)
-			tap(KEY_Q,true); wait(30)
-			var at_it=int(game.state.m[0].binding)==1
-			button(MOUSE_BUTTON_RIGHT,true); wait(8)
-			var wards_first=game.state.m[0].doing=="parrying"
-			button(MOUSE_BUTTON_RIGHT,false); wait(80); tap(KEY_Q,false); wait(5)
-			failed+=check(at_it and wards_first and int(game.state.m[0].hurt[1])==1 and int(game.state.m[0].bound[1])==1,"Q held binds the wound, a parry comes before it, and it is begun again after")
-			game.hud.banners=[]
-			tap(KEY_Q,true); tap(KEY_Q,false); wait(2)
-			failed+=check(game.hud.banners.size()>0 and str(game.hud.banners[0][0]).contains("It is bound"),"with nothing left to bind he is told so")
+			game.ask("practice"); game.ask("place 3.5"); game.ask("bleed 4 0 .02 0"); wait(50)
+			var there=int(game.state.m[0].on_it)==1
+			var first_=int(game.state.m[0].presses)
+			game.ask("bleed 0 0 .13 1"); wait(60)
+			var worse_=int(game.state.m[0].presses)!=first_ and int(game.state.m[0].on_it)==1
+			tap(KEY_R,true); tap(KEY_R,false); wait(8)
+			var throws_=int(game.state.m[0].on_it)==0
+			wait(80)
+			failed+=check(there and worse_ and throws_ and int(game.state.m[0].on_it)==1,"his free hand goes to the worst of his wounds, away to throw dust, and back: %s" % [[there,worse_,throws_,int(game.state.m[0].on_it)]])
+			# To first blood: whoever is hit, the bout is the other's, and they begin again bound and in their places.
+			game.setup.terms=1; game.setup.level=0; alone=false
+			game.begin(false,5); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+			var bouts_=0
+			var linen=0
+			for k in 60*150:
+				if game.state.m[0].doing=="on guard" and int(game.state.halted)<0:
+					if game.hud.coming>=0 and game.state.m[1].through>.5: point_at_side(game.hud.coming); button(MOUSE_BUTTON_RIGHT,true); wait(26); button(MOUSE_BUTTON_RIGHT,false)
+					elif k%70==0: point_at_side([6,1,3][k/70%3]); button(MOUSE_BUTTON_LEFT,true); wait(4); button(MOUSE_BUTTON_LEFT,false)
+				tap(KEY_W,game.men[0].bone(0).origin.distance_to(game.men[1].bone(0).origin)>1.7)
+				wait(1)
+				if int(game.state.bout)-1>bouts_:
+					bouts_=int(game.state.bout)-1
+					linen=maxi(linen,game.men[0].bands.size()+game.men[1].bands.size())
+					if not (game.state.m[0].armed and game.men[0].bone(0).origin.distance_to(game.men[1].bone(0).origin)>2.9): print("      not in their places")
+				if game.state.over>=0: break
+			tap(KEY_W,false)
+			var won_=int(game.state.won[0])+int(game.state.won[1])
+			failed+=check(game.state.over>=0 and (won_==6 or maxi(int(game.state.won[0]),int(game.state.won[1]))==4 or game.state.m[0].dead or game.state.m[1].dead) and linen>0,"to first blood: %d bouts, %d to %d, and linen on them after it" % [won_,int(game.state.won[0]),int(game.state.won[1])])
+			game.setup.terms=0; game.setup.level=1; alone=true
 			# The switch for blood: with it off nothing of an open belly is seen, nor blood anywhere; with it on it is.
 			var shows=[]
 			for on in [false,true]:
@@ -1020,11 +1059,12 @@ func shift_key(seed_value):
 	right.call(false); wait(60)
 	failed+=check(stays and game.state.m[0].doing=="on guard","Shift and the right button together: the parry lasts till both are up")
 	fresh_duel(seed_value)
-	game.ask("practice"); game.ask("place 3.5"); game.ask("hurt 4 1 0"); wait(10)
-	tap(KEY_Q,true); wait(20); tap(KEY_SHIFT,true); wait(8)
+	game.ask("practice"); game.ask("place 3.5"); game.ask("bleed 0 0 .08 0"); wait(50)
+	var at_it=int(game.state.m[0].on_it)==1
+	tap(KEY_SHIFT,true); wait(8)
 	var goes_first=game.state.m[0].doing=="parrying"
-	tap(KEY_SHIFT,false); tap(KEY_Q,false)
-	failed+=check(goes_first,"a hand at a wound, Shift parries at once")
+	tap(KEY_SHIFT,false)
+	failed+=check(at_it and goes_first,"a hand at a wound, Shift parries at once")
 	return failed
 
 # Does what a lesson asks for, till it is learned or a minute has gone.
@@ -1075,13 +1115,7 @@ func learn(i):
 			10:
 				if l.step==0: tap(KEY_R,true); tap(KEY_R,false); wait(40); n+=40
 				tap(KEY_B,l.step==1)
-			11:
-				if l.step==0: tap(KEY_Q,true)
-				else:
-					if game.hud.coming>=0: point_at_side(game.hud.coming)
-					if game.hud.coming>=0 and not wards and him.doing=="raising" and him.through>.7: tap(KEY_Q,false); button(MOUSE_BUTTON_RIGHT,true); wards=true
-					if game.hud.coming<0 and wards: button(MOUSE_BUTTON_RIGHT,false); wards=false; tap(KEY_Q,true)
-			12: tap(KEY_G,true)
+			11: tap(KEY_G,true)
 		wait(1); n+=1
 		if OS.has_environment("SAY") and n%30==0: print(n," step ",l.step," said ",l.said," clock %.1f parried %.1f " % [l.clock,l.parried],him.doing," ",m.doing," act ",game.act," far %.2f" % l.far()," coming ",game.hud.coming," foul ",m.foul," dust ",m.dust)
 	for k in [KEY_W,KEY_Q,KEY_B,KEY_G]: tap(k,false)
@@ -1110,16 +1144,6 @@ func clumsy():
 	bad+=check(stays,"the mark stays on the second side")
 	lesson.call(8); point_at_side(3); button(MOUSE_BUTTON_LEFT,true); wait(8); button(MOUSE_BUTTON_LEFT,false); wait(70)
 	bad+=check(l.step==0 and l.said.contains("upper left"),"the wrong place wounded: "+l.said)
-	lesson.call(11); tap(KEY_Q,true); wait(10); tap(KEY_Q,false); wait(260)
-	bad+=check(l.step==0 and l.said.contains("keep it down"),"he lets Q go too soon: "+l.said)
-	lesson.call(11); tap(KEY_Q,true); wait(100); tap(KEY_Q,false); wait(20)
-	var second=l.step==1
-	tap(KEY_Q,true); wait(8)
-	tap(KEY_Q,false)
-	for k in 80:
-		if l.said.contains("parry him first"): break
-		wait(6)
-	bad+=check(second and l.step==1 and l.said.contains("parry him first"),"struck, he is told to parry first: "+l.said)
 	var ran=0
 	for held in [25,30,40]:
 		lesson.call(7); point_at_side(0); tap(KEY_W,true); wait(held); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(2); point_at_side(0); click_now(); tap(KEY_W,false); wait(60)

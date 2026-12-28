@@ -364,7 +364,7 @@ static void hands() {
 // Nothing he does makes any part of him, or his blade, jump.
 static void no_easy_way(int from, int to) {
     // One trick alone does not beat a master: a cut kept raised; giving ground for ever; one stroke over and over.
-    constexpr int kinds = 33, n = 24;
+    constexpr int kinds = 32, n = 24;
     static const char* name[kinds] = {"a cut kept raised", "backing away aslant", "nothing but lunges", "nothing but strong cuts", "nothing but one plain cut", "holding a parry", "only standing in the way of every stroke", "walking round him for ever",
                                        "skipping back for ever", "skipping aside for ever", "skipping in and lunging", "skipping aside and thrusting", "lunging at the opening in even time", "pressing everything at once",
                                        "two cuts shown and then a thrust", "a cut shown and skips and thrusts",
@@ -373,9 +373,8 @@ static void no_easy_way(int from, int to) {
                                        "drawing back and leaving it again, for ever",
                                        "shoving, and a stroke after each", "kicking, and a stroke after each", "dust whenever he has any, and a stroke after it", "his hilt, and a stroke after each",
                                        "every foul he can, as fast as he can",
-                                       "one stroke, and then getting clear to bind every wound", "nothing but cuts at his sword arm", "nothing but strokes at his legs",
-                                       "a cut at his brow, and then always from his blind side", "striking at him only as he binds his wounds",
-                                       "parrying what is shown, always the same cut after it, and binding his wounds between"};
+                                       "one stroke, and then keeping clear of him for a while", "nothing but cuts at his sword arm", "nothing but strokes at his legs",
+                                       "a cut at his brow, and then always from his blind side", "always the same cut at his belly"};
     std::vector<int> won(kinds * n), hurt(kinds * n);
     side_by_side((to - from) * n, [&](int job) {
         const int i = job + from * n, kind = i / n;
@@ -395,38 +394,33 @@ static void no_easy_way(int from, int to) {
             o.turn = clamp(off * 6, -1, 1);
             o.fwd = clamp((far - at) * 5, -1, 1);
             if (!A.armed()) { o.act = Act::TakeUp; o.hold = true; }
-            else if ((kind >= 18 && kind < 21) || kind == 32) {
+            else if (kind >= 18 && kind < 21) {
                 if (o.act == Act::TakeUp) { o.act = Act::None; o.hold = false; }
                 o.marked = true;
                 o.mark = B.opening;
                 const bool strikes = B.doing == Doing::Raising || B.doing == Doing::Raised || B.doing == Doing::Striking || B.doing == Doing::Lunging;
                 if (strikes && B.pressed != seen && far < 3) { seen = B.pressed; till = t + 84; }
                 if (till && t == till) { o.act = Act::Parry; o.cut = B.act == Act::Cut ? B.cut : Cut::Thrust; o.hold = true; ++o.press; till = 0; }
-                if (o.act == Act::Parry && A.open_for > 0) { o.act = kind == 18 || kind == 32 ? Act::Cut : kind == 19 ? Act::Thrust : Act::Lunge; o.cut = kind == 18 || kind == 32 ? Cut::RightDown : Cut::Thrust; o.hold = false; ++o.press; next = t + 100; }
+                if (o.act == Act::Parry && A.open_for > 0) { o.act = kind == 18 ? Act::Cut : kind == 19 ? Act::Thrust : Act::Lunge; o.cut = kind == 18 ? Cut::RightDown : Cut::Thrust; o.hold = false; ++o.press; next = t + 100; }
                 else if (o.act == Act::Parry && !strikes && !till) { o.act = Act::None; o.hold = false; }
                 o.fwd = clamp((far - 1.75) * 5, -1, 1);
-                o.bind = kind == 32 && A.to_bind() >= 0 && !strikes && o.act == Act::None;
-                if (o.bind) o.fwd = clamp((far - 2.9) * 5, -1, 1);
             }
             else if (kind >= 27) {
                 if (o.act == Act::TakeUp) { o.act = Act::None; o.hold = false; }
                 o.marked = true;
                 o.mark = B.opening;
-                o.bind = false;
-                if (kind == 27 && A.to_bind() >= 0) { o.act = Act::None; o.fwd = far < 3.1 ? -1 : 0; o.side = far < 2.6 ? 0.6 : 0; o.bind = far > 2.5; next = t + 24; }
+                if (kind == 27 && t < till) { o.act = Act::None; o.fwd = far < 3.1 ? -1 : 0; o.side = far < 2.6 ? 0.6 : 0; }
                 else {
                     o.side = 0;
-                    const bool may = kind != 31 || B.binding >= 0 || t > till;
-                    if (t >= next && far < 1.75 && may) {
+                    if (t >= next && far < 1.75) {
                         const bool blind = kind == 30 && B.is_hurt(Where::Brow) > 0;
                         o.act = Act::Cut;
-                        o.cut = kind == 28 ? Cut::LeftDown : kind == 29 ? Cut::Rising : kind == 30 ? (!blind ? Cut::Down : B.eye ? (t / 150 % 2 ? Cut::RightDown : Cut::RightLevel) : (t / 150 % 2 ? Cut::LeftDown : Cut::LeftLevel)) : static_cast<Cut>(r.range(0, 5.99));
+                        o.cut = kind == 28 ? Cut::LeftDown : kind == 31 ? Cut::RightLevel : kind == 29 ? Cut::Rising : kind == 30 ? (!blind ? Cut::Down : B.eye ? (t / 150 % 2 ? Cut::RightDown : Cut::RightLevel) : (t / 150 % 2 ? Cut::LeftDown : Cut::LeftLevel)) : static_cast<Cut>(r.range(0, 5.99));
                         o.hold = false;
                         ++o.press;
                         next = t + (kind == 27 ? 200 : 170);
-                        till = t + 240 * 6;
+                        till = t + 240 * 3;
                     }
-                    if (kind == 31 && !may) o.fwd = clamp((far - 2.4) * 5, -1, 1);
                 }
             }
             else if (kind >= 22) {
@@ -513,7 +507,7 @@ static void no_easy_way(int from, int to) {
         char what[128];
         std::snprintf(what, sizeof what, "a master is not beaten by %s", name[k]);
         // (Of those who parry everything, not all are hit in a minute.)
-        const bool wards = (k >= 18 && k < 21) || k == 32;
+        const bool wards = k >= 18 && k < 21;
         check::that(w * 2 <= n && h * 10 >= n * (wards ? 8 : 9), what, "%.0f won, %.0f got hurt, of 24", w, h);
     }
 }
@@ -990,58 +984,138 @@ static void wounds() {
         }
         check::that(back[1] < 0.85 * back[0] && back[2] < 0.05, "a hurt left arm shoves weakly, and badly hurt not at all", "%.2f m, %.2f m", back[0], back[1]);
     }
-    // His hand to it: so long, and the place is one better and all but stops bleeding; once.
+    // Of itself his free hand goes to the worst wound it can get at, an artery before a deeper cut, and some of the blood stays
+    // in; it goes along while he wards and strikes, comes away for what else it has to do, and goes back.
     {
-        double took[3] = {0, 0, 0};
-        int better = 0, dry = 0, once = 0;
-        for (Where p : {Where::Brow, Where::SwordArm, Where::Chest, Where::Belly, Where::Legs})
-            for (int left = 0; left < 3; ++left) {
-                auto d = ailing(p, 2);
-                Combatant& M = d->man[0];
-                M.hurt[static_cast<int>(Where::LeftArm)] = left;
-                const int seg = p == Where::Brow ? Head : p == Where::SwordArm ? UpperArmR : p == Where::Chest ? Thorax : p == Where::Belly ? Abdomen : ThighR;
-                M.flesh.blow(d->w, M.h, seg, M.h.b(seg).x + V3{0, 0, -0.1}, {0, 0, 1}, {1, 0, 0}, true, 0.04, false, 4, M.weapon, 1);
-                const double had = M.flesh.loses(d->w.tick);
-                d->order[0].bind = true;
-                int done = -1;
-                for (int t = 0; t < 1200; ++t) {
-                    d->step();
-                    for (const auto& e : d->events) if (e.kind == Event::Bound && done < 0) { done = t; dry += M.flesh.loses(d->w.tick) < 0.35 * had; }
-                    d->events.clear();
-                }
-                if (left == 2) { once += done < 0; continue; }
-                took[left] = done / 240.0;
-                better += M.is_hurt(p) == 1;
-            }
-        check::that(better == 10 && dry == 10, "a hand held to a wound makes it one better, once, and all but stops the blood", "%.0f and %.0f of 10", better, dry);
-        check::that(took[0] > 0.8 && took[0] < 1.1 && took[1] > 1.4 * took[0] && once == 5, "it takes a second, longer with a hurt arm, and cannot be done with one badly hurt", "%.2f s, %.2f s", took[0], took[1]);
-    }
-    // Meanwhile he goes slowly and gets no breath, but a parry comes at once; and a hit undoes it.
-    {
-        auto d = ailing(Where::Belly, 1);
+        auto wound = [](Duel& d, int seg, double x, double depth, double pours, unsigned parts = 0) {
+            Combatant& M = d.man[0];
+            M.flesh.blow(d.w, M.h, seg, M.h.b(seg).x + V3{x, 0, -M.h.b(seg).shapes[0].r}, {0, 0, 1}, {1, 0, 0}, true, depth, false, 4, 0, 0.1);
+            M.flesh.wounds.back().pours = pours;
+            M.flesh.wounds.back().parts = parts;
+            return static_cast<int>(M.flesh.wounds.size()) - 1;
+        };
+        auto d = ailing(Where::Belly, 0);
         Combatant& M = d->man[0];
         Order& o = d->order[0];
-        o.bind = true;
-        o.fwd = 1;
-        M.wind = 0.5;
-        V3 at = M.p.root;
-        for (int t = 0; t < 160; ++t) d->step();
-        const double went = len(flat(M.p.root - at)), wind = M.wind, far = M.binds;
+        auto runs = [&](int ticks) { for (int t = 0; t < ticks; ++t) { M.flesh.blood = 1; M.wind = 1; d->step(); } };
+        const int belly = wound(*d, Abdomen, 0.05, 0.08, 0.008);
+        const double all = M.flesh.loses(d->w.tick);
+        runs(150);
+        const bool there = M.on_it && M.presses == belly;
+        const double some = M.flesh.loses(d->w.tick);
+        const int vein = wound(*d, Neck, 0.02, 0.03, 0.005, 1u << static_cast<int>(Part::Carotid));
+        runs(150);
+        const bool artery = M.on_it && M.presses == vein;
         o.act = Act::Parry; o.cut = Cut::LeftLevel; o.hold = true; o.press = 1;
-        d->step();
-        const bool wards = M.doing == Doing::Parrying && M.binding < 0;
-        for (int t = 0; t < 60; ++t) d->step();
-        const double kept = M.binds;
-        check::that(went < 0.8 && wind <= 0.56 && far > 0.4 && wards && kept == 0, "holding it he goes slowly and gets little breath back; he can parry at once, but then he has to begin again", "%.2f m, %.0f %% done", went, 100 * far);
-        o.act = Act::None; o.hold = false; ++o.press; o.fwd = 0;
-        for (int t = 0; t < 120; ++t) d->step();
-        const double again = M.binds;
-        M.wounded(0.3, {0, 0, 1});
-        const double hit = M.binds;
-        for (int t = 0; t < 600; ++t) d->step();
-        const bool once_ = M.bound[static_cast<int>(Where::Belly)] && M.is_hurt(Where::Belly) == 0;
-        M.hurts(Abdomen, {}, 2);
-        check::that(again > 0.1 && hit == 0 && once_ && M.to_bind() < 0, "a hit undoes it as well; and hit again where he has bound himself, he cannot bind it twice");
+        runs(60);
+        const bool wards = M.doing == Doing::Parrying && M.on_it;
+        o.act = Act::Cut; o.cut = Cut::RightLevel; o.hold = false; o.press = 2;
+        int on = 0, of = 0;
+        for (int t = 0; t < 200; ++t) { runs(1); if (M.doing == Doing::Striking || M.doing == Doing::Raising) { ++of; on += M.on_it; } }
+        runs(200);
+        o.which = Foul::Dust; o.foul = 1;
+        bool away = false;
+        for (int t = 0; t < 120; ++t) { runs(1); away = away || (M.foul == Foul::Dust && !M.on_it); }
+        runs(160);
+        const bool back = M.on_it;
+        M.hurt[static_cast<int>(Where::LeftArm)] = 2;
+        runs(10);
+        check::that(there && some < 0.65 * all && some > 0.4 * all, "his free hand goes to a wound by itself, and keeps some of the blood in, not all", "%.4f of his blood a second, then %.4f", all, some);
+        check::that(artery && wards && on > 0.8 * of, "to an artery before all else, and it stays there as he wards and strikes", "%.0f of %.0f ticks of a stroke", on, of);
+        check::that(away && back && M.presses < 0, "it comes away to throw dust, and goes back; and a useless arm holds nothing", "away %.0f, back %.0f", away, back);
+        // What it cannot reach it lets be, and nothing about it slows him.
+        auto e = ailing(Where::Belly, 0);
+        wound(*e, ShinL, 0, 0.05, 0.02);
+        wound(*e, ForearmL, 0, 0.05, 0.02);
+        for (int t = 0; t < 100; ++t) e->step();
+        const bool lets = e->man[0].presses < 0;
+        double went[2];
+        for (int k = 0; k < 2; ++k) {
+            auto f = ailing(Where::Belly, 0, 5);
+            if (k) wound(*f, Abdomen, 0, 0.08, 0.004);
+            const V3 at = f->man[0].p.root;
+            f->order[0].fwd = 1;
+            for (int t = 0; t < 200; ++t) { f->man[0].flesh.blood = 1; f->step(); }
+            went[k] = len(flat(f->man[0].p.root - at));
+        }
+        check::that(lets && absd(went[1] - went[0]) < 0.05, "a shin, or that arm itself, it lets be; and he is no slower for it", "%.2f m, %.2f m", went[0], went[1]);
+        // Blood in the eye dries; nothing else gets better in a duel to the death.
+        auto g = ailing(Where::Legs, 2);
+        g->man[0].hurts(Head, {0.03, 0, 0}, 2);
+        int clear[2] = {-1, -1};
+        for (int t = 0; t < 240 * 35; ++t) { g->man[0].flesh.blood = 1; g->step(); for (int k = 0; k < 2; ++k) if (clear[k] < 0 && g->man[0].is_hurt(Where::Brow) == 1 - k) clear[k] = t / 240; }
+        check::that(absd(clear[0] - 14) <= 1 && absd(clear[1] - 28) <= 1 && g->man[0].is_hurt(Where::Legs) == 2 && !g->man[0].bound[static_cast<int>(Where::Legs)], "blood in the eye dries by and by, and nothing else is mended in a duel to the death", "%.0f s, %.0f s", clear[0], clear[1]);
+    }
+    // To first blood: whoever is hit, the bout is the other's; then they begin again, bound, in their places, their swords in
+    // their hands. After six, or as soon as one has more than half, or is dead, it is over.
+    {
+        constexpr int n = 48;
+        struct Ran { int over = 0, wrong = 0, bouts = 0, dead = 0, even = 0, linen = 0; double open = 0; };
+        std::vector<Ran> r(n);
+        side_by_side(n, [&](int i) {
+            auto d = std::make_unique<Duel>();
+            d->start(carried[i % 3], carried[i / 3 % 3], i % 3, 900 + i, Terms::FirstBlood);
+            d->minded[0] = true;
+            int hits[2] = {0, 0}, score[2] = {0, 0}, was_hurt[2][where_count] = {};
+            for (int t = 0; t < 240 * 300 && d->over < 0; ++t) {
+                const bool halted = d->halted >= 0;
+                for (int m = 0; m < 2; ++m) for (int k = 0; k < where_count; ++k) was_hurt[m][k] = d->man[m].hurt[k];
+                d->step();
+                for (const auto& e : d->events) {
+                    if (e.kind == Event::Hit) { ++hits[1 - e.who]; r[i].wrong += halted; }
+                    if (e.kind == Event::FirstBlood) {
+                        ++r[i].bouts;
+                        // (One hit, one bout; both, and it is nobody's.)
+                        r[i].wrong += e.who >= 0 ? hits[e.who] != 1 || hits[1 - e.who] != 0 : hits[0] != 1 || hits[1] != 1;
+                        if (e.who >= 0) ++score[e.who];
+                        r[i].wrong += score[0] != d->won[0] || score[1] != d->won[1];
+                    }
+                    if (e.kind == Event::Bout) {
+                        hits[0] = hits[1] = 0;
+                        r[i].wrong += static_cast<int>(e.strength) != d->bout || d->bout != d->won[0] + d->won[1] + 1;
+                        for (int m = 0; m < 2; ++m) {
+                            const Combatant& M = d->man[m];
+                            r[i].wrong += !M.armed() || M.doing != Doing::Guarding || M.wind < 0.9 || len(flat(M.p.root - V3{0, 0, m ? -1.6 : 1.6})) > 0.05 || M.bowel.on;
+                            for (int k = 0; k < where_count; ++k) { r[i].wrong += M.hurt[k] != (was_hurt[m][k] == 2 ? 1 : was_hurt[m][k]) || (M.hurt[k] > 0 && !M.bound[k]); r[i].linen += M.bound[k]; }
+                            r[i].open = max2(r[i].open, M.flesh.loses(d->w.tick));
+                            // (He really stands there, and his sword is in his hand.)
+                            r[i].wrong += len(flat(M.h.b(Pelvis).x - M.p.root)) > 0.3 || len(d->w.bodies[M.weapon].x - M.h.b(HandR).x) > 0.7;
+                        }
+                    }
+                }
+                d->events.clear();
+            }
+            r[i].over = d->over >= 0;
+            r[i].dead = d->man[0].flesh.dead || d->man[1].flesh.dead;
+            r[i].even = d->winner == -2;
+            const int a = d->won[0], b = d->won[1];
+            if (!r[i].dead) r[i].wrong += !(a == 4 || b == 4 || a + b == 6) || a > 4 || b > 4 || d->winner != (a > b ? 0 : b > a ? 1 : -2);
+        });
+        int over = 0, wrong = 0, all = 0, dead = 0, even = 0, linen = 0;
+        double open = 0;
+        for (const auto& x : r) { over += x.over; wrong += x.wrong; all += x.bouts; dead += x.dead; even += x.even; linen += x.linen; open = max2(open, x.open); }
+        check::that(over == n && wrong == 0, "to first blood, one hit is one bout, they begin again in their places, and it is over after four won or six fought", "%.0f of %.0f matches", over, n);
+        check::that(linen > 0 && open < 0.007, "between the bouts their wounds are bound: a bad one is a little better, a light one no worse, and hardly any blood comes", "%.4f of his blood a second at the most", open);
+        check::that(dead < n / 4 && even < n / 2 && all > 4 * n, "seldom is one of them dead of it, and now and then it is even", "%.0f dead, %.0f even", dead, even);
+        // Both at once: nobody's, and fought again.
+        int both = 0, again = 0, mortal = 0;
+        for (int far = 0; far < 6; ++far) {
+            auto d = std::make_unique<Duel>();
+            d->start(Sword::Sabre, Sword::Sabre, 1, 3, Terms::FirstBlood);
+            d->minded[1] = false;
+            d->man[1].tempo = 1;
+            for (int t = 0; t < 40; ++t) { d->man[1].p.root = {0, 0, 0}; d->order[0].guard = d->order[1].guard = Guard::High; d->step(); }
+            for (auto& o : d->order) { o = stroke(6); o.marked = true; }
+            for (int t = 0; t < 1000 && d->bout < 2; ++t) {
+                for (int m = 0; m < 2; ++m) d->order[m].mark = d->man[1 - m].h.b(Thorax).x + V3{0.03 * far, 0.02 * far, 0};
+                d->step();
+                for (const auto& e : d->events) { both += e.kind == Event::FirstBlood && e.who < 0; again += e.kind == Event::Bout && d->bout == 1 && d->won[0] + d->won[1] == 0; }
+                d->events.clear();
+                if (d->over >= 0) break;
+            }
+            mortal += d->mortal;
+        }
+        check::that(again > 0 && again + mortal == both, "both at once is nobody's bout, and it is fought again", "%.0f times", both);
     }
     // With every place badly hurt a right parry still stops everything.
     {
@@ -1079,10 +1153,12 @@ static void wounds() {
             V3 was[6], v[6];
             off[i] = 9;
             for (int t = 0; t < 900; ++t) {
-                o.bind = t > 60 && t % 420 < 330;
+                // (A wound comes and goes, and his hand with it.)
+                if (t % 420 == 60) { const int seg[5] = {Head, UpperArmR, Thorax, Abdomen, M.lame ? ThighL : ThighR}; M.flesh.blow(d->w, M.h, seg[i % 5], M.h.b(seg[i % 5]).x + V3{M.eye ? -0.03 : 0.03, 0, -M.h.b(seg[i % 5]).shapes[0].r}, {0, 0, 1}, {1, 0, 0}, true, 0.05, false, 4, 0, 0.1); M.flesh.wounds.back().pours = 0.01; }
+                if (t % 420 == 390) M.flesh.wounds.clear();
+                M.flesh.blood = 1;
                 o.fwd = t % 300 < 120 ? 0 : t % 300 < 210 ? 1 : -1;
                 M.hurt[static_cast<int>(all[i % 5])] = 2;
-                M.bound[static_cast<int>(all[i % 5])] = false;
                 d->step();
                 for (int k = 0; k < 6; ++k) {
                     const V3 now = M.h.b(parts[k]).x, went = now - was[k];
@@ -1090,7 +1166,7 @@ static void wounds() {
                     v[k] = went;
                     was[k] = now;
                 }
-                if (M.binding >= 0) off[i] = min2(off[i], len(M.h.b(HandL).point({-0.030, -0.028, 0}) - M.press_at(M.binding)));
+                if (M.presses >= 0) off[i] = min2(off[i], len(M.h.b(HandL).point({-0.030, -0.028, 0}) - M.press_at(M.flesh.wounds[M.presses])));
             }
         });
         const double l = *std::max_element(leap.begin(), leap.end()), a = *std::max_element(off.begin(), off.end());
@@ -1098,7 +1174,7 @@ static void wounds() {
         check::that(a < 0.09, "and his hand gets there", "%.2f m off, at the worst", a);
     }
     // A cut that hurts the belly badly lays it open; one that does not, or a point, does not. What comes out hangs as a
-    // string hangs, lies on him and on the floor and not in them, and goes back when he binds it.
+    // string hangs, lies on him and on the floor and not in them, and his hand puts it back.
     {
         int opened[4] = {0, 0, 0, 0};
         double longest = 0, inside = 0, below = 0, hangs = 0, back = 9, whole = 0;
@@ -1117,12 +1193,14 @@ static void wounds() {
             o.mark = B.h.b(Thorax).x + V3{0.4, 0, 0};
             for (int t = 0; t < 240 * 9; ++t) {
                 d->order[1].fwd = t > 400 && t < 700 ? (t / 60 % 2 ? 1 : -1) : 0;
-                if (t > 1300) d->order[1].bind = true;
+                // (With his left arm useless he can do nothing about it; then he can.)
+                B.hurt[static_cast<int>(Where::LeftArm)] = t > 1300 ? 0 : 2;
                 d->step();
                 B.flesh.blood = max2(B.flesh.blood, 0.8);
                 for (const auto& e : d->events) opened[how] += e.kind == Event::Opened && e.who == 1;
                 d->events.clear();
-                if (!B.bowel.on) { if (t > 1300 && how == 1 && back > 8) back = (t - 1300) / 240.0; continue; }
+                if (!B.bowel.on) continue;
+                if (t > 1300 && how == 1 && back > 8 && B.bowel.out < 0.01) back = (t - 1300) / 240.0;
                 for (int k = 0; k + 1 < Bowel::links; ++k) longest = max2(longest, len(B.bowel.x[k + 1] - B.bowel.x[k]) - B.bowel.out / (Bowel::links - 1));
                 double low = 9, sum = 0;
                 for (int k = 0; k + 1 < Bowel::links; ++k) sum += len(B.bowel.x[k + 1] - B.bowel.x[k]);
@@ -1140,11 +1218,11 @@ static void wounds() {
                 }
                 hangs = max2(hangs, B.h.b(Pelvis).x.y - low);
             }
-            if (how == 1) for (const auto& q : B.flesh.wounds) closed = closed && !q.opens;
+            if (how == 1) { B.dress(); for (const auto& q : B.flesh.wounds) closed = closed && !q.opens; closed = closed && !B.bowel.on; }
         }
         check::that(opened[0] == 0 && opened[1] == 1 && opened[2] == 1 && opened[3] == 0, "a cut that hurts the belly badly lays it open, and nothing else does");
         check::that(hangs > 0.12 && longest < 0.045 && whole < 1.35 && inside < 0.01 && below < 1e-6, "what comes out hangs down, does not stretch, and goes neither through his legs nor the floor", "%.2f m down, %.3f m of stretch", hangs, longest);
-        check::that(closed && back < 4, "bound, it goes back and he is closed", "after %.1f s", back);
+        check::that(closed && back < 5, "his hand puts it back; and bound, he is closed", "after %.1f s", back);
         // He falls with it, his hand on it or not: it goes with him, and does not creep back.
         int lies = 0, shut = 0;
         double farthest = 0;
@@ -1155,8 +1233,9 @@ static void wounds() {
             const Wound q = B.flesh.wounds.back();
             B.hurt[static_cast<int>(Where::Belly)] = 2;
             B.bowel.open(B.h, q.seg, q.at, q.in, q.along);
+            B.hurt[static_cast<int>(Where::LeftArm)] = 2;
             for (int t = 0; t < 600; ++t) d->step();
-            d->order[1].bind = hand;
+            B.hurt[static_cast<int>(Where::LeftArm)] = hand ? 0 : 2;
             for (int t = 0; t < 60; ++t) d->step();
             B.flesh.blood = 0.4;
             for (int t = 0; t < 10; ++t) d->step();
@@ -1166,10 +1245,10 @@ static void wounds() {
             double low = 9;
             for (const V3& x : B.bowel.x) low = min2(low, x.y);
             lies += B.flesh.dead && B.bowel.on && B.bowel.out >= out && low < 0.30;
-            // Closed and opened anew elsewhere, it comes from there.
-            B.bowel.closed = true;
+            // Bound and opened anew elsewhere, it comes from there.
+            B.dress();
             B.bowel.open(B.h, Pelvis, {0.05, 0, -0.09}, {0, 0, 1}, {1, 0, 0});
-            shut += B.bowel.seg == Pelvis && !B.bowel.closed;
+            shut += B.bowel.on && B.bowel.seg == Pelvis;
         }
         check::that(lies == 2 && farthest < 0.75 && shut == 2, "dead, it lies by him and does not creep back in, hand or no hand; and opened anew it comes from the new wound", "%.2f m from him at the farthest", farthest);
         // A chest is opened too, but nothing comes out of it; nor out of a back.
@@ -1207,7 +1286,6 @@ static void wounds() {
             int was = 0;
             for (int t = 0; t < 240 * 40; ++t) {
                 B.hurt[static_cast<int>(Where::Legs)] = 1;
-                B.bound[static_cast<int>(Where::Legs)] = true;
                 A.flesh.blood = B.flesh.blood = 1;
                 A.flesh.wounds.clear();
                 for (int& x : A.hurt) x = 0;
@@ -1225,28 +1303,6 @@ static void wounds() {
         });
         const int least = *std::min_element(strokes.begin(), strokes.end());
         check::that(least >= 4, "hurt in the leg, the computer still strikes at a man who runs round him", "%.0f strokes in 40 s at the least", least);
-    }
-    // The computer sees to its wounds, and does not let the other see to his in peace.
-    {
-        constexpr int n = 24;
-        std::vector<int> bound(n), met(n);
-        side_by_side(n, [&](int i) {
-            auto d = std::make_unique<Duel>();
-            d->start(carried[i % 3], carried[i / 3 % 3], 1 + i % 2, 500 + i);
-            d->minded[0] = i >= 12;
-            // (One who stands off and does nothing but bind is gone after.)
-            if (i < 12) for (int& x : d->man[0].hurt) x = 1;
-            for (int t = 0; t < 240 * 30 && d->over < 0; ++t) {
-                if (i < 12) { const V3 to = flat(d->man[1].p.root - d->man[0].p.root); d->order[0].turn = clamp(wrap_angle(datan2(-to.x, -to.z) - d->man[0].faces) * 6, -1, 1); d->order[0].bind = true; if (t > 240 * 6) break; }
-                d->step();
-                for (const auto& e : d->events) { bound[i] += e.kind == Event::Bound && i >= 12; met[i] += i < 12 && e.kind == Event::Hit && e.who == 0; }
-                d->events.clear();
-            }
-        });
-        int some = 0, struck = 0;
-        for (int i = 0; i < n; ++i) (i < 12 ? struck : some) += i < 12 ? met[i] > 0 : bound[i];
-        check::that(some >= 5, "the computer binds its wounds too", "%.0f in 12 duels", some);
-        check::that(struck >= 10, "and it goes for a man who stands there binding his", "%.0f of 12 were struck within 6 s", struck);
     }
 }
 
@@ -1769,7 +1825,7 @@ int main(int argc, char** argv) {
     if (part == 0 || part == 5) { like_a_man(); dishonour(); }
     if (part == 0 || part == 6) wounds();
     if (part == 0 || part == 2) no_easy_way(0, 16);
-    if (part == 0 || part == 7) no_easy_way(16, 33);
+    if (part == 0 || part == 7) no_easy_way(16, 32);
     if (part == 9 && argc > 3) no_easy_way(std::atoi(argv[2]), std::atoi(argv[3]));
     if (part == 0 || part == 3) {
         smooth();
