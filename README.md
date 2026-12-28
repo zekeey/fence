@@ -111,6 +111,9 @@ A thrust goes where you point it. What is in the way is hit first: a cut to the 
 **Binding.** Get clear of him and hold Q for about a second: the place gets one better and all but stops bleeding. Each place can be bound once in a duel, and the left arm, which does the binding, not at all. Meanwhile you go
 slowly. You can parry or strike at any moment, but then your hand comes away and you have to begin again; so it is when you are hit. The computer binds its wounds too, and comes at you when it sees you at yours.
 
+A wound is a real opening: cloth, skin, fat, muscle and bone show in it. A cut that hurts belly or chest badly lays it open, and one sees the organs; bowel slips out of an open belly, and goes back
+when a hand is held to it. What is bound is bound with linen. Blood lies on the floor and runs along the joints and the carving. None of it changes the fight, and "Blood" in the menu turns all of it off.
+
 ### Without honour
 
 The masters teach these things and the duelling codes forbid them. Each wins you a moment and no more: whatever you strike on the

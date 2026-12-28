@@ -25,8 +25,7 @@ later stages, ahead of their turn:
 - **Stage 7 (controls)**: guards and named cuts by the mouse, a camera that holds still.
 - **Stage 8 (opponent)**: a computer that uses the same orders as the player, at three levels.
 
-Not begun: wounds that open the body, blood that flows, organs one can see, severing,
-injury behaviour beyond weakness, tutorial, practice, replays and review.
+Not begun: severing, practice, replays and review.
 
 ### Works, with tests (`tools/test.sh`)
 
@@ -577,3 +576,27 @@ By the way the hand of a man taking up his sword no longer shakes near the floor
 "The camera now doesn't really follow the opponent as it did before." The player's settings had turning by hand switched on, and with it the view goes with his own heading: a man going round him was soon out of the picture. The switch was called "Turn by hand (arrow keys)"
 and said nothing of the view. It is now "Always face him", on; it is put back on once for whoever had it the other way, and with it off each duel begins by saying so. The view also catches up quicker the farther he gets
 from the middle: going round him he now strays at most 16 % of the way to the edge over the shoulder, 33 % through his eyes and 7 % from above (before 37, 74 and 13). `--qa follows FOLDER` measures it.
+
+### Wounds that open the body (`game/art/body.gdshader`, `game/view/organs.gd`, `core/bowel.*`, `bridge/spill.hpp`)
+
+Section 5 of the brief, but for severing. All of it is for the eye: the duel's rules ask nothing of it, and the switch for blood turns it off.
+
+- **The opening.** Where the eye looks into a slit, the ray is followed in till it meets a wall of it, and what is drawn is what lies so deep there: cloth, skin, fat, muscle, the bone of a limb, the skull. A wound belongs to the
+  part it is in; in a neighbour it has cut as well it stays in that neighbour's own cloth.
+- **Laid open.** A cut that leaves belly or chest badly hurt and is deeper than its wall (3.0 and 3.8 cm) opens it (`Wound::opens`). The ray then goes on through the wall, and the organs are seen: ribs, spine, lungs that breathe, a
+  heart that beats (quicker the less blood there is), liver, stomach, spleen, kidneys, bowel, where `core/flesh.cpp` reckons them. Between two sabres a belly was opened in 6 duels of 24 and a chest in 2; épée and rapier opened none.
+- **Bowel.** A chain of 26 points in the duel's own state, tied at three places in the wound; it slips out at up to 15 cm a second, hangs, lies on him and on the floor. It pulls at nobody. It is there to be taken hold of, if that is ever wanted.
+- **Linen** goes round the worst wound of a place that is bound, and stays there.
+- **The floor** is the liquid of the game as it was before the rebuild, taken over: a height field of 3 cm cells with the engraving in it. Of 300 ml poured on open stone 77 % is in joints and channels after ten seconds, 93 % after forty. None is lost.
+- What comes from an artery comes with the beat of the heart. Cloth drinks blood. Only his skin goes pale, no longer his jacket.
+
+A frame takes 4.2 ms with both men cut open, 3.4 whole.
+
+Two reviews found 15 faults, all confirmed by a second reviewer and mended: the floor was told anew thirty times a second for ever; the bowel crept back into a dead man, vanished when he was bound, or came out through whole linen; the linen sat where there was no wound,
+changed legs, and had a loose end in the air; the slit swam over the thigh as he crouched; belt and hair were never cut; jacket cloth showed inside the chest; the tests would have passed with much of it broken.
+
+**Mended by the way.** After a parry against a thrust the computer read its distance from beyond the end of a table (`Mind::think`), and whatever number lay there told it how near to stand.
+
+**Checks are silent.** `--qa` mutes the game; start Godot with `--audio-driver Dummy` besides.
+
+**Known.** Severing is not begun. The figures are plain shells, so an opening's edge follows an ellipse and not a muscle.
