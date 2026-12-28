@@ -100,6 +100,8 @@ const DRESS=[
 ]
 
 func _ready():
+	# (Checks are silent, always.)
+	if "--qa" in OS.get_cmdline_user_args(): AudioServer.set_bus_mute(0,true)
 	core=ClassDB.instantiate("MisuraCore") if ClassDB.class_exists("MisuraCore") else null
 	if core==null:
 		var l=Label.new()

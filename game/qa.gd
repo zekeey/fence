@@ -1,6 +1,7 @@
 extends Node
 # A scripted run for checks: plays or watches a duel at its own pace and saves
-# pictures. godot --path game -- --qa WHAT FOLDER [SEED]
+# pictures. godot --audio-driver Dummy --path game -- --qa WHAT FOLDER [SEED]
+# (It makes no sound: see main.gd.)
 var game
 var plays=false
 var alone=false          # The other man stands still.

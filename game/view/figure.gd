@@ -209,6 +209,18 @@ func bandages(m,gore):
 		var on=int(m.bound[place])==1 and (place!=5 or int(k.right(1))==int(m.lame))
 		bands[k][0].visible=on and not (k=="0" and hidden_head)
 		if not on: continue
+		# It goes round where the worst of them is, as far as that part of him is about as stout there.
+		var worst=0.
+		var up=0.
+		for w in m.wounds:
+			if int(w[0])==bands[k][2] and w[2]>worst:
+				worst=w[2]
+				up=(parts[int(w[0])].global_transform.affine_inverse()*vec(w,7)).y+centres[int(w[0])].y-{"0":1.739,"1":1.288,"3":1.355,"4":1.12,"5_0":.736,"5_1":.736}[k]
+		var room={"0":.012,"1":.07,"3":.05,"4":.035,"5_0":.09,"5_1":.09}[k]
+		up=clampf(up,-room,room)
+		bands[k][0].position.y=up
+		var stout=1.+(maxf(up,0.) if k!="4" else absf(up))*{"0":2.,"1":1.6,"3":.5,"4":.6,"5_0":1.5,"5_1":1.5}[k]
+		bands[k][0].scale=Vector3(stout,1.,stout)
 		# What bleeds under it comes through.
 		var from=materials_of(bands[k][2])
 		bands[k][1].set_shader_parameter("gore",gore)
