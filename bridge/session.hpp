@@ -8,6 +8,7 @@
 //   step N FWD SIDE TURN LEAN CROUCH KNEEL GUARD ACT CUT HOLD PRESS STRONG
 //       X Y MARKED MX MY MZ SKIP SX SY FOUL WHICH BIND   N ticks of 1/240 s with these orders, then the state
 //   state                         the state as it is
+//   floor STEPS [X Z ML SPEED]... blood that has fallen on the floor, and so many 1/30 s of its flowing; what has changed
 //   place FAR                     the other man so far off (only after demo 2)
 //   drop                          his sword on the floor (only after demo 2)
 //   suffer F                      he does foul F (only after demo 2)
@@ -27,11 +28,13 @@
 #include <string>
 
 #include "../core/duel.hpp"
+#include "spill.hpp"
 
 namespace misura {
 
 class Session {
     std::unique_ptr<Duel> duel = std::make_unique<Duel>();
+    std::unique_ptr<Spill> spill = std::make_unique<Spill>();
     bool started = false, alone = false;
     std::string out;
 
@@ -217,9 +220,14 @@ class Session {
                 std::snprintf(s, sizeof s, "[%d,%d,%.4f,%.4f,%.5f,%u,%ld,", w.seg, static_cast<int>(w.kind), w.depth, w.length, w.pours + w.bleeds * dexp(-static_cast<double>(d.w.tick - w.tick) / (240 * 35)), w.parts, w.tick);
                 put(s);
                 v3(B.point(w.at)); v3(rotate(B.q, w.in)); v3(rotate(B.q, w.along));
+                num(w.opens ? 1 : 0, 0);
                 close(']');
                 put(",");
             }
+            close(']');
+            // What hangs out of him, as a string of places.
+            put(",\"bowel\":[");
+            if (m.bowel.on) for (const V3& x : m.bowel.x) v3(x);
             close(']');
             put("},");
         }
@@ -256,8 +264,10 @@ public:
             alone = demo == 2;
             partner = {};
             started = true;
+            *spill = Spill{};
             return state();
         }
+        if (w == "floor") { blood::ground_of(); return started ? spill->run(line + 5) : "[]"; }
         if (!started) return "{\"error\":\"not started\"}";
         if (w == "shapes") return shapes();
         // (And so far from the other man, root to root.)
@@ -286,6 +296,21 @@ public:
             if (w == "keep") { std::sscanf(line, "%*s %lf", &partner.keep); return state(); }
             if (w == "ward") { int on = 0; std::sscanf(line, "%*s %d", &on); partner.wards = on; return state(); }
             if (w == "answers") { int on = 0; std::sscanf(line, "%*s %d", &on); partner.answers = duel->plain = on; return state(); }
+            // (For whoever draws them: he is cut open, at belly 0 or chest 1, by such a cut: `slant` from level, + down to his left.)
+            if (w == "gape") {
+                int which = 0, much = 1;
+                double slant = 0;
+                std::sscanf(line, "%*s %d %lf %d", &which, &slant, &much);
+                Combatant& M = duel->man[1];
+                const int seg = which == 2 ? ThighR : which == 3 ? UpperArmR : which == 4 ? Head : which ? Thorax : Abdomen;
+                const V3 out = rotate(yaw_q(M.p.yaw), {0, 0, -1}), side = rotate(yaw_q(M.p.yaw), {1, 0, 0});
+                const double r = M.h.b(seg).shapes[0].r;
+                M.flesh.blow(duel->w, M.h, seg, M.h.b(seg).x + out * r, -out, normalize(side * dcos(slant) + up * dsin(slant)), false, which == 4 ? 60 : 100, false, 20, 0, 0.1);
+                Wound& y = M.flesh.wounds.back();
+                y.opens = much && which < 2;
+                if (y.opens && which == 0) M.bowel.open(M.h, y.seg, y.at, y.in, y.along);
+                return state();
+            }
             if (w == "hurt") {
                 int p = 0, much = 0, side = 0;
                 std::sscanf(line, "%*s %d %d %d", &p, &much, &side);

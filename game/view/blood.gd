@@ -1,14 +1,15 @@
 extends Node3D
 # Blood that has left the body: drops falling from wounds, and where they
-# land, a stain on the paving. For the eye only; how much runs is decided by
-# the simulation. (It does not flow along the channels yet.)
+# land, a liquid that lies on the paving and runs into its joints and channels. For the eye only; how
+# much runs is decided by the simulation.
 const CELLS=384
 const HALF=6.
 const MOST=700
 var drops=[]
-var field
+var image
 var texture
 var dirty=false
+var held=0.
 var since=0.
 var multi
 var rng=RandomNumberGenerator.new()
@@ -16,8 +17,8 @@ var paving
 
 func setup(material):
 	paving=material
-	field=PackedFloat32Array()
-	field.resize(CELLS*CELLS*4)
+	# (It works out the stone once, now and not in the middle of a duel.)
+	if core!=null: core.run("floor 0")
 	clear()
 	multi=MultiMeshInstance3D.new()
 	var m=MultiMesh.new()
@@ -28,7 +29,7 @@ func setup(material):
 	s.radius=.5
 	s.height=1.
 	var c=StandardMaterial3D.new()
-	c.albedo_color=Color(.36,.012,.010)
+	c.albedo_color=Color(.27,.009,.008)
 	c.roughness=.12
 	s.material=c
 	m.mesh=s
@@ -40,42 +41,57 @@ func setup(material):
 
 func clear():
 	drops=[]
-	field.fill(0.)
-	for i in range(3,field.size(),4):
-		field[i]=-1.
-	var image=Image.create_from_data(CELLS,CELLS,false,Image.FORMAT_RGBAF,field.to_byte_array())
+	fallen.clear()
+	still=true
+	image=Image.create(CELLS,CELLS,false,Image.FORMAT_RGBAH)
+	image.fill(Color(0,0,0,-1))
 	texture=ImageTexture.create_from_image(image)
 	paving.set_shader_parameter("spill",texture)
 	dirty=false
 
-func throw(at,velocity,size):
+# (`ml` is how much there is in it.)
+func throw(at,velocity,size,ml=.05):
 	if drops.size()<MOST:
-		drops.append([at,velocity,size])
+		drops.append([at,velocity,size,ml])
 
 # From a wound that loses so much, over so long.
 func bleed(at,out,rate,dt):
 	var many=rate*dt*1300.
 	var n=int(many)+(1 if rng.randf()<many-int(many) else 0)
+	# (Of all his blood a man in a duel loses the half, and what is lost of it here is some 900 ml.)
+	var each=0.
+	held+=rate*dt*1600.
 	for i in mini(n,12):
+		each=held/(mini(n,12)-i)
+		held-=each
 		var spurt=clampf(rate*42.,.15,2.6)
-		throw(at+out*.012,out*spurt*rng.randf_range(.5,1.1)+Vector3(rng.randfn(0.,.18),rng.randfn(.1,.18),rng.randfn(0.,.18)),rng.randf_range(.006,.013))
+		throw(at+out*.012,out*spurt*rng.randf_range(.5,1.1)+Vector3(rng.randfn(0.,.18),rng.randfn(.1,.18),rng.randfn(0.,.18)),rng.randf_range(.0045,.0095),each)
 
 func splash(at,way,strength):
 	for i in int(clampf(strength*30.,4.,46.)):
-		throw(at,way*rng.randf_range(.4,2.4)+Vector3(rng.randfn(0.,.7),rng.randfn(.5,.6),rng.randfn(0.,.7)),rng.randf_range(.004,.012))
+		throw(at,way*rng.randf_range(.4,2.4)+Vector3(rng.randfn(0.,.7),rng.randfn(.5,.6),rng.randfn(0.,.7)),rng.randf_range(.0035,.0085),.35)
 
-func land(p,size,speed):
-	var g=(Vector2(p.x,p.z)+Vector2(HALF,HALF))/(2.*HALF)*CELLS
-	var reach=clampf(size*150.+speed*.12,.6,2.6)
-	for y in range(int(g.y-reach),int(g.y+reach)+1):
-		for x in range(int(g.x-reach),int(g.x+reach)+1):
-			if x<0 or y<0 or x>=CELLS or y>=CELLS:
-				continue
-			var d=Vector2(x+.5,y+.5).distance_to(g)/reach
-			if d<1.:
-				var k=(y*CELLS+x)*4+2
-				field[k]=minf(field[k]+(1.-d*d)*size*9.,1.2)
-	dirty=true
+# What falls is given to the floor, which is the simulation library's (bridge/spill.hpp), and flows there.
+var fallen=PackedStringArray()
+var core
+var owed=0.
+func land(d):
+	fallen.append("%.3f %.3f %.4f %.2f" % [d[0].x,d[0].z,d[3],d[1].length()])
+
+func flow(dt):
+	owed=minf(owed+dt*30.,6.)
+	var steps=int(owed)
+	if steps<1 or core==null: return
+	owed-=steps
+	if fallen.is_empty() and still: return
+	var tiles=JSON.parse_string(core.run("floor %d %s" % [steps," ".join(fallen)]))
+	still=fallen.is_empty() and tiles.is_empty()
+	fallen.clear()
+	for t in tiles:
+		var im=Image.create_from_data(16,16,false,Image.FORMAT_RGBAH,Marshalls.base64_to_raw(t[2]))
+		image.blit_rect(im,Rect2i(0,0,16,16),Vector2i(int(t[0]),int(t[1])))
+		dirty=true
+var still=true
 
 func advance(dt):
 	var left=[]
@@ -83,15 +99,16 @@ func advance(dt):
 		d[1].y-=9.81*dt
 		d[0]+=d[1]*dt
 		if d[0].y<=.004:
-			land(d[0],d[2],d[1].length())
+			land(d)
 		else:
 			left.append(d)
 	drops=left
+	flow(dt)
 	since+=dt
-	if dirty and since>.08:
+	if dirty and since>.045:
 		since=0.
 		dirty=false
-		texture.update(Image.create_from_data(CELLS,CELLS,false,Image.FORMAT_RGBAF,field.to_byte_array()))
+		texture.update(image)
 	var m=multi.multimesh
 	m.visible_instance_count=drops.size()
 	for i in drops.size():

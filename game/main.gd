@@ -111,6 +111,7 @@ func _ready():
 	add_child(court)
 	blood=preload("res://view/blood.gd").new()
 	add_child(blood)
+	blood.core=core
 	blood.setup(court.floor_mesh.material_override)
 	sound=preload("res://view/sound.gd").new()
 	add_child(sound)
@@ -643,7 +644,10 @@ func frame_state(dt):
 		if int(m.steps)>had_steps[i]: sound.foot(.9 if strikes or was_doing[i] in ["striking","lunging"] else .16)
 		had_steps[i]=int(m.steps)
 		was_doing[i]=m.doing
-		men[i].wound(m.wounds,state.t,gore)
+		# (A hand held to a wound in the belly or the chest draws it together.)
+		var open=men[i].wound(m.wounds,state.t,gore,int(m.binding) if int(m.binding) in [3,4] else -1)
+		men[i].organs.update(open,m,dt,gore)
+		men[i].bandages(m,gore)
 		men[i].pale(m.blood)
 		for seg in [23,24,27,28,0,2]:
 			var k=(men[i].first+seg)*7
@@ -653,7 +657,8 @@ func frame_state(dt):
 		if gore>0. and dt>0. and not m.dead:
 			for w in m.wounds:
 				if w[4]>.00012:
-					blood.bleed(vec(w,7),-vec(w,10),w[4],dt)
+					# (What comes from an artery comes with the beat of the heart.)
+					blood.bleed(vec(w,7),-vec(w,10),w[4]*(men[i].organs.pulse() if int(w[5])&1020 else 1.),dt)
 	court.update_contacts(contacts)
 	var paving=court.floor_mesh.material_override
 	paving.set_shader_parameter("gore",gore)
@@ -802,6 +807,10 @@ func happen(e):
 		11:
 			sound.tone(1,.55,1.5)
 		12: fouled(who,int(e[3]),int(e[12])==1,at)
+		14:
+			sound.hit(true,1.)
+			stopped=.14
+			if setup.gore: hud.say(("Your belly is cut open" if int(e[3])==4 else "Your chest is laid open") if who==0 else "His belly is cut open" if int(e[3])==4 else "His chest is laid open",hud.RED if who==0 else hud.GOLD,true)
 		13:
 			sound.tone(6,.35 if who==0 else .12,.8)
 			hud.word("Bound: "+PLACES[int(e[3])] if who==0 else "He has bound "+HIS_PLACES[int(e[3])],hud.GOOD if who==0 else hud.INK)
@@ -923,6 +932,12 @@ func follow(dt):
 				var beside=Vector3(-out.z,0,out.x)
 				at=Vector3(a.x,1.05,a.z)+out*(.45 if v==10 else 0.)
 				want=at+(beside*3.1 if v==10 else out*3.0+beside*.5)+Vector3.UP*.12
+			14:
+				# From near by, on the part of the other man that is asked for.
+				var part=men[1].bone(qa.close_up).origin
+				var out=Vector3(-sin(state.m[1].faces),0,-cos(state.m[1].faces))
+				at=part+Vector3.DOWN*(.10 if qa.close_up<2 else 0.)
+				want=part+out*.72+Vector3(out.z,0,-out.x)*(-.30 if qa.close_up in [21,6] else .28)+Vector3.UP*.14
 			12,13:
 				# Both of them, from either side: for drawing by.
 				var line=(b-a)

@@ -10,7 +10,7 @@
 //
 // A thrust goes in (Lodged, in physics.hpp) and its wound is where the blade
 // has been. Not here yet: a cut is stopped at the skin and only reckoned; no
-// part comes off; a wound is not an opening in the drawn body.
+// part comes off.
 #include <vector>
 
 #include "human.hpp"
@@ -32,6 +32,7 @@ struct Wound {
     double pours = 0;          // and from vessels and organs, which do not close.
     unsigned parts = 0;        // Which Parts it reached, a bit each.
     bool bone = false;
+    bool opens = false;        // It lays the trunk open: one sees in (Duel::meet), till it is bound.
     double speed = 0;          // Of the blade as it struck, m/s.
     long tick = 0, grew = 0;   // When it was made, and last made worse.
     int by = -1;               // The weapon.

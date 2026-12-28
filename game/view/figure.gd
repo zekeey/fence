@@ -24,8 +24,15 @@ const CLOTH=[PELVIS,THIGH_R,THIGH_L,SHIN_R,SHIN_L]
 const SKIN=[NECK,HEAD,HAND_R,FINGERS_R,TIPS_R,THUMB_R,THUMBTIP_R,HAND_L,FINGERS_L,TIPS_L,THUMB_L,THUMBTIP_L]
 var parts=[]
 var materials=[]
+var skins=[]             # Of these, his skin: it is that which goes pale.
 var first=0
 var hidden_head=false
+var organs
+var centres=[]
+# How thick what he wears is, his skin, the fat under it, and all of it down to the hollow of the trunk, m.
+const LAYERS={PELVIS:[.0022,.0028,.0110,.030],ABDOMEN:[.0016,.0028,.0120,.028],THORAX:[.0016,.0026,.0060,.022],HEAD:[0.,.0030,.0015,.5],NECK:[0.,.0026,.0030,.5]}
+# The bone in the middle of a limb: its radius, and from where to where in the reference pose (the right side).
+const BONES={UPPER_R:[.0125,[.185,1.44,0],[.185,1.13,0]],FORE_R:[.0135,[.185,1.13,0],[.185,.87,0]],THIGH_R:[.0165,[.085,.93,0],[.085,.50,0]],SHIN_R:[.0190,[.085,.50,-.004],[.085,.09,-.004]],CLAV_R:[.0090,[.05,1.470,-.02],[.18,1.468,0]],HAND_R:[.0070,[.182,.87,0],[.182,.78,0]]}
 
 func material(color,rough=.8):
 	var m=ShaderMaterial.new()
@@ -101,6 +108,9 @@ func build(shapes,owner_id,colors):
 		c.queue_free()
 	parts=[]
 	materials=[]
+	skins=[]
+	centres=[]
+	bands={}
 	first=-1
 	for i in shapes.bodies.size():
 		if int(shapes.bodies[i].owner)==owner_id and first<0:
@@ -111,6 +121,7 @@ func build(shapes,owner_id,colors):
 		add_child(n)
 		parts.append(n)
 		var centre=vec(plan[seg],0)
+		centres.append(centre)
 		var color=colors.jacket
 		if seg in CLOTH:
 			color=colors.hose
@@ -122,6 +133,11 @@ func build(shapes,owner_id,colors):
 			color=colors.boot
 		var mat=material(color,.62 if seg in SKIN else (.45 if color==colors.boot else .88))
 		materials.append(mat)
+		if seg in SKIN: skins.append(mat)
+		var of=LAYERS.get(seg,[.0014,.0024,.0050,.5])
+		if seg in SKIN: of=[0.,of[1],of[2],of[3]]
+		mat.set_shader_parameter("layers",Vector4(of[0],of[1],of[2],of[3]))
+		mat.set_shader_parameter("under",colors.skin)
 		var from=MIRROR.get(seg,seg)
 		var x=centre.x if from in [UPPER_R,FORE_R,HAND_R,THIGH_R,SHIN_R] else 0.
 		if RINGS.has(from):
@@ -160,6 +176,46 @@ func build(shapes,owner_id,colors):
 				materials.append(belt)
 				add(n,shell([[1.045,.143,.106,.002],[1.040,.147,.110,.002],[1.008,.160,.118,.004],[1.002,.154,.112,.004]],centre,0.),belt)
 
+	organs=preload("res://view/organs.gd").new()
+	add_child(organs)
+	organs.build(self,plan)
+	bind_up()
+
+# ---- Linen round a place that he has bound (Core: Where): a few turns of it, drawn tight. ----
+var bands={}
+func bind_up():
+	var round_=func(name,seg,rows,x=0.):
+		var n=Node3D.new()
+		var turns=[]
+		for r in rows: turns.append([r[0],r[1]+.0055,r[2]+.0055,r[3]])
+		var mat=material("a89c84",.95)
+		add(n,shell(turns,centres[seg],x),mat)
+		# The end of it, tucked under.
+		var top=rows[0]
+		add(n,shell([[top[0]-.012,.013,.003,0],[top[0]-.055,.011,.003,0]],Vector3(0,0,0),0.),mat,Vector3(x+top[1]*.62,-centres[seg].y,-(top[2]+.008)*.78+top[3])-Vector3(centres[seg].x,0,centres[seg].z),Vector3.ONE).rotation.z=.16
+		parts[seg].add_child(n)
+		n.visible=false
+		bands[name]=[n,mat,seg]
+	round_.call("0",HEAD,[[1.762,.071,.088,.002],[1.750,.0765,.094,.001],[1.728,.079,.097,0],[1.716,.0785,.0965,-.001]])
+	round_.call("1",UPPER_R,[[1.345,.0535,.058,0],[1.320,.0525,.0565,0],[1.255,.047,.051,0],[1.232,.046,.049,0]],centres[UPPER_R].x)
+	round_.call("3",THORAX,[[1.420,.1765,.110,0],[1.385,.1775,.1165,0],[1.325,.1700,.116,0],[1.290,.1645,.1135,0]])
+	round_.call("4",ABDOMEN,[[1.172,.1430,.1010,0],[1.145,.1415,.1003,0],[1.095,.1385,.0992,0],[1.068,.1392,.1005,.0008]])
+	round_.call("5_0",THIGH_R,[[.800,.0885,.0925,.002],[.770,.085,.090,.0016],[.700,.077,.083,0],[.672,.0745,.080,0]],centres[THIGH_R].x)
+	round_.call("5_1",THIGH_L,[[.800,.0885,.0925,.002],[.770,.085,.090,.0016],[.700,.077,.083,0],[.672,.0745,.080,0]],centres[THIGH_L].x)
+
+func bandages(m,gore):
+	for k in ["0","1","3","4","5_0","5_1"]:
+		var place=int(k.left(1))
+		var on=int(m.bound[place])==1 and (place!=5 or int(k.right(1))==int(m.lame))
+		bands[k][0].visible=on and not (k=="0" and hidden_head)
+		if not on: continue
+		# What bleeds under it comes through.
+		var from=materials_of(bands[k][2])
+		bands[k][1].set_shader_parameter("gore",gore)
+		for q in ["bleeds","bleed_at","bleed_out","bleed_way"]:
+			var v=from.get_shader_parameter(q)
+			if v!=null: bands[k][1].set_shader_parameter(q,v)
+
 func place(b):
 	for seg in SEGS:
 		var k=(first+seg)*7
@@ -169,9 +225,10 @@ func bone(seg):
 	return parts[seg].global_transform
 
 # His wounds as the simulation has them, for the shells they are in.
-func wound(list,now,gore):
+func wound(list,now,gore,hands=-1):
 	var holes={}
 	var bleeds={}
+	var open=false
 	for w in list:
 		var seg=int(w[0])
 		if int(w[1])==0 and w[2]<.001:
@@ -182,17 +239,23 @@ func wound(list,now,gore):
 		var age=(now-w[6])/240.
 		# Neighbours share the skin over a joint.
 		for part in near(seg):
-			if int(w[1])>0 and part==seg:
+			if int(w[1])>0 and gore>0. and (part==seg or int(w[16])==1 or w[3]>.12 and int(w[1])==1):
 				if not holes.has(part):
 					holes[part]=[]
 				if holes[part].size()<16:
-					var half=(.5*w[3]) if int(w[1])==1 else maxf(.010,w[3]*.5)
-					var gape=clampf(.0016+w[2]*.09,.002,.009) if int(w[1])==1 else .0035
-					holes[part].append([at-inward*.03,at+inward*clampf(w[2],.006,.4),along,half,gape])
+					# A cut gapes, the more the deeper it is; a trunk laid open does so over a moment, and less with a hand on it.
+					var half=(.5*w[3]+.006) if int(w[1])==1 else .0125
+					var gape=clampf(.0030+w[2]*.16,.0035,.0115) if int(w[1])==1 else .0050
+					var opened=int(w[16])==1
+					if opened:
+						open=true
+						var t=clampf(age/.9,0.,1.)
+						gape=lerpf(gape,.034 if seg!=THORAX else .026,t*t*(3.-2.*t))*(.45 if hands>=0 else 1.)
+					holes[part].append([at-inward*.03,at+inward*clampf(w[2],.006,.4),along,half,gape,1. if opened else 0.,age])
 			if not bleeds.has(part):
 				bleeds[part]=[]
 			if bleeds[part].size()<12 and w[4]>.00003:
-				var run=clampf(age*.05,0.,.05+clampf(w[4]*25.,0.,.38))
+				var run=clampf(age*(.02+w[4]*9.),0.,.06+clampf(w[4]*32.,0.,.42))
 				bleeds[part].append([at,run,-inward,clampf(1.2-age*.01,.35,1.)])
 	for seg in SEGS:
 		var m=materials_of(seg)
@@ -202,15 +265,19 @@ func wound(list,now,gore):
 			var from=PackedVector4Array()
 			var to=PackedVector4Array()
 			var edge=PackedVector4Array()
+			var more=PackedVector4Array()
 			for x in h:
 				from.append(Vector4(x[0].x,x[0].y,x[0].z,x[4]))
 				to.append(Vector4(x[1].x,x[1].y,x[1].z,1.))
 				edge.append(Vector4(x[2].x,x[2].y,x[2].z,x[3]))
+				more.append(Vector4(x[5],0.,x[6],0.))
 			while from.size()<16:
-				from.append(Vector4(0,-99,0,.001)); to.append(Vector4(0,-98,0,0)); edge.append(Vector4(1,0,0,.001))
+				from.append(Vector4(0,-99,0,.001)); to.append(Vector4(0,-98,0,0)); edge.append(Vector4(1,0,0,.001)); more.append(Vector4(0,0,0,0))
 			m.set_shader_parameter("hole_from",from)
 			m.set_shader_parameter("hole_to",to)
 			m.set_shader_parameter("hole_edge",edge)
+			m.set_shader_parameter("hole_more",more)
+			set_bone(seg,m)
 		var r=bleeds.get(seg,[])
 		m.set_shader_parameter("bleeds",r.size())
 		m.set_shader_parameter("gore",gore)
@@ -227,6 +294,24 @@ func wound(list,now,gore):
 			m.set_shader_parameter("bleed_at",at)
 			m.set_shader_parameter("bleed_out",out)
 			m.set_shader_parameter("bleed_way",way)
+
+	return open
+
+# The bone in it, where it is now.
+func set_bone(seg,m):
+	if seg==HEAD:
+		var at=parts[HEAD].global_transform*(Vector3(0,1.708,.002)-centres[HEAD])
+		m.set_shader_parameter("bone_from",Vector4(at.x,at.y,at.z,.080))
+		m.set_shader_parameter("bone_to",Vector4(at.x,at.y,at.z,2.))
+		return
+	var from={UPPER_L:UPPER_R,FORE_L:FORE_R,THIGH_L:THIGH_R,SHIN_L:SHIN_R,CLAV_L:CLAV_R,HAND_L:HAND_R}.get(seg,seg)
+	if not BONES.has(from): return
+	var s=-1. if from!=seg else 1.
+	var b=BONES[from]
+	var f=parts[seg].global_transform*(Vector3(b[1][0]*s,b[1][1],b[1][2])-centres[seg])
+	var t=parts[seg].global_transform*(Vector3(b[2][0]*s,b[2][1],b[2][2])-centres[seg])
+	m.set_shader_parameter("bone_from",Vector4(f.x,f.y,f.z,b[0]))
+	m.set_shader_parameter("bone_to",Vector4(t.x,t.y,t.z,1.))
 
 func near(seg):
 	match seg:
@@ -246,7 +331,7 @@ func materials_of(seg):
 
 # Colour goes out of him with his blood.
 func pale(blood):
-	for m in materials:
+	for m in skins:
 		m.set_shader_parameter("drain",clampf((.9-blood)*2.,0.,1.))
 
 func hide_head(yes):

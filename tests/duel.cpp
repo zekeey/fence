@@ -1097,6 +1097,51 @@ static void wounds() {
         check::that(l < 0.07, "nothing of him leaps as his hand goes to a wound, nor as he limps", "%.3f m from one tick to the next", l);
         check::that(a < 0.09, "and his hand gets there", "%.2f m off, at the worst", a);
     }
+    // A cut that hurts the belly badly lays it open; one that does not, or a point, does not. What comes out hangs as a
+    // string hangs, lies on him and on the floor and not in them, and goes back when he binds it.
+    {
+        int opened[4] = {0, 0, 0, 0};
+        double longest = 0, inside = 0, below = 0, hangs = 0, back = 9;
+        bool closed = true;
+        for (int how = 0; how < 4; ++how) {
+            // Plain; with all his strength; a second plain one; the strong thrust of the epee.
+            const Sword s = how == 3 ? Sword::Epee : Sword::Sabre;
+            auto d = apart(s, Sword::Sabre, reaches(s, 3) - 0.10);
+            Combatant& B = d->man[1];
+            d->order[1].guard = Guard::Low;
+            for (int t = 0; t < 90; ++t) d->step();
+            if (how == 2) B.hurt[static_cast<int>(Where::Belly)] = 1;
+            Order& o = d->order[0];
+            o = stroke(3, how == 1 || how == 3);
+            o.marked = true;
+            o.mark = B.h.b(Thorax).x + V3{0.4, 0, 0};
+            for (int t = 0; t < 240 * 9; ++t) {
+                d->order[1].fwd = t > 400 && t < 700 ? (t / 60 % 2 ? 1 : -1) : 0;
+                if (t > 1300) d->order[1].bind = true;
+                d->step();
+                B.flesh.blood = max2(B.flesh.blood, 0.8);
+                for (const auto& e : d->events) opened[how] += e.kind == Event::Opened && e.who == 1;
+                d->events.clear();
+                if (!B.bowel.on) { if (t > 1300 && how == 1 && back > 8) back = (t - 1300) / 240.0; continue; }
+                for (int k = 0; k + 1 < Bowel::links; ++k) longest = max2(longest, len(B.bowel.x[k + 1] - B.bowel.x[k]) - B.bowel.out / (Bowel::links - 1));
+                double low = 9;
+                for (const V3& x : B.bowel.x) {
+                    low = min2(low, x.y);
+                    below = max2(below, Bowel::radius - 1e-9 - x.y);
+                    for (int seg : {ThighR, ThighL}) {
+                        const Body& F = B.h.b(seg);
+                        const V3 a = F.point(F.shapes[0].a), l = F.point(F.shapes[0].b) - a;
+                        inside = max2(inside, F.shapes[0].r - len(x - a - l * clamp(dot(x - a, l) / len2(l), 0, 1)));
+                    }
+                }
+                hangs = max2(hangs, B.h.b(Pelvis).x.y - low);
+            }
+            if (how == 1) for (const auto& q : B.flesh.wounds) closed = closed && !q.opens;
+        }
+        check::that(opened[0] == 0 && opened[1] == 1 && opened[2] == 1 && opened[3] == 0, "a cut that hurts the belly badly lays it open, and nothing else does");
+        check::that(hangs > 0.12 && longest < 0.045 && inside < 0.01 && below < 1e-6, "what comes out hangs down, does not stretch, and goes neither through his legs nor the floor", "%.2f m down, %.3f m of stretch", hangs, longest);
+        check::that(closed && back < 4, "bound, it goes back and he is closed", "after %.1f s", back);
+    }
     // Hurt in the leg he cannot catch a man who runs round him, but he does not trail after him for ever.
     {
         constexpr int n = 9;

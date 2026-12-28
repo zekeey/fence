@@ -165,8 +165,9 @@ void Combatant::hold_wound(World& w, const Order& o, Wish& in) {
     bound[k] = true;
     binds = 0;
     just_bound = k;
+    if (p == Where::Belly) bowel.closed = true;
     for (auto& q : flesh.wounds)
-        if (static_cast<int>(where_of(q.seg)) == k) { q.pours *= 1 - hurting::stops; q.bleeds *= 1 - hurting::stops; }
+        if (static_cast<int>(where_of(q.seg)) == k) { q.opens = false; q.pours *= 1 - hurting::stops; q.bleeds *= 1 - hurting::stops; }
 }
 
 void Mind::sees_to_wounds(const Combatant& me, const Combatant& him, double far, double safe, long tick) {

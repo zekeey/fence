@@ -39,6 +39,7 @@
 // own choices (Mind), which sees the other man as he was a reaction time ago.
 #include <string>
 
+#include "bowel.hpp"
 #include "flesh.hpp"
 #include "motion.hpp"
 
@@ -65,6 +66,8 @@ const FoulDef& foul_def(Foul f);
 //   LeftArm: what he does with that hand, holding it to a wound too, is slow and weak. Badly hurt it does nothing.
 //   Chest: his breath comes back slowly.
 //   Belly: it bleeds, and goes on bleeding.
+//   (A cut that leaves belly or chest badly hurt, deeper than the wall of it, lays it open. That is for the eye:
+//    the rules ask no more of him for it than for any bad wound there.)
 //   Legs: he steps, skips and lunges less far.
 // Which it is can be chosen: a thrust goes where it is pointed, and each of the six attacks goes for a place of its own (goes_for).
 // He can hold his free hand to a wound (Order::bind): held there long enough it is bound. That makes the place one
@@ -171,6 +174,7 @@ struct Combatant {
     Human h;
     Performer p;
     Flesh flesh;
+    Bowel bowel;                   // What hangs out of him, if his belly is open.
     int weapon = -1;
     Sword sword = Sword::Sabre;
     double faces = 0;              // The way he means to face, world yaw.
@@ -360,7 +364,7 @@ private:
 
 // Things that happened, for the eye and the ear.
 struct Event {
-    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died, Parried, Perfect, Blocked, Broken, Skip, Foul, Bound } kind;
+    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died, Parried, Perfect, Blocked, Broken, Skip, Foul, Bound, Opened } kind;
     long tick;
     int who;                       // Whose sword, or who it befell; who parried or blocked.
     V3 at;

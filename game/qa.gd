@@ -5,6 +5,7 @@ var game
 var plays=false
 var alone=false          # The other man stands still.
 var view=-1
+var close_up=1
 var words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
 func order(): return words
 
@@ -212,6 +213,24 @@ func _ready():
 				for i in 14:
 					for v in 2: all.blit_rect(strip[v][i],Rect2i(0,0,252,300),Vector2i(252*(i%7),600*(i/7)+300*v))
 				all.save_png("%s/ward_%d.png" % [folder,f])
+		"opens":
+			# Wounds from near by, as they open: --qa opens FOLDER [WEAPON]
+			alone=true
+			game.setup.his=int(args[3]) if args.size()>3 else 0
+			view=14
+			for f in 6:
+				game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+				game.hud.visible=false
+				game.ask("practice"); game.ask("place 2.6"); wait(40)
+				game.men[0].visible=false; game.swords[0].visible=false
+				game.ask(["gape 0 .12 1","gape 1 -.35 1","gape 0 .3 0","gape 2 1.2 0","gape 3 .5 0","gape 4 .9 0"][f])
+				close_up=[1,2,1,21,6,4][f]
+				# (His sword arm out of the way.)
+				game.swords[1].visible=false
+				if f<3: for p in range(6,13): game.men[1].parts[p].visible=false
+				for k in 4:
+					wait([4,50,120,200][k])
+					await shot("%s/open_%d_%d.png" % [folder,f,k])
 		"follows":
 			# How far from the middle of the screen the other man gets as the player goes round him, in each view: --qa follows FOLDER
 			alone=true
@@ -257,7 +276,7 @@ func _ready():
 					for k in 14:
 						words="%s 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %d" % ["1" if k>9 else "0",int(k<8)]
 						game.debt=0.
-						game.state=game.ask("step %d %s" % [20 if k<8 else 30,words])
+						game.state=game.ask("step %d %s" % [30 if k<8 else 24,words])
 						game.frame_state(.0375)
 						game.follow(.1)
 						await get_tree().process_frame
@@ -735,6 +754,44 @@ func _ready():
 			failed+=check(game.hud.foe.distance_to(body)<2. and game.hud.over_him.y<game.hud.foe.y,"the marks go with the other man")
 			failed+=await faults(seed_value)
 			print("%d FAILED" % failed if failed else "all passed")
+		"gore":
+			# A duel of the computer's with sabres in which a belly is opened, and how it lies when it is over: --qa gore FOLDER [SEED]
+			game.setup.mine=0; game.setup.his=0; game.setup.level=1
+			game.begin(true,int(args[3]) if args.size()>3 else 4)
+			game.men[0].hide_head(false)
+			view=12
+			var shots=0
+			var open_at=-1
+			for k in 60*90:
+				game.advance(1./60.)
+				for m in 2:
+					if open_at<0 and game.state.m[m].bowel.size(): open_at=k; close_up=m
+				if open_at>=0 and (k-open_at) in [3,40,120,300,600]:
+					view=[12,13,3,0][shots%4]
+					for j in 6: game.follow(.2)
+					await shot("%s/gore_%d.png" % [folder,shots]); shots+=1
+				if game.state.over>=0 and game.state.t-game.state.over>240*2.8: break
+			for v in [12,3]:
+				view=v
+				for j in 20: game.follow(.2)
+				await shot("%s/gore_end_%d.png" % [folder,v])
+		"draws":
+			# How long the window takes to draw two men, whole, then both cut open and bleeding: --qa draws FOLDER
+			alone=true
+			view=0
+			for hurt in [false,true]:
+				game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+				game.ask("practice"); game.ask("place 1.5"); wait(30)
+				if hurt:
+					for k in 2: for g in ["gape 0 .12 1","gape 1 -.35 1","gape 2 1.2 0","gape 3 .5 0","gape 4 .9 0"]: game.ask(g)
+				wait(240)
+				await get_tree().process_frame
+				var t=Time.get_ticks_usec()
+				for k in 60:
+					game.advance(1./60.)
+					RenderingServer.force_draw(false)
+				get_viewport().get_texture().get_image()
+				print("%s: %.2f ms a frame, all told" % ["cut open" if hurt else "whole",(Time.get_ticks_usec()-t)/60000.])
 		"speed":
 			game.begin(true,seed_value)
 			view=0

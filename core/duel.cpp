@@ -219,6 +219,7 @@ void Combatant::mend() {
     dust = 1;
     blind = hobbled = shaken = numb = 0;
     for (int k = 0; k < foul_count; ++k) fouled[k] = knows[k] = 0;
+    bowel = Bowel{};
     for (int k = 0; k < where_count; ++k) { hurt[k] = 0; bound[k] = false; }
     binding = -1;
     binds = 0;
@@ -687,7 +688,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
     const School& art = school(me.sword);
     const double longer = sword_def(me.sword).blade - 0.93;
     const double thrusts_at = 1.88 + longer, lunges_at = 2.35 + longer;
-    auto attacks_at = [&](Cut c) { return art.line[static_cast<int>(c)].far + 0.10; };
+    auto attacks_at = [&](Cut c) { return art.line[c == Cut::Thrust ? 0 : static_cast<int>(c)].far + 0.10; };   // (There is no seventh.)
     const double shorter = 0.25 * (1 - hurting::springs[me.is_hurt(Where::Legs)]);     // (He knows what his legs still do.)
     const double cuts_at = attacks_at(order.cut == Cut::Thrust ? Cut::Down : order.cut);
     if (tick < 2) next_ = static_cast<long>(rng.range(130, 330));   // They take each other's measure first.
@@ -1057,6 +1058,16 @@ void Duel::meet() {
             const Wound& x = B.flesh.blow(w, B.h, met[i].seg, met[i].at, met[i].in, met[i].along, thrust, force, !practice && (A.strong || A.charge > 0.9), met[i].speed, A.weapon, worth);
             events.push_back({Event::Hit, w.tick, 1 - i, met[i].at, worth, x, how});
             B.hurts(x.seg, x.at, A.strong || A.charge > 0.9 || (how & Event::Open) ? 2 : 1);
+            {
+                Wound& y = B.flesh.wounds.back();
+                const bool belly = y.seg == Abdomen || y.seg == Pelvis;
+                if (!practice && y.kind == Wound::Cut && (belly || y.seg == Thorax) && y.depth > (belly ? 0.030 : 0.038) && B.hurt[static_cast<int>(where_of(y.seg))] == 2) {
+                    y.opens = true;
+                    // (Behind there is the back, and only flesh.)
+                    if (belly && y.at.z < 0.05) B.bowel.open(B.h, y.seg, y.at, y.in, y.along);
+                    events.push_back({Event::Opened, w.tick, 1 - i, met[i].at, static_cast<double>(static_cast<int>(where_of(y.seg))), {}});
+                }
+            }
             A.spent = true;
             A.in_him = thrust;
             A.in_deep = x.depth;
@@ -1120,6 +1131,7 @@ void Duel::step() {
         Combatant& M = man[i];
         const bool was_dead = M.flesh.dead;
         M.after(w);
+        M.bowel.step(w, M.h, M.binding == static_cast<int>(Where::Belly));
         if (M.flesh.dead && !was_dead) events.push_back({Event::Died, w.tick, i, M.h.b(Thorax).x, 0, {}});
         const bool has = M.armed();
         if (has != had_[i] && !M.flesh.out) events.push_back({has ? Event::TookUp : Event::Dropped, w.tick, i, w.bodies[M.weapon].x, 0, {}});
