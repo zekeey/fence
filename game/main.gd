@@ -666,6 +666,7 @@ func frame_state(dt):
 	paving.set_shader_parameter("gore",gore)
 	paving.set_shader_parameter("now",state.t/TICKS)
 	if dt>0.:
+		blood.flows=gore>0.
 		blood.advance(dt)
 		sparks.advance(dt)
 		dust.advance(dt)
@@ -810,9 +811,10 @@ func happen(e):
 			sound.tone(1,.55,1.5)
 		12: fouled(who,int(e[3]),int(e[12])==1,at)
 		14:
+			if not setup.gore: return
 			sound.hit(true,1.)
 			stopped=.14
-			if setup.gore: hud.say(("Your belly is cut open" if int(e[3])==4 else "Your chest is laid open") if who==0 else "His belly is cut open" if int(e[3])==4 else "His chest is laid open",hud.RED if who==0 else hud.GOLD,true)
+			hud.say(("Your belly is cut open" if int(e[3])==4 else "Your chest is laid open") if who==0 else "His belly is cut open" if int(e[3])==4 else "His chest is laid open",hud.RED if who==0 else hud.GOLD,true)
 		13:
 			sound.tone(6,.35 if who==0 else .12,.8)
 			hud.word("Bound: "+PLACES[int(e[3])] if who==0 else "He has bound "+HIS_PLACES[int(e[3])],hud.GOOD if who==0 else hud.INK)

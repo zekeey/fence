@@ -1131,7 +1131,7 @@ void Duel::step() {
         Combatant& M = man[i];
         const bool was_dead = M.flesh.dead;
         M.after(w);
-        M.bowel.step(w, M.h, M.binding == static_cast<int>(Where::Belly));
+        M.bowel.step(w, M.h, !M.flesh.out && M.binding == static_cast<int>(Where::Belly));   // (A dead hand holds nothing.)
         if (M.flesh.dead && !was_dead) events.push_back({Event::Died, w.tick, i, M.h.b(Thorax).x, 0, {}});
         const bool has = M.armed();
         if (has != had_[i] && !M.flesh.out) events.push_back({has ? Event::TookUp : Event::Dropped, w.tick, i, w.bodies[M.weapon].x, 0, {}});

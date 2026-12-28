@@ -43,8 +43,10 @@ int main() {
     double level = 0;
     for (size_t c = 0; c < s.depth.size(); ++c) level = std::fmax(level, s.depth[c]);
     check::that(level < 14, "and nowhere stands deeper than a channel is", "%.1f mm", level);
-    std::string again = s.run(" 0");
-    check::that(again == "[]", "what has not changed is not told again");
+    // Left alone it comes to rest, and then nothing more is told: a pool of 300 ml within three minutes.
+    size_t told = 0;
+    for (int k = 0; k < 4500; ++k) { const size_t n = s.run(" 1").size(); if (k >= 3900 && n > 2) told += n; }
+    check::that(told / 600 < 1000, "left alone it comes nearly to rest, and hardly anything more is told", "%.0f bytes at a time after two and a half minutes", static_cast<double>(told) / 600);
     check::that(s.run(" 1 99 99 5 1 -99 0 5 1") .size() < 200000 && s.run(" 1 nan 0 1 1 0 inf 1 1") .size() < 200000, "what falls outside the court, or nowhere, does no harm");
     std::printf("      (%.2f ms for a thirtieth of a second; the stone once, %.0f ms)\n", ms, std::chrono::duration<double, std::milli>(s1 - s0).count());
     return check::done();

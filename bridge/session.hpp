@@ -201,7 +201,7 @@ class Session {
             put(",\"bound\":[");
             for (bool k : m.bound) num(k ? 1 : 0, 0);
             close(']');
-            std::snprintf(s, sizeof s, ",\"eye\":%d,\"lame\":%d,\"binding\":%d,\"binds\":%.3f,\"to_bind\":%d,\"aims\":%d", m.eye, m.lame, m.binding, m.binds, m.to_bind(), m.doing == Doing::Raising || m.doing == Doing::Raised ? m.aims : -1);
+            std::snprintf(s, sizeof s, ",\"eye\":%d,\"lame\":%d,\"binding\":%d,\"binds\":%.3f,\"to_bind\":%d,\"aims\":%d", m.eye, m.lame, m.flesh.out ? -1 : m.binding, m.binds, m.to_bind(), m.doing == Doing::Raising || m.doing == Doing::Raised ? m.aims : -1);
             put(s);
             put(",\"tip\":[");
             v3(W.point(V3{0, sword_def(m.sword).blade, sword_def(m.sword).curve} - sword_def(m.sword).com));

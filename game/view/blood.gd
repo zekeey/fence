@@ -42,7 +42,7 @@ func setup(material):
 func clear():
 	drops=[]
 	fallen.clear()
-	still=true
+	quiet=99
 	image=Image.create(CELLS,CELLS,false,Image.FORMAT_RGBAH)
 	image.fill(Color(0,0,0,-1))
 	texture=ImageTexture.create_from_image(image)
@@ -83,15 +83,16 @@ func flow(dt):
 	var steps=int(owed)
 	if steps<1 or core==null: return
 	owed-=steps
-	if fallen.is_empty() and still: return
+	if fallen.is_empty() and quiet>60: return
 	var tiles=JSON.parse_string(core.run("floor %d %s" % [steps," ".join(fallen)]))
-	still=fallen.is_empty() and tiles.is_empty()
+	quiet=quiet+1 if fallen.is_empty() and tiles.is_empty() else 0
 	fallen.clear()
 	for t in tiles:
 		var im=Image.create_from_data(16,16,false,Image.FORMAT_RGBAH,Marshalls.base64_to_raw(t[2]))
 		image.blit_rect(im,Rect2i(0,0,16,16),Vector2i(int(t[0]),int(t[1])))
 		dirty=true
-var still=true
+var quiet=99             # How often running nothing on the floor has changed enough to be told: then it rests.
+var flows=true
 
 func advance(dt):
 	var left=[]
@@ -103,7 +104,7 @@ func advance(dt):
 		else:
 			left.append(d)
 	drops=left
-	flow(dt)
+	if flows: flow(dt)
 	since+=dt
 	if dirty and since>.045:
 		since=0.

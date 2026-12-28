@@ -526,6 +526,15 @@ func _ready():
 			game.hud.banners=[]
 			tap(KEY_Q,true); tap(KEY_Q,false); wait(2)
 			failed+=check(game.hud.banners.size()>0 and str(game.hud.banners[0][0]).contains("It is bound"),"with nothing left to bind he is told so")
+			# The switch for blood: with it off nothing of an open belly is seen, nor blood anywhere; with it on it is.
+			var shows=[]
+			for on in [false,true]:
+				game.setup.gore=on
+				fresh_duel(seed_value)
+				game.ask("practice"); game.ask("place 3."); wait(5); game.ask("gape 0 .1 1"); wait(200)
+				var him=game.men[1]
+				shows.append([him.organs.inside[0].visible,him.organs.loop.visible,int(him.materials_of(1).get_shader_parameter("holes"))>0,game.blood.drops.size()>0 or game.blood.quiet<60])
+			failed+=check(shows==[[false,false,false,false],[true,true,true,true]],"the switch for blood turns all of it off, and on again: %s" % [shows])
 			# Drawn back, the place it goes for is named, and it is hurt when it lands.
 			var named=[]
 			for k in range(1,7):

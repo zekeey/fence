@@ -149,7 +149,8 @@ struct Spill{
  // when the cell was first reached, in seconds. Tiles with nothing are skipped.
  std::vector<float> depth,perch,first;
  std::vector<uint8_t> used,perched;
- std::vector<std::vector<uint16_t>> sent;
+ // What was last told of each tile that has been: depth, then what lies on top.
+ std::vector<std::vector<float>> sent;
  Spill():depth(blood::SIDE*blood::SIDE),perch(blood::SIDE*blood::SIDE),first(blood::SIDE*blood::SIDE,-1.f),used(blood::TILES*blood::TILES),perched(blood::TILES*blood::TILES),sent(blood::TILES*blood::TILES){}
  int index(float x,float z)const{
   if(!(std::fabs(x)<blood::half)||!(std::fabs(z)<blood::half))return -1;
@@ -270,12 +271,19 @@ struct Spill{
   for(int t=0;t<TILES*TILES;t++){
    if(!used[t])continue;
    int x0=(t%TILES)*TILE,y0=(t/TILES)*TILE;
+   // Told only if something has moved that could be seen, since it was last told: 0.02 mm.
+   bool moved=sent[t].empty();
+   if(moved)sent[t].assign(TILE*TILE*2,-1.f);
+   for(int j=0;j<TILE&&!moved;j++)for(int i=0;i<TILE;i++){
+    int c=(y0+j)*SIDE+x0+i,k=(j*TILE+i)*2;
+    if(std::fabs(depth[c]-sent[t][k])>.02f||std::fabs(perch[c]-sent[t][k+1])>.02f||((sent[t][k]>0.f)!=(depth[c]>0.f)&&depth[c]>.004f)){moved=true;break;}
+   }
+   if(!moved)continue;
    for(int j=0;j<TILE;j++)for(int i=0;i<TILE;i++){
     int c=(y0+j)*SIDE+x0+i;uint16_t* o=&raw[(j*TILE+i)*4];
+    sent[t][(j*TILE+i)*2]=depth[c];sent[t][(j*TILE+i)*2+1]=perch[c];
     o[0]=to_half(b[c]+depth[c]);o[1]=to_half(depth[c]);o[2]=to_half(perch[c]);o[3]=to_half(first[c]);
    }
-   if(raw==sent[t])continue;
-   sent[t]=raw;
    std::snprintf(buf,sizeof buf,"%s[%d,%d,\"",out.size()>1?",":"",x0,y0);out+=buf;
    base64(out,raw.data(),raw.size()*2);out+="\"]";
   }

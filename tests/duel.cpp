@@ -1101,7 +1101,7 @@ static void wounds() {
     // string hangs, lies on him and on the floor and not in them, and goes back when he binds it.
     {
         int opened[4] = {0, 0, 0, 0};
-        double longest = 0, inside = 0, below = 0, hangs = 0, back = 9;
+        double longest = 0, inside = 0, below = 0, hangs = 0, back = 9, whole = 0;
         bool closed = true;
         for (int how = 0; how < 4; ++how) {
             // Plain; with all his strength; a second plain one; the strong thrust of the epee.
@@ -1124,11 +1124,15 @@ static void wounds() {
                 d->events.clear();
                 if (!B.bowel.on) { if (t > 1300 && how == 1 && back > 8) back = (t - 1300) / 240.0; continue; }
                 for (int k = 0; k + 1 < Bowel::links; ++k) longest = max2(longest, len(B.bowel.x[k + 1] - B.bowel.x[k]) - B.bowel.out / (Bowel::links - 1));
-                double low = 9;
+                double low = 9, sum = 0;
+                for (int k = 0; k + 1 < Bowel::links; ++k) sum += len(B.bowel.x[k + 1] - B.bowel.x[k]);
+                if (B.bowel.out > 0.3) whole = max2(whole, sum / B.bowel.out);
                 for (const V3& x : B.bowel.x) {
                     low = min2(low, x.y);
                     below = max2(below, Bowel::radius - 1e-9 - x.y);
-                    for (int seg : {ThighR, ThighL}) {
+                    for (int seg : {Pelvis, ThighR, ThighL, ShinR, ShinL}) {
+                        // (Its ends are in him.)
+                        if (seg == Pelvis && len(x - B.bowel.x[0]) < 0.10) continue;
                         const Body& F = B.h.b(seg);
                         const V3 a = F.point(F.shapes[0].a), l = F.point(F.shapes[0].b) - a;
                         inside = max2(inside, F.shapes[0].r - len(x - a - l * clamp(dot(x - a, l) / len2(l), 0, 1)));
@@ -1139,8 +1143,58 @@ static void wounds() {
             if (how == 1) for (const auto& q : B.flesh.wounds) closed = closed && !q.opens;
         }
         check::that(opened[0] == 0 && opened[1] == 1 && opened[2] == 1 && opened[3] == 0, "a cut that hurts the belly badly lays it open, and nothing else does");
-        check::that(hangs > 0.12 && longest < 0.045 && inside < 0.01 && below < 1e-6, "what comes out hangs down, does not stretch, and goes neither through his legs nor the floor", "%.2f m down, %.3f m of stretch", hangs, longest);
+        check::that(hangs > 0.12 && longest < 0.045 && whole < 1.35 && inside < 0.01 && below < 1e-6, "what comes out hangs down, does not stretch, and goes neither through his legs nor the floor", "%.2f m down, %.3f m of stretch", hangs, longest);
         check::that(closed && back < 4, "bound, it goes back and he is closed", "after %.1f s", back);
+        // He falls with it, his hand on it or not: it goes with him, and does not creep back.
+        int lies = 0, shut = 0;
+        double farthest = 0;
+        for (int hand = 0; hand < 2; ++hand) {
+            auto d = apart(Sword::Sabre, Sword::Sabre, 3);
+            Combatant& B = d->man[1];
+            B.flesh.blow(d->w, B.h, Abdomen, B.h.b(Abdomen).x + V3{0, 0, 0.105}, {0, 0, -1}, {1, 0, 0}, false, 100, false, 20, 0, 0.1);
+            const Wound q = B.flesh.wounds.back();
+            B.hurt[static_cast<int>(Where::Belly)] = 2;
+            B.bowel.open(B.h, q.seg, q.at, q.in, q.along);
+            for (int t = 0; t < 600; ++t) d->step();
+            d->order[1].bind = hand;
+            for (int t = 0; t < 60; ++t) d->step();
+            B.flesh.blood = 0.4;
+            for (int t = 0; t < 10; ++t) d->step();
+            const double out = B.bowel.out;
+            for (int t = 0; t < 1200; ++t) d->step();
+            for (const V3& x : B.bowel.x) farthest = max2(farthest, len(x - B.h.b(Abdomen).x));
+            double low = 9;
+            for (const V3& x : B.bowel.x) low = min2(low, x.y);
+            lies += B.flesh.dead && B.bowel.on && B.bowel.out >= out && low < 0.30;
+            // Closed and opened anew elsewhere, it comes from there.
+            B.bowel.closed = true;
+            B.bowel.open(B.h, Pelvis, {0.05, 0, -0.09}, {0, 0, 1}, {1, 0, 0});
+            shut += B.bowel.seg == Pelvis && !B.bowel.closed;
+        }
+        check::that(lies == 2 && farthest < 0.75 && shut == 2, "dead, it lies by him and does not creep back in, hand or no hand; and opened anew it comes from the new wound", "%.2f m from him at the farthest", farthest);
+        // A chest is opened too, but nothing comes out of it; nor out of a back.
+        int chest = 0, behind = 0, spills = 0;
+        for (int from = 0; from < 2; ++from) {
+            for (int seg : {Thorax, Abdomen}) {
+                auto d = apart(Sword::Sabre, Sword::Sabre, 1.55);
+                Combatant& B = d->man[1];
+                if (from) { B.faces = 0; B.p.yaw = 0; }
+                for (int t = 0; t < 30; ++t) d->step();
+                B.hurt[static_cast<int>(where_of(seg))] = 1;
+                if (!from && seg == Abdomen) continue;
+                Order& o = d->order[0];
+                o = stroke(seg == Thorax ? 1 : 3, true);
+                o.marked = true;
+                for (int t = 0; t < 400; ++t) {
+                    o.mark = B.h.b(seg).x + V3{0.4, 0.1, 0};
+                    d->step();
+                    for (const auto& e : d->events)
+                        if (e.kind == Event::Opened) { (e.strength == 3 ? chest : behind) += 1; spills += B.bowel.on && e.strength == 3; if (from && e.strength == 4 && B.flesh.wounds.back().at.z >= 0.05) spills += B.bowel.on; }
+                    d->events.clear();
+                }
+            }
+        }
+        check::that(chest + behind >= 1 && spills == 0, "nothing comes out of a chest or a back", "%.0f and %.0f opened", chest, behind);
     }
     // Hurt in the leg he cannot catch a man who runs round him, but he does not trail after him for ever.
     {

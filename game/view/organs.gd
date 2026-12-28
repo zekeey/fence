@@ -174,7 +174,8 @@ func update(open,m,dt,gore):
 		var air=sin(beat*TAU*.22)*(.5+.5*(1.-m.wind))
 		for l in lungs: l.material_override.set_shader_parameter("swell",0. if m.dead else .040*air)
 	var line=m.bowel
-	loop.visible=see and line.size()>=9
+	# (It is seen going back in, though the wound is shut.)
+	loop.visible=gore>0. and line.size()>=9
 	if not loop.visible: return
 	var points=PackedVector3Array()
 	var long=0.

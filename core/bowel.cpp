@@ -3,8 +3,8 @@
 namespace misura {
 
 void Bowel::open(const Human& h, int s, const V3& a, const V3& i, const V3& l) {
+    if (on && !closed) return;     // (One such loop is enough. But one that was on its way back in begins anew, from here.)
     closed = false;
-    if (on) return;                // (One such loop is enough.)
     on = true;
     seg = s;
     at = a; in = i; along = l;
