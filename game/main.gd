@@ -117,9 +117,10 @@ func _ready():
 	add_child(sparks)
 	dust=preload("res://view/dust.gd").new()
 	add_child(dust)
+	var fighters=FighterModel.load_fighters()
 	for i in 2:
 		var f=preload("res://view/figure.gd").new()
-		f.model=FighterModel.for_fighter(i)
+		f.model=fighters[i]
 		add_child(f)
 		men.append(f)
 		var s=preload("res://view/sword.gd").new()

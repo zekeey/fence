@@ -18,4 +18,6 @@ blender_args=(--background --factory-startup --disable-autoexec --python-exit-co
   "$out/fighter.json" "$out/Fighter.blend" "$out/Fighter HD.blend"
 "$blender" "${blender_args[@]}" "$out/Fighter.blend" --python tests/fighter_export.py -- "$out"
 "$engine" "${godot_args[@]}" --script "$PWD/tests/fighter.gd" -- "$out"
-echo "Blender templates are in $out"
+"$blender" "${blender_args[@]}" "$out/Fighter.blend" --python tools/duelist.py -- "$out"
+"$engine" "${godot_args[@]}" --script "$PWD/tests/duelist.gd" -- "$out/duelist.glb"
+echo "Blender templates and duelist are in $out"

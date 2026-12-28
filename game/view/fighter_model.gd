@@ -13,14 +13,26 @@ const PART_NAMES=[
 ]
 const EXTRAS={"pelvis":"belt","head":"hair"}
 
-# The local Mac build keeps game/ inside the signature. Put Models/ next to
-# the .app, or next to game/ when running from source. Read once per launch.
-static func for_fighter(owner_id):
-	var project=ProjectSettings.globalize_path("res://").simplify_path().trim_suffix("/")
-	var folder=project.get_base_dir()
-	if project.ends_with("/Contents/Resources/game"):
-		folder=project.path_join("../../../..").simplify_path()
-	return read(folder.path_join("Models").path_join(["player.glb","opponent.glb"][owner_id]))
+const DEFAULT_FILE="res://art/fighters/duelist.glb"
+
+# Share the immutable mesh data. Each figure keeps its own materials, and
+# overriding a single object affects only that fighter.
+static func load_fighters(folder="",default_file=DEFAULT_FILE):
+	if "--classic-fighters" in OS.get_cmdline_user_args():
+		return [{},{}]
+	if folder.is_empty():
+		var project=ProjectSettings.globalize_path("res://").simplify_path().trim_suffix("/")
+		# Models live outside the signed Mac bundle, or beside game/ in source.
+		if project.ends_with("/Contents/Resources/game"):
+			project=project.path_join("../../..").simplify_path()
+		folder=project.get_base_dir().path_join("Models")
+	var base=read(default_file)
+	var fighters=[]
+	for file in ["player.glb","opponent.glb"]:
+		var model=base.duplicate()
+		model.merge(read(folder.path_join(file)),true)
+		fighters.append(model)
+	return fighters
 
 # Only self-contained binary glTF. Keep meshes, never instantiate an imported
 # scene, animation, camera or skeleton in the game.
@@ -88,20 +100,23 @@ static func fits(object,centre,originals):
 
 # Keep the game's wound shader on every material slot. The template palette
 # follows the fighter. A custom slot or image supplies its own base colour.
-static func paint(mat,source):
+static func paint(mat,source,colors):
 	if not source is BaseMaterial3D: return
 	var image=source.albedo_texture
 	var slot=source.resource_name.trim_prefix("Misura_")
 	if slot=="belt": slot="boot"
 	var original=DRESS[0].get(slot)
-	if image or original==null or original.to_rgba32()!=source.albedo_color.to_rgba32():
-		mat.set_shader_parameter("tint",source.albedo_color)
-		mat.set_shader_parameter("drained",source.albedo_color.lerp(Color("8d8a86"),.6))
-		mat.set_shader_parameter("base_map",image)
+	var tint=source.albedo_color
+	# One object may mix several palette colours, e.g. skin and beard.
+	if not image and original!=null and original.to_rgba32()==tint.to_rgba32():
+		tint=colors[slot]
+	mat.set_shader_parameter("tint",tint)
+	mat.set_shader_parameter("drained",tint.lerp(Color("8d8a86"),.6) if slot=="skin" else tint)
+	mat.set_shader_parameter("base_map",image)
 	mat.set_shader_parameter("rough",source.roughness)
 	mat.set_shader_parameter("metal",source.metallic)
 
-static func apply(figure,seg,model):
+static func apply(figure,seg,model,colors):
 	var part=PART_NAMES[seg]
 	var parent=figure.parts[seg]
 	var groups={part:[]}
@@ -126,7 +141,7 @@ static func apply(figure,seg,model):
 			slots.append(slots[0].duplicate())
 			if slots[0] in figure.skins: figure.skins.append(slots[i])
 		for i in mesh.get_surface_count():
-			paint(slots[i],mesh.surface_get_material(i))
+			paint(slots[i],mesh.surface_get_material(i),colors)
 			instance.set_surface_override_material(i,slots[i])
 		for old in groups[key]: old.free()
 		parent.add_child(instance)

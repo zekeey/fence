@@ -171,9 +171,9 @@ About a metre in a little over a quarter of a second.
 
 A stroke at nothing takes half as long again to come back from as one that lands.
 
-## Edit a fighter
+## Detailed fighters
 
-[The Blender guide](docs/FIGHTER.md) explains how to edit a single part or the entire figure. The optional `Models/player.glb` and `Models/opponent.glb` files change the meshes and colours. The simulation keeps its original contact shapes.
+The game includes a [duelist with a sculpted face, a braided doublet, gloves and boots](docs/visual/duelists.png). Both fighters use the 29 original moving segments. The simulation keeps its original contact shapes. [The Blender guide](docs/FIGHTER.md) explains how to edit a single part or replace the entire figure with `Models/player.glb` and `Models/opponent.glb`. Use `--classic-fighters` after Godot’s `--` for the original figures.
 
 ## Build and check
 
@@ -184,6 +184,6 @@ A stroke at nothing takes half as long again to come back from as one that lands
 | `tools/bridge.sh` | the simulation for the game window |
 | `tools/reach.sh` | from how far each attack lands, and when; `tools/reach.sh meets` measures it anew after an attack has been redrawn |
 | `tools/app.sh` | the Mac app |
-| `tools/fighter.sh` | both Blender templates and the model tests |
+| `tools/fighter.sh` | the dressed duelist, Blender templates and model tests |
 
 `core/` is the simulation, `bridge/` hands it to the window, `game/` is the window (Godot).

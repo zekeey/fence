@@ -22,7 +22,7 @@ tex.image.generated_color = (0.25, 0.5, 0.75, 1.0)
 tex.image.pack()
 shader = skin.node_tree.nodes["Principled BSDF"]
 skin.node_tree.links.new(tex.outputs["Color"], shader.inputs["Base Color"])
-bpy.ops.export_scene.gltf(filepath=str(folder / "head.glb"), export_format="GLB",
+bpy.ops.export_scene.gltf(filepath=str(folder / "player.glb"), export_format="GLB",
                           use_selection=True, export_apply=True)
 
 # Reopen the denser copy and check the gap to the original on every piece.

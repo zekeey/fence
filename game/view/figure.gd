@@ -186,7 +186,7 @@ func build(shapes,owner_id,colors):
 				belt.set_shader_parameter("under",colors.skin)
 				add(n,shell([[1.045,.143,.106,.002],[1.040,.147,.110,.002],[1.008,.160,.118,.004],[1.002,.154,.112,.004]],centre,0.),belt)
 
-		if not model.is_empty(): Model.apply(self,seg,model)
+		if not model.is_empty(): Model.apply(self,seg,model,colors)
 
 	organs=preload("res://view/organs.gd").new()
 	add_child(organs)

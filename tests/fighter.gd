@@ -14,7 +14,7 @@ func _initialize():
 func run():
 	var dir=OS.get_cmdline_user_args()[0]
 	var whole=Model.read(dir.path_join("whole.glb"))
-	var head=Model.read(dir.path_join("head.glb"))
+	var head=Model.read(dir.path_join("player.glb"))
 	var dense=Model.read(dir.path_join("opponent.glb"))
 	check(whole.size()==31 and dense.size()==31 and head.keys()==["head"],"31 named objects and a head-only export")
 	if failed:
