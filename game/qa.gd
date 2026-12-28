@@ -754,7 +754,7 @@ func _ready():
 			failed+=check(gone_by.is_empty(),"what is begun in a skip comes after it %s" % [gone_by])
 			# Out of breath, Space takes nothing from him.
 			fresh_duel(seed_value)
-			for k in 6: tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(30)
+			for k in 8: tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(30)
 			point_at_side(0); button(MOUSE_BUTTON_LEFT,true); wait(60)
 			tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(5)
 			var keeps=game.state.m[0].doing=="raised"

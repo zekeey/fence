@@ -144,15 +144,22 @@ constexpr double missed = 1.5;           // A stroke that has met nothing takes 
 constexpr double exposed = 0.5, exposed_running = 0.9;   // Of that, the part in which he can neither parry nor skip.
 constexpr double parry = 0.09, parry_least = 0.22, parry_after = 0.14;
 constexpr double perfect = 0.13;        // A parry no older than this when the stroke lands.
-constexpr double wards_again = 0.30;     // Parried, but not perfectly, he can parry again after so long.
-constexpr double beaten = 0.80, beaten_perfect = 1.05, blocked = 0.28, broken = 0.95;
+// What a parry leaves the man it has parried is by what he put into his stroke. After a plain one he can parry again soon,
+// one with all he had behind it later, and parried perfectly so late that he has to guess the side.
+constexpr double wards_again = 0.30, wards_heavy = 0.36, wards_late = 0.40;
+constexpr double wards_tired = 0.18;     // Each time he saves himself so in one exchange, the next comes so much later,
+constexpr double saving = 0.03;          // and costs him so much more breath.
+constexpr double parrying_costs = 0.07, parried_costs = 0.02;   // What a stroke parried takes out of the one and the other.
+constexpr double answers = 0.70, answers_perfect = 0.55;   // After a parry he raises in so much of the time,
+constexpr double least = 0.61, least_perfect = 0.51;       // but his answer does not land sooner than so.
+constexpr double beaten = 0.80, beaten_heavy = 0.95, beaten_perfect = 1.05, blocked = 0.28, broken = 0.95;
 constexpr double hurt = 0.30, hurt_strong = 0.44;
-constexpr double to_lunge = 0.40;       // A thrust kept back till so much of that is gathered goes out as a lunge.
-constexpr double charge = 0.60;         // Kept drawn back so long, a cut or a lunge has all he can put into it.
-constexpr double riposte = 0.80;        // After a parry he raises in 0.6 of the time, for so long.
+constexpr double to_lunge = 0.50;       // A thrust kept back till so much of that is gathered goes out as a lunge.
+constexpr double charge = 0.38;         // Kept drawn back so long, a cut or a lunge has all he can put into it.
+constexpr double riposte = 0.80;        // For so long after a parry he can answer quicker.
 constexpr double loaded = 0.30;         // The last of the raising he is drawn back and still: the sign of what is coming.
 constexpr double shaken = 1.0;          // After a stroke on his guard no breath comes back for so long.
-constexpr double skip = 0.24, landing = 0.16;    // Off the ground, and coming to himself after.
+constexpr double skip = 0.28, landing = 0.16;    // Off the ground, and coming to himself after.
 constexpr double skip_again = 1.2;      // A second skip sooner than this costs twice as much and goes less far.
 constexpr double tired = 0.7;           // No breath comes back for so long after one.
 constexpr double raise_running = 0.28;  // A lunge or thrust out of a skip forward.
@@ -223,6 +230,8 @@ struct Combatant {
     int unarmed_hits = 0;          // How often he has struck a man who had no sword.
     int dust = 1;                  // Handfuls of it. Kneeling he takes up another.
     double blind = 0, hobbled = 0; // Dust in his eyes, and a leg kicked from under him: for so long still, s.
+    bool sharp = false;            // It was a perfect one.
+    int saves = 0;                 // How often he has saved himself with a hurried parry in this exchange.
     double wrests = 0;             // After a perfect parry, for so long, a sword he seizes comes away in his hand.
     // How each place on him is hurt, 0..2, and whether it is bound; which eye and which leg (0 the right, 1 the left).
     int hurt[where_count] = {};
@@ -259,7 +268,9 @@ struct Combatant {
     V3 middle() const { return p.root + up; }
     void enter(World& w, int id, V3 at, double yaw, Sword s);
     void think(World& w, const Order& o, const Combatant& him, const Exchange& ex);
-    void wards_from(double s) { wards_ = s; }
+    void wards_from(double s) { wards_ = s + timing::wards_tired * max2(0, saves + 1); }
+    // How far he is on the way to being able to parry again, 0..1; -1 if he has not been beaten back.
+    double wards_part() const { return doing != Doing::Beaten || wards_ > 8 ? -1 : clamp(t / wards_, 0, 1); }
     bool reels() const { return doing == Doing::Beaten || owed_ > 0; }
     void after(World& w);
     // What the rules do to him.
@@ -319,6 +330,7 @@ private:
     void press_wound(World& w, struct Wish& in);
     void try_foul(World& w, const Order& o, const Combatant& him);
     void body_for_foul(const World& w, const Combatant& him, struct Wish& in);
+    double answers() const { return sharp ? timing::answers_perfect : timing::answers; }
     double dear() const;           // What a stroke costs him now, over what it usually does.
     bool skip(World& w, const Order& o);
     void go(Doing d, double seconds);
@@ -354,6 +366,9 @@ private:
     long given_up_ = 0;            // and gives it up if he has not come near enough by then.
     bool feints_ = false, gathers_ = false;
     int shown_ = -1, empty_ = 0;   // The stroke he last saw drawn back, and how many running came to nothing.
+    bool hurt_him_ = false;
+    int warded_ = 0, told_him_ = 0;         // How many of his own strokes were parried, and how many went in.
+    double wards_much() const;              // Whether the other parries nearly everything, 0..1.
     int known_[7] = {}, known_all_ = 0;     // What he has seen the other strike with, and how often.
     int stopped_ = 0;              // How often of late a standing guard has stopped him: then he strikes through it.
     Doing was_ = Doing::Guarding;

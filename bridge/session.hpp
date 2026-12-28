@@ -190,8 +190,8 @@ class Session {
             v3(m.opening);
             close(']');
             // What he is at with his other hand, and what has been done to him.
-            std::snprintf(s, sizeof s, ",\"foul\":%d,\"dust\":%d,\"blind\":%.3f,\"hobbled\":%.2f,\"wrests\":%d,\"unarmed_hits\":%d,\"fouled\":[",
-                          static_cast<int>(m.foul), m.dust, m.blind, m.hobbled, m.wrests > 0 ? 1 : 0, m.unarmed_hits);
+            std::snprintf(s, sizeof s, ",\"foul\":%d,\"dust\":%d,\"blind\":%.3f,\"hobbled\":%.2f,\"wrests\":%d,\"wards\":%.3f,\"unarmed_hits\":%d,\"fouled\":[",
+                          static_cast<int>(m.foul), m.dust, m.blind, m.hobbled, m.wrests > 0 ? 1 : 0, m.wards_part(), m.unarmed_hits);
             put(s);
             for (int k : m.fouled) num(k, 0);
             close(']');

@@ -373,6 +373,12 @@ func field(screen,me):
 	if me.armed and tip.distance_to(at)>14. and does=="on guard":
 		draw_circle(tip,3.,Color(1,1,1,.55))
 	aim_mark(at,me,on_it)
+	# Thrown back from his stroke: when he can parry again.
+	if float(me.wards)>=0. and int(state.halted)<0:
+		var again=me.wards>=1.
+		draw_arc(at,26.,0,TAU,36,Color(0,0,0,.4),6.,true)
+		draw_arc(at,26.,-PI*.5,-PI*.5+TAU*maxf(me.wards,.02),36,GUARD if again else Color(1,1,1,.55),4.,true)
+		if again: text(bold,at+Vector2(-60,50),"Parry!",15,GUARD,HORIZONTAL_ALIGNMENT_CENTER,120)
 	# What he has gathered, by waiting.
 	if raised and does in ["raising","raised"]:
 		var full=me.charge>.9

@@ -151,7 +151,7 @@ public:
     // The line from his shoulder to a place in the world, as the two angles of a thrust.
     void way_to(const Human& h, const V3& mark, double& a, double& b) const;
     static constexpr double chest_height = 1.36;
-    static constexpr double top_speed = 2.3;  // Forward, m/s.
+    static constexpr double top_speed = 1.9;  // Forward, m/s.
 
     void place(World& w, Human& h, V3 at, double facing, Sword kind);
     // One tick, before World::step.

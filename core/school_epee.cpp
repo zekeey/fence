@@ -94,7 +94,7 @@ const School& epee_school() {
             {{0.08, -0.07, -0.52}, {-0.51, 0.22, -0.83}, {-0.60, -0.78, -0.10}, 0.68},
         },
         {"Contre de sixte", "Contre de quarte", "Tierce", "Quarte", "Sixte", "Seconde", "Sixte, par opposition"},
-        "Arm almost fully extended", "Newton Robinson, Épée-de-Combat, Encyclopædia Britannica, 11th ed., 1911, vol. 9, pp. 667-668", 1.03,
+        "Arm almost fully extended", "Newton Robinson, Épée-de-Combat, Encyclopædia Britannica, 11th ed., 1911, vol. 9, pp. 667-668", 1.00,
     };
     return s;
 }

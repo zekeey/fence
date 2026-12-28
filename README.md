@@ -48,12 +48,16 @@ the thin one your breath.
 
 ### What beats what
 
-- **A parry on the side of the stroke stops it, always**, and leaves him open: strike back at once,
-  for your next stroke is raised faster.
-- **A perfect parry**, begun just before the stroke lands, leaves him open longer. If he put all he had
-  into it (a strong cut or a lunge) it also strikes the sword from his hand.
+- **A parry on the side of the stroke stops it, always**, and gives you the initiative: he is thrown back and can
+  neither strike nor skip for most of a second, and your next stroke is raised faster. But it is no sure hit: he can parry again after 0.3 s (0.36 s
+  if he had put all he had into it), and your answer takes 0.6 s to land. See where it comes from, and he saves himself.
+- **A perfect parry**, begun just before the stroke lands: he can parry again only after 0.4 s, and your answer lands in 0.5 s.
+  He has to guess the side. If he put all he had into it (a strong cut or a lunge) it also strikes the sword from his hand.
+- **Nobody saves himself for ever.** Each such hurried parry in one exchange makes the next come 0.18 s later. He who struck first can do it twice,
+  the other once; then the answer is there before the parry. And an answer can be a feint, like any stroke.
+- When your own stroke has been parried, a ring at your aim fills up; when it turns blue you can parry again.
 - **Your sword stops a plain stroke from the side it is on**, but it costs breath. A strong cut, or a lunge
-  he has gathered himself for, breaks through and leaves you open for a second. A parry costs next to nothing.
+  he has gathered himself for, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.
 - **Being hit** cuts short whatever you were doing.
 - **Where you point is where it goes in**: the heart, the lungs, the belly and the vessels each bleed as they should.
 
@@ -144,8 +148,8 @@ There is nothing to keep time with. The rhythm is what the two of you make of it
 has begun. Every meeting of blades and every hit is one more blow of it. The longer it goes on, the quicker both of you raise the next stroke (up to 15 %) and the more a hit
 tells (up to a third more). A drum sounds with each blow, fuller as it goes on; it follows you and never the other way about. When nothing has met for 1.7 s it is over.
 
-A man whose stroke has been parried can soon parry again, though not strike. Your answer comes quicker than any other stroke, so he has little time to see where it goes, and an exchange goes to and
-fro until one of you is late. That hurried parry saves him but is never a perfect one. After a perfect parry he can do nothing.
+A man whose stroke has been parried can soon parry again, though not strike, and an exchange goes to and
+fro until one of you is late. That hurried parry saves him but is never a perfect one.
 
 ### Aim
 
@@ -156,7 +160,7 @@ little. It is judged by where you point. Your aim opens while you run or skip an
 
 ### The skip
 
-About a metre in a quarter of a second.
+About a metre in a little over a quarter of a second.
 
 | | It gives | It costs |
 | --- | --- | --- |
