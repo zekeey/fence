@@ -1113,6 +1113,28 @@ func shift_key(seed_value):
 	stays=stays and game.state.m[0].doing=="parrying"
 	right.call(false); wait(60)
 	failed+=check(stays and game.state.m[0].doing=="on guard","Shift and the right button together: the parry lasts till both are up")
+	# His answer told while he still parries goes off as the blades meet, and the parry stands.
+	var answered_=[]
+	for how in 4:
+		fresh_duel(seed_value)
+		game.ask("practice"); game.ask("place 1.6"); wait(20)
+		game.ask("he 1 %d 0" % [3,1,4,2][how])
+		for k in 200:
+			wait(1)
+			if game.hud.coming>=0 and game.state.m[1].through>.45: break
+		if how==3: point_at_side(game.hud.coming); button(MOUSE_BUTTON_LEFT,true)
+		point_at_side(game.hud.coming); tap(KEY_SHIFT,true); wait([3,10,14,3][how])
+		if how<3: button(MOUSE_BUTTON_LEFT,true); wait(3); button(MOUSE_BUTTON_LEFT,false)
+		var hurt_=false
+		var struck_=false
+		for k in 90:
+			wait(1)
+			hurt_=hurt_ or game.state.m[0].doing=="hurt"
+			if how==3 and game.state.m[0].doing=="raised": button(MOUSE_BUTTON_LEFT,false)
+			struck_=struck_ or game.state.m[0].doing in ["striking","lunging"]
+		tap(KEY_SHIFT,false); button(MOUSE_BUTTON_LEFT,false); wait(20)
+		answered_.append([not hurt_,struck_])
+	failed+=check(answered_.all(func(q): return q[0] and q[1]),"told while he parries, his answer goes off as the blades meet %s" % [answered_])
 	fresh_duel(seed_value)
 	game.ask("practice"); game.ask("place 3.5"); game.ask("bleed 0 0 .08 0"); wait(50)
 	var at_it=int(game.state.m[0].on_it)==1

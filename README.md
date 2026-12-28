@@ -145,7 +145,7 @@ The computer fights fair until you do not: struck out of your hand, your sword i
 ### Blow upon blow
 
 There is nothing to keep time with. The rhythm is what the two of you make of it: parry, answer, he parries that and answers, and an **exchange**
-has begun. Hold the left button down as you parry and your answer goes off at once, in one swing with the parry. Your feet go with it: the one who answers comes in, the other gives way. An answer costs a third of the breath of another stroke,
+has begun. Click left while you parry, before or after the blades meet, and your answer goes off as they do, in one swing with the parry; keep the button down and it waits till you let go. Your feet go with it: the one who answers comes in, the other gives way. An answer costs a third of the breath of another stroke,
 and the parries in between nothing, so that it ends with a mistake and not with an empty chest. The longer it goes on the more a hit
 tells (up to a third more). A drum sounds with each blow, fuller as it goes on; it follows you and never the other way about. When nothing has met for 1.7 s it is over.
 

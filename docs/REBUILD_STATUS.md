@@ -654,3 +654,27 @@ one in ten wrong; the machine he was before, which never errs at 0.35 s, wins no
 
 **What a review found**, all six mended and held by tests: in the midst of an exchange a perfect parry was a sure hit after all; an answer told on one side and at once on another came a tenth of a second too soon; the apprentice never threw up a hurried
 parry; out of breath, a parry held on the right side was dropped before the stroke came; the hilt in his face after a perfect parry took his parry from him; the ring said "Parry!" to a man without a sword.
+
+### Turns, and the weight of a sword (branch `misura-flow`; `Exchange::turns`, `Combatant::answering`, `ArmFlow::thrown`)
+
+The player: "It's still not flowy and rhytmic enough. The swords should feel weight, but also be able to chain parry attack parry attack on each other, taking turns, like a dance, until someone messes up."
+
+What was in the way, measured between two computers: an exchange had fewer than two parries and never more than four, for each hurried parry came later than the last (what is said of that above is history); at the master's level 44 of 100 ended because nobody
+answered and 24 because the answer fell short; and of the two swords one sprang back at 29 m/s while the other stood dead for half a second.
+
+- **Turns.** A right parry gives him who made it the turn. His answer lands with the beat, 0.76 s after the parry, each a twentieth sooner than the last, down to 0.40 s; nobody has to time it, for an answer told early waits for the beat of itself. The other can parry
+  after 0.38 of the beat, and nothing else while the answer is on its way. After a perfect parry the beat is two thirds as long. Going over to another side costs 0.13 s. In between breath hardly matters. There is no end to it but a mistake.
+- **Feet.** The one who answers comes in to where his attack reaches, the other gives way.
+- **Weight.** Thrown back, a blade comes away with a part of the speed it had, by its weight, and flows into the guard. The parry gives as the blow comes on it. The answer goes round from the parry in one: up, back beyond where it is drawn to, and into the stroke
+  without a stop; widest with the sabre, least with the épée, and the straighter the less time there is.
+- **The computer** answers nearly always, is wrong the oftener the longer it goes, and meets perfectly who always gives the same answer.
+- In a match to first blood a hit goes less deep (0.72), or the heat of long exchanges would have made one match in three end with a death.
+
+**Measured** between two computers. 3.1 parries to an exchange at the master's level and 2.6 at the rival's (before 1.8 and 1.6), 10 and 7 of 100 with seven or more, the longest 13 to 15; 39 and 33 of 100 seconds of a duel are spent in one (before 26 and 19). To the death 35 s at the
+master's level. Weapons there 48 (sabre), 53 (épée), 48 (rapier). Of the 32 players of one trick the best wins 5 of 24. One answer in nine still falls short.
+
+**What two reviews found**, all eight mended: an answer carried from side to side and never let go held the other man helpless for ever; one parried could still skip away on time left from his own parry before; the computer's strong answers came as fast as plain ones;
+pressing left while a parry was held threw the parry away (now the answer waits for the blades to meet); the point leapt up to 20 cm at the end of the round way; the shoulder was bent 50 degrees too far behind the back; his feet carried a man forward who was told to go back
+or knelt; the README promised an answer that did not come.
+
+`--qa dance FOLDER WEAPON` shows four turns, a picture every twentieth of a second.

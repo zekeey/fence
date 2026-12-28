@@ -808,6 +808,36 @@ static void to_and_fro() {
     const int flicked = saved({true, 1, 0.05, true, 1, 1, 2}), winded = saved({false, 1, 0.30, true, 1, 0.02});
     check::that(flicked == 3 && winded == 3, "so it is however the answer is told, and out of breath too", "%.0f, %.0f of 3", flicked, winded);
     check::that(saved({true, 1, 0.05, true, 1, 1, 0, true}) == 3, "and his hilt in between makes no sure hit of it");
+    // Nobody holds the other for ever by going over from side to side; and who is parried does not slip away while the answer comes.
+    int freed = 0, slips = 0;
+    for (Sword s : carried)
+        for (int k = 0; k < 2; ++k) {
+            auto d = apart(s, s, reaches(s, 1));
+            d->man[1].tempo = 1;
+            Order a = stroke(1), b;
+            long met = -1;
+            int away = -1;
+            for (int t = 0; t < 1200; ++t) {
+                const Combatant &A = d->man[0], &B = d->man[1];
+                if (b.press == 0 && A.doing == Doing::Raising && A.takes - A.t < 0.06) { b.act = Act::Parry; b.cut = Cut::RightDown; b.hold = true; b.press = 1; }
+                if (met < 0 && B.open_for > 0) met = t;
+                if (met >= 0 && t == met + 2) { b.act = Act::Cut; b.cut = Cut::LeftDown; b.hold = k == 0; ++b.press; }
+                if (k == 0 && met >= 0 && t > met + 2 && (t - met) % 40 == 0) { b.cut = b.cut == Cut::LeftDown ? Cut::RightDown : Cut::LeftDown; ++b.press; }
+                if (met >= 0) { a.act = Act::Parry; a.cut = Cut::LeftDown; a.hold = true; a.press = 2; if (k == 1 || t % 30 == 0) ++a.skip; a.skip_y = -1; }
+                if (k == 1) d->man[0].open_for = met >= 0 && t < met + 3 ? 0.5 : d->man[0].open_for;
+                if (k == 1 && met < 0 && t > 5) d->man[0].open_for = 0.5;
+                const int skips = A.skips;
+                d->order[0] = a;
+                d->order[1] = b;
+                d->step();
+                if (away < 0 && d->man[0].skips != skips && met >= 0) away = t - static_cast<int>(met);
+                d->events.clear();
+                if (k == 1 && met >= 0 && t > met + 3) break;
+            }
+            if (k == 0) freed += away > 0 && away < 2.2 * 240;
+            else slips += away >= 0 && away < 3;
+        }
+    check::that(freed == 3 && slips == 0, "an answer never let go does not hold him for ever, and he does not slip away while it comes", "%.0f of 3 got away, %.0f slipped", freed, slips);
     // It has no end of its own; but each turn is a little shorter than the last.
     const int far_on = saved({false, 1, 0.05, true, 14}), sees = saved({false, 1, 0.42, true, 14}), fifth = saved({false, 1, 0.42, true, 4});
     check::that(far_on == 3 && fifth == 3 && sees == 0, "in the fourteenth turn an answer can still be parried, but not by one who needs 0.42 s to see it, as in the fourth he can", "%.0f, %.0f of 3", fifth, sees);
@@ -838,11 +868,11 @@ static void dances() {
                 const SwordDef& s = sword_def(M.sword);
                 const V3 at = d->w.bodies[M.weapon].point(V3{0, s.blade, s.curve} - s.com), go = (at - was[m]) * 240;
                 // (Out of his answer and into it; what steel does to steel, or a wound to a man, is another matter.)
-                if (M.answering && (M.doing == Doing::Raising || M.doing == Doing::Striking)) {
+                if (M.answering && (M.doing == Doing::Raising || M.doing == Doing::Raised || M.doing == Doing::Striking)) {
                     still[m] = len(go) < 0.35 ? still[m] + 1 / 240.0 : 0;
                     r[i].still = max2(r[i].still, still[m]);
                     // (The stroke itself is a whip, in or out of an exchange.)
-                    if (M.t > 0.02 && M.doing == Doing::Raising) r[i].leap = max2(r[i].leap, len(go - went[m]));
+                    if (M.doing == Doing::Raising ? M.t > 0.02 : M.doing == Doing::Raised || M.progress < 0.2) r[i].leap = max2(r[i].leap, len(go - went[m]));
                     if (M.doing == Doing::Striking && from != m && M.progress > 0.9) { from = m; ++r[i].missed; }
                 } else still[m] = 0;
                 if (M.answering && M.doing == Doing::Striking && M.t < 1.5 / 240) ++r[i].answers;
@@ -856,7 +886,7 @@ static void dances() {
     for (const auto& x : r) { turns += x.turns; longest = std::max(longest, x.longest); missed += x.missed; answers += x.answers; still = max2(still, x.still); leap = max2(leap, x.leap); }
     check::that(longest >= 8 && answers > 1.4 * turns, "parry and answer go to and fro between two masters", "%.0f turns at the longest, %.1f answers to an exchange", longest, 1.0 * answers / turns);
     check::that(missed < 0.12 * answers, "his feet bring an answer to where it reaches", "%.0f of %.0f fell short", missed, answers);
-    check::that(still < 0.16 && leap < 7.5, "from the parry into the answer the sword neither stops nor jumps", "it stands %.2f s at most; %.1f m/s from one tick to the next", still, leap);
+    check::that(still < 0.16 && leap < 15, "from the parry into the answer the sword neither stops nor jumps", "it stands %.2f s at most; %.1f m/s from one tick to the next", still, leap);
 }
 
 static void from_every_side() {
