@@ -42,6 +42,7 @@ var strong=false
 var gave=0               # The tick he last told him something.
 var drawing=false        # The left button is down: he is drawn back for an attack, and lets it go with the button.
 var swing=1              # The side of the other man the attack goes in on: see SIDES. (Never the middle.)
+var answers=0            # Told to strike while he still parries: his answer goes off as the blades meet. 1: the button was down before, 2: he clicked.
 var left_down=false      # The left button itself, whatever has come of it.
 var held_at=Vector2.UP   # Where he points from the middle of the other man, in rings; while he is drawn back only his hand moves it.
 var turning=0.           # So long he has pointed to another side than the one he is drawn back for, s.
@@ -216,6 +217,7 @@ func begin(watch,seed_value=-1):
 	cursor=Vector2.ZERO
 	press=0
 	left_down=false
+	answers=0
 	let_go()
 	last_word={}
 	hurt_was=[[0,0,0,0,0,0],[0,0,0,0,0,0]]
@@ -269,6 +271,7 @@ func pause():
 	leaping=0.
 	let_go()
 	left_down=false
+	answers=0
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	menu.open("pause")
 
@@ -406,7 +409,12 @@ func strike_from(k,keep_up):
 	drawn_side=k
 	give(2 if k==0 else 1,SIDES[k].cut,keep_up)
 
+# While he parries and the stroke is still on its way, the parry goes before anything else.
+func comes_on():
+	return act==4 and hold and float(state.m[0].open)<=0. and (state.m[1].doing in ["raising","striking","lunging"] or state.m[1].doing=="raised" and state.m[0].doing=="beaten")
+
 func draw_back():
+	answers=0
 	aim()
 	drawing=true
 	strike_from(swing,true)
@@ -415,6 +423,14 @@ func draw_back():
 # (A moment on the way past a side is not yet that side.)
 func turn_over(dt):
 	var m=state.m[0]
+	# The blades have met: now his answer, kept back only if the button is still down.
+	if answers>0 and act!=4: answers=0
+	# (The stroke never came: a click is then an attack of his own, and with the button down he goes on parrying.)
+	if answers>0 and not comes_on() and (float(m.open)>0. or answers==2 and not left_down):
+		draw_back()
+		if not left_down:
+			drawing=false
+			strike_from(swing,false)
 	# (After a skip, too, with the button still down.)
 	if left_down and not drawing and act==0 and m.doing in ["on guard","recovering"]: draw_back()
 	if not drawing or not act in [1,2]: return
@@ -475,9 +491,11 @@ func _input(e):
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				left_down=true
-				draw_back()
+				if comes_on(): answers=2
+				else: draw_back()
 			else:
 				left_down=false
+				if answers==1: answers=0
 				if drawing:
 					aim()
 					drawing=false
@@ -493,8 +511,9 @@ func _input(e):
 func ward(down,other):
 	if other and act==4 and hold: return
 	if down:
-		# (What he was about is given up for it.)
+		# (What he was about is given up for it. The button still down, he means to answer.)
 		drawing=false
+		answers=int(left_down)
 		aim()
 		give(4,SIDES[side].parry,true)
 	elif act==4:

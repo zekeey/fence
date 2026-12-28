@@ -42,11 +42,17 @@ public:
     ArmPose step(const ArmPose& to, double dt);
     bool on() const { return left_ > 0; }
     void stop() { left_ = 0; }
+    // It is always told where the arm is, and so knows how fast it goes;
+    void watch(const ArmPose& now, double dt);
+    // and thrown back from what it struck it comes away with a part of that, and is where it goes in so long.
+    void thrown(const ArmPose& now, double back, double seconds);
 
 private:
     ArmPose at_;
     double v_[15] = {};
     double left_ = 0;
+    double was_[15] = {}, goes_[15] = {};
+    bool known_ = false;
 };
 // What the rest of him does with it: see Key.
 struct Carriage {
@@ -151,7 +157,7 @@ public:
     // The line from his shoulder to a place in the world, as the two angles of a thrust.
     void way_to(const Human& h, const V3& mark, double& a, double& b) const;
     static constexpr double chest_height = 1.36;
-    static constexpr double top_speed = 2.3;  // Forward, m/s.
+    static constexpr double top_speed = 1.9;  // Forward, m/s.
 
     void place(World& w, Human& h, V3 at, double facing, Sword kind);
     // One tick, before World::step.

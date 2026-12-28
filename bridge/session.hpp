@@ -169,7 +169,7 @@ class Session {
         Duel& d = *duel;
         char s[512];
         const Exchange& x = d.exchange;
-        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"terms\":%d,\"bout\":%d,\"won\":[%d,%d],\"halted\":%ld,\"mortal\":%d,\"waited\":%d,\"exchange\":[%d,%.3f,%.3f,%d],\"b\":[", d.w.tick, d.over, d.winner, static_cast<int>(d.terms), d.bout, d.won[0], d.won[1], d.halted, d.mortal ? 1 : 0, d.mind[1].waited() ? 1 : 0, x.blows, x.heat(), x.gap, x.longest);
+        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"terms\":%d,\"bout\":%d,\"won\":[%d,%d],\"halted\":%ld,\"mortal\":%d,\"waited\":%d,\"exchange\":[%d,%.3f,%.3f,%d,%d,%.3f],\"b\":[", d.w.tick, d.over, d.winner, static_cast<int>(d.terms), d.bout, d.won[0], d.won[1], d.halted, d.mortal ? 1 : 0, d.mind[1].waited() ? 1 : 0, x.blows, x.heat(), x.gap, x.longest, x.turns, x.beat());
         out = s;
         for (const auto& b : d.w.bodies) { v3(b.x); num(b.q.x, 5); num(b.q.y, 5); num(b.q.z, 5); num(b.q.w, 5); }
         close(']');
@@ -190,8 +190,8 @@ class Session {
             v3(m.opening);
             close(']');
             // What he is at with his other hand, and what has been done to him.
-            std::snprintf(s, sizeof s, ",\"foul\":%d,\"dust\":%d,\"blind\":%.3f,\"hobbled\":%.2f,\"wrests\":%d,\"unarmed_hits\":%d,\"fouled\":[",
-                          static_cast<int>(m.foul), m.dust, m.blind, m.hobbled, m.wrests > 0 ? 1 : 0, m.unarmed_hits);
+            std::snprintf(s, sizeof s, ",\"foul\":%d,\"dust\":%d,\"blind\":%.3f,\"hobbled\":%.2f,\"wrests\":%d,\"wards\":%.3f,\"unarmed_hits\":%d,\"fouled\":[",
+                          static_cast<int>(m.foul), m.dust, m.blind, m.hobbled, m.wrests > 0 ? 1 : 0, m.wards_part(), m.unarmed_hits);
             put(s);
             for (int k : m.fouled) num(k, 0);
             close(']');
