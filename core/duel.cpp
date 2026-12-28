@@ -80,7 +80,7 @@ V3 place_of(Guard g) {
 }
 
 void Exchange::step(long tick) {
-    if (blows > 0 && tick - last > lasts * 240) { longest = blows; blows = 0; }
+    if (blows > 0 && tick - last > lasts * 240) { longest = blows; blows = turns = 0; }
     if (longest > 0 && tick - last > (lasts + 0.5) * 240) longest = 0;
 }
 void Exchange::blow(long tick) {
@@ -159,14 +159,28 @@ void Combatant::go(Doing d, double seconds) {
 }
 
 void Combatant::stop(double seconds, const V3& push) {
-    // The blade springs back the way it came.
-    const ArmPose back = swing.at(max2(progress - 0.42, 0));
+    // The blade comes away the way it came, the heavier the slower, and he brings it round to his guard in one.
     go(Doing::Beaten, seconds);
     wards_ = 9;
-    via = back;
+    answering = guesses = false;
+    beaten_down_ = false;
+    flow_.thrown(p.now(), sword == Sword::Sabre ? 0.30 : sword == Sword::Epee ? 0.38 : 0.26, min2(0.62 * seconds, 0.50));
     spent = true;
     if (!told_to_ward_) told_ = 0;
     p.jolt(push);
+}
+
+// Struck down out of its place.
+void Combatant::beaten_down() {
+    beaten_down_ = true;
+    via = mix(from, drawn(sword).low, 0.8);
+    flow_.stop();
+}
+
+// He has parried: his blade gives, and the turn is his.
+void Combatant::takes_blow(double beat, double how) {
+    beat_ = beat;
+    give_v_ = 5.5 * how / weight(sword);
 }
 
 void Combatant::gather_again() {
@@ -179,7 +193,7 @@ void Combatant::wounded(double seconds, const V3& push) {
     spent = true;
     if (!told_to_ward_) told_ = 0;
     open_for = 0;
-    saves = 0;
+    answering = guesses = false;
     p.jolt(push);
 }
 
@@ -247,14 +261,15 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
                           (doing == Doing::Parrying && (t > timing::parry_least || open_for > 0 || (parry_too && o.cut != cut && t > 0.10))) ||
                           (doing == Doing::Recovering && (t > max2(parry_too ? 0.35 : 0.6, exposed_) * takes || (running && skipped < 0.40 && !parry_too)));
     if (!free_now || (!parry_too && owed_ > 0 && open_for <= 0)) return refuse(Refused::Busy);
-    if (!parry_too && wind < 0.10) return refuse(Refused::Spent);
+    if (!parry_too && wind < 0.10 && open_for <= 0 && !answering) return refuse(Refused::Spent);
     told_ = 0;
     // (A parry he was told after a skip and can make first goes before it: the skip is forgotten.)
     if (parry_too && doing != Doing::Parrying && o.press != skip_press_) skip_for_ = 0;
     refused = Refused::No;
     // Shown and changed: that too costs breath, or he could show him things all day.
-    if (!parry_too && (doing == Doing::Raising || doing == Doing::Raised)) wind = max2(0, wind - 0.07);
+    if (!parry_too && (doing == Doing::Raising || doing == Doing::Raised)) wind = max2(0, wind - (answering ? 0.02 : 0.07));
     const double was_up = doing == Doing::Raised ? 1 : doing == Doing::Raising ? clamp(t / takes, 0, 1) : 0;
+    const bool turns = answering && (doing == Doing::Raising || doing == Doing::Raised);
     const double raised_for = doing == Doing::Raising ? t : 0;
     act = wants;
     cut = o.act == Act::Cut || parry_too ? o.cut : Cut::Thrust;
@@ -267,26 +282,21 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
         same = sort_of(act, cut) == last_sort_ && since_ < 3.5 ? again_ : 0;
         running = fresh_from_it && act != Act::Cut;
     }
+    answering = !parry_too && !running && (turns || open_for > 0);
     if (parry_too) {
         if (doing == Doing::Beaten) owed_ = takes - t;
         go(Doing::Parrying, timing::parry * (0.7 + 0.3 * pace()));
         flow_.begin(sword, from, drawn(sword).parry[static_cast<int>(cut)], takes, due_ - 0.07);   // (There a little before it.)
-        wind -= 0.035;
+        if (owed_ <= 0) wind -= 0.035;
         return;
     }
     const Technique* q = technique();
     double raise = q ? q->raise * (strong ? timing::raise_strong : 1) : act == Act::Lunge ? timing::raise_lunge : timing::raise_thrust;
     if (running) raise = timing::raise_running;
-    else if (open_for > 0) {
-        // (Shown on one side and gone over to another, the answer need not begin afresh either.)
-        const double over = lerp(raise, timing::change, was_up);
-        raise *= answers();
-        if (was_up > 0) raise = min2(raise, over);
-    }
     // (Going over from one to another costs less than beginning afresh, by as much as the sword is up already.)
     else if (was_up > 0) raise = lerp(raise, timing::change, was_up);
     // (An exchange quickens him; but not a thrust or a change of side so much that it could not be answered.)
-    raise *= 1 - (open_for > 0 ? 0.15 : was_up > 0 ? 0 : act == Act::Cut ? 0.15 : 0.05) * heat;
+    raise *= 1 - (was_up > 0 ? 0 : act == Act::Cut ? 0.15 : 0.05) * heat;
     // (Out of breath he is slow, and there is little behind it.)
     raise *= 1 + 0.8 * (1 - fresh());
     // (Nor is a hurt arm quick.)
@@ -295,8 +305,14 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     // (Going over he is as quick as anyone.)
     go(Doing::Raising, raise * pace() * lerp(tempo, 1, was_up));
     aim(w, o, him);
-    // (However near he is, and whichever way he goes over, an answer comes no sooner than can be met.)
-    if (open_for > 0 && !running && was_up < 1) takes = max2(takes, (sharp ? timing::least_perfect : timing::least) * tempo * (1 - 0.15 * heat) - lands - raised_for);
+    // His answer lands with the beat, if he is told in time; and is seen coming for so long, whenever it is.
+    if (answering) {
+        const double ago = timing::riposte - max2(0, open_for), bt = beat_ * (sharp ? timing::early : 1) * tempo;
+        takes = max2(bt + (turns ? timing::shows : 0) - ago - lands, timing::raise_least * bt * hurting::raises[is_hurt(Where::SwordArm)]);
+        (void)raised_for;
+        const Technique* k = technique();
+        step_to = (k ? k->far - 0.07 : (act == Act::Lunge ? 2.15 : 1.68) + sword_def(sword).blade - 0.93) - 0.10;
+    }
     // The way up: round, if that is how it is made, and straight from one to another.
     up_.n = 2;
     up_.when[0] = 0;
@@ -308,7 +324,7 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
 double Combatant::would_land() const {
     if (doing == Doing::Raised) return lands;
     if (doing == Doing::Raising) return takes - t + lands;
-    return timing::raise_thrust * (open_for > 0 ? answers() * (1 - 0.15 * heat) : 1 - 0.05 * heat) * (1 + 0.8 * (1 - fresh())) * hurting::raises[is_hurt(Where::SwordArm)] * pace() * tempo + 0.10;
+    return timing::raise_thrust * (open_for > 0 ? 0.8 : 1 - 0.05 * heat) * (1 + 0.8 * (1 - fresh())) * hurting::raises[is_hurt(Where::SwordArm)] * pace() * tempo + 0.10;
 }
 
 // Where the stroke under way is going, and the way it takes there.
@@ -358,9 +374,17 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
     away_ = len(flat(him.p.root - p.root));
     due_ = him.through() >= 0 && !him.spent ? him.should() - him.t : him.doing == Doing::Raising ? him.takes - him.t + him.lands : him.doing == Doing::Raised ? him.lands + 0.05 : 9;
     numb = max2(0, numb - dt);
+    give_v_ += (-give_ * 420 - give_v_ * 30) * dt;
+    give_ = clamp(give_ + give_v_ * dt, 0, 0.35);
+    flow_.watch(p.now(), dt);
     open_for = max2(0, open_for - dt);
     shaken = max2(0, shaken - dt);
     owed_ = max2(0, owed_ - dt);
+    // (While the answer is on its way he does nothing but parry it. Kept back too long, it has lost its turn.)
+    if (him.answering && (him.doing == Doing::Raising || him.doing == Doing::Striking || him.doing == Doing::Lunging || (him.doing == Doing::Raised && him.t < 0.35))) {
+        if (doing == Doing::Beaten) takes = max2(takes, t + 0.05);
+        else if (owed_ > 0) owed_ = max2(owed_, 0.05);
+    }
     skipped += dt;
     since_ += dt;
     fouled_ago_ += dt;
@@ -369,7 +393,6 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
     scoops_ = o.kneel && foul == Foul::None ? scoops_ + dt : 0;
     if (scoops_ > 0.70 && dust == 0) dust = 1;
     heat = ex.heat();
-    if (ex.blows == 0) saves = 0;
     if (o.skip != skipped_) {
         skipped_ = o.skip;
         skip_for_ = timing::keep;
@@ -445,6 +468,13 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
                 const double toward = dot(in.move, n);
                 if (toward > 0) in.move -= n * toward;
             }
+        }
+        // In an exchange their feet go with it: he who answers comes in to where it reaches, the other gives way.
+        if (!him.flesh.dead && len2(to) > 1e-6) {
+            const V3 n = to / far;
+            const bool raises = doing == Doing::Raising || doing == Doing::Raised;
+            if (answering && raises) in.move = in.move * 0.3 + n * (clamp((far - step_to) * 8, 0, 2.4) * hurting::steps[is_hurt(Where::Legs)] + clamp(dot(him.p.vel, n), 0, 0.8));
+            else if ((doing == Doing::Beaten || (doing == Doing::Parrying && owed_ > 0)) && ex.turns > 0 && him.open_for + (him.answering ? 1 : 0) > 0) in.move = in.move * 0.5 - n * 0.55;
         }
         body_for_foul(w, him, in);
         press_wound(w, in);
@@ -536,9 +566,11 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
     switch (doing) {
         case Doing::Raising: {
             // Drawn back quickly and far, and held there a moment before it comes.
-            const double up = smoothstep(u / (1 - timing::loaded));
+            // (An answer he does not hold: it goes round and comes.)
+            const double held = answering ? 0.05 : timing::loaded;
+            const double up = smoothstep(u / (1 - held));
             up_.arm[up_.n - 1] = swing.ready();
-            in.arm = up_.n == 2 ? mix(from, swing.ready(), up) : up_.at(clamp(u / (1 - timing::loaded), 0, 1));
+            in.arm = up_.n == 2 ? mix(from, swing.ready(), up) : up_.at(clamp(u / (1 - held), 0, 1));
             carried_so(mix(Carriage{}, swing.carriage(0), up));
             in.press = -0.7 * up;
             if (o.act == Act::None) { wind = max2(0, wind - 0.07); go(Doing::Recovering, 0.22); in.arm = from; break; }  // Told to leave it: that costs breath too.
@@ -569,7 +601,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
                 run_ = runs();
                 settle();
                 at_unarmed_ = !him.armed() && him.numb < 0.15;
-                wind -= (lunge ? 0.15 + 0.07 * charge : act == Act::Thrust ? 0.09 : strong ? 0.20 : 0.11) * (0.8 + 0.2 * weight(sword)) * dear();
+                wind -= (lunge ? 0.15 + 0.07 * charge : act == Act::Thrust ? 0.09 : strong ? 0.20 : 0.11) * (0.8 + 0.2 * weight(sword)) * dear() * (answering ? timing::dances : 1);
                 go(lunge ? Doing::Lunging : Doing::Striking, run_);
                 progress = 0;
             }
@@ -593,8 +625,10 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
         }
         case Doing::Parrying:
             in.arm = flow_.on() ? flow_.step(d.parry[static_cast<int>(cut)], dt) : d.parry[static_cast<int>(cut)];
+            // (It gives as the blow comes on it, and goes with it a little.)
+            if (give_ > 1e-4) in.arm = mix(in.arm, rest, give_);
             in.press = 0.15;
-            if (o.hold && o.act == Act::Parry) wind -= 0.06 * dt;
+            if (o.hold && o.act == Act::Parry && owed_ <= 0) wind -= 0.06 * dt;
             if (t > timing::parry_least && (!(o.act == Act::Parry && o.hold) || (wind < 0.03 && owed_ <= 0))) {
                 go(Doing::Recovering, timing::parry_after * pace());
                 flow_.begin(sword, in.arm, rest, takes);
@@ -602,7 +636,8 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
             break;
         case Doing::Beaten: {
             const double first = min2(0.12 / takes, 0.4);
-            in.arm = u < first ? mix(from, via, smoothstep(u / first)) : mix(via, rest, smoothstep((u - first) / (1 - first)));
+            if (beaten_down_) in.arm = u < first ? mix(from, via, smoothstep(u / first)) : mix(via, rest, smoothstep((u - first) / (1 - first)));
+            else in.arm = flow_.on() ? flow_.step(rest, dt) : rest;
             in.press = -0.8 * (1 - smoothstep(u));
             if (t >= takes) go(Doing::Guarding, 0.12);
             break;
@@ -753,7 +788,11 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
             ++known_all_;
         }
         // (What comes slowly, from a hurt arm, is the more easily met.)
-        const double roll = rng.range(0, 1), meets = min2(0.96, (level == 0 ? 0.30 : level == 1 ? 0.52 : 0.74) + 0.09 * level * him.same + 0.22 * level * habit + 0.5 * (hurting::raises[him.is_hurt(Where::SwordArm)] - 1)) * (parries ? 0.75 : 1) * (!reels ? 1 : (level == 0 ? 0.7 : level == 1 ? 0.95 : 1.1) * (him.sharp && him.open_for > 0 ? 0.42 + 0.45 * habit : 1)) * (empty_ > 1 ? 1.0 / empty_ : 1) * (me.blind > 0 ? 0.55 : 1);
+        // In an exchange it is his turn to parry, and he does; but the quicker it goes, the sooner he is wrong or late.
+        const double turn = max2(0, ex.turns - 1);
+        const double hurried = min2(level == 0 ? 0.55 : level == 1 ? 0.90 : 0.95, (level == 0 ? 0.62 - 0.08 * turn : level == 1 ? 0.93 - 0.04 * turn : 0.975 - 0.022 * turn) + 0.10 * level * habit) * (him.sharp && him.open_for > 0 ? 0.42 + 0.35 * habit : 1);
+        const double calm = min2(0.96, (level == 0 ? 0.30 : level == 1 ? 0.52 : 0.74) + 0.09 * level * him.same + 0.22 * level * habit + 0.5 * (hurting::raises[him.is_hurt(Where::SwordArm)] - 1));
+        const double roll = rng.range(0, 1), meets = (reels || (me.reels() && ex.turns > 0) ? max2(0.1, hurried) : calm) * (parries ? (ex.turns > 0 ? 0.85 : 0.75) : 1) * (empty_ > 1 ? 1.0 / empty_ : 1) * (me.blind > 0 ? 0.55 : 1);
         if (roll < meets) {
             parry_ = o.act == Act::Cut ? o.cut : Cut::Thrust;
             // The apprentice often reads it wrong.
@@ -779,6 +818,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
             until_ = tick + 110;
         }
     }
+    if (me.open_for > 0 || me.answering) skip_at_ = -1;      // (It is his turn.)
     if (skip_at_ >= 0 && tick >= skip_at_) {
         skip_at_ = -1;
         order.skip_x = skip_x_;
@@ -803,10 +843,11 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
         order.hold = false;
         order.act = Act::None;
         // Having met it, he strikes back at once if he is any good.
-        if (met && me.wind > 0.12 && rng.range(0, 1) < (level == 0 ? 0.5 : level == 1 ? 0.85 : 0.95)) {
+        if (met && rng.range(0, 1) < (level == 0 ? 0.70 : level == 1 ? 0.95 : 0.99)) {
             order.cut = static_cast<Cut>(static_cast<int>(rng.range(0, 5.99)));
             // (Thrown back he is a little farther off than his feet.)
-            order.act = far < attacks_at(order.cut) - 0.05 ? Act::Cut : far < thrusts_at - (wards_much() > 0.5 && level > 0 ? 0 : 0.22) ? Act::Thrust : Act::Lunge;
+            // (His feet bring him in: a lunge only from farther off than they can.)
+            order.act = far > lunges_at - 0.05 ? Act::Lunge : far < attacks_at(order.cut) + 0.30 && rng.range(0, 1) < 0.80 ? Act::Cut : Act::Thrust;
             // (All he has he puts into it only against a man who can do nothing.)
             const bool open = him.doing == Doing::Beaten && him.wards_part() < 0.3;
             order.strong = level > 0 && open && rng.range(0, 1) < 0.25;
@@ -1010,22 +1051,24 @@ void Duel::meet() {
         const bool heavy = A.strong || A.act == Act::Lunge;
         if (fate[i].what) exchange.blow(w.tick);
         if (fate[i].what == 1) {
-            // (He who began it can save himself once more than he who only waited.)
-            if (exchange.blows == 1) A.saves = -1;
+            // Was it an answer, it is the next turn; else the first.
+            exchange.turns = A.answering ? exchange.turns + 1 : 1;
+            const double beat = exchange.beat() * B.tempo;
             // (What he has seen again and again he meets the more exactly.)
-            // (Nor does he meet it exactly who still reels from the last: that parry saves him, and no more.)
-            const bool perfect = !plain && !B.reels() && B.t <= timing::perfect + 0.03 * min2(3, A.same);
+            // (Nor does he meet it exactly who had to guess it.)
+            const bool perfect = !plain && !(B.reels() && B.guesses) && B.t <= timing::perfect + 0.03 * min2(3, A.same);
             const double longer = A.running ? 1.3 : 1;      // (Run onto it, he takes longer to come to himself.)
-            A.stop((perfect ? timing::beaten_perfect : heavy ? timing::beaten_heavy : timing::beaten) * longer, back * 2.4);
-            A.wind = max2(0, A.wind - timing::parried_costs);
-            A.wards_from((perfect ? timing::wards_late : heavy ? timing::wards_heavy : timing::wards_again) * (1 - 0.15 * exchange.heat()), perfect);   // (As much sooner as the answer comes.)
-            // (He who has only just saved himself has less left to do it with again.)
-            if (B.reels()) { ++B.saves; B.wind = max2(0, B.wind - timing::saving * max2(0, B.saves)); }
+            A.stop((beat + 0.10) * longer, back * 2.4);
+            A.guesses = perfect;
+            A.wards_from(beat * (perfect ? timing::wards_late : heavy ? timing::wards_heavy : timing::wards_again));
+            const bool first = exchange.turns == 1;
+            if (first) A.wind = max2(0, A.wind - timing::parried_costs);
             B.open_for = timing::riposte;
+            B.takes_blow(exchange.beat(), heavy ? 1.5 : 1);
             B.sharp = perfect;
             if (perfect) B.wrests = timing::riposte;
             // (To take a blow on the blade costs him some breath, too; exactly met, it gives him heart.)
-            B.wind = min2(1, max2(0, B.wind + (perfect ? 0.10 : -timing::parrying_costs * weight(A.sword) * (heavy ? 1.6 : 1))));
+            B.wind = min2(1, max2(0, B.wind + (perfect ? 0.10 : !first ? 0 : -timing::parrying_costs * weight(A.sword) * (heavy ? 1.6 : 1))));
             B.p.jolt(back * -0.7);
             say(Event::Clash, 1 - i, met[i].at, perfect ? 2.6 : 1.9);
             say(perfect ? Event::Perfect : Event::Parried, 1 - i, met[i].at, 1);
@@ -1042,7 +1085,7 @@ void Duel::meet() {
                 const bool lost = A.strong && B.wind < 0.15;
                 B.act = Act::None;
                 B.stop(timing::broken, back * -2.6);
-                B.via = mix(B.from, drawn(B.sword).low, 0.8);
+                B.beaten_down();
                 say(Event::Broken, 1 - i, met[i].at, 1);
                 if (lost) B.disarm(w, back * -1.0);
                 // (Through, he is quickly ready to go on.)

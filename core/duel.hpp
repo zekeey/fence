@@ -144,15 +144,19 @@ constexpr double missed = 1.5;           // A stroke that has met nothing takes 
 constexpr double exposed = 0.5, exposed_running = 0.9;   // Of that, the part in which he can neither parry nor skip.
 constexpr double parry = 0.09, parry_least = 0.22, parry_after = 0.14;
 constexpr double perfect = 0.13;        // A parry no older than this when the stroke lands.
-// What a parry leaves the man it has parried is by what he put into his stroke. After a plain one he can parry again soon,
-// one with all he had behind it later, and parried perfectly so late that he has to guess the side.
-constexpr double wards_again = 0.30, wards_heavy = 0.36, wards_late = 0.40;
-constexpr double wards_tired = 0.18;     // Each time he saves himself so in one exchange, the next comes so much later,
-constexpr double saving = 0.03;          // and costs him so much more breath.
-constexpr double parrying_costs = 0.07, parried_costs = 0.02;   // What a stroke parried takes out of the one and the other.
-constexpr double answers = 0.70, answers_perfect = 0.55;   // After a parry he raises in so much of the time,
-constexpr double least = 0.61, least_perfect = 0.51;       // but his answer does not land sooner than so.
-constexpr double beaten = 0.80, beaten_heavy = 0.95, beaten_perfect = 1.05, blocked = 0.28, broken = 0.95;
+// After a parry the turn goes to him who parried: he answers, and the other parries that and answers, and so on till one of
+// them is wrong, or late, or lets his turn go by. From parry to parry it takes a beat, each a little shorter than the last;
+// nobody has to keep it: an answer told sooner lands with it, one told late lands later.
+constexpr double beat = 0.76, quickens = 0.95, beat_least = 0.40;
+constexpr double early = 0.66;           // After a perfect parry the answer comes in so much of it:
+constexpr double shows = 0.13;           // one gone over from another side, so much later, s.
+constexpr double raise_least = 0.38;     // It is seen coming for so much of a beat at the least, before it is let go.
+// In so much of the beat he who was parried can parry again; later if he had put all he had into it. After a perfect
+// parry he has to guess the side.
+constexpr double wards_again = 0.38, wards_heavy = 0.48, wards_late = 0.46;
+constexpr double dances = 0.35;          // What an answer costs of the breath a stroke does.
+constexpr double parrying_costs = 0.07, parried_costs = 0.02;   // What the first stroke parried takes out of the one and the other.
+constexpr double blocked = 0.28, broken = 0.95;
 constexpr double hurt = 0.30, hurt_strong = 0.44;
 constexpr double to_lunge = 0.50;       // A thrust kept back till so much of that is gathered goes out as a lunge.
 constexpr double charge = 0.38;         // Kept drawn back so long, a cut or a lunge has all he can put into it.
@@ -177,6 +181,9 @@ struct Exchange {
     int longest = 0;               // The blows of the one that has just ended, for a moment, for the eye.
     void step(long tick);
     void blow(long tick);
+    int turns = 0;                 // How often in it the one has parried the other's answer, one after the other.
+    // How long the next answer takes from the parry before it, s.
+    double beat() const { double b = timing::beat; for (int k = 1; k < turns; ++k) b *= timing::quickens; return b > timing::beat_least ? b : timing::beat_least; }
     double heat() const { return (blows - 1 < most ? blows > 1 ? blows - 1 : 0 : most) / static_cast<double>(most); }
 };
 
@@ -231,7 +238,9 @@ struct Combatant {
     int dust = 1;                  // Handfuls of it. Kneeling he takes up another.
     double blind = 0, hobbled = 0; // Dust in his eyes, and a leg kicked from under him: for so long still, s.
     bool sharp = false;            // It was a perfect one.
-    int saves = 0;                 // How often he has saved himself with a hurried parry in this exchange.
+    bool answering = false;        // The stroke he is at is his answer.
+    bool guesses = false;          // His last was perfectly parried.
+    double step_to = 0;            // How far from the other his answer is meant for, m.
     double wrests = 0;             // After a perfect parry, for so long, a sword he seizes comes away in his hand.
     // How each place on him is hurt, 0..2, and whether it is bound; which eye and which leg (0 the right, 1 the left).
     int hurt[where_count] = {};
@@ -268,8 +277,9 @@ struct Combatant {
     V3 middle() const { return p.root + up; }
     void enter(World& w, int id, V3 at, double yaw, Sword s);
     void think(World& w, const Order& o, const Combatant& him, const Exchange& ex);
-    // (Perfectly parried he comes late enough the first time.)
-    void wards_from(double s, bool perfect) { wards_ = s + timing::wards_tired * max2(0, saves + (perfect ? 0 : 1)); }
+    void wards_from(double s) { wards_ = s; }
+    void beaten_down();
+    void takes_blow(double beat, double how);
     void reels_for(double s) { owed_ = max2(owed_, s); }    // So long he can parry, and nothing else.
     // How far he is on the way to being able to parry again, 0..1; -1 if he has not been beaten back.
     double wards_part() const { return doing != Doing::Beaten || wards_ > 8 ? -1 : clamp(t / wards_, 0, 1); }
@@ -317,6 +327,9 @@ private:
     Swing up_;                     // The way his sword goes up for it.
     double away_ = 9;              // How far off the other is, m.
     double due_ = 9;               // And how soon a stroke of his would land, s.
+    double beat_ = timing::beat;   // The beat his answer has to keep, s,
+    bool beaten_down_ = false;
+    double give_ = 0, give_v_ = 0; // and how his blade gives as it takes a blow.
     ArmFlow flow_;                 // His arm on its way into a parry, from one to another, and back on guard.
     double runs() const;           // How long the stroke he is drawn back for takes, s.
     void aim(const World& w, const Order& o, const Human& him);
@@ -332,7 +345,6 @@ private:
     void press_wound(World& w, struct Wish& in);
     void try_foul(World& w, const Order& o, const Combatant& him);
     void body_for_foul(const World& w, const Combatant& him, struct Wish& in);
-    double answers() const { return sharp ? timing::answers_perfect : timing::answers; }
     double dear() const;           // What a stroke costs him now, over what it usually does.
     bool skip(World& w, const Order& o);
     void go(Doing d, double seconds);

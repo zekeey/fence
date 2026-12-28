@@ -42,11 +42,17 @@ public:
     ArmPose step(const ArmPose& to, double dt);
     bool on() const { return left_ > 0; }
     void stop() { left_ = 0; }
+    // It is always told where the arm is, and so knows how fast it goes;
+    void watch(const ArmPose& now, double dt);
+    // and thrown back from what it struck it comes away with a part of that, and is where it goes in so long.
+    void thrown(const ArmPose& now, double back, double seconds);
 
 private:
     ArmPose at_;
     double v_[15] = {};
     double left_ = 0;
+    double was_[15] = {}, goes_[15] = {};
+    bool known_ = false;
 };
 // What the rest of him does with it: see Key.
 struct Carriage {

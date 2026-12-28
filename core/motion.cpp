@@ -390,6 +390,19 @@ void ArmFlow::begin(Sword s, const ArmPose& now, const ArmPose& to, double least
     left_ = max2(least, max2(wants / hurried, min2(wants, due)));
 }
 
+void ArmFlow::watch(const ArmPose& now, double dt) {
+    double x[15];
+    spread(now, x);
+    for (int k = 0; k < 15; ++k) { goes_[k] = known_ ? (x[k] - was_[k]) / dt : 0; was_[k] = x[k]; }
+    known_ = true;
+}
+
+void ArmFlow::thrown(const ArmPose& now, double back, double seconds) {
+    at_ = now;
+    for (int k = 0; k < 15; ++k) v_[k] = clamp(-back * goes_[k], -9, 9);
+    left_ = seconds;
+}
+
 ArmPose ArmFlow::step(const ArmPose& to, double dt) {
     double x[15], goal[15];
     spread(at_, x);
