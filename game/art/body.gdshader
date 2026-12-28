@@ -5,6 +5,7 @@ render_mode cull_disabled;
 // lies there, so deep under the skin: cloth, skin, fat, muscle, bone. Where the trunk is laid open the ray goes on
 // through the wall of it, and the organs inside are seen (view/organs.gd).
 uniform vec3 tint : source_color = vec3(.5);
+uniform sampler2D base_map : source_color, hint_default_white, filter_linear_mipmap_anisotropic;
 uniform vec3 drained : source_color = vec3(.4, .28, .3);
 uniform float drain = 0.0;
 uniform float rough = .5;
@@ -69,6 +70,7 @@ void vertex() {
 }
 
 void fragment() {
+	vec3 paint = texture(base_map, UV).rgb;
 	if (fade < 1.0) {
 		float grain = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
 		if (grain >= fade) {
@@ -122,7 +124,7 @@ void fragment() {
 		c = mix(c, vec3(.52, .085, .065), fibre * .8);
 		if (d < layers.x + layers.y + layers.z) c = mix(vec3(.58, .38, .19), vec3(.70, .53, .32), cloudy(p * 330.0));
 		if (d < layers.x + layers.y) c = under * .80;
-		if (d < layers.x) c = tint * .6;
+		if (d < layers.x) c = tint * paint * .6;
 		if (bone_to.w > .5) {
 			vec3 l = bone_to.xyz - bone_from.xyz;
 			float t = clamp(dot(p - bone_from.xyz, l) / max(dot(l, l), 1e-6), 0.0, 1.0);
@@ -143,7 +145,7 @@ void fragment() {
 		SPECULAR = .45;
 		METALLIC = 0.0;
 	} else {
-	ALBEDO = mix(tint, drained, drain * .8);
+	ALBEDO = mix(tint, drained, drain * .8) * paint;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	ALBEDO = mix(ALBEDO, mix(under * .72, vec3(.20, .012, .010), smoothstep(.25, .7, cloudy(world * 190.0) + .15) * gore), bared);

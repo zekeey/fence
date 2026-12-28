@@ -3,6 +3,8 @@ extends Node3D
 # of the simulated body, set where the simulation has that part. Wounds are
 # holes cut in the shell and blood running from them (art/body.gdshader).
 const SEGS=29
+const Model=preload("res://view/fighter_model.gd")
+var model={}
 enum {PELVIS,ABDOMEN,THORAX,NECK,HEAD,CLAV_R,UPPER_R,FORE_R,HAND_R,FINGERS_R,TIPS_R,THUMB_R,THUMBTIP_R,CLAV_L,UPPER_L,FORE_L,HAND_L,FINGERS_L,TIPS_L,THUMB_L,THUMBTIP_L,THIGH_R,SHIN_R,FOOT_R,TOES_R,THIGH_L,SHIN_L,FOOT_L,TOES_L}
 # Rings down each part in the reference pose, metres: height, half width
 # across, half depth, and how far forward its middle lies.
@@ -136,7 +138,7 @@ func build(shapes,owner_id,colors):
 		if seg in [SHIN_R,SHIN_L]:
 			color=colors.boot
 		var mat=material(color,.62 if seg in SKIN else (.45 if color==colors.boot else .88))
-		materials.append(mat)
+		materials.append([mat])
 		if seg in SKIN: skins.append(mat)
 		var of=LAYERS.get(seg,[.0014,.0024,.0050,.5])
 		if seg in SKIN: of=[0.,of[1],of[2],of[3]]
@@ -170,8 +172,7 @@ func build(shapes,owner_id,colors):
 			HEAD:
 				# A face, so that one sees which way he looks; and his hair.
 				var hair=material(colors.hair,.9)
-				materials.append(hair)
-				extras[HEAD]=hair
+				extras[HEAD]=[hair]
 				hair.set_shader_parameter("layers",Vector4(.004,.003,.0015,.5))
 				hair.set_shader_parameter("under",colors.skin)
 				ball(n,mat,Vector3(0,1.675,-.103)-centre,Vector3(.020,.040,.030))
@@ -180,11 +181,12 @@ func build(shapes,owner_id,colors):
 				ball(n,hair,Vector3(0,1.742,.016)-centre,Vector3(.172,.135,.196))
 			PELVIS:
 				var belt=material(colors.boot,.4)
-				materials.append(belt)
-				extras[PELVIS]=belt
+				extras[PELVIS]=[belt]
 				belt.set_shader_parameter("layers",Vector4(.0050,.0028,.0110,.034))
 				belt.set_shader_parameter("under",colors.skin)
 				add(n,shell([[1.045,.143,.106,.002],[1.040,.147,.110,.002],[1.008,.160,.118,.004],[1.002,.154,.112,.004]],centre,0.),belt)
+
+		if not model.is_empty(): Model.apply(self,seg,model)
 
 	organs=preload("res://view/organs.gd").new()
 	add_child(organs)
@@ -261,7 +263,8 @@ func bandages(m,gore):
 # His free hand has been at a wound for so much longer.
 func bloody_hand(dt,gore):
 	bloodied=minf(bloodied+dt,6.)
-	for seg in [HAND_L,FINGERS_L,TIPS_L,THUMB_L,THUMBTIP_L]: materials_of(seg).set_shader_parameter("drenched",gore*clampf(bloodied*.5,0.,1.)*(1. if seg!=HAND_L else .85))
+	for seg in [HAND_L,FINGERS_L,TIPS_L,THUMB_L,THUMBTIP_L]:
+		for mat in materials[seg]: mat.set_shader_parameter("drenched",gore*clampf(bloodied*.5,0.,1.)*(1. if seg!=HAND_L else .85))
 
 func place(b):
 	for seg in SEGS:
@@ -319,9 +322,10 @@ func wound(list,now,gore,pressed=-1):
 				var run=clampf(age*(.02+w[4]*9.),0.,.06+clampf(w[4]*32.,0.,.42))
 				bleeds[part].append([at,run,-inward,clampf(1.2-age*.01,.35,1.)])
 	for seg in SEGS:
-		var m=materials_of(seg)
+		var shells=materials[seg]
+		if extras.has(seg): shells=shells+extras[seg]
 		var h=holes.get(seg,[])
-		m.set_shader_parameter("holes",h.size())
+		for m in shells: m.set_shader_parameter("holes",h.size())
 		if h.size():
 			var from=PackedVector4Array()
 			var to=PackedVector4Array()
@@ -334,22 +338,16 @@ func wound(list,now,gore,pressed=-1):
 				more.append(Vector4(x[5],0.,x[6],0.))
 			while from.size()<16:
 				from.append(Vector4(0,-99,0,.001)); to.append(Vector4(0,-98,0,0)); edge.append(Vector4(1,0,0,.001)); more.append(Vector4(0,0,0,0))
-			m.set_shader_parameter("hole_from",from)
-			m.set_shader_parameter("hole_to",to)
-			m.set_shader_parameter("hole_edge",edge)
-			m.set_shader_parameter("hole_more",more)
-			set_bone(seg,m)
-			if extras.has(seg):
-				var over=extras[seg]
-				over.set_shader_parameter("hole_from",from)
-				over.set_shader_parameter("hole_to",to)
-				over.set_shader_parameter("hole_edge",edge)
-				over.set_shader_parameter("hole_more",more)
-				set_bone(seg,over)
-		if extras.has(seg): extras[seg].set_shader_parameter("holes",h.size())
+			for m in shells:
+				m.set_shader_parameter("hole_from",from)
+				m.set_shader_parameter("hole_to",to)
+				m.set_shader_parameter("hole_edge",edge)
+				m.set_shader_parameter("hole_more",more)
+				set_bone(seg,m)
 		var r=bleeds.get(seg,[])
-		m.set_shader_parameter("bleeds",r.size())
-		m.set_shader_parameter("gore",gore)
+		for m in materials[seg]:
+			m.set_shader_parameter("bleeds",r.size())
+			m.set_shader_parameter("gore",gore)
 		if r.size():
 			var at=PackedVector4Array()
 			var out=PackedVector4Array()
@@ -360,9 +358,10 @@ func wound(list,now,gore,pressed=-1):
 				way.append(Vector3.DOWN)
 			while at.size()<12:
 				at.append(Vector4(0,-99,0,0)); out.append(Vector4(0,1,0,0)); way.append(Vector3.DOWN)
-			m.set_shader_parameter("bleed_at",at)
-			m.set_shader_parameter("bleed_out",out)
-			m.set_shader_parameter("bleed_way",way)
+			for m in materials[seg]:
+				m.set_shader_parameter("bleed_at",at)
+				m.set_shader_parameter("bleed_out",out)
+				m.set_shader_parameter("bleed_way",way)
 
 	return open
 
@@ -396,7 +395,7 @@ func near(seg):
 	return [seg]
 
 func materials_of(seg):
-	return parts[seg].get_child(0).material_override
+	return materials[seg][0]
 
 # Colour goes out of him with his blood.
 func pale(blood):
