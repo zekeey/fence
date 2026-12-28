@@ -287,9 +287,11 @@ var quitting=false
 func quit_game():
 	if quitting: return
 	quitting=true
-	get_tree().paused=true
 	sound.stop()
-	# The audio server releases stopped playbacks on later mixer updates.
+	get_tree().paused=true
+	# Start the wait on a fresh frame. A long loading frame can otherwise
+	# exhaust the timer before the mixer releases stopped playbacks.
+	await get_tree().process_frame
 	await get_tree().create_timer(.2,true,false,true).timeout
 	get_tree().quit()
 
