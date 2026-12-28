@@ -240,12 +240,13 @@ func _draw():
 	bar(Vector2(34,44),330,me,BLUE,"You",false)
 	draw_circle(Vector2(372,53),6.,Color(.62,.50,.34,.95) if int(me.dust)>0 else Color(1,1,1,.12))
 	his_bar(him)
-	if int(state.halted)<0: field(Vector2(W,H),me)
+	var fighting=state.halted<0 and state.over<0
+	if fighting: field(Vector2(W,H),me)
 	else: tell_hits(Vector2(W,H))
 	if int(state.terms)==1: score(W)
 	# What he is doing, and what he could not do.
-	var doing=me.doing if int(state.halted)<0 else ""
-	if me.lodged>.01:
+	var doing=me.doing if fighting else ""
+	if fighting and me.lodged>.01:
 		doing="your blade is in him, %d cm" % int(me.lodged*100.)
 	elif doing in ["raising","raised","striking","lunging"]:
 		var c=get_parent().get_parent().called(0,int(me.cut) if int(me.act)==1 else 6 if int(me.act)==2 else 7)
@@ -257,10 +258,10 @@ func _draw():
 	elif doing=="unarmed":
 		doing="Your sword is on the floor: hold G"
 	if doing in ["on guard","recovering","parrying","beaten","hurt"]: doing=""
-	if me.open>0. and me.armed: doing="Strike back!  (Q: tear his sword from his hand)" if int(me.wrests)==1 and him.armed else "Strike back!"
+	if fighting and me.open>0. and me.armed: doing="Strike back!  (Q: tear his sword from his hand)" if int(me.wrests)==1 and him.armed else "Strike back!"
 	text(sans,Vector2(W*.5-300,H-62),doing,18,INK,HORIZONTAL_ALIGNMENT_CENTER,600)
 	var since=(state.t-me.refused_at)/240.
-	if me.refused!="" and since<1.3:
+	if fighting and me.refused!="" and since<1.3:
 		text(bold,Vector2(W*.5-300,H-90),"Not now: "+me.refused,16,Color("f0b48a",1.-since/1.3),HORIZONTAL_ALIGNMENT_CENTER,600)
 	var dark=darkness()
 	if dark>0.: draw_rect(Rect2(0,0,W,H),Color(.02,.015,.012,dark))

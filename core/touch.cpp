@@ -65,6 +65,20 @@ V3 palm_of(const Grip& g, const Body& H, const V3& along) {
 
 }  // namespace
 
+bool blade_near(const Body& weapon, const V3& at, const Q& rotation, const Body& body, double margin) {
+    for (const Capsule& c : weapon.shapes) {
+        if (c.half_a <= 0) continue;
+        const V3 a = at + rotate(rotation, c.a), b = at + rotate(rotation, c.b);
+        for (const Capsule& part : body.shapes) {
+            const V3 p = body.point(part.a), q = body.point(part.b);
+            double s, t;
+            closest(a, b, p, q, s, t);
+            if (len2(vlerp(a, b, s) - vlerp(p, q, t)) < sqr(c.r + max2(c.half_a, c.half_b) + part.r + margin)) return true;
+        }
+    }
+    return false;
+}
+
 bool World::held(int weapon) const {
     for (const auto& g : grips)
         if (g.on && g.weapon == weapon) return true;

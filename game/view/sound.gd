@@ -51,8 +51,9 @@ func _ready():
 	voices.play()
 	make()
 
-func _exit_tree():
+func stop():
 	voices.stop()
+	for channel in channels: channel.stop()
 
 func tone(i,gain,pitch=1.):
 	if volume>.001 and gain>.01:

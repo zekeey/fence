@@ -251,7 +251,7 @@ struct Combatant {
     double off_it = 0;             // if not, for how long he has been trying, s.
     double dries_in = 0;           // Till the blood in his eye is the less, s.
     int aims = -1;                 // Drawn back, the place the stroke is meant for, or -1.
-    void hears(const Order& o) { skipped_ = o.skip; if (o.foul >= 0) fouls_told_ = o.foul; }   // What he is told, and does not do.
+    void hears(const Order& o) { pressed = o.press; skipped_ = o.skip; if (o.foul >= 0) fouls_told_ = o.foul; }   // What he is told, and does not do.
     void dress();                                  // Bound between two bouts.
     // For the next bout: in his place again, his sword in his hand, rested; his wounds he keeps.
     void again(World& w, V3 at, double yaw);
@@ -277,6 +277,7 @@ struct Combatant {
     V3 middle() const { return p.root + up; }
     void enter(World& w, int id, V3 at, double yaw, Sword s);
     void think(World& w, const Order& o, const Combatant& him, const Exchange& ex);
+    void withdraw(World& w, const Combatant& him);
     void wards_from(double s) { wards_ = s; }
     void beaten_down();
     void takes_blow(double beat, double how);
@@ -447,6 +448,8 @@ private:
     void openings();               // Where each is open to the other.
     void halt(bool first, bool second);    // One of them has drawn blood, or both,
     void next_bout();              // and they begin again.
+    void clear_blades();
+    void withdraw();
     void stands_down(int i);       // Till then he does nothing.
     double ebbs_[2] = {0, 0};      // What one who is past help loses besides, a tick.
 };

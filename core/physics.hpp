@@ -87,6 +87,9 @@ struct Joint {
     } stop[2];
 };
 
+// Conservative clearance of a blade (including its width) from a body.
+bool blade_near(const Body& weapon, const V3& at, const Q& rotation, const Body& body, double margin);
+
 struct Contact {
     int body;
     int key;          // Which shape end, for matching across substeps.
