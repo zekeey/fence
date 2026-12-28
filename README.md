@@ -48,14 +48,14 @@ the thin one your breath.
 
 ### What beats what
 
-- **A parry on the side of the stroke stops it, always**, and gives you the initiative: he is thrown back and can
-  neither strike nor skip for most of a second, and your next stroke is raised faster. But it is no sure hit: he can parry again after 0.3 s (0.36 s
-  if he had put all he had into it), and your answer takes 0.6 s to land. See where it comes from, and he saves himself.
-- **A perfect parry**, begun just before the stroke lands: he can parry again only after 0.4 s, and your answer lands in 0.5 s.
-  He has to guess the side. If he put all he had into it (a strong cut or a lunge) it also strikes the sword from his hand.
-- **Nobody saves himself for ever.** Each such hurried parry in one exchange makes the next come 0.18 s later. He who struck first can do it twice,
-  the other once; then the answer is there before the parry. And an answer can be a feint, like any stroke.
-- When your own stroke has been parried, a ring at your aim fills up; when it turns blue you can parry again.
+- **A parry on the side of the stroke stops it, always**, and the turn is yours: answer. He can neither strike nor skip now, but he can parry, and if
+  he does the turn is his. So it goes to and fro, until one of you is wrong, or late, or lets his turn go by.
+- **It gets quicker.** The first answer lands three quarters of a second after the parry, each one after it a twentieth sooner, down to 0.4 s. You need keep no time: an answer
+  told early lands with the beat, one told late lands later, and too late the turn is lost.
+- **To break it** there are three ways. *A perfect parry*, begun just before the stroke lands: your answer comes in two thirds of the time, and he has to guess the side; if he had put all he had
+  into his stroke (a strong cut or a lunge) it also strikes the sword from his hand. *A feint*: turn to another side while your answer is on its way; it costs you an eighth of a second. *Another answer
+  than the last*: whoever always gives the same one is met perfectly.
+- When your own stroke has been parried, a ring at your aim fills up; when it turns blue you can parry.
 - **Your sword stops a plain stroke from the side it is on**, but it costs breath. A strong cut, or a lunge
   he has gathered himself for, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.
 - **Being hit** cuts short whatever you were doing.
@@ -144,12 +144,10 @@ The computer fights fair until you do not: struck out of your hand, your sword i
 
 ### Blow upon blow
 
-There is nothing to keep time with. The rhythm is what the two of you make of it: parry and strike back at once, he parries that and answers, and an **exchange**
-has begun. Every meeting of blades and every hit is one more blow of it. The longer it goes on, the quicker both of you raise the next stroke (up to 15 %) and the more a hit
+There is nothing to keep time with. The rhythm is what the two of you make of it: parry, answer, he parries that and answers, and an **exchange**
+has begun. Hold the left button down as you parry and your answer goes off at once, in one swing with the parry. Your feet go with it: the one who answers comes in, the other gives way. An answer costs a third of the breath of another stroke,
+and the parries in between nothing, so that it ends with a mistake and not with an empty chest. The longer it goes on the more a hit
 tells (up to a third more). A drum sounds with each blow, fuller as it goes on; it follows you and never the other way about. When nothing has met for 1.7 s it is over.
-
-A man whose stroke has been parried can soon parry again, though not strike, and an exchange goes to and
-fro until one of you is late. That hurried parry saves him but is never a perfect one.
 
 ### Aim
 

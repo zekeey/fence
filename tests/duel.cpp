@@ -813,6 +813,52 @@ static void to_and_fro() {
     check::that(far_on == 3 && fifth == 3 && sees == 0, "in the fourteenth turn an answer can still be parried, but not by one who needs 0.42 s to see it, as in the fourth he can", "%.0f, %.0f of 3", fifth, sees);
 }
 
+// In an exchange no sword stands still for long, none jumps, and the two do not drift out of each other's reach.
+static void dances() {
+    constexpr int n = 24;
+    struct Ran { int turns = 0, longest = 0, missed = 0, answers = 0; double still = 0, leap = 0; };
+    std::vector<Ran> r(n);
+    side_by_side(n, [&](int i) {
+        auto d = std::make_unique<Duel>();
+        d->start(carried[i % 3], carried[i / 3 % 3], 2, 8100 + i);
+        d->minded[0] = true;
+        V3 was[2], went[2];
+        double still[2] = {0, 0};
+        int from = -1;
+        for (int t = 0; t < 240 * 60 && d->over < 0; ++t) {
+            d->step();
+            for (const auto& e : d->events) {
+                if (e.kind == Event::Parried || e.kind == Event::Perfect) { if (d->exchange.turns == 1) ++r[i].turns; r[i].longest = std::max(r[i].longest, d->exchange.turns); from = -1; }
+                if (e.kind == Event::Hit) from = -1;
+            }
+            d->events.clear();
+            for (int m = 0; m < 2; ++m) {
+                const Combatant& M = d->man[m];
+                if (!M.armed() || M.flesh.out) { still[m] = 0; went[m] = V3{}; continue; }
+                const SwordDef& s = sword_def(M.sword);
+                const V3 at = d->w.bodies[M.weapon].point(V3{0, s.blade, s.curve} - s.com), go = (at - was[m]) * 240;
+                // (Out of his answer and into it; what steel does to steel, or a wound to a man, is another matter.)
+                if (M.answering && (M.doing == Doing::Raising || M.doing == Doing::Striking)) {
+                    still[m] = len(go) < 0.35 ? still[m] + 1 / 240.0 : 0;
+                    r[i].still = max2(r[i].still, still[m]);
+                    // (The stroke itself is a whip, in or out of an exchange.)
+                    if (M.t > 0.02 && M.doing == Doing::Raising) r[i].leap = max2(r[i].leap, len(go - went[m]));
+                    if (M.doing == Doing::Striking && from != m && M.progress > 0.9) { from = m; ++r[i].missed; }
+                } else still[m] = 0;
+                if (M.answering && M.doing == Doing::Striking && M.t < 1.5 / 240) ++r[i].answers;
+                was[m] = at;
+                went[m] = go;
+            }
+        }
+    });
+    int turns = 0, longest = 0, missed = 0, answers = 0;
+    double still = 0, leap = 0;
+    for (const auto& x : r) { turns += x.turns; longest = std::max(longest, x.longest); missed += x.missed; answers += x.answers; still = max2(still, x.still); leap = max2(leap, x.leap); }
+    check::that(longest >= 8 && answers > 1.4 * turns, "parry and answer go to and fro between two masters", "%.0f turns at the longest, %.1f answers to an exchange", longest, 1.0 * answers / turns);
+    check::that(missed < 0.12 * answers, "his feet bring an answer to where it reaches", "%.0f of %.0f fell short", missed, answers);
+    check::that(still < 0.16 && leap < 7.5, "from the parry into the answer the sword neither stops nor jumps", "it stands %.2f s at most; %.1f m/s from one tick to the next", still, leap);
+}
+
 static void from_every_side() {
     int met = 0, all = 0, grazed = 0;
     std::string lost;
@@ -1896,6 +1942,7 @@ int main(int argc, char** argv) {
         skipping();
         exchanges();
         to_and_fro();
+        dances();
         from_every_side();
         never_hangs();
         their_own();

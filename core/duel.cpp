@@ -270,7 +270,6 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     if (!parry_too && (doing == Doing::Raising || doing == Doing::Raised)) wind = max2(0, wind - (answering ? 0.02 : 0.07));
     const double was_up = doing == Doing::Raised ? 1 : doing == Doing::Raising ? clamp(t / takes, 0, 1) : 0;
     const bool turns = answering && (doing == Doing::Raising || doing == Doing::Raised);
-    const double raised_for = doing == Doing::Raising ? t : 0;
     act = wants;
     cut = o.act == Act::Cut || parry_too ? o.cut : Cut::Thrust;
     strong = o.strong && act == Act::Cut && is_hurt(Where::SwordArm) < 2;
@@ -309,8 +308,7 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     // His answer lands with the beat, if he is told in time; and is seen coming for so long, whenever it is.
     if (answering) {
         const double ago = timing::riposte - max2(0, open_for), bt = beat_ * (sharp ? timing::early : 1) * tempo;
-        takes = max2(bt + (turns ? timing::shows : 0) - ago - lands, timing::raise_least * bt * hurting::raises[is_hurt(Where::SwordArm)]);
-        (void)raised_for;
+        takes = max2(bt + (turns ? timing::shows : 0) - ago - lands, max2(0.20, timing::raise_least * bt) * hurting::raises[is_hurt(Where::SwordArm)]);
         const Technique* k = technique();
         step_to = (k ? k->far - 0.07 : (act == Act::Lunge ? 2.15 : 1.68) + sword_def(sword).blade - 0.93) - 0.10;
     }
@@ -323,7 +321,8 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     // An answer goes round from the parry in one: the point swings up and about, back beyond where it is drawn to, and is
     // coming already when he lets it go. The heavier the sword, the wider.
     if (answering && !turns) {
-        const double wide = sword == Sword::Sabre ? 0.55 : sword == Sword::Epee ? 0.22 : 0.38;
+        // (And the less time he has, the straighter.)
+        const double wide = (sword == Sword::Sabre ? 0.55 : sword == Sword::Epee ? 0.22 : 0.38) * clamp((takes - 0.20) / 0.32, 0, 1);
         const double side = (from.a[1].z + swing.ready().a[1].z) > 0 ? 1 : -1;
         up_.n = 4;
         up_.when[1] = 0.36;
@@ -1150,7 +1149,8 @@ void Duel::meet() {
             const School& art = school(A.sword);
             const Technique* q = A.technique();
             const double force = q ? q->force * (!A.strong ? 1 : q->point ? 1.5 : 2.1) : A.act == Act::Lunge ? art.lunge_depth * (1 + 0.55 * A.charge) : art.thrust_depth;
-            const Wound& x = B.flesh.blow(w, B.h, met[i].seg, met[i].at, met[i].in, met[i].along, thrust, force, !practice && (A.strong || A.charge > 0.9), met[i].speed, A.weapon, worth);
+            // (Fighting for first blood nobody drives it home.)
+            const Wound& x = B.flesh.blow(w, B.h, met[i].seg, met[i].at, met[i].in, met[i].along, thrust, force * (terms == Terms::FirstBlood ? 0.72 : 1), !practice && (A.strong || A.charge > 0.9), met[i].speed, A.weapon, worth);
             events.push_back({Event::Hit, w.tick, 1 - i, met[i].at, worth, x, how});
             B.hurts(x.seg, x.at, A.strong || A.charge > 0.9 || (how & Event::Open) ? 2 : 1);
             {

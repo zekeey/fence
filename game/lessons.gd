@@ -16,7 +16,7 @@ const ALL=[
 	{"name":"Parry","steps":["Red mark: point there and hold the right button, or Shift","Again","Again","And once more"],"why":"On the correct side a parry always works. A red ring in the middle is a thrust: point at his chest."},
 	{"name":"Answer","steps":["Parry him, then strike at once with the left button","Once more"],"why":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Parry at the last moment and he has to guess the side."},
 	{"name":"Feint","steps":["Hold left on one side; when his sword goes there, move to another side; let go","Once more"],"why":"He now parries the first side you show him, so strike on another."},
-	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. Blow upon blow without a pause is an exchange. Your own stroke parried, wait for the blue ring and parry his answer; each time it comes later, so it cannot go on for ever."},
+	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. You take turns: he strikes, you parry and answer, he parries and answers. When the ring turns blue you can parry. Each turn is a little quicker, till one of you is wrong or late."},
 	{"name":"Running lunge","steps":["Hold W and press Space; then at once click left on his chest"],"why":"The longest reach there is. If it misses you are open for most of a second."},
 	{"name":"Where you wound him","steps":["Cut his sword arm: strike from his upper left","Now another place: draw back, and read what it goes for","And a third"],"why":"Each attack goes for its own place. A hurt sword arm strikes slowly, a hurt leg cannot lunge far, blood in his eye hides that side, a wound in the chest takes his breath, and one in the belly goes on bleeding."},
 	{"name":"Shove, kick, hilt","steps":["Close to him: E shoves him","F kicks his leg","E while you point at his face: your hilt goes in it"],"why":"Each wins you a moment, and leaves you no guard while you do it."},
@@ -104,7 +104,7 @@ func set_up():
 	game.ask("keep %.2f" % keep)
 	game.ask("ward %d" % ward)
 	game.ask("answers %d" % int(at==6))
-	game.ask("pace %.2f" % (1.7 if at==3 else 2.4 if at==6 else 1.45))
+	game.ask("pace %.2f" % (1.7 if at==3 else 1.5 if at==6 else 1.45))
 	game.state=game.ask("state")
 
 func say(text,good=false):
