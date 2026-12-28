@@ -286,7 +286,8 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     if (parry_too) {
         if (doing == Doing::Beaten) owed_ = takes - t;
         go(Doing::Parrying, timing::parry * (0.7 + 0.3 * pace()));
-        flow_.begin(sword, from, drawn(sword).parry[static_cast<int>(cut)], takes, due_ - 0.07);   // (There a little before it.)
+        // (In an exchange he need not throw it up: it comes round, and is there a little before the blow.)
+        flow_.begin(sword, from, drawn(sword).parry[static_cast<int>(cut)], owed_ > 0 ? clamp(due_ - 0.10, takes, 0.32) : takes, due_ - 0.07);   // (There a little before it.)
         if (owed_ <= 0) wind -= 0.035;
         return;
     }
@@ -319,6 +320,19 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     up_.arm[0] = from;
     if (q && q->winds && was_up < 0.5) { up_.when[1] = 0.55; up_.arm[1] = drawn(sword).line[static_cast<int>(cut)].wind; up_.n = 3; }
     up_.when[up_.n - 1] = 1;
+    // An answer goes round from the parry in one: the point swings up and about, back beyond where it is drawn to, and is
+    // coming already when he lets it go. The heavier the sword, the wider.
+    if (answering && !turns) {
+        const double wide = sword == Sword::Sabre ? 0.55 : sword == Sword::Epee ? 0.22 : 0.38;
+        const double side = (from.a[1].z + swing.ready().a[1].z) > 0 ? 1 : -1;
+        up_.n = 4;
+        up_.when[1] = 0.36;
+        up_.when[2] = 0.80;
+        up_.when[3] = 1;
+        up_.arm[1] = mix(mix(from, swing.ready(), 0.42), drawn(sword).point_at(side * 0.30, tip_high), wide);
+        up_.arm[2] = mix(from, swing.ready(), 1 + 0.45 * wide);
+        up_.arm[3] = swing.ready();
+    }
 }
 
 double Combatant::would_land() const {
@@ -570,7 +584,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
             const double held = answering ? 0.05 : timing::loaded;
             const double up = smoothstep(u / (1 - held));
             up_.arm[up_.n - 1] = swing.ready();
-            in.arm = up_.n == 2 ? mix(from, swing.ready(), up) : up_.at(clamp(u / (1 - held), 0, 1));
+            in.arm = up_.n == 2 ? mix(from, swing.ready(), up) : answering ? up_.at(0.95 * lerp(smoothstep(u), u, 0.55)) : up_.at(clamp(u / (1 - held), 0, 1));
             carried_so(mix(Carriage{}, swing.carriage(0), up));
             in.press = -0.7 * up;
             if (o.act == Act::None) { wind = max2(0, wind - 0.07); go(Doing::Recovering, 0.22); in.arm = from; break; }  // Told to leave it: that costs breath too.
@@ -611,6 +625,8 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Exch
         case Doing::Striking: {
             const bool out = doing == Doing::Lunging;
             in.arm = swing.at(progress);
+            // (Out of an answer it comes without a stop.)
+            if (answering && progress < 0.32) in.arm = mix(in.arm, from, sqr(1 - progress / 0.32));
             // (For a cut the body goes before the arm; for the point the arm goes first.)
             carried_so(swing.carriage(with_point() ? progress : min2(1, max2(progress, t / takes) + 0.12)));
             in.reach *= 0.3 + 0.7 * hurting::springs[is_hurt(Where::Legs)];
@@ -790,7 +806,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
         // (What comes slowly, from a hurt arm, is the more easily met.)
         // In an exchange it is his turn to parry, and he does; but the quicker it goes, the sooner he is wrong or late.
         const double turn = max2(0, ex.turns - 1);
-        const double hurried = min2(level == 0 ? 0.55 : level == 1 ? 0.90 : 0.95, (level == 0 ? 0.62 - 0.08 * turn : level == 1 ? 0.93 - 0.04 * turn : 0.975 - 0.022 * turn) + 0.10 * level * habit) * (him.sharp && him.open_for > 0 ? 0.42 + 0.35 * habit : 1);
+        const double hurried = min2(level == 0 ? 0.55 : level == 1 ? 0.90 + 0.05 * habit : 0.95 + 0.04 * habit, (level == 0 ? 0.62 - 0.08 * turn : level == 1 ? 0.93 - 0.04 * turn : 0.975 - 0.022 * turn) + 0.10 * level * habit) * (him.sharp && him.open_for > 0 ? 0.42 + 0.35 * habit : 1);
         const double calm = min2(0.96, (level == 0 ? 0.30 : level == 1 ? 0.52 : 0.74) + 0.09 * level * him.same + 0.22 * level * habit + 0.5 * (hurting::raises[him.is_hurt(Where::SwordArm)] - 1));
         const double roll = rng.range(0, 1), meets = (reels || (me.reels() && ex.turns > 0) ? max2(0.1, hurried) : calm) * (parries ? (ex.turns > 0 ? 0.85 : 0.75) : 1) * (empty_ > 1 ? 1.0 / empty_ : 1) * (me.blind > 0 ? 0.55 : 1);
         if (roll < meets) {
@@ -803,8 +819,10 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
             double lands = o.doing == Doing::Raising ? o.takes - o.t + 0.15 - late / 240.0 : 0;
             const bool exact = rng.range(0, 1) < (level == 0 ? 0.08 : level == 1 ? 0.20 : 0.42);
             const double early = exact ? rng.range(0.07, 0.12) : rng.range(0.16, 0.30);
-            // (Thrown back from his own stroke he does not choose his moment: as soon as he can.)
-            parry_at_ = tick + static_cast<long>(((reels ? 0 : max2(0, lands - early)) + hurting::sees_late[dark]) * 240);
+            // (Thrown back from his own stroke he seldom chooses his moment: as soon as he can. But what he has seen coming each time he meets exactly.)
+            const bool dares = reels && !me.guesses && rng.range(0, 1) < (0.05 + 0.40 * habit) * level;
+            const double comes = o.takes - o.t + him.lands - late / 240.0 - rng.range(0.05, 0.11);
+            parry_at_ = tick + static_cast<long>(((dares ? max2(0, comes) : reels ? 0 : max2(0, lands - early)) + hurting::sees_late[dark]) * 240);
         } else if (rng.range(0, 1) < (level == 0 ? 0.15 : level == 1 ? 0.45 : 0.70) && me.wind > 0.35 && me.skipped > timing::skip_again) {
             // Out of it with a skip: back from a cut, aside from a thrust, just before it lands.
             const double lands = o.doing == Doing::Raising ? o.takes - o.t + 0.15 - late / 240.0 : 0;

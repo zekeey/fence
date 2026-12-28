@@ -830,6 +830,38 @@ func _ready():
 				view=v
 				for j in 20: game.follow(.2)
 				await shot("%s/gore_end_%d.png" % [folder,v])
+		"dance":
+			# Four turns of an exchange between two masters, a picture every twentieth of a second: --qa dance FOLDER WEAPON
+			game.setup.mine=int(args[3]); game.setup.his=int(args[3]); game.setup.level=2
+			var from_=-1
+			for pass_ in 2:
+				game.begin(true,11+int(args[3])); game.menu.close(); game.hud.visible=false
+				var strip_=[]
+				view=0 if pass_==0 else 10
+				var was_=0; var began_=0
+				for k in 60*90:
+					game.advance(1./60.)
+					var turns_=int(game.state.exchange[4])
+					if pass_==0:
+						if turns_==1 and was_!=1: began_=k
+						if turns_>=5: from_=began_; break
+						was_=turns_
+					elif k>=from_-24:
+						game.follow(1./60.)
+						if (k-from_)%3==0:
+							await get_tree().process_frame
+							await RenderingServer.frame_post_draw
+							var im=get_viewport().get_texture().get_image()
+							var h=im.get_height()
+							im=im.get_region(Rect2i(int(im.get_width()*.5-h*.46),int(h*.16),int(h*.92),int(h*.78)))
+							im.resize(236,200,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
+							strip_.append(im)
+						if strip_.size()>=56: break
+				if pass_==1:
+					var all_=Image.create(236*8,200*7,false,Image.FORMAT_RGB8)
+					for i in strip_.size(): all_.blit_rect(strip_[i],Rect2i(0,0,236,200),Vector2i(236*(i%8),200*(i/8)))
+					all_.save_png(folder+"/dance.png")
+			print("from ",from_)
 		"reels":
 			# The player's cut is parried: the ring that says when he can parry again, before and after: --qa reels FOLDER
 			alone=true

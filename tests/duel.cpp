@@ -766,7 +766,7 @@ static void exchanges() {
 // takes its time, but not a quick one, and not after a perfect parry.
 static void to_and_fro() {
     // A stroke is parried and answered; the man who made it throws up a parry again, on the right side or the wrong, so long after.
-    struct Way { bool perfect; int sort; double after; bool right; int saves; double wind = 1; int flick = 0; bool hilt = false; };
+    struct Way { bool perfect; int sort; double after; bool right; int turn = 1; double wind = 1; int flick = 0; bool hilt = false; };
     auto saved = [&](const Way& way) {
         int hits = 0;
         for (Sword s : carried) {
@@ -778,9 +778,9 @@ static void to_and_fro() {
             long met = -1;
             for (int t = 0; t < 900; ++t) {
                 const Combatant &A = d->man[0], &B = d->man[1];
-                d->man[0].saves = way.saves;
+                if (met < 0 && way.turn > 1) { d->man[0].answering = true; d->exchange.turns = way.turn - 1; }
                 if (way.wind < 1 && met < 0) d->man[0].wind = way.wind;
-                if (met < 0) d->exchange.blows = way.saves >= 0 ? 1 : 0, d->exchange.last = d->w.tick - 20;
+                if (met < 0) d->exchange.blows = 1, d->exchange.last = d->w.tick - 20;
                 if (b.press == 0 && (way.perfect ? A.strikes() && A.should() - A.t < 0.08 : A.doing == Doing::Raising && A.takes - A.t < 0.06)) { b.act = Act::Parry; b.cut = wards; b.hold = true; b.press = 1; }
                 if (met < 0 && B.open_for > 0) met = t;
                 if (met >= 0 && b.press == 1 && t == met + 2) { b.act = way.sort == 7 ? Act::Thrust : Act::Cut; b.cut = way.sort == 7 ? Cut::Thrust : Cut::LeftDown; b.hold = false; ++b.press; }
@@ -800,15 +800,17 @@ static void to_and_fro() {
         }
         return 3 - hits;
     };
-    const int seen = saved({false, 1, 0.42, true, -1}), slow = saved({false, 1, 0.65, true, -1}), wrong = saved({false, 1, 0.05, false, -1});
-    check::that(seen == 3 && slow == 0 && wrong == 0, "after a plain parry he who sees the answer in time and on its side saves himself", "%.0f of 3 at 0.42 s, %.0f at 0.65", seen, slow);
-    const int guessed = saved({true, 1, 0.05, true, -1}), late = saved({true, 1, 0.50, true, -1}), astray = saved({true, 1, 0.05, false, -1});
+    const int seen = saved({false, 1, 0.45, true}), slow = saved({false, 1, 0.78, true}), wrong = saved({false, 1, 0.05, false});
+    check::that(seen == 3 && slow == 0 && wrong == 0, "after a plain parry he who sees the answer in time and on its side parries it", "%.0f of 3 at 0.45 s, %.0f at 0.78", seen, slow);
+    const int guessed = saved({true, 1, 0.05, true}), late = saved({true, 1, 0.50, true}), astray = saved({true, 1, 0.05, false});
     check::that(guessed == 3 && late == 0 && astray == 0, "after a perfect one only he who has guessed the side", "%.0f of 3, %.0f if he waits to see", guessed, late);
-    const int mid = saved({true, 1, 0.05, true, 0}), flicked = saved({true, 1, 0.05, true, -1, 1, 2}), winded = saved({false, 1, 0.30, true, -1, 0.02});
-    check::that(mid == 3 && flicked == 3 && winded == 3, "so it is in the midst of an exchange, however the answer is told, and out of breath too", "%.0f, %.0f of 3", mid, 10 * flicked + winded);
-    check::that(saved({true, 1, 0.05, true, -1, 1, 0, true}) == 3, "and his hilt in between makes no sure hit of it");
-    const int second = saved({false, 1, 0.05, true, 0}), third = saved({false, 1, 0.05, true, 1});
-    check::that(second == 3 && third == 0, "and nobody saves himself so for ever: he who began it twice, the other once", "%.0f of 3, then %.0f", second, third);
+    check::that(saved({false, 8, 0.05, true}) == 3, "a strong cut that is parried can be followed by a parry too");
+    const int flicked = saved({true, 1, 0.05, true, 1, 1, 2}), winded = saved({false, 1, 0.30, true, 1, 0.02});
+    check::that(flicked == 3 && winded == 3, "so it is however the answer is told, and out of breath too", "%.0f, %.0f of 3", flicked, winded);
+    check::that(saved({true, 1, 0.05, true, 1, 1, 0, true}) == 3, "and his hilt in between makes no sure hit of it");
+    // It has no end of its own; but each turn is a little shorter than the last.
+    const int far_on = saved({false, 1, 0.05, true, 14}), sees = saved({false, 1, 0.42, true, 14}), fifth = saved({false, 1, 0.42, true, 4});
+    check::that(far_on == 3 && fifth == 3 && sees == 0, "in the fourteenth turn an answer can still be parried, but not by one who needs 0.42 s to see it, as in the fourth he can", "%.0f, %.0f of 3", fifth, sees);
 }
 
 static void from_every_side() {
