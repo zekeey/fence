@@ -418,7 +418,7 @@ The computer's sparing a man without a sword made one trick win 14 to 20 of 24, 
 
 ### The lessons (`game/lessons.gd`)
 
-Thirteen, from the start menu, against a partner told what to do through the bridge (`practice` and the words after it in `bridge/session.hpp`); nobody dies in them, and duels know nothing of it. The simulation judges what the
+Twelve, from the start menu, against a partner told what to do through the bridge (`practice` and the words after it in `bridge/session.hpp`); nobody dies in them, and duels know nothing of it. The simulation judges what the
 player does. `--qa lessons FOLDER [ONLY] [WEAPON]` plays them all as they ask, and then does what a newcomer does wrong. Two reviewers, one of them playing badly on purpose, found 15 faults, 14 confirmed, all mended.
 Writing them showed that strokes at a man whose sword was held went past him, all but a few: the holder's chest was turned away from his own sword. That is mended too, and held by a test.
 
@@ -534,6 +534,8 @@ choice between four keys, one of them lit.
 
 ### Wounds that matter (`core/hurt.cpp`)
 
+(What is said here of binding a wound with the hand is history: see "To first blood", below.)
+
 Chosen by the player out of five ideas. Six places (`Where`), each whole, hurt or badly hurt, and each takes something else (`hurting`): sight on one side, speed and strength of a stroke, the
 free hand, breath, blood, legs. Which place it is can be chosen, for each of the six attacks now goes for one of its own (`goes_for`), and the window names it as he draws back. A hand held to a wound (`Order::bind`,
 the key Q) makes the place one better and stops four fifths of its blood, once in a duel for each place; if it comes away before the 0.9 s are over he begins again. That is the way back for the man who was hit first.
@@ -600,3 +602,20 @@ changed legs, and had a loose end in the air; the slit swam over the thigh as he
 **Checks are silent.** `--qa` mutes the game; start Godot with `--audio-driver Dummy` besides.
 
 **Known.** Severing is not begun. The figures are plain shells, so an opening's edge follows an ellipse and not a muscle.
+
+### To first blood, and a hand on the wound (`Terms`, `Combatant::press_wound`)
+
+The player: "There should be no bandages in the duels to the death. In first to draw blood, best of 6, the wounds - if they are not fatal, are bandaged, but with minor improvement of the injuries. Also, like the old build,
+they should move their free hand over their biggest wound, trying to block the blood from squirting out, especially over arterial wounds where the blood pours out."
+
+- **Binding by hand is gone**, with its key, its lesson and the computer's care for it. In a duel to the death nothing gets better but an eye, which clears by itself in 14 s a step.
+- **The free hand** goes to the wound that loses most, an artery counting two and a half times; to another only if that is a third worse. It stays there in a parry and through a stroke, but not on the sword arm while that strikes. The wound
+  then loses 0.55 of what it would. He is no slower for it. An artery that is free spurts farther than any other wound; under the hand the blood wells out round it and runs down, and the hand gets red.
+- **First blood.** A hit that wounds ends the bout; 2.6 s later the next begins (`Duel::next_bout`). `Combatant::dress`: badly hurt becomes hurt, hurt stays, a wound loses 0.12 of what it did, he has 4 % of his blood back, an open belly is
+  closed. One who would be dead within 10 s is not bound, and there is no other bout. Four won ends it, or six fought: 3 to 3 is even, which is what "best of six" says. A bout to break the tie would be easily added.
+
+**Measured** (36 duels at each level between two computers). To the death: 27, 32 and 39 s (apprentice, rival, master), 6 to 7 hits; who hits first wins 61, 80 and 75 of 100. To first blood: 33, 38 and 46 s of fencing and rests, some five
+bouts; who hits first wins about half the matches, so the wounds one keeps do not decide it; a quarter end even, and in one of six somebody dies, of the heart, the great artery or the head.
+
+`--qa holds FOLDER WEAPON` shows the hand at each place, `--qa bouts FOLDER SEED` a match.
+

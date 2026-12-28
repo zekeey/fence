@@ -129,6 +129,9 @@ V3 Combatant::press_at(const Wound& q) const {
     switch (q.seg) {
         case ClavR: return h.b(ClavR).point({0.02, 0, -0.045});
         case UpperArmR: return B.point({0, clamp(q.at.y, -0.10, 0.06), -0.060});
+        // (Round the side his fingers reach, the palm lies a little before it.)
+        case Head: case Neck: { V3 at = q.at - q.in * 0.014; at.x = clamp(at.x, -0.075, 0.045); at.z = min2(at.z, q.seg == Head ? -0.070 - 0.4 * max2(0, 0.045 - absd(at.x)) : -0.035); return B.point(at); }
+        case Thorax: case Abdomen: case Pelvis: { V3 at = q.at - q.in * 0.014; at.x = clamp(at.x, -0.12, 0.085); at.z = min2(at.z, -0.070); return B.point(at); }
         case ThighR: case ThighL: return B.point({clamp(q.at.x, -0.05, 0.05), clamp(q.at.y, 0.03, 0.14), -0.085});
         default: break;
     }
@@ -149,6 +152,7 @@ void Combatant::press_wound(World& w, Wish& in) {
     auto bad = [&](const Wound& q) {
         if ((q.seg >= ClavL && q.seg <= ThumbtipL) || (q.seg >= ShinR && q.seg <= ToesR) || q.seg >= ShinL) return 0.0;
         if (q.seg <= Head && q.at.z > 0.055) return 0.0;
+        if (w.tick < q.beyond) return 0.0;
         // (His sword arm is not to be held while it strikes.)
         if (swings && q.seg > Head) return 0.0;
         const double flow = q.pours + q.bleeds * dexp(-static_cast<double>(w.tick - q.tick) / (240 * 35));
@@ -158,6 +162,7 @@ void Combatant::press_wound(World& w, Wish& in) {
     double worst = best >= 0 ? 1.3 * bad(flesh.wounds[best]) : 0;      // (He does not go to and fro between two.)
     for (int k = 0; k < static_cast<int>(flesh.wounds.size()); ++k)
         if (const double b = bad(flesh.wounds[k]); b > worst) { worst = b; best = k; }
+    if (best != presses) off_it = 0;
     presses = best;
     if (best < 0) return;
     Wound& q = flesh.wounds[best];
@@ -177,6 +182,9 @@ void Combatant::press_wound(World& w, Wish& in) {
     in.bow += leg ? 0.26 : where_of(seg) == Where::Belly ? 0.12 : 0.03;
     if (leg) in.crouch = max2(in.crouch, 0.30);
     on_it = len(h.b(HandL).point({-0.030, -0.028, 0}) - in.left_to) < 0.10;
+    // (What he cannot get at he leaves, for the next.)
+    off_it = on_it ? 0 : off_it + w.params.dt;
+    if (off_it > 1.0) q.beyond = w.tick + 240 * 12;
     if (on_it) q.leaks = hurting::leaks + (1 - hurting::leaks) * (is_hurt(Where::LeftArm) ? 0.5 : 0);
 }
 

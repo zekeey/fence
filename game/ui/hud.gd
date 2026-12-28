@@ -143,8 +143,8 @@ func score(W):
 func darkness():
 	if state==null or int(state.terms)!=1: return 0.
 	if int(state.halted)>=0:
-		var last=int(state.mortal)==1 or int(state.won[0])>3 or int(state.won[1])>3 or int(state.won[0])+int(state.won[1])==6
-		return 0. if last else clampf(((state.t-state.halted)/240.-2.15)/.42,0.,1.)
+		if state.over>=0: return clampf(1.-dawn/.45,0.,1.)
+		return 0. if int(state.mortal)==1 or state.m[0].out or state.m[1].out else clampf(((state.t-state.halted)/240.-2.15)/.42,0.,1.)
 	return clampf(1.-dawn/.45,0.,1.)
 var dawn=9.              # Since the bout began, s.
 

@@ -94,7 +94,8 @@ constexpr double leaks = 0.55;                     // With his hand on it so muc
 constexpr double dries = 14;                       // Blood in the eye is the less by one after so long, s.
 constexpr double dressed = 0.12;                   // Bound between two bouts, so much of it still comes,
 constexpr double restores = 0.04;                  // while he has back this share of all his blood;
-constexpr double mortal = 10;                      // but one who would be dead in so long, s, is past binding.
+constexpr double mortal = 10;                      // but one who would be dead in so long, s, is past binding, and is dead in so long.
+constexpr double dies = 4.5;
 }
 
 enum class Act { None, Cut, Thrust, Lunge, Parry, TakeUp };
@@ -228,9 +229,11 @@ struct Combatant {
     bool bound[where_count] = {};
     int eye = 0, lame = 0;
     int presses = -1;              // The wound (Flesh::wounds) his free hand is at or on its way to, or -1,
-    bool on_it = false;            // and whether it is there.
+    bool on_it = false;            // and whether it is there;
+    double off_it = 0;             // if not, for how long he has been trying, s.
     double dries_in = 0;           // Till the blood in his eye is the less, s.
     int aims = -1;                 // Drawn back, the place the stroke is meant for, or -1.
+    void hears(const Order& o) { skipped_ = o.skip; if (o.foul >= 0) fouls_told_ = o.foul; }   // What he is told, and does not do.
     void dress();                                  // Bound between two bouts.
     // For the next bout: in his place again, his sword in his hand, rested; his wounds he keeps.
     void again(World& w, V3 at, double yaw);
@@ -414,6 +417,8 @@ private:
     void openings();               // Where each is open to the other.
     void halt(bool first, bool second);    // One of them has drawn blood, or both,
     void next_bout();              // and they begin again.
+    void stands_down(int i);       // Till then he does nothing.
+    double ebbs_[2] = {0, 0};      // What one who is past help loses besides, a tick.
 };
 
 // Does a parry against `p` stop the stroke `c`? And does standing in guard `g`?

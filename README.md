@@ -1,7 +1,7 @@
 # Misura
 
 A sword duel for macOS, built anew from the ground up. Two men with sabre, épée or rapier, one
-fight, to the death. Their attacks come out of the fencing books of the time. Every movement is animated and takes its set time; what beats what is a matter
+fight: to the death, or to first blood. Their attacks come out of the fencing books of the time. Every movement is animated and takes its set time; what beats what is a matter
 of clear rules, and the same action always gives the same result.
 
 This is the first playable version of the rebuild. What works, what does not and what was
@@ -10,7 +10,7 @@ branch `misura-0.18-mac`.
 
 ## Play
 
-New to it? **Learn to fight**, in the start menu, is thirteen short lessons against a partner who does what each one needs. They
+New to it? **Learn to fight**, in the start menu, is twelve short lessons against a partner who does what each one needs. They
 show where to point, tell you what went wrong, and nobody dies in them.
 
 ```bash
@@ -31,7 +31,6 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | W A S D | step |
 | Space, with W A S D | skip that way; back, if none is held |
 | W and Space, then a thrust | a running lunge |
-| Hold Q, clear of him | hold your free hand to the worst of your wounds till it is bound |
 | Q, straight after a perfect parry | tear the sword from his hand |
 | E | shove him; pointed at his face, your hilt goes in it |
 | F | kick his leg; or his fallen sword, out of his reach |
@@ -90,7 +89,7 @@ hurt. A hit makes a place one worse; one on the gold diamond, or with all your s
 | --- | --- |
 | Brow | blood runs into the eye on that side: half darkened, and the red mark there is faint. The computer sees what comes from that side late, and often takes it for something else |
 | Sword arm | every stroke takes a fifth longer to raise, badly hurt two fifths, and then there is no full strength in it. Parries are as quick as ever |
-| Left arm | shoves, dust and binding are weak and slow; badly hurt it can do none of them |
+| Left arm | shoves and dust are weak and slow; badly hurt it can do none of them |
 | Chest | breath comes back slowly |
 | Belly | it bleeds, and goes on bleeding |
 | Legs | slower steps, and shorter skips and lunges |
@@ -108,11 +107,18 @@ Each attack goes for a place of its own, whose name lights up as you draw back:
 
 A thrust goes where you point it. What is in the way is hit first: a cut to the belly may find an arm held low.
 
-**Binding.** Get clear of him and hold Q for about a second: the place gets one better and all but stops bleeding. Each place can be bound once in a duel, and the left arm, which does the binding, not at all. Meanwhile you go
-slowly. You can parry or strike at any moment, but then your hand comes away and you have to begin again; so it is when you are hit. The computer binds its wounds too, and comes at you when it sees you at yours.
+**The free hand.** Of itself his left hand goes to the worst wound it can reach, an artery before all else, and stays there while he wards and strikes; it comes away for a lunge, a skip, a shove or dust, and goes
+back. With the hand on it a wound loses a little more than half of what it would. It wells out between the fingers then, where an open artery spurts with the heart. It costs him nothing, and there is no key for it. A badly
+hurt left arm holds nothing; neither can he get at a shin, his back, or that arm itself. In a duel to the death nothing is bound. Only blood in the eye dries, in a quarter of a minute.
 
 A wound is a real opening: cloth, skin, fat, muscle and bone show in it. A cut that hurts belly or chest badly lays it open, and one sees the organs; bowel slips out of an open belly, and goes back
-when a hand is held to it. What is bound is bound with linen. Blood lies on the floor and runs along the joints and the carving. None of it changes the fight, and "Blood" in the menu turns all of it off.
+when a hand is held to it. Blood lies on the floor and runs along the joints and the carving. None of it changes the fight, and "Blood" in the menu turns all of it off.
+
+### To the death, or to first blood
+
+"The duel" in the start menu. **To the death** is one fight, till one of you is dead. **First blood, best of six**: whoever is hit first loses the bout, and one drawn by both at once is fought again. Then your wounds are
+bound with linen, you both go back to your places with your swords in your hands, rested, and the next begins. You keep your wounds, a little the better for it: what was badly hurt is only hurt, what was hurt stays so, and they
+hardly bleed. Four bouts won, and it is yours; three each after six is even. A mortal wound cannot be bound: he who has one dies of it, and the other has won, whatever the score.
 
 ### Without honour
 
@@ -130,7 +136,7 @@ heels of one can still be parried, and each tells less the oftener it is done to
 All of them want him near (dust: within 2.3 m) and cost breath, twice as much for two within three seconds. You cannot parry while you are at it, a stroke you were drawn back for is put
 down, and if it misses you are off your balance, and can neither strike nor parry for most of a second.
 
-The computer fights fair until you do not: struck out of your hand, your sword is yours to take up in peace, once, if you get clear of the blow that follows. (To take up, not to bind your wounds in.) After your first foul the Rival and the Master answer in kind. How each of you fought is told at the end.
+The computer fights fair until you do not: struck out of your hand, your sword is yours to take up in peace, once, if you get clear of the blow that follows. After your first foul the Rival and the Master answer in kind. How each of you fought is told at the end.
 
 ### Blow upon blow
 

@@ -34,6 +34,7 @@ struct Wound {
     bool bone = false;
     bool opens = false;        // It lays the trunk open: one sees in (Duel::meet), till it is bound.
     double leaks = 1;          // So much of its blood comes: less with a hand on it.
+    long beyond = 0;           // Till then he does not try again to get his hand to it.
     double speed = 0;          // Of the blade as it struck, m/s.
     long tick = 0, grew = 0;   // When it was made, and last made worse.
     int by = -1;               // The weapon.

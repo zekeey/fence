@@ -1023,6 +1023,23 @@ static void wounds() {
         check::that(there && some < 0.65 * all && some > 0.4 * all, "his free hand goes to a wound by itself, and keeps some of the blood in, not all", "%.4f of his blood a second, then %.4f", all, some);
         check::that(artery && wards && on > 0.8 * of, "to an artery before all else, and it stays there as he wards and strikes", "%.0f of %.0f ticks of a stroke", on, of);
         check::that(away && back && M.presses < 0, "it comes away to throw dust, and goes back; and a useless arm holds nothing", "away %.0f, back %.0f", away, back);
+        // From wherever before him it comes his hand gets there: temple to temple, throat, sides, hips.
+        int missed = 0, tried = 0;
+        for (Sword s : carried)
+            for (int seg : {static_cast<int>(Head), static_cast<int>(Neck), static_cast<int>(Thorax), static_cast<int>(Abdomen), static_cast<int>(Pelvis)})
+                for (double x : {-0.9, -0.45, 0.45, 0.9}) {
+                    auto f = ailing(Where::Belly, 0, 4.2, s);
+                    Combatant& F = f->man[0];
+                    const double r = F.h.b(seg).shapes[0].r;
+                    F.flesh.blow(f->w, F.h, seg, F.h.b(seg).x + rotate(yaw_q(F.p.yaw), V3{x * r, 0.02, -r * std::sqrt(1 - x * x)}), {0, 0, 1}, {1, 0, 0}, true, 0.05, false, 4, 0, 0.1);
+                    F.flesh.wounds.back().pours = 0.008;
+                    if (F.flesh.wounds.back().at.z > 0.055) continue;
+                    bool got = false;
+                    for (int t = 0; t < 170; ++t) { F.flesh.blood = 1; f->step(); got = F.on_it; }
+                    ++tried;
+                    missed += !got;
+                }
+        check::that(tried > 50 && missed == 0, "wherever before him he is wounded, his hand gets there", "%.0f of %.0f missed", missed, tried);
         // What it cannot reach it lets be, and nothing about it slows him.
         auto e = ailing(Where::Belly, 0);
         wound(*e, ShinL, 0, 0.05, 0.02);
@@ -1097,6 +1114,43 @@ static void wounds() {
         check::that(over == n && wrong == 0, "to first blood, one hit is one bout, they begin again in their places, and it is over after four won or six fought", "%.0f of %.0f matches", over, n);
         check::that(linen > 0 && open < 0.007, "between the bouts their wounds are bound: a bad one is a little better, a light one no worse, and hardly any blood comes", "%.4f of his blood a second at the most", open);
         check::that(dead < n / 4 && even < n / 2 && all > 4 * n, "seldom is one of them dead of it, and now and then it is even", "%.0f dead, %.0f even", dead, even);
+        // What he is told between two bouts is not done in the next, nor what he was told before it done again.
+        {
+            int skips = 0, fouls = 0, begun = 0;
+            for (int seed = 0; seed < 6; ++seed) {
+                auto d = std::make_unique<Duel>();
+                d->start(Sword::Sabre, carried[seed % 3], 2, 40 + seed, Terms::FirstBlood);
+                Order told;
+                for (int t = 0; t < 240 * 60 && d->over < 0; ++t) {
+                    if (t == 60) told.skip = 1;
+                    if (d->halted >= 0 && d->w.tick - d->halted == 200) { ++told.foul; told.which = Foul::Shove; ++told.skip; }
+                    d->order[0] = told;
+                    d->step();
+                    for (const auto& e : d->events) { skips += e.kind == Event::Skip && e.who == 0; begun += e.kind == Event::Bout; }
+                    d->events.clear();
+                }
+                fouls += d->man[0].fouled[static_cast<int>(Foul::Shove)];
+            }
+            check::that(begun > 12 && skips == 6 && fouls == 0, "what he is told between two bouts is not done in the next, nor done twice", "%.0f skips told in 6 matches, %.0f fouls", skips, fouls);
+        }
+        // Past help he is soon dead; and after the last bout nobody dies any more.
+        {
+            std::vector<double> waits(n, 0);
+            std::vector<int> late(n, 0);
+            side_by_side(n, [&](int i) {
+                auto d = std::make_unique<Duel>();
+                d->start(carried[i % 3], carried[i / 3 % 3], i % 3, 300 + i, Terms::FirstBlood);
+                d->minded[0] = true;
+                while (d->over < 0 && d->w.tick < 240 * 300) { d->step(); d->events.clear(); }
+                waits[i] = d->mortal ? (d->over - d->halted) / 240.0 : 0;
+                const bool dead = d->man[0].flesh.dead || d->man[1].flesh.dead;
+                if (!dead) for (int t = 0; t < 240 * 40; ++t) d->step();
+                late[i] = !dead && (d->man[0].flesh.dead || d->man[1].flesh.dead || d->man[0].flesh.out || d->man[1].flesh.out);
+            });
+            double longest = 0; int after = 0, waited = 0;
+            for (int i = 0; i < n; ++i) { longest = max2(longest, waits[i]); waited += waits[i] > 0; after += late[i]; }
+            check::that(waited > 0 && longest < 5.5 && after == 0, "past help he is dead soon, and after the last bout nobody dies any more", "%.1f s at the longest, %.0f died late", longest, after);
+        }
         // Both at once: nobody's, and fought again.
         int both = 0, again = 0, mortal = 0;
         for (int far = 0; far < 6; ++far) {

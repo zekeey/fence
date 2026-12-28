@@ -140,7 +140,9 @@ func _ready():
 	add_child(layer)
 	hud=preload("res://ui/hud.gd").new()
 	layer.add_child(hud)
-	recall()
+	# (A check is the same whatever the player has chosen.)
+	if not "--qa" in OS.get_cmdline_user_args(): recall()
+	else: sound.volume=setup.volume
 	lessons=preload("res://lessons.gd").new()
 	lessons.game=self
 	layer.add_child(lessons)
@@ -588,6 +590,10 @@ func advance(dt):
 		hud.foe=camera.unproject_position(body)
 		hud.ring=clampf(camera.unproject_position(body+camera.global_basis.x*.40).distance_to(hud.foe),56.,170.)
 	if mode=="duel" and state.over>=0:
+		if ended==0. and int(state.terms)==1 and not state.m[0].dead and not state.m[1].dead:
+			# The last bout over, they are bound as after the others.
+			for i in 2: men[i].dressed(state.m[i])
+			hud.dawn=0.
 		ended+=dt
 		if ended>3.:
 			if demo:
@@ -793,7 +799,7 @@ func happen(e):
 		2:
 			hud.say("Your sword is struck from your hand" if who==0 else "You strike the sword from his hand",hud.INK,true)
 			# (Core: Mind::answer_in_kind.)
-			if who==0 and not demo and not lessons.on and conduct_of(0)=="":
+			if who==0 and not demo and not lessons.on and int(state.halted)<0 and conduct_of(0)=="":
 				lost_it+=1
 				hud.say("Get clear, then hold G: he will wait, once" if lost_it==1 else "He has waited once. He will not again",hud.INK if lost_it==1 else hud.RED)
 		3:
@@ -827,7 +833,8 @@ func happen(e):
 			# A bout is decided.
 			sound.tone(6,.5 if who==0 else .25,.7)
 			drawn_out=.7
-			hud.banners=[]
+			# (What this very hit did stays.)
+			hud.banners=hud.banners.filter(func(b): return b[2]>(3.39 if b[3] else 2.39))
 			hud.said[2]=0.
 			hud.say("Both at once: this bout is fought again" if who<0 else "First blood is yours" if who==0 else "First blood is his",hud.INK if who<0 else hud.GOLD if who==0 else hud.RED,true)
 			if int(state.mortal)==1: hud.say("There will be no other bout: the wound is mortal",hud.INK)
@@ -850,6 +857,8 @@ func happen(e):
 			hud.hits=[]
 			hud.said[2]=0.
 			hud.say("Bout %d" % int(e[3]),hud.INK,true)
+			# A parry held all the while he has at once.
+			if not demo and (key(KEY_SHIFT)>0. or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)): ward(true,false)
 
 # Where a man can be hurt (Core: Where), and what it does to him: hurt, and badly hurt.
 const PLACES=["your brow","your sword arm","your left arm","your chest","your belly","your leg"]

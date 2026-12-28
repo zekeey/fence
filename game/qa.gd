@@ -550,20 +550,26 @@ func _ready():
 			game.begin(false,5); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 			var bouts_=0
 			var linen=0
+			var kept_=true
 			for k in 60*150:
 				if game.state.m[0].doing=="on guard" and int(game.state.halted)<0:
 					if game.hud.coming>=0 and game.state.m[1].through>.5: point_at_side(game.hud.coming); button(MOUSE_BUTTON_RIGHT,true); wait(26); button(MOUSE_BUTTON_RIGHT,false)
 					elif k%70==0: point_at_side([6,1,3][k/70%3]); button(MOUSE_BUTTON_LEFT,true); wait(4); button(MOUSE_BUTTON_LEFT,false)
 				tap(KEY_W,game.men[0].bone(0).origin.distance_to(game.men[1].bone(0).origin)>1.7)
+				# (Between two bouts he keeps the parry down, and asks for what is not to be done then.)
+				if int(game.state.halted)>=0 and int(game.state.t-game.state.halted)>300: tap(KEY_SHIFT,true)
 				wait(1)
 				if int(game.state.bout)-1>bouts_:
+					wait(6)
+					kept_=kept_ and game.state.m[0].doing=="parrying"
+					tap(KEY_SHIFT,false)
 					bouts_=int(game.state.bout)-1
 					linen=maxi(linen,game.men[0].bands.size()+game.men[1].bands.size())
 					if not (game.state.m[0].armed and game.men[0].bone(0).origin.distance_to(game.men[1].bone(0).origin)>2.9): print("      not in their places")
 				if game.state.over>=0: break
-			tap(KEY_W,false)
+			tap(KEY_W,false); tap(KEY_SHIFT,false)
 			var won_=int(game.state.won[0])+int(game.state.won[1])
-			failed+=check(game.state.over>=0 and (won_==6 or maxi(int(game.state.won[0]),int(game.state.won[1]))==4 or game.state.m[0].dead or game.state.m[1].dead) and linen>0,"to first blood: %d bouts, %d to %d, and linen on them after it" % [won_,int(game.state.won[0]),int(game.state.won[1])])
+			failed+=check(game.state.over>=0 and (won_==6 or maxi(int(game.state.won[0]),int(game.state.won[1]))==4 or game.state.m[0].dead or game.state.m[1].dead) and linen>0 and kept_,"a parry held through the pause is there; to first blood: %d bouts, %d to %d, and linen on them after it" % [won_,int(game.state.won[0]),int(game.state.won[1])])
 			game.setup.terms=0; game.setup.level=1; alone=true
 			# The switch for blood: with it off nothing of an open belly is seen, nor blood anywhere; with it on it is.
 			var shows=[]

@@ -128,6 +128,8 @@ func open(which):
 		"start":
 			label("Misura",64,title)
 			label("A right parry always holds; what gets past it wounds.",15,null,Color(.95,.93,.88,.7))
+			box.position.y=32
+			box.add_theme_constant_override("separation",9)
 			choice("The duel","terms",["To the death","First blood, best of six"])
 			choice("Your sword","mine",game.SWORDS)
 			choice("His sword","his",game.SWORDS)
@@ -221,7 +223,7 @@ func judge():
 		var his_way=game.conduct_of(1)
 		verdict[1].text=tail+"\n\n"+("You fought with honour." if fair=="" else "Not in the books of honour: %s." % fair)+("" if his_way=="" else "\nHe did not: %s." % his_way if fair=="" else "\nNor was he any better: %s." % his_way)
 		return
-	verdict[0].text="Both are dead" if w<0 else "He is dead" if w==0 and me.loses>.001 else "You live" if w==0 else "You are dead"
+	verdict[0].text="Both are dead" if w==-1 else "He is dead" if w==0 and me.loses>.001 else "You live" if w==0 else "You are dead"
 	var more=""
 	if w==0 and me.loses>.001:
 		more=" You are senseless, and still bleeding." if me.out else " You are still bleeding: %d%% of your blood is left." % int(me.blood*100.)

@@ -1089,8 +1089,23 @@ void Duel::halt(bool first, bool second) {
     drew = first && second ? -1 : first ? 0 : 1;
     if (drew >= 0) ++won[drew];
     // (One who has not so long to live is past binding: they wait for his end.)
-    for (const Combatant& M : man) mortal = mortal || M.flesh.blood - M.flesh.loses(w.tick) * hurting::mortal < 0.45;
+    for (int i = 0; i < 2; ++i) {
+        const Flesh& f = man[i].flesh;
+        if (f.dead || f.blood - f.loses(w.tick) * hurting::mortal >= 0.45) continue;
+        mortal = true;
+        ebbs_[i] = max2(0, f.blood - 0.45) / (hurting::dies * 240);
+    }
     events.push_back({Event::FirstBlood, w.tick, drew, man[drew < 0 ? 0 : 1 - drew].middle(), static_cast<double>(bout), {}});
+}
+
+// Nothing is asked of him; and what he was told meanwhile is not done afterwards.
+void Duel::stands_down(int i) {
+    const int skip = order[i].skip;
+    man[i].hears(order[i]);
+    order[i] = Order{};
+    order[i].press = man[i].pressed;
+    order[i].skip = skip;
+    order[i].foul = -1;
 }
 
 void Duel::next_bout() {
@@ -1100,8 +1115,7 @@ void Duel::next_bout() {
     for (int i = 0; i < 2; ++i) {
         man[i].dress();
         man[i].again(w, {0, 0, i ? -1.6 : 1.6}, i ? pi : 0);
-        order[i] = Order{};
-        order[i].press = man[i].pressed;
+        stands_down(i);
         had_[i] = true;
     }
     for (int i = 0; i < 2; ++i) mind[i].again(man[1 - i], w.tick);
@@ -1178,7 +1192,9 @@ void Duel::openings() {
 void Duel::step() {
     for (int i = 0; i < 2; ++i) {
         if (minded[i] && fights()) order[i] = mind[i].think(w, man[i], man[1 - i], w.tick, exchange);
-        if (!fights() && !man[i].flesh.dead) { order[i] = Order{}; order[i].press = man[i].pressed; order[i].foul = -1; }
+        if (!fights() && !man[i].flesh.dead) stands_down(i);
+        // (Past help, he does not linger.)
+        if (halted >= 0 && over < 0) man[i].flesh.blood -= ebbs_[i];
     }
     for (int i = 0; i < 2; ++i)
         if (!man[i].flesh.out) {
@@ -1214,6 +1230,8 @@ void Duel::step() {
         if (won[0] * 2 > bouts || won[1] * 2 > bouts || won[0] + won[1] == bouts) {
             over = w.tick;
             winner = won[0] > won[1] ? 0 : won[1] > won[0] ? 1 : -2;
+            // (And they are seen to for good.)
+            for (Combatant& M : man) { M.dress(); for (auto& q : M.flesh.wounds) q.pours = q.bleeds = 0; }
         } else next_bout();
     }
     // (He who is left may yet die of what he was given.)
