@@ -177,6 +177,7 @@ A stroke at nothing takes half as long again to come back from as one that lands
 | `tools/test.sh` | every test, results in `docs/checks/` |
 | `tools/bridge.sh` | the simulation for the game window |
 | `tools/reach.sh` | from how far each attack lands, and when; `tools/reach.sh meets` measures it anew after an attack has been redrawn |
+| `tools/art.sh` | whether everything drawn keeps to its triangle budget and the style, see [docs/ART_STYLE.md](docs/ART_STYLE.md) |
 | `tools/app.sh` | the Mac app |
 
 `core/` is the simulation, `bridge/` hands it to the window, `game/` is the window (Godot).

@@ -1,4 +1,5 @@
 extends MeshInstance3D
+const Style=preload("res://art/style.gd")
 # A handful of dust, thrown: soft brown puffs that fly, spread and settle.
 const MOST=70
 var puffs=[]             # [where, how fast, how long it still has, how long it had, how big]
@@ -7,16 +8,12 @@ var cloud=ImmediateMesh.new()
 var rng=RandomNumberGenerator.new()
 
 func _ready():
+	Style.declare(self,"effect","dust")
 	rng.seed=9
 	for i in MOST: puffs.append([Vector3.ZERO,Vector3.ZERO,0.,1.,0.])
 	mesh=cloud
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m=StandardMaterial3D.new()
-	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo=true
-	m.cull_mode=BaseMaterial3D.CULL_DISABLED
-	material_override=m
+	material_override=Style.made("air")
 
 func clear():
 	for p in puffs: p[2]=0.

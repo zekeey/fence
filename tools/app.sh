@@ -12,6 +12,8 @@ done
 [ -d "$ENGINE" ] || { echo "Godot 4.7 or later was not found; set GODOT_APP to its .app"; exit 1; }
 tools/bridge.sh
 "$ENGINE/Contents/MacOS/Godot" --headless --path game --import >/dev/null 2>&1 || true
+# (Out of style or over budget it is not packed; SKIP_ART=1 packs it all the same.)
+[ -n "${SKIP_ART:-}" ] || GODOT="$ENGINE/Contents/MacOS/Godot" tools/art.sh || { echo "Not packed. SKIP_ART=1 tools/app.sh packs it all the same."; exit 1; }
 NAME="${1:-Misura}"
 case "$NAME" in *[!A-Za-z0-9\ -]*) echo "The name may have letters, digits, spaces and dashes"; exit 1;; esac
 ID=studio.misura.rebuild
