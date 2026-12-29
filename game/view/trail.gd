@@ -1,4 +1,5 @@
 extends MeshInstance3D
+const Style=preload("res://art/style.gd")
 # The air a blade has just torn: bright along the steel and gone at once behind
 # it, wide and clear only as far as the point is really fast. A thrust, which
 # goes along itself, leaves no more than a line.
@@ -17,15 +18,10 @@ const AIR=Color(.90,.95,1.)
 const GLINT=Color(1.,.985,.95)
 
 func _ready():
+	Style.declare(self,"effect","trail")
 	mesh=band
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m=StandardMaterial3D.new()
-	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo=true
-	m.cull_mode=BaseMaterial3D.CULL_DISABLED
-	m.no_depth_test=false
-	material_override=m
+	material_override=Style.made("air")
 
 func clear():
 	points=[]

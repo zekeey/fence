@@ -64,8 +64,6 @@ var leaves=false         # What he was drawing back for before the skip is given
 var blows_was=0          # The blows of the exchange so far, to hear each new one.
 var his_blood=[1.,1.]    # What each had left, to tell what a hit has cost.
 var clock=0.
-var stopped=0.          # A blow that tells holds everything still for a moment.
-var drawn_out=0.        # And the last one is seen slowly.
 # The camera's own heading: it does not turn when he does.
 var view_yaw=0.
 var eye=Vector3.ZERO
@@ -94,10 +92,6 @@ const SWORDS=["Sabre","Épée","Rapier"]
 const LEVELS=["Apprentice","Rival","Master"]
 const SEG=["pelvis","belly","chest","neck","head","shoulder","upper arm","forearm","hand","fingers","fingers","thumb","thumb","shoulder","upper arm","forearm","hand","fingers","fingers","thumb","thumb","thigh","shin","foot","foot","thigh","shin","foot","foot"]
 const ORGANS=["brain","spine","heart","great artery","throat artery","collar artery","arm artery","wrist artery","thigh artery","shin artery","windpipe","lung","liver","stomach","bowel"]
-const DRESS=[
-	{"jacket":Color("243c5e"),"hose":Color("3a3c42"),"boot":Color("2b2320"),"skin":Color("a87a5c"),"hair":Color("3a2a1e")},
-	{"jacket":Color("5e211c"),"hose":Color("38322b"),"boot":Color("241e1c"),"skin":Color("9c6d50"),"hair":Color("1f1a18")},
-]
 
 func _ready():
 	# (Checks are silent, always.)
@@ -202,13 +196,14 @@ func begin(watch,seed_value=-1):
 	state=ask("start %d %d %d %d %d %d" % [mine,his,setup.level,seed_now,1 if watch else 2 if lessons.on or qa!=null and qa.alone else 0,0 if watch and qa==null or lessons.on else int(setup.terms)])
 	shapes=ask("shapes")
 	for i in 2:
-		men[i].build(shapes,i,DRESS[i])
+		men[i].build(shapes,i,men[i].model.DRESS[i])
 		swords[i].build(shapes,i)
 		trails[i].clear()
 		was_doing[i]=""
 		had_steps[i]=0
 	sparks.clear()
 	dust.clear()
+	staggers=[-1,0.]
 	foul=0
 	knock=Vector3.ZERO
 	knock_v=Vector3.ZERO
@@ -232,8 +227,6 @@ func begin(watch,seed_value=-1):
 	his_blood=[1.,1.]
 	hud.hits=[]
 	hud.said=["",Color.WHITE,0.]
-	stopped=0.
-	drawn_out=0.
 	ended=0.
 	debt=0.
 	slow=false
@@ -578,18 +571,16 @@ func advance(dt):
 	clock+=dt
 	if mode=="paused":
 		return
-	var pace=.25 if slow else 1.
-	if stopped>0.:
-		stopped-=dt
-		pace=0.
-	elif drawn_out>0.:
-		drawn_out-=dt
-		pace*=.3
+	# (A blow that tells holds everything still for a moment, and the last one is seen slowly. The duel does that itself,
+	# DuelState::dwells: it is told of every tick all the same.)
+	var held=float(state.pace)
+	var clocked=.25 if slow and held>0. else 1.
+	var pace=clocked*held
 	if leaping>0.:
 		leaping-=dt
 		if leaping<=0. or way_pressed()!=Vector2.ZERO: spring_off()
 	turn_over(dt*pace)
-	debt+=dt*TICKS*pace
+	debt+=dt*TICKS*clocked
 	var n=int(debt)
 	debt-=n
 	if n>0:
@@ -653,7 +644,7 @@ func frame_state(dt):
 	var contacts=PackedVector4Array()
 	for i in 2:
 		var m=state.m[i]
-		men[i].place(state.b)
+		men[i].place(state.b,dt)
 		swords[i].place(state.b)
 		swords[i].update(state.t,gore)
 		var strikes=m.doing in ["striking","lunging"]
@@ -700,6 +691,11 @@ func frame_state(dt):
 		blood.flows=gore>0.
 		blood.advance(dt)
 		sparks.advance(dt)
+		if staggers[1]>0.:
+			staggers[1]-=dt
+			var pace=vec(state.m[staggers[0]].com)-staggered_from
+			for seg in [23,27]: if pace.length()>.004: dust.scuff(men[staggers[0]].bone(seg).origin,pace.normalized(),.34)
+		if staggers[0]>=0: staggered_from=vec(state.m[staggers[0]].com)
 		dust.advance(dt)
 	hud.state=state
 	hud.cursor=cursor
@@ -786,7 +782,6 @@ func happen(e):
 				if how&3: sound.tone(6,.55 if how&2 else .32,1.25 if how&2 else 1.)
 			if fresh:
 				sound.hit(kind==2,clampf(.35+e[6]*7.+(.2 if how&2 else 0.),.35,1.))
-				stopped=(.10 if how&2 or e[6]>.05 else .075 if e[6]>.03 else .055)
 				var into=(men[who].bone(2).origin-men[1-who].bone(2).origin).normalized()
 				strike_eye(into,1.3 if mine else 1.9)
 				if setup.gore and e[6]>.005:
@@ -825,17 +820,14 @@ func happen(e):
 		5:
 			hud.say("You are senseless" if who==0 else "He is senseless",hud.INK,true)
 		6:
-			drawn_out=.9
 			hud.say("You are dead" if who==0 else "He is dead",hud.INK,true)
 		7:
 			hud.word(parry_of(0) if who==0 else "He parries",hud.GUARD if who==0 else hud.INK)
 		8:
-			stopped=.10
 			hud.word("Perfect: "+parry_of(0) if who==0 else "He parries perfectly",hud.GOLD if who==0 else hud.INK)
 		9:
 			hud.word("Blocked" if who==0 else "He blocks",hud.INK)
 		10:
-			stopped=.06
 			hud.word("Your guard is broken" if who==0 else "His guard is broken",hud.RED if who==0 else hud.GOLD)
 		11:
 			sound.tone(1,.55,1.5)
@@ -843,12 +835,10 @@ func happen(e):
 		14:
 			if not setup.gore: return
 			sound.hit(true,1.)
-			stopped=.14
 			hud.say(("Your belly is cut open" if int(e[3])==4 else "Your chest is laid open") if who==0 else "His belly is cut open" if int(e[3])==4 else "His chest is laid open",hud.RED if who==0 else hud.GOLD,true)
 		13:
 			# A bout is decided.
 			sound.tone(6,.5 if who==0 else .25,.7)
-			drawn_out=.7
 			# (What this very hit did stays.)
 			hud.banners=hud.banners.filter(func(b): return b[2]>(3.39 if b[3] else 2.39))
 			hud.said[2]=0.
@@ -906,24 +896,35 @@ func tell_hurt(who):
 
 # What no gentleman does: shove, kick, dust, hilt, his sword torn from his hand, his fallen sword kicked away.
 const FOULS=["","shove","kick","dust","hilt","sword torn away","sword kicked away"]
+var staggered_from=Vector3.ZERO
+var staggers=[-1,0.]     # Who is sent back just now, and for how long still, s: his feet scrape up the dust.
 func fouled(who,which,met,at):
 	var mine=who==0
+	var way=(men[1-who].bone(2).origin-men[who].bone(2).origin).normalized()
 	match which:
 		1:
-			sound.hit(false,.45 if met else .1)
-			if met: strike_eye((men[1-who].bone(2).origin-men[who].bone(2).origin).normalized(),.6 if mine else 2.2)
-		2: sound.foot(1. if met else .5)
+			sound.foot(.7)
+			sound.hit(false,.75 if met else .1)
+			if met:
+				strike_eye(way,1.3 if mine else 3.2)
+				dust.beat_out(at,way,.8)
+				staggers=[1-who,.42]
+		2:
+			sound.foot(1. if met else .5)
+			if met:
+				sound.hit(false,1.2)
+				strike_eye(way,1.6 if mine else 3.6)
+				dust.beat_out(men[1-who].bone(0).origin-way*.15,way,1.4)
+				staggers=[1-who,.30]
 		3:
-			var way=(men[1-who].bone(4).origin-at).normalized()
-			dust.throw_at(at,way)
+			dust.throw_at(at,men[1-who].bone(4).origin)
 			sound.tone(1,.5,1.7)
 		4:
 			sound.hit(false,1. if met else .1)
 			if met:
-				stopped=.08
 				strike_eye((men[1-who].bone(2).origin-men[who].bone(2).origin).normalized(),1. if mine else 2.8)
 		6: sound.clash(weapon_of(1-who),weapon_of(1-who),.8)
-	var said=[["Missed him","He misses"],["You shove him back","He shoves you"],["His leg gives","He kicks your leg"],["Dust in his eyes","Dust in your eyes"],["Your hilt in his face","His hilt in your face"],["You tear the sword from his hand","He tears your sword from your hand: hold G"],["You kick his sword away","He kicks your sword away"]]
+	var said=[["Missed him","He misses"],["You shove him back","He shoves you"],["You kick the breath out of him","He kicks the breath out of you"],["Dust in his eyes","Dust in your eyes"],["Your hilt in his face","His hilt in your face"],["You tear the sword from his hand","He tears your sword from your hand: hold G"],["You kick his sword away","He kicks your sword away"]]
 	hud.word(said[which if met else 0][0 if mine else 1],hud.INK if not met else hud.GOLD if mine else hud.RED)
 
 # How he has fought, in a line, for the end.

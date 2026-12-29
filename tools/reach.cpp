@@ -13,7 +13,7 @@ static int meets(){
   drawn(Sword::Sabre); static double a[3][8],b[3][8]; std::vector<std::thread> T;
   for(int s=0;s<3;++s)for(int k=0;k<8;++k)T.emplace_back([s,k]{
     const Sword w=carried[s]; const double far=k<6?school(w).line[k].far:(k==7?2.25:1.75)+sword_def(w).blade-0.93; double n=0,x=0,y=0,xx=0,xy=0;
-    for(double g=far-0.45;g<far+0.16;g+=0.05){ auto D=std::make_unique<Duel>(); D->start(w,Sword::Sabre,1,5); D->minded[1]=false; D->order[1].guard=k==5?Guard::High:Guard::Low; D->beat.period=D->beat.slowest=D->beat.quickest=60;
+    for(double g=far-0.45;g<far+0.16;g+=0.05){ auto D=std::make_unique<Duel>(); D->start(w,Sword::Sabre,1,5); D->minded[1]=false; D->order[1].guard=k==5?Guard::High:Guard::Low;
       for(int t=0;t<90;++t){D->man[1].p.root={0,0,1.6-g};D->step();} D->events.clear();
       Order o; o.act=k==7?Act::Lunge:k==6?Act::Thrust:Act::Cut; o.cut=(Cut)(k>6?6:k); o.press=1; o.marked=true; o.mark=D->man[1].h.b(k==0?Head:Thorax).x; double drawn=0; bool hit=false;
       for(int t=0;t<300&&!hit;++t){D->order[0]=o;const double was=D->man[0].t;D->step();if(D->man[0].through()==0)drawn=D->man[0].swing.meets*D->man[0].takes;for(auto&e:D->events)if(e.kind==Event::Hit&&e.who==1){hit=true;const double q=was-drawn,z=g-far;++n;x+=z;y+=q;xx+=z*z;xy+=z*q;}D->events.clear();}}

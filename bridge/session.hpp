@@ -4,10 +4,13 @@
 // the player's own fighter.
 //
 //   start A B LEVEL SEED [demo [TERMS]]   A and B are 0 sabre, 1 epee, 2 rapier; demo 1: both by the computer; 2: neither;
+//                                 3: two players, on the same terms (LEVEL is nothing to them, and `both` takes the place of `step`);
 //                                 TERMS 0: to the death; 1: to first blood, the best of six
 //   shapes                        what every body is made of, once after start
 //   step N FWD SIDE TURN LEAN CROUCH KNEEL GUARD ACT CUT HOLD PRESS STRONG
 //       X Y MARKED MX MY MZ SKIP SX SY FOUL WHICH 0   N ticks of 1/240 s with these orders, then the state
+//                                 (After a blow that tells some of them pass with everything still: DuelState::dwells.)
+//   both N ORDERS ORDERS          the same for two players: twenty-four numbers for the one, and then for the other
 //   state                         the state as it is
 //   floor STEPS [X Z ML SPEED]... blood that has fallen on the floor, and so many 1/30 s of its flowing; what has changed
 //   place FAR                     the other man so far off (only after demo 2)
@@ -25,6 +28,8 @@
 //     lose                        the player's sword is on the floor
 #include <array>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <string>
 
@@ -36,7 +41,7 @@ namespace misura {
 class Session {
     std::unique_ptr<Duel> duel = std::make_unique<Duel>();
     std::unique_ptr<Spill> spill = std::make_unique<Spill>();
-    bool started = false, alone = false;
+    bool started = false, alone = false, two = false;
     std::string out;
 
     // The partner in the lessons.
@@ -169,7 +174,7 @@ class Session {
         Duel& d = *duel;
         char s[512];
         const Exchange& x = d.exchange;
-        std::snprintf(s, sizeof s, "{\"t\":%ld,\"over\":%ld,\"winner\":%d,\"terms\":%d,\"bout\":%d,\"won\":[%d,%d],\"halted\":%ld,\"mortal\":%d,\"waited\":%d,\"exchange\":[%d,%.3f,%.3f,%d,%d,%.3f],\"b\":[", d.w.tick, d.over, d.winner, static_cast<int>(d.terms), d.bout, d.won[0], d.won[1], d.halted, d.mortal ? 1 : 0, d.mind[1].waited() ? 1 : 0, x.blows, x.heat(), x.gap, x.longest, x.turns, x.beat());
+        std::snprintf(s, sizeof s, "{\"t\":%ld,\"pace\":%.1f,\"over\":%ld,\"winner\":%d,\"terms\":%d,\"bout\":%d,\"won\":[%d,%d],\"halted\":%ld,\"mortal\":%d,\"waited\":%d,\"exchange\":[%d,%.3f,%.3f,%d,%d,%.3f],\"b\":[", d.w.tick, d.pace(), d.over, d.winner, static_cast<int>(d.terms), d.bout, d.won[0], d.won[1], d.halted, d.mortal ? 1 : 0, d.mind[1].waited() ? 1 : 0, x.blows, x.heat(), x.gap, x.longest, x.turns, x.beat());
         out = s;
         for (const auto& b : d.w.bodies) { v3(b.x); num(b.q.x, 5); num(b.q.y, 5); num(b.q.z, 5); num(b.q.w, 5); }
         close(']');
@@ -248,7 +253,42 @@ class Session {
         return out;
     }
 
+    // One man's orders: twenty-four numbers. They may come from another machine: whatever is no number, or no order a hand
+    // could give, is made one.
+    static bool order_from(const char*& p, Order& o) {
+        double v[24];
+        for (double& x : v) {
+            char* end;
+            x = std::strtod(p, &end);
+            if (end == p) return false;
+            p = end;
+            x = x == x ? clamp(x, -1e9, 1e9) : 0;
+        }
+        auto part = [&](int k, double most) { return clamp(v[k], -most, most); };
+        auto count = [&](int k) { return static_cast<int>(max2(v[k], 0)); };     // (These only ever grow. Less than none is for the duel itself to say.)
+        auto one_of = [&](int k, int n) { const int i = static_cast<int>(v[k]); return i < 0 || i >= n ? 0 : i; };
+        o = Order{};
+        o.fwd = part(0, 1); o.side = part(1, 1); o.turn = part(2, 1); o.lean = part(3, 1);
+        o.crouch = v[4] != 0; o.kneel = v[5] != 0;
+        o.guard = static_cast<Guard>(one_of(6, static_cast<int>(Guard::Hanging)));
+        o.act = static_cast<Act>(one_of(7, 6));
+        o.cut = static_cast<Cut>(one_of(8, cut_count));
+        o.hold = v[9] != 0;
+        o.press = count(10);
+        o.strong = v[11] != 0;
+        o.points = true;
+        o.x = part(12, 10); o.y = part(13, 10);
+        o.marked = v[14] != 0;
+        o.mark = {part(15, 20), part(16, 20), part(17, 20)};
+        o.skip = count(18); o.skip_x = part(19, 1); o.skip_y = part(20, 1);
+        o.foul = count(21);
+        o.which = static_cast<Foul>(one_of(22, foul_count));
+        return true;
+    }
+
 public:
+    // The duel itself, for whoever keeps two of them together.
+    const Duel& now() const { return *duel; }
     std::string run(const char* line) {
         char word[16] = {};
         if (std::sscanf(line, "%15s", word) != 1) return "{\"error\":\"nothing asked\"}";
@@ -258,8 +298,10 @@ public:
             unsigned long long seed = 1;
             std::sscanf(line, "%*s %d %d %d %llu %d %d", &a, &b, &level, &seed, &demo, &terms);
             auto one = [](int k) { return carried[k < 0 || k >= carried_count ? 0 : k]; };
-            duel->start(one(a), one(b), level < 0 ? 0 : level > 2 ? 2 : level, seed, terms == 1 ? Terms::FirstBlood : Terms::Death);
+            duel->start(one(a), one(b), level < 0 ? 0 : level > 2 ? 2 : level, seed, terms == 1 ? Terms::FirstBlood : Terms::Death, demo == 3 ? Against::Player : Against::Computer);
+            duel->dwells = true;
             duel->minded[0] = demo == 1;
+            two = demo == 3;
             // (Left alone he stands open, his sword low.)
             if (demo == 2) { duel->minded[1] = false; duel->order[1].guard = Guard::Low; }
             alone = demo == 2;
@@ -350,22 +392,19 @@ public:
             }
         }
         if (w == "state") return state();
-        if (w == "step") {
-            int n = 0, crouch = 0, kneel = 0, guard = 0, act = 0, cut = 0, hold = 0, press = 0, strong = 0;
-            Order o;
-            int marked = 0, spare = 0, which = 0;
-            if (std::sscanf(line, "%*s %d %lf %lf %lf %lf %d %d %d %d %d %d %d %d %lf %lf %d %lf %lf %lf %d %lf %lf %d %d %d", &n, &o.fwd, &o.side, &o.turn, &o.lean, &crouch, &kneel, &guard, &act, &cut, &hold, &press, &strong, &o.x, &o.y, &marked, &o.mark.x, &o.mark.y, &o.mark.z, &o.skip, &o.skip_x, &o.skip_y, &o.foul, &which, &spare) != 25)
-                return "{\"error\":\"step wants twenty-five numbers\"}";
-            o.points = true;
-            o.marked = marked;
-            o.which = static_cast<Foul>(which < 0 || which >= foul_count ? 0 : which);
-            o.crouch = crouch; o.kneel = kneel; o.hold = hold; o.press = press; o.strong = strong;
-            o.guard = static_cast<Guard>(guard < 0 || guard >= static_cast<int>(Guard::Hanging) ? 0 : guard);
-            o.act = static_cast<Act>(act < 0 || act > 5 ? 0 : act);
-            o.cut = static_cast<Cut>(cut < 0 || cut >= cut_count ? 0 : cut);
-            for (int i = 0; i < n && i < 240; ++i) {
-                if (!duel->minded[0]) duel->order[0] = o;
-                if (partner.on) partner_acts();
+        if (w == "step" || w == "both") {
+            if (two != (w == "both")) return two ? "{\"error\":\"two players: both, not step\"}" : "{\"error\":\"one player: step, not both\"}";
+            const char* p = std::strstr(line, w.c_str()) + w.size();
+            char* end;
+            const long n = std::strtol(p, &end, 10);
+            Order o[2];
+            const bool told = end != p;
+            p = end;
+            if (!told || !order_from(p, o[0]) || (two && !order_from(p, o[1]))) return two ? "{\"error\":\"both wants forty-nine numbers\"}" : "{\"error\":\"step wants twenty-five numbers\"}";
+            for (long i = 0; i < n && i < 240; ++i) {
+                for (int k = 0; k <= (two ? 1 : 0); ++k)
+                    if (!duel->minded[k]) duel->order[k] = o[k];
+                if (partner.on && duel->still == 0) partner_acts();
                 duel->step();
             }
             return state();

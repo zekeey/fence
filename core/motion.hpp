@@ -91,6 +91,9 @@ struct Drawn {
     ArmPose parry[cut_count];
     ArmPose low;                      // His sword beaten down,
     ArmPose hilt;                     // and his hilt thrust in the other man's face.
+    // Drawn back already, and over to be drawn back for another: the shortest way for his arm that does not take the
+    // blade through himself, straight or past some other place it knows. (`when` runs from 0 to 1.)
+    Swing over(Sword s, const ArmPose& from, const ArmPose& to) const;
     // The point held at any place on a plane before him, and a thrust drawn back and
     // sent out any way: worked out on a grid, and run between.
     static constexpr int wide = 9, high = 9, ways = 7;
@@ -137,9 +140,12 @@ struct Wish {
     V3 left_to, left_in, left_along;     // (Laid on himself: the way into him, and the way the fingers go, if it is not as the arm comes.)
     double left_quick = 20;   // How fast its joints may turn for it, rad/s.
     double twist = 0;
+    double sights = 0;        // Drawn back for a thrust, his free hand goes out before him along the line of it, 0..1.
     // The foot that is behind comes through to a place (its heel's) and goes back: how far through that he is, 0..1, or -1.
     double kick = -1;
     V3 kick_to;
+    double kick_high = 0;     // 0 along the floor .. 1 into his body, with the knee drawn right up and the sole foremost.
+    double nod = 0;           // His head thrown forward (+) or back (-) off the level it keeps, rad.
     // A leg is hurt, so badly (0..1), and which: 0 the right, 1 the left.
     double limp = 0;
     int lame = 0;
@@ -189,7 +195,7 @@ private:
     double seized_ = 1;
     double tip_ = 0, roll_ = 0;
     double bow_ = 0, bow_v_ = 0, side_ = 0, side_v_ = 0, low_ = 0, low_v_ = 0;
-    double twist_ = 0, twist_v_ = 0, limp_ = 0;
+    double twist_ = 0, twist_v_ = 0, limp_ = 0, nod_ = 0, nod_v_ = 0;
     V3 kick_from_;
     double kick_toes_ = 0;    // The foot's pitch in it: + pointed, - drawn up.
     bool skips_ = false, kicks_ = false;

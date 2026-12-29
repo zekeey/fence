@@ -7,31 +7,10 @@ var length=1.
 var bloody_at=-1.
 var coat=0.
 var parts={}             # What it is made of, by material, while it is built.
-# Bright metal needs something to mirror, and the court has no sky to give it:
-# a pale sky, sunlit walls and a dark floor are told to it here.
-const METAL="shader_type spatial;
-render_mode cull_disabled;
-uniform vec3 tint : source_color = vec3(.80,.82,.85);
-uniform float rough = .25;
-uniform float mirror = 1.0;
-varying vec3 local;
-void vertex(){ local=VERTEX; }
-void fragment(){
-	vec3 n=normalize(NORMAL);
-	vec3 r=(INV_VIEW_MATRIX*vec4(reflect(-VIEW,n),0.)).xyz;
-	vec3 wall=vec3(.42,.36,.27);
-	vec3 seen=r.y>0. ? mix(wall,vec3(.62,.72,.84),smoothstep(.10,.42+rough*.5,r.y)) : mix(wall,vec3(.13,.115,.10),smoothstep(.0,.22+rough*.6,-r.y));
-	float edge=pow(1.-clamp(dot(n,VIEW),0.,1.),4.);
-	// The inside, by the hand, lies in its own shade.
-	float shade=FRONT_FACING ? 1. : .30;
-	ALBEDO=tint*.55*shade;
-	METALLIC=.75;
-	ROUGHNESS=rough;
-	EMISSION=mix(tint,vec3(1.),edge*.6)*seen*mirror*shade*.62;
-}"
-static var metal_shader
+const Style=preload("res://art/style.gd")
 
 func build(shapes,index):
+	Style.declare(self,"weapon",shapes.swords[index].name)
 	for c in get_children():
 		c.queue_free()
 	var d=shapes.swords[index]
@@ -40,9 +19,7 @@ func build(shapes,index):
 	coat=0.
 	bloody_at=-1.
 	var com=Vector3(d.com[0],d.com[1],d.com[2])
-	var m=ShaderMaterial.new()
-	m.shader=preload("res://art/steel.gdshader")
-	m.set_shader_parameter("tip",d.blade-com.y)
+	var m=Style.made("steel",{"tip":d.blade-com.y})
 	steel=m
 	parts={}
 	put(blade(d),m,com)
@@ -55,29 +32,13 @@ func build(shapes,index):
 		n.mesh=parts[mat].commit()
 		n.material_override=mat
 		add_child(n)
+		add_child(Style.ink(n,.55))
 
 # What is of one metal is drawn as one.
 func put(mesh,mat,com):
 	if not parts.has(mat):
 		parts[mat]=SurfaceTool.new()
 	parts[mat].append_from(mesh,0,Transform3D(Basis.IDENTITY,-com))
-
-func metal(tint,rough,mirror=1.):
-	if metal_shader==null:
-		metal_shader=Shader.new()
-		metal_shader.code=METAL
-	var m=ShaderMaterial.new()
-	m.shader=metal_shader
-	m.set_shader_parameter("tint",Color(tint))
-	m.set_shader_parameter("rough",rough)
-	m.set_shader_parameter("mirror",mirror)
-	return m
-
-func dull(tint,rough):
-	var m=StandardMaterial3D.new()
-	m.albedo_color=Color(tint)
-	m.roughness=rough
-	return m
 
 func begin():
 	var st=SurfaceTool.new()
@@ -96,12 +57,12 @@ func done(st):
 func sabre(d,com):
 	var low=-d.grip-d.pommel
 	var g=d.guard
-	var bright=metal("ced3d8",.24)
+	var bright=Style.metal("ced3d8",.24)
 	# From behind the hand over the top and down: [back, up, half width, how far its sides bend down].
 	var way=[[.038,-.012,.012,.002],[.026,-.001,.034,.010],[.004,.005,.050,.020],[-.022,.002,.054,.024],[-g*.76,-.014,.048,.021],[-g*.98,-.038,.034,.013],[-g*1.05,-.066,.021,.006],[-g*.97,-.096,.013,.003],[-g*.70,low+.026,.010,.002],[-g*.32,low+.006,.009,.001],[-.004,low,.008,.001]]
 	for part in leaf(way): put(part,bright,com)
 	put(turned([[0.,low-.012],[.007,low-.011],[.011,low-.004],[.0125,low+.006],[.011,low+.016],[d.grip_r*.95,low+.022]]),bright,com)
-	put(grip(d,low+.020,.0011,17.),dull("1d1a1a",.55),com)
+	put(grip(d,low+.020,.0011,17.),Style.plain("1d1a1a",.55),com)
 	# The back of the grip is steel too.
 	put(tube([Vector3(0,-.012,d.grip_r*.86),Vector3(0,-.05,d.grip_r*1.02),Vector3(0,-.09,d.grip_r*.98),Vector3(0,low+.016,d.grip_r*.70)],.0046),bright,com)
 	put(turned([[.013,-.004],[.013,.006],[.009,.010],[.004,.012]]),bright,com)
@@ -109,22 +70,22 @@ func sabre(d,com):
 # The epee: a deep round bell with the hand well inside it, a straight grip, a long pommel.
 func epee(d,com):
 	var g=d.guard
-	var bright=metal("dfe3e6",.13,1.15)
+	var bright=Style.metal("dbdfe2",.13,1.15)
 	var deep=.052
 	var top=.007
 	var round_=(g*g+deep*deep)/(2.*deep)
 	var most=asin(g/round_)
 	var rows=[]
-	for i in 15:
-		var a=most*i/14.
+	for i in 9:
+		var a=most*i/8.
 		rows.append([round_*sin(a),top-round_*(1.-cos(a))])
-	put(turned(rows,36),bright,com)
+	put(turned(rows,24),bright,com)
 	put(hoop(g,top-deep,.0021),bright,com)
-	put(turned([[.0125,top-.002],[.0125,top+.0045],[.008,top+.006],[.004,top+.0065]]),metal("8f979f",.35),com)
+	put(turned([[.0125,top-.002],[.0125,top+.0045],[.008,top+.006],[.004,top+.0065]]),Style.metal("8f979f",.35),com)
 	# A pad inside, for the fingers.
-	put(turned([[0.,-.006],[.034,-.009],[.036,-.012],[0.,-.012]]),dull("4a2f22",.9),com)
+	put(turned([[0.,-.006],[.034,-.009],[.036,-.012],[0.,-.012]]),Style.plain("4a2f22",.9),com)
 	var low=-d.grip
-	put(grip(d,low,.0009,22.),dull("2e211b",.75),com)
+	put(grip(d,low,.0009,22.),Style.plain("2e211b",.75),com)
 	var p=d.pommel
 	put(turned([[0.,low-p*2.3],[p*.55,low-p*2.2],[p*.80,low-p*1.6],[p*.92,low-p*.8],[p*.86,low-p*.1],[p*.70,low+.003]]),bright,com)
 
@@ -134,8 +95,8 @@ func rapier(d,com):
 	var g=d.guard
 	var low=-d.grip
 	var p=d.pommel
-	var dark=metal("b4bac2",.27,1.05)
-	var gilt=metal("c79a4c",.28,1.1)
+	var dark=Style.metal("b4bac2",.27,1.05)
+	var gilt=Style.metal("bb9350",.28,1.1)
 	var bar=.0037
 	put(tube([Vector3(0,.001,-.118),Vector3(0,0,-.06),Vector3(0,0,0),Vector3(0,0,.06),Vector3(0,.001,.118)],bar*1.1),dark,com)
 	for s in [-1.,1.]: put(ball(Vector3(0,.001,.121*s),.0078),gilt,com)
@@ -154,24 +115,24 @@ func rapier(d,com):
 		put(tube([Vector3(w*1.0*s,.003,.010),Vector3(w*.96*s,-.016,-.022),Vector3(w*.62*s,-.036,-g*.86),Vector3(0,-.058,-g*1.16)],bar*.88),dark,com)
 	put(tube([Vector3(g*.95,.003,.016),Vector3(g*.80,-.034,-.016),Vector3(g*.44,-.066,-g*.82),Vector3(0,-.080,-g*1.02)],bar*.8),dark,com)
 	# The shell between the rings.
-	put(turned([[.012,.041],[.020,.0395],[.029,.035],[.037,.0275],[.0425,.0185],[.0455,.010]],30),dark,com)
+	put(turned([[.012,.041],[.020,.0395],[.029,.035],[.037,.0275],[.0425,.0185],[.0455,.010]],20),dark,com)
 	put(hoop(.0455,.010,.0017),dark,com)
-	put(grip(d,low,.0013,26.),metal("7b6a4c",.45,.55),com)
-	put(ball(Vector3(0,low-p,0),p,22),dark,com)
+	put(grip(d,low,.0013,26.),Style.metal("7b6a4c",.45,.55),com)
+	put(ball(Vector3(0,low-p,0),p,14),dark,com)
 	put(turned([[p*.62,low-p*.25],[p*.50,low-p*.02],[p*.62,low+.004]]),dark,com)
 
 # ---- Shapes. ----
 # A handle: fuller in the middle, bound round with cord or wire.
 func grip(d,low,cord,turns):
 	var rows=[]
-	var steps=int(turns*4.)
+	var steps=int(turns*2.)
 	for i in steps+1:
 		var u=float(i)/steps
-		rows.append([d.grip_r*(.84+.18*sin(PI*pow(u,.8)))+cord*sin(TAU*turns*u),lerpf(low,-.004,u)])
-	return turned(rows,14)
+		rows.append([d.grip_r*(.84+.18*sin(PI*pow(u,.8)))+cord*(1. if i%2 else -1.),lerpf(low,-.004,u)])
+	return turned(rows,8)
 
 # A shape turned about the blade's line: [how far out, how high].
-func turned(rows,sides=22):
+func turned(rows,sides=16):
 	var st=begin()
 	var at=func(r,k): return Vector3(r[0]*cos(TAU*k/sides),r[1],r[0]*sin(TAU*k/sides))
 	# Whichever way the rows run, the faces look outward.
@@ -188,10 +149,10 @@ func turned(rows,sides=22):
 
 func hoop(r,high,thick):
 	var p=[]
-	for i in 37: p.append(Vector3(r*cos(TAU*i/36.),high,r*sin(TAU*i/36.)))
-	return tube(p,thick,8,1)
+	for i in 25: p.append(Vector3(r*cos(TAU*i/24.),high,r*sin(TAU*i/24.)))
+	return tube(p,thick,4,1)
 
-func ball(at,r,sides=14):
+func ball(at,r,sides=8):
 	var st=SurfaceTool.new()
 	var m=SphereMesh.new()
 	m.radius=r
@@ -210,7 +171,7 @@ func smooth(p,steps):
 	return all
 
 # A round bar bent through these places.
-func tube(places,r,sides=8,steps=7):
+func tube(places,r,sides=5,steps=4):
 	var p=smooth(places,steps)
 	var st=begin()
 	var rings=[]
@@ -237,8 +198,8 @@ func leaf(way):
 	for r in way:
 		mid.append(Vector3(0,r[1],r[0]))
 		form.append(Vector3(r[2],r[3],0))
-	mid=smooth(mid,5)
-	form=smooth(form,5)
+	mid=smooth(mid,3)
+	form=smooth(form,3)
 	var rows=[]
 	var rims=[[],[]]
 	for i in mid.size():
@@ -247,18 +208,18 @@ func leaf(way):
 		var inward=Vector3(0,-along.z,along.y)*-1.
 		if inward.dot(Vector3(0,-.06,0)-mid[i])<0.: inward=-inward
 		var row=[]
-		for k in 13:
-			var x=k/6.-1.
+		for k in 9:
+			var x=k/4.-1.
 			row.append(mid[i]+Vector3.RIGHT*x*form[i].x+inward*form[i].y*x*x)
 		rows.append(row)
 		rims[0].append(row[0])
-		rims[1].append(row[12])
+		rims[1].append(row[8])
 	var st=begin()
 	for i in rows.size()-1:
-		for k in 12:
+		for k in 8:
 			for v in [rows[i][k],rows[i+1][k+1],rows[i][k+1],rows[i][k],rows[i+1][k],rows[i+1][k+1]]:
 				st.add_vertex(v)
-	return [done(st),tube(rims[0],.0017,6,1),tube(rims[1],.0017,6,1)]
+	return [done(st),tube(rims[0],.0017,4,1),tube(rims[1],.0017,4,1)]
 
 # ---- The blades. ----
 # Each has its own section, narrowing to the point; the sabre's a little curved.
@@ -267,7 +228,7 @@ func blade(d):
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(-1)
 	var rows=[]
-	var steps=26
+	var steps=16
 	var from=.90 if d.name=="sabre" else .95
 	for i in steps+1:
 		var u=float(i)/steps

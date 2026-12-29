@@ -33,7 +33,7 @@ Not begun: severing, practice, replays and review.
 | --- | --- | --- |
 | Deterministic maths: sin, cos, atan2, exp written from + − × ÷ √ only; swing-twist joint angles about any axis | `core/math.hpp` | `tests/solver.cpp` |
 | Body plan: 29 segments (pelvis, abdomen, thorax, neck, head; shoulder girdle, upper arm, forearm, hand, fingers in two segments, thumb in two; thigh, shin, foot, toes), de Leva masses and inertia for a 75 kg, 1.78 m man, anatomical ranges and peak torques per axis, left side mirrored from the right | `core/anatomy.*` | `tests/solver.cpp` |
-| XPBD rigid-body solver at 240 Hz, 8 substeps, 2 passes: ball joints with swing-twist limits, muscle drives with torque caps, force–velocity, feed-forward torque, floor contact with persistent static-friction anchors and dynamic friction | `core/physics.*` | pendulum period within 0.5 %; a body rests on the floor and carries its weight; sliding stops where μ says; elbow stops at its range; a muscle too weak to hold a forearm lets it fall; a limp body falls and settles; bit-identical reruns |
+| XPBD rigid-body solver at 240 Hz, 8 substeps, 2 passes (in the duel only for what falls: see the last section): ball joints with swing-twist limits, muscle drives with torque caps, force–velocity, feed-forward torque, floor contact with persistent static-friction anchors and dynamic friction | `core/physics.*` | pendulum period within 0.5 %; a body rests on the floor and carries its weight; sliding stops where μ says; elbow stops at its range; a muscle too weak to hold a forearm lets it fall; a limp body falls and settles; bit-identical reruns |
 | Human in the world: spawn, pose, centre of mass, floor loads, support points, fatigue and strength scaling | `core/human.*` | `tests/solver.cpp`, `tests/body.cpp` |
 | Whole-body coordination: from the wanted motion of every segment and the chosen centre of pressure, the joint torques that go with them (inverse dynamics of a floating body). The feet's grip bounds what is asked; twist beyond it is taken up by the upper body | `core/wholebody.*` | through everything below |
 | Balance and gait: capture-point standing, recovery steps planned each tick, walking, turning, crouching, leaning, kneeling, getting up | `core/control.*` | `tests/body.cpp`, `tests/walk.cpp`, `tests/score.cpp`, `tests/robust.cpp` |
@@ -43,6 +43,7 @@ Not begun: severing, practice, replays and review.
 | Arms that take a sword to a wanted place (inverse kinematics), one hand or two; guards, seven strokes for each sword, a parry for each | `core/weapon.*` | `tests/sword.cpp`, `tests/strokes.cpp`, `tests/keeping.cpp`, `tests/hands.cpp`, `tests/reach.cpp`, `tests/taking.cpp` |
 | Wounds, bleeding, death; blades that lodge | `core/flesh.*`, `core/touch.cpp` | `tests/duel.cpp` |
 | A duel: orders, techniques, the computer opponent | `core/duel.*` | `tests/duel.cpp` |
+| What the window asks of it, for one player or two | `bridge/session.hpp` | `tests/session.cpp` |
 | The game window | `game/`, `bridge/` | `game/qa.gd` (scripted, by hand) |
 | Software renderer for checks (capsules to PNG contact sheets) | `tests/sketch.hpp` | `docs/visual/*.png` |
 
@@ -84,7 +85,7 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One bo
 
 ### Not working yet, in the duel
 
-- **The figures are plain**, their faces still, and their clothes are paint.
+- **The figures have no faces**, as in the drawing they are made after ([ART_STYLE.md](ART_STYLE.md)). The hanging part of the cape is neither cut nor bloodied.
 - **Blades pass through what a rule does not stop**: a cut goes on through the man it has wounded, and two
   swords cross where neither man is parrying.
 - **The computer never truly learns the player**; its three levels differ in how late it sees, how well it
@@ -601,7 +602,7 @@ changed legs, and had a loose end in the air; the slit swam over the thigh as he
 
 **Checks are silent.** `--qa` mutes the game; start Godot with `--audio-driver Dummy` besides.
 
-**Known.** Severing is not begun. The figures are plain shells, so an opening's edge follows an ellipse and not a muscle.
+**Known.** Severing is not begun. The figures are shells, so an opening's edge follows an ellipse and not a muscle.
 
 ### To first blood, and a hand on the wound (`Terms`, `Combatant::press_wound`)
 
@@ -678,3 +679,65 @@ pressing left while a parry was held threw the parry away (now the answer waits 
 or knelt; the README promised an answer that did not come.
 
 `--qa dance FOLDER WEAPON` shows four turns, a picture every twentieth of a second.
+
+### Physics only for what falls, and a fight fit for two players (`World::sweeps`, `Sight`, `Against`, `DuelState`)
+
+**The physics.** The fighters are animated while they live and the rules judge their strokes, but the whole solver ran for both of them all the same, eight times a tick, only to note what a blade had touched. Now a living man is carried where
+he is told, and the way of a blade is looked along only while its stroke can tell, against the other man and his sword (`World::carry`). The solver runs for what is loose and nothing else: a man who has fallen, a sword on the floor, and one day a limb.
+
+| One tick, both computers thinking too, on a 2.1 GHz Xeon (GCC, one core) | Before | Now |
+| --- | --- | --- |
+| Both on their feet with their swords | 0.255 ms | 0.060 ms |
+| A sword on the floor | 0.229 ms | 0.070 ms |
+| A man down | 0.546 ms | 0.439 ms |
+| Going back and doing 32 ticks again, as over a network: the middle one, and the worst of 600 | 8.0, 14.1 ms | 1.8, 3.8 ms |
+
+It is the same fight. Built to add up the way of a tick in eighths, as the solver did, it gave the same 24 whole duels to the last bit, every event and every position. As it stands the way is taken in one: that differs by rounding alone, which
+now and then grows till a duel takes another turn.
+
+**Two players.**
+
+- **Neither is a tick ahead.** The second of the two used to see what the first had already done in the same tick. With their places changed, 4 duels of 40 came out alike; now both go by how the other stood as the tick began (`Sight`), and 36 do. The other four part by
+  rounding: the sine of half a turn is not quite 0.
+- **Neither is slowed.** That the second man takes 15 to 45 % longer to raise a stroke belongs to the computer. Between two players (`Against::Player`) it is nobody's.
+- **Orders for both.** `start ... 3`, and then `both N ORDERS ORDERS` (`bridge/session.hpp`). Orders that no hand could give, as another machine might send them, are made sound.
+- **The moment a blow holds everything still**, and the slow end, were the window's doing: it stopped asking for ticks. Now the duel does it (`DuelState::dwells`), for as long as before, and it is the same for both. (One thing is new: a belly laid open holds still with "Blood" switched off, too.)
+- **Going back.** A `Duel` can be copied at any moment and gone back to; the same comes of it again to the last bit. `Duel::hash` takes in the rules as well as the bodies, so two machines can tell whether they still have the same duel.
+
+Not there yet: a second player's keys or screen in the window, the network, and matches. No telephone has been measured, and the sums have not been compared between a Mac and another machine.
+
+### A shove, a kick and a handful of dust that tell (`Combatant::shows`, `Wish::kick_high`, `game/view/dust.gd`)
+
+The player: "The kick and shove animations look terrible as well as feeling like they don't really do anything", and the dust "should be a little longer in duration". Looked at from the side, so it was: a shove was an arm
+held out while the other man slid half a step back as stiff as a post; the kick touched his shin, was hidden from the player's own view, and nothing was to be seen on him; and the air stopped the dust half way to his face.
+
+| | Before | Now |
+| --- | --- | --- |
+| Shove | meets him after 0.20 s; back about half a step; only a stroke he was drawn back for is put down | after 0.27 s, the shoulder drawn back first and then the front foot, shoulder and palm together; back more than 0.65 m; out of whatever he was at, a parry too, for up to 0.28 s |
+| Kick | after 0.24 s, on the shin; slower steps for 0.9 s | after 0.34 s, the knee drawn up first and then the sole into his belly; 0.24 of his breath gone and none back for 1.2 s; out of whatever he was at for up to 0.40 s; slower steps for 0.9 s as before |
+| Dust | blinds for 0.9 s; the cloud gone after 0.45 to 1.1 s | blinds for 1.3 s; the cloud reaches his head, hangs there and is gone after 0.9 to 2.3 s |
+
+- **It is seen on him.** For each there is a way his body takes it (`body_fouled`, `sword_for_foul`): flung open and leaning back on his heels, bent double with his hand on the place, or his head back and his hand before his eyes. As soon as he
+  wards or strikes again there is little left of it, so that his blade is where the rules have it.
+- **It is felt.** Both hold the duel still for a moment (0.05 and 0.075 s, `Duel::dwell`), jolt the view, thud, and knock dust out of his coat and up from under his feet.
+- **Still a moment and no more.** What is struck on the heels of any of them can be parried by a man who sees it 0.35 s after it is begun (252 ways of 252), and each tells 0.7 times as much as the last. Against the master, a player who does nothing but
+  shove and strike won 1 of 24, kick and strike 0, dust and strike 0, all of them at once 0.
+
+To see them: `--qa fouls FOLDER WEAPON HIS [WHICH]` draws each from the side, as he sees it who does it, and as he sees it to whom it is done.
+
+### Attacks that can be read, and an arm that does not throw its elbow over (`Drawn::over`, `Wish::sights`)
+
+**The forearm.** Two faults made it swivel while a stroke was held.
+
+- An arm can come to one place in two ways, the elbow out or across the body. The grid of a thrust drawn back (`Drawn::push`) had one place, just over the middle of the other man, taken the other way than those round it: with the sabre the forearm turned 3.0 rad there and back
+  as the aim passed it. A grid is now gone over again once it is made, and such a place is taken the way its neighbours are (0.5 rad at most between two).
+- From one side to another he went straight through the angles of his arm, which took the blade within 2 to 5 cm of the middle of his own head. `Drawn::over` now looks for the way that asks least of the arm and stays clear of his head and trunk (25 cm at the least).
+  It takes him as long as before (0.29 s), and he is still for the last 18 % of it, not 30.
+
+**The sides.** With "Show where he strikes" off there was little to go by: seen from in front, the sabre was held 123 degrees off its side for the cuts from above and from the right, for they began behind the head, and most of the épée's points stood in the middle.
+Now hand and blade lie within 30 degrees of the side they come from before he is half drawn back, and stay there as long as he holds it, with all three swords. His shoulders and hips lean the same way, he sinks lower the longer he holds, from below he crouches with the point near the
+ground, and for a thrust he holds out his free hand. The times are as they were, and each attack still goes in at its own place from the distance it is meant for (`tools/reach.sh`, `tests/duel.cpp`). The rapier's *mezzo mandritto* has lost the beat before the backhand, which went to the other side first, and is now called what is left of it, *riverso*.
+
+`--qa tells FOLDER WEAPON` shows all seven as the other man sees them, with nothing drawn on the screen; `tests/duel.cpp`, part 1, holds the angles. The grids take 0.8 s longer to make as the game starts, on a 2.1 GHz Xeon.
+
+Not there: the forearm has no turning of its own along its length. What the body model calls that turns it about the upper arm, so the wrist has to do the rest.

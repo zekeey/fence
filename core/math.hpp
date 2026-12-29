@@ -6,6 +6,7 @@
 // from the platform's libm, whose results differ between macOS and Linux in
 // the last bits. Build with -ffp-contract=off and without -ffast-math so the
 // compiler cannot fuse or reorder.
+#include <cstring>
 #include <cmath>
 #include <cstdint>
 
@@ -273,6 +274,17 @@ struct Rng {
     }
     double uniform() { return static_cast<double>(next() >> 11) * (1.0 / 9007199254740992.0); }
     double range(double a, double b) { return a + (b - a) * uniform(); }
+};
+
+// A digest of a state, bit for bit: two that have it alike are alike.
+struct Digest {
+    uint64_t h = 1469598103934665603ull;
+    void operator()(double d) {
+        uint64_t u;
+        std::memcpy(&u, &d, 8);
+        for (int i = 0; i < 8; ++i) { h ^= (u >> (8 * i)) & 0xff; h *= 1099511628211ull; }
+    }
+    void operator()(const V3& v) { (*this)(v.x); (*this)(v.y); (*this)(v.z); }
 };
 
 inline V3 clamp_len(const V3& v, double m) {

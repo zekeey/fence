@@ -1,4 +1,5 @@
 extends Node3D
+const Style=preload("res://art/style.gd")
 # Blood that has left the body: drops falling from wounds, and where they
 # land, a liquid that lies on the paving and runs into its joints and channels. For the eye only; how
 # much runs is decided by the simulation.
@@ -16,6 +17,7 @@ var rng=RandomNumberGenerator.new()
 var paving
 
 func setup(material):
+	Style.declare(self,"effect","blood")
 	paving=material
 	# (It works out the stone once, now and not in the middle of a duel.)
 	if core!=null: core.run("floor 0")
@@ -24,14 +26,11 @@ func setup(material):
 	var m=MultiMesh.new()
 	m.transform_format=MultiMesh.TRANSFORM_3D
 	var s=SphereMesh.new()
-	s.radial_segments=8
-	s.rings=4
+	s.radial_segments=6
+	s.rings=3
 	s.radius=.5
 	s.height=1.
-	var c=StandardMaterial3D.new()
-	c.albedo_color=Color(.27,.009,.008)
-	c.roughness=.12
-	s.material=c
+	s.material=Style.plain(Color(.27,.009,.008),.12)
 	m.mesh=s
 	m.instance_count=MOST
 	m.visible_instance_count=0

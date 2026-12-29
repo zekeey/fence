@@ -147,7 +147,7 @@ Times are drawing back plus the swing. Distance is centre to centre, where the a
 | Right | *Inquartata*, thrust while slipping aside | 0.47 + 0.19 s | 1.65 m |
 | Below | *Ferire sotto la spada*, ducking thrust | 0.54 + 0.20 s | 1.90 m |
 | Left | *Rovescio tondo*, level backhand; the hardest cut in the game | 0.58 + 0.21 s | 1.50 m |
-| Upper left | *Mezzo mandritto, riverso*, beat, then backhand | 0.56 + 0.19 s | 1.70 m |
+| Upper left | *Riverso*, falling backhand | 0.56 + 0.19 s | 1.70 m |
 
 The books give the names, targets and body mechanics. Which side triggers which attack, and all timings, are game decisions and can change.
 

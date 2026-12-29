@@ -19,7 +19,7 @@ const ALL=[
 	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. You take turns: he strikes, you parry and answer, he parries and answers. When the ring turns blue you can parry. Each turn is a little quicker, till one of you is wrong or late."},
 	{"name":"Running lunge","steps":["Hold W and press Space; then at once click left on his chest"],"why":"The longest reach there is. If it misses you are open for most of a second."},
 	{"name":"Where you wound him","steps":["Cut his sword arm: strike from his upper left","Now another place: draw back, and read what it goes for","And a third"],"why":"Each attack goes for its own place. A hurt sword arm strikes slowly, a hurt leg cannot lunge far, blood in his eye hides that side, a wound in the chest takes his breath, and one in the belly goes on bleeding."},
-	{"name":"Shove, kick, hilt","steps":["Close to him: E shoves him","F kicks his leg","E while you point at his face: your hilt goes in it"],"why":"Each wins you a moment, and leaves you no guard while you do it."},
+	{"name":"Shove, kick, hilt","steps":["Close to him: E shoves him","F kicks him in the belly","E while you point at his face: your hilt goes in it"],"why":"Each wins you a moment, and leaves you no guard while you do it."},
 	{"name":"Dust","steps":["Within two metres: R throws dust in his eyes","Kneel with B until you have another handful"],"why":"He sees badly for most of a second. The brown dot by your name shows whether you have any."},
 	{"name":"Your sword on the floor","steps":["Hold G until it is in your hand"],"why":"Get clear of him first. If you have fought fair he waits for you, once."},
 ]
@@ -326,7 +326,7 @@ func saw(e):
 				return
 			match at:
 				9:
-					if which==[1,2,4][mini(step,2)]: well(["He is thrown back","He can hardly step","That stopped him"][mini(step,2)])
+					if which==[1,2,4][mini(step,2)]: well(["He is thrown back","That took his breath","That stopped him"][mini(step,2)])
 					elif step==2 and which==1: say("Point at his face first, then E")
 					elif step==0 and which==4: say("That was your hilt, for you pointed at his face. Point at his chest for the shove")
 					elif which==2: say("That was the kick: now E")

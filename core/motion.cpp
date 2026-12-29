@@ -9,6 +9,9 @@ const V3 closed_hand[4] = {{0, 0, -1.25}, {0, 0, -1.35}, {0.3, 0, -0.6}, {0, 0, 
 // Both arms of a man without a sword, ready before him.
 const V3 bare_arm[8] = {{0, 0, 0}, {0.75, 0.25, 0.25}, {1.25, 0.3, 0}, {0, 0, -0.1}, {0, 0, -0.5}, {0, 0, -0.4}, {0.1, 0, -0.2}, {0, 0, -0.2}};
 
+// The free arm held out along the line of a thrust that is coming (shoulder girdle to hand).
+const V3 sighting[4] = {{0, 0.15, 0.05}, {1.62, 0, -0.05}, {0.15, 0.3, 0}, {0.15, 0, 0.35}};
+
 V3 mirror(const V3& v) { return {-v.x, v.y, v.z}; }
 V3 mirror_bend(const V3& a) { return {a.x, -a.y, -a.z}; }
 Q mirror(const Q& q) { return {q.w, q.x, -q.y, -q.z}; }
@@ -73,6 +76,8 @@ ArmPose take(const BodyPlan& plan, Sword kind, const SwordPose& p, const ArmPose
         const double rolled = absd(by - now.roll);
         double cost = 6 * miss + aim + 0.30 * rolled + 0.10 * absd(now.tip) + 0.05 * absd(now.roll);
         if (near) for (int k = 0; k < 4; ++k) cost += stay * len(now.a[k] - near->a[k]);
+        // (Nor does the handle turn over in his fist between two places near each other.)
+        if (near) cost += 0.6 * stay * (absd(now.roll - near->roll) + absd(now.tip - near->tip));
         cost += 0.10 * max2(0, now.a[1].z - 0.7) + 0.05 * absd(now.a[1].y);   // Elbows in.
         if (d.off != 0) {
             // The other hand should be able to come along.
@@ -154,6 +159,41 @@ Drawn work_out(Sword kind) {
                     double off;
                     at(i, j) = take(plan, kind, pose(i, j), near, &off, ring ? 6 : 24, 0.04);
                 }
+        // An arm can come to the same place in two ways, the elbow out or across him. If one place was taken the other way
+        // than those round it, he would throw his elbow over and back again as he points past it: it is taken as they are.
+        // (A place is looked at again only if it or one beside it has been taken otherwise since.)
+        int moved[Drawn::wide][Drawn::high] = {}, looked[Drawn::wide][Drawn::high] = {}, now = 0;
+        for (int sweep = 0; sweep < 4; ++sweep) {
+            bool changed = false;
+            for (int i = 0; i < w; ++i)
+                for (int j = 0; j < h; ++j) {
+                    const ArmPose* by[4];
+                    int n = 0;
+                    const int last = max2(moved[i][j], max2(max2(i > 0 ? moved[i - 1][j] : 0, i < w - 1 ? moved[i + 1][j] : 0), max2(j > 0 ? moved[i][j - 1] : 0, j < h - 1 ? moved[i][j + 1] : 0)));
+                    if (sweep && last <= looked[i][j]) continue;
+                    looked[i][j] = ++now;
+                    if (i > 0) by[n++] = &at(i - 1, j);
+                    if (i < w - 1) by[n++] = &at(i + 1, j);
+                    if (j > 0) by[n++] = &at(i, j - 1);
+                    if (j < h - 1) by[n++] = &at(i, j + 1);
+                    auto strain = [&](const ArmPose& p) { double sum = 0; for (int k = 0; k < n; ++k) sum += sqr(apart(p, *by[k])); return sum / n; };
+                    double least = strain(at(i, j));
+                    if (least < sqr(0.8)) continue;
+                    // (Where he can hardly reach at all it need be no nearer than it was.)
+                    double was;
+                    ArmPose best = take(plan, kind, pose(i, j), &at(i, j), &was, 6, 0.30);
+                    const double before = least;
+                    if (const double same = strain(best); same < least) least = same; else best = at(i, j);
+                    for (int k = 0; k < n; ++k) {
+                        double off;
+                        const ArmPose p = take(plan, kind, pose(i, j), by[k], &off, 6, 0.30);
+                        if (off < max2(0.05, was + 0.05) && strain(p) < 0.8 * least) { least = strain(p); best = p; }
+                    }
+                    at(i, j) = best;
+                    if (least < before) { changed = true; moved[i][j] = ++now; }
+                }
+            if (!changed) break;
+        }
     };
     auto on_guard = [&](double x, double y) {
         SwordPose p;
@@ -195,14 +235,14 @@ Drawn work_out(Sword kind) {
             const double a = lerp(-thrust_wide, thrust_wide, i / (Drawn::ways - 1.0)), b = lerp(thrust_low, thrust_high, j / (Drawn::ways - 1.0));
             const V3 way{dsin(a) * dcos(b), dsin(b), -dcos(a) * dcos(b)};
             SwordPose p;
-            p.at = part == 2 ? thrust_from + way * 0.74 : part == 1 ? thrust_from + way * 0.62 + V3{0.03, -0.08, 0} + st.drawn_back * 0.4 : thrust_from + way * 0.16 + V3{0.07, -0.20, 0.02} + st.drawn_back;
+            p.at = part == 2 ? thrust_from + way * 0.74 : part == 1 ? thrust_from + way * 0.62 + V3{0.03, -0.04, -0.01} : thrust_from + way * 0.16 + V3{0.07, -0.20, 0.02} + st.drawn_back;
             // (The hand comes up to the line; the point is on it all the way.)
             const double reach = part == 2 ? 1.65 : part == 1 ? 1.42 : 1.14;
             p.point = normalize(thrust_from + way * reach - p.at);
             p.edge = st.thrust_edge;
             // (A curved blade has its point behind the line of its handle.)
             if (def.curve > 0) p.point = normalize(p.point + normalize(st.thrust_edge - p.point * dot(st.thrust_edge, p.point)) * (def.curve / L));
-            p.turn = (part == 2 ? 0.75 : part == 1 ? 0.60 : 0.50) - 0.25 * a;
+            p.turn = (part == 2 ? 0.75 : part == 1 ? 0.60 : 0.40) - 0.25 * a;
             return p;
         }, [&](int i, int j) -> ArmPose& { return d.push[part][i][j]; }, part == 2 ? guard : d.push[part + 1][Drawn::ways / 2][Drawn::ways / 2]);
 
@@ -319,7 +359,8 @@ Swing Drawn::thrust(double a, double b, bool lunge) const {
     for (int k = 0; k < 4; ++k) {
         w.when[k] = when[k];
         w.arm[k] = between_four(push[k < 2 ? k : 2], s, t);
-        w.body[k] = {k == 0 ? 0 : lunge ? (k == 1 ? 0.25 : 1) : k == 1 ? 0.15 : 0.55, k == 0 ? -0.03 : 0.03, 0, 0};
+        // (Drawn back for it he crouches behind his point.)
+        w.body[k] = {k == 0 ? 0 : lunge ? (k == 1 ? 0.25 : 1) : k == 1 ? 0.15 : 0.55, k == 0 ? 0.10 : 0.03, 0, k == 0 ? 0.09 : k == 1 ? 0.05 : 0};
     }
     return w;
 }
@@ -364,6 +405,55 @@ static void lies_at(const BodyPlan& plan, Sword kind, const ArmPose& p, V3& hand
     hand = x + rotate(q, V3{-0.030, -0.028, 0});
     blade = q * p.in_hand(kind);
     point = hand + rotate(blade, V3{0, d.blade - d.lead, 0});
+}
+
+Swing Drawn::over(Sword s, const ArmPose& from, const ArmPose& to) const {
+    static const BodyPlan plan = make_body_plan();
+    // His head and his trunk, from the middle of his chest.
+    const V3 head = plan.seg[Head].com - plan.seg[Thorax].com, hips = plan.seg[Pelvis].com - plan.seg[Thorax].com;
+    auto way = [&](const ArmPose* past) {
+        Swing w;
+        w.n = past ? 3 : 2;
+        w.when[0] = 0;
+        w.arm[0] = from;
+        if (past) { w.when[1] = 0.5; w.arm[1] = mix(mix(from, to, 0.5), *past, 0.65); }
+        w.when[w.n - 1] = 1;
+        w.arm[w.n - 1] = to;
+        return w;
+    };
+    // What it asks of the arm, and how near he comes to cutting himself.
+    auto costs = [&](const Swing& w) {
+        double sum = 0, near = 0;
+        V3 h0, p0;
+        Q q0;
+        ArmPose a0 = from;
+        lies_at(plan, s, from, h0, p0, q0);
+        for (int k = 1; k <= 12; ++k) {
+            const ArmPose a = w.at(k / 12.0);
+            V3 h, p;
+            Q q;
+            lies_at(plan, s, a, h, p, q);
+            sum += 1.5 * len(h - h0) + 0.5 * len(p - p0) + 0.6 * apart(a, a0);
+            if (k < 12)
+                for (int j = 1; j <= 8; ++j) {
+                    const V3 x = vlerp(h, p, j / 8.0);
+                    near = max2(near, 0.24 - len(x - head));
+                    const double down = clamp(dot(x, hips) / len2(hips), 0, 1);
+                    near = max2(near, 0.20 - len(x - hips * down));
+                }
+            h0 = h; p0 = p; q0 = q; a0 = a;
+        }
+        return sum + 40 * max2(near, 0);
+    };
+    Swing best = way(nullptr);
+    double least = costs(best);
+    auto by = [&](const ArmPose& past) {
+        const Swing w = way(&past);
+        if (const double c = costs(w); c < 0.92 * least) { least = c; best = w; }
+    };
+    for (const Line& l : line) by(l.arm[0][1][1]);
+    for (double y : {tip_low, -0.4, 0.0, 0.45, tip_high}) by(point_at(0, y));
+    return best;
 }
 
 void ArmFlow::begin(Sword s, const ArmPose& now, const ArmPose& to, double least, double due) {
@@ -494,6 +584,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     spring(side_, side_v_, in.roll, 30, dt);
     spring(low_, low_v_, in.sink, 30, dt);
     spring(twist_, twist_v_, clamp(in.twist, -1.2, 0.5), 26, dt);
+    spring(nod_, nod_v_, clamp(in.nod, -0.7, 0.7), 24, dt);
     turn_ = in.armed && !fresh_ ? turn_ + clamp(in.arm.turn - turn_, -16 * dt, 16 * dt) : ease(turn_, in.armed ? clamp(in.arm.turn, -0.8, 1.2) : 0, 26, dt);
     // The trunk gives to a blow and comes back, once.
     sway_v += (sway_ * -190 - sway_v * 21) * dt;
@@ -569,20 +660,26 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         f.t = 0;
         f.takes = 1;
         const double u = clamp(in.kick, 0, 1);
-        const V3 knee_up = root + rotate(Qy, V3{stance[1].x, 0.44, -0.20});
+        const double high = clamp(in.kick_high, 0, 1);
+        const V3 knee_up = root + rotate(Qy, V3{stance[1].x, lerp(0.44, 0.60, high), lerp(-0.20, -0.24, high)});
         auto curve = [](const V3& a, const V3& b, const V3& c, const V3& d, double t) {
             const double r = 1 - t;
             return a * (r * r * r) + b * (3 * r * r * t) + c * (3 * r * t * t) + d * (t * t * t);
         };
         if (u < 0.5) {
             // (Slow to leave the floor, quickest as it meets him.)
-            const double t = u * 2, e = t * (0.45 + 0.55 * t);
+            // (Into his body it is a stamp: the knee comes up and is seen there, and then all of it goes out at once.)
+            const double t = u * 2, low = t * (0.45 + 0.55 * t);
+            const double stamp = t < 0.60 ? 0.52 * smoothstep(t / 0.60) : 0.52 + 0.48 * lerp(smoothstep((t - 0.60) / 0.40), sqr((t - 0.60) / 0.40), 0.45);
+            const double e = lerp(low, stamp, high);
             f.at = curve(kick_from_, kick_from_ + (knee_up - kick_from_) * 0.35 + up * 0.14, knee_up, in.kick_to, e);
-            kick_toes_ = t < 0.55 ? 0.75 * smoothstep(t / 0.55) : lerp(0.75, -0.30, smoothstep((t - 0.55) / 0.45));
+            const double soles = lerp(-0.30, -1.10, high), points = lerp(0.75, 0.45, high);
+            kick_toes_ = t < 0.55 ? points * smoothstep(t / 0.55) : lerp(points, soles, smoothstep((t - 0.55) / 0.40));
         } else {
-            const double t = smoothstep(u * 2 - 1);
+            // (It stays on him a moment, and pushes.)
+            const double t = smoothstep(clamp((u * 2 - 1 - 0.14 * high) / (1 - 0.14 * high), 0, 1));
             f.at = curve(in.kick_to, knee_up, home[1] + (knee_up - home[1]) * 0.45, home[1], t);
-            kick_toes_ = t < 0.4 ? lerp(-0.30, 0.55, t / 0.4) : lerp(0.55, 0.12, (t - 0.4) / 0.6);
+            kick_toes_ = t < 0.4 ? lerp(lerp(-0.30, -1.10, high), 0.55, t / 0.4) : lerp(0.55, 0.12, (t - 0.4) / 0.6);
         }
         f.from = f.to = f.at;
         const double ahead = u < 0.5 ? smoothstep(u * 2) : 1 - smoothstep(u * 2 - 1);
@@ -657,7 +754,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     q[Thorax] = trunk(1.0, 1.0);
     // He keeps his eyes ahead.
     q[Neck] = qslerp(q[Thorax], Qy, 0.55);
-    q[Head] = Qy * axis_angle(axis_x, -0.10 - 0.35 * stoop_) * axis_angle(axis_z, -0.4 * roll);
+    q[Head] = Qy * axis_angle(axis_x, -0.10 - 0.35 * stoop_ - nod_) * axis_angle(axis_z, -0.4 * roll);
 
     const double l1 = plan.thigh_len, l2 = plan.shin_len;
     V3 ankle[2];
@@ -829,7 +926,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             // (Thrown open behind him as he goes out, it balances the arm before him.)
             V3 to[4];
             const double out = style.opens ? smoothstep((reach_ - 0.25) / 0.5) : 0;
-            for (int k = 0; k < 4; ++k) to[k] = vlerp(style.idle[k], style.open[k], out);
+            for (int k = 0; k < 4; ++k) to[k] = vlerp(vlerp(style.idle[k], sighting[k], clamp(in.sights, 0, 1)), style.open[k], out);
             if (in.left != Wish::Idle) send_left();
             else ease_arm(1, to, 14 + 14 * out);
             pose_arm(1, fingers(in.left == Wish::Fist ? closed_hand : in.left != Wish::Idle ? bare_arm + 4 : style.idle + 4));

@@ -52,7 +52,7 @@ const HELP=[
 	["Hold G","take up your sword"],
 	["Without honour",""],
 	["Q, after a perfect parry","tear the sword from his hand"],
-	["E    F","shove him, or your hilt in his face if you aim there; kick his leg"],
+	["E    F","shove him, or your hilt in his face if you aim there; kick him in the belly"],
 	["R","a handful of dust in his eyes; kneel to take up another"],
 	["V   T   H   Esc","view, slow time, this list, pause"],
 ]

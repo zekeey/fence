@@ -1,0 +1,64 @@
+# The game as a Mac app, to be fetched and played: see the run's page, under Artifacts.
+name: Mac app
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  app:
+    name: Build and start
+    # (The Intel ones are free sooner; the app is made for both kinds all the same.)
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    env:
+      VERSION: 4.7-stable
+      SUM: 0d5d635e6d78d4c2b1286586ca62af249609c2f70815b35437049f08476714d08b913faaf8c10f37313c932ee24c4f87a829899c84fa248f788fb612b8f79229
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot/releases/download/$VERSION/Godot_v${VERSION}_macos.universal.zip"
+          echo "$SUM  $RUNNER_TEMP/godot.zip" | shasum -a 512 -c -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          echo "GODOT_APP=$RUNNER_TEMP/Godot.app" >> "$GITHUB_ENV"
+      - name: Pack the app
+        run: tools/app.sh
+      - name: Is it whole, and for both kinds of Mac
+        run: |
+          codesign --verify --deep --strict --verbose=2 outputs/Misura.app
+          lipo -archs outputs/Misura.app/Contents/MacOS/Engine outputs/Misura.app/Contents/Resources/game/bin/libmisura.dylib || true
+          lipo outputs/Misura.app/Contents/Resources/game/bin/libmisura.dylib -verify_arch arm64 x86_64
+      # (The app itself, not the project: out of another folder, as a player has it. It plays the lessons by itself.)
+      - name: Start it
+        run: |
+          mkdir -p "$RUNNER_TEMP/away" pictures
+          ditto -c -k --keepParent outputs/Misura.app Misura-mac.zip
+          ditto -x -k Misura-mac.zip "$RUNNER_TEMP/away"
+          "$RUNNER_TEMP/away/Misura.app/Contents/MacOS/Misura" --headless --audio-driver Dummy --quit-after 60000 -- --qa hands "$PWD/pictures" 2>&1 | tee said.txt | tail -n 25
+          grep -q '^all passed' said.txt
+      # (These machines have no graphics card, and Apple's own drawing in its place takes minutes over one
+      #  picture of the court. So this shows only that the window opens, and keeps what was said meanwhile.)
+      - name: Does its window open
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          "$RUNNER_TEMP/away/Misura.app/Contents/MacOS/Misura" --verbose --audio-driver Dummy --resolution 640x360 -- --qa menu "$PWD/pictures" > pictures/said.txt 2>&1 &
+          it=$!
+          sleep 40
+          screencapture -x pictures/screen.png || true
+          kill -0 $it && echo "still open after 40 s"
+          kill -9 $it || true
+          ! grep -iE "shader error|script error|parse error" pictures/said.txt
+      # (Zipped twice, or the app would lose the right to be started.)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Misura-mac
+          path: Misura-mac.zip
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: pictures
+          if-no-files-found: ignore
