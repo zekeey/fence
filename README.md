@@ -33,7 +33,7 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | W and Space, then a thrust | a running lunge |
 | Q, straight after a perfect parry | tear the sword from his hand |
 | E | shove him; pointed at his face, your hilt goes in it |
-| F | kick his leg; or his fallen sword, out of his reach |
+| F | kick him in the belly; or his fallen sword, out of his reach |
 | R | a handful of dust in his eyes. Kneel (B) to take up another |
 | Z X | lean |
 | C, B | crouch, kneel |
@@ -132,10 +132,10 @@ heels of one can still be parried, and each tells less the oftener it is done to
 | | What it does | What it costs |
 | --- | --- | --- |
 | Q straight after a perfect parry | the sword comes away from him | you have to have parried perfectly |
-| Shove (E) | half a step back, off his balance: a stroke on its way may fall short, and one he is drawn back for is put down | |
+| Shove (E) | he staggers back a good stride, his arms flung wide, and out of whatever he was at: a parry he held or a stroke he was drawn back for is gone | the shoulder goes back first, and he can see it |
 | Hilt in the face (E at his head) | stops what he is about | the shortest reach of them all, and his parry stops it |
-| Kick (F) | he can hardly step, and not lunge far, for most of a second | |
-| Dust (R) | he sees badly for most of a second. Thrown at you, the marks are gone | one handful |
+| Kick (F) | bent double: a quarter of his breath is gone and none comes back for a second; whatever he was at is gone too, and he can hardly step, nor lunge far, for most of a second | the slowest of them: the knee comes up first |
+| Dust (R) | he sees badly for more than a second, his hand before his eyes. Thrown at you, the marks are gone | one handful |
 
 All of them want him near (dust: within 2.3 m) and cost breath, twice as much for two within three seconds. You cannot parry while you are at it, a stroke you were drawn back for is put
 down, and if it misses you are off your balance, and can neither strike nor parry for most of a second.

@@ -231,7 +231,8 @@ void Combatant::mend() {
     h.vigor = 1;
     wind = 1;
     dust = 1;
-    blind = hobbled = shaken = numb = 0;
+    blind = hobbled = shaken = numb = shoved_for_ = 0;
+    shows_t_ = 9;
     for (int k = 0; k < foul_count; ++k) fouled[k] = knows[k] = 0;
     bowel = Bowel{};
     for (int k = 0; k < where_count; ++k) { hurt[k] = 0; bound[k] = false; }
@@ -517,11 +518,12 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             else if ((doing == Doing::Beaten || (doing == Doing::Parrying && owed_ > 0)) && ex.turns > 0 && was.open_for + (was.answering ? 1 : 0) > 0) in.move = in.move * 0.5 - n * 0.55;
         }
         body_for_foul(w, him, was, in);
+        body_fouled(dt, in);
         press_wound(w, in);
         // Pushed, he goes where he is pushed.
         if (shoved_for_ > 0) {
             shoved_for_ -= dt;
-            in.move = shoved_ + in.move * 0.2;
+            in.move = shoved_ * (0.15 + 0.85 * clamp(shoved_for_ / shoved_all_, 0, 1)) + in.move * 0.2;
             in.brisk = 70;
         }
         const double room = w.params.yard - 0.40;
@@ -540,8 +542,6 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
     in.kneel = o.kneel;
     in.limp = 0.5 * is_hurt(Where::Legs);
     in.lame = lame;
-    // (Kicked, it is the front leg that gives under him.)
-    if (hobbled > 0) { in.limp = max2(in.limp, clamp(hobbled * 2.5, 0, 1)); in.lame = 0; }
 
     // ---- Without his sword. ----
     if (!has_) {
@@ -715,6 +715,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             in.arm = flow_.on() ? flow_.step(rest, dt) : mix(now, rest, k);
         }
     }
+    sword_for_foul(in);
     p.step(w, h, weapon, in);
 }
 
@@ -1323,7 +1324,11 @@ void Duel::dwell(size_t from) {
     auto at_least = [](int& k, double s) { k = max2(k, s * 240); };
     for (size_t i = from; i < events.size(); ++i) switch (const Event& e = events[i]; e.kind) {
         case Event::Hit: at_least(still, e.how & Event::Open || e.wound.depth > 0.05 ? 0.10 : e.wound.depth > 0.03 ? 0.075 : 0.055); break;
-        case Event::Foul: if (e.how && static_cast<Foul>(static_cast<int>(e.strength)) == Foul::Hilt) at_least(still, 0.08); break;
+        case Event::Foul: {
+            const Foul f = static_cast<Foul>(static_cast<int>(e.strength));
+            if (e.how) at_least(still, f == Foul::Hilt ? 0.08 : f == Foul::Kick ? 0.075 : f == Foul::Shove ? 0.05 : 0);
+            break;
+        }
         case Event::Perfect: at_least(still, 0.10); break;
         case Event::Broken: at_least(still, 0.06); break;
         case Event::Opened: at_least(still, 0.14); break;
@@ -1356,7 +1361,7 @@ void Combatant::digest(Digest& mix) const {
     mix(eye); mix(lame); mix(presses); mix(on_it); mix(off_it); mix(dries_in);
     mix(has_); mix(point_); mix(point_v_); mix(stray_); mix(astray_); mix(told_); mix(told_for_); mix(told_to_ward_); mix(skipped_); mix(skips_to_); mix(skip_for_); mix(skip_press_);
     mix(last_sort_); mix(again_); mix(since_); mix(exposed_); mix(owed_); mix(wards_); mix(run_); mix(beat_); mix(beaten_down_); mix(give_); mix(give_v_);
-    mix(shoved_); mix(shoved_for_); mix(fouls_told_); mix(foul_for_); mix(fouled_ago_); mix(scoops_); mix(takes_up_); mix(at_unarmed_);
+    mix(shoved_); mix(shoved_for_); mix(shoved_all_); mix(static_cast<int>(shows_)); mix(shows_t_); mix(shows_much_); mix(fouls_told_); mix(foul_for_); mix(fouled_ago_); mix(scoops_); mix(takes_up_); mix(at_unarmed_);
     mix(h.vigor); mix(h.limp);
     for (double x : h.limb_strength) mix(x);
     mix(flesh.blood); mix(flesh.breath); mix(flesh.still); mix(flesh.out); mix(flesh.dead);

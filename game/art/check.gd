@@ -30,7 +30,8 @@ func run(game):
 	for seg in [m.HEAD,m.NECK,m.THORAX,m.ABDOMEN,m.UPPER_R,m.FORE_R,m.UPPER_L,m.THIGH_R,m.THIGH_L,m.SHIN_R]: m.wind(seg,m.centres[seg].y)
 	for k in 8: game.sparks.burst(Vector3(0,1.3,0),Vector3.UP,3.)
 	game.sparks.draw()
-	game.dust.throw_at(Vector3(0,1.3,0),Vector3.FORWARD)
+	game.dust.throw_at(Vector3(0,1.3,0),Vector3(0,1.6,-1.5))
+	for k in 20: game.dust.scuff(Vector3.ZERO,Vector3.FORWARD,1.)
 	game.dust.draw()
 	things={}
 	look(game)

@@ -2,7 +2,7 @@
 //
 // The masters of the time teach them and the duelling codes forbid them, now and then in one breath.
 //   Shove: Gelli, Codice cavalleresco italiano (1923 ed.), book II, ch. XIII, art. 187, forbids it.
-//   Kick: Marozzo, Opera Nova, 1536, book 1, third assault, teaches one (higher than ours).
+//   Kick: Marozzo, Opera Nova, 1536, book 1, third assault, teaches one.
 //   Dust: McBane, The Expert Sword-Man's Companion, 1728: ruffians carry it in their pockets; no
 //     gentleman should throw it, except at such a one.
 //   Hilt in the face: Marozzo, book 3, teaches it; Gelli, book IV, ch. XI, art. 367 no. 5, forbids it.
@@ -22,8 +22,8 @@ constexpr double hold_from = 0.12, hold_to = 0.50;
 const FoulDef& foul_def(Foul f) {
     static const FoulDef d[foul_count] = {
         {"", 0, 0, 0, 0, 0},
-        {"shove", 0.20, 0.42, 1.20, 1.55, 0.12},
-        {"kick", 0.24, 0.50, 1.12, 1.50, 0.13},
+        {"shove", 0.27, 0.60, 1.25, 1.60, 0.12},
+        {"kick", 0.34, 0.76, 1.28, 1.60, 0.13},
         {"dust", 0.26, 0.46, 2.30, 2.30, 0.08},
         {"hilt", 0.24, 0.52, 1.08, 1.45, 0.14},
         {"grab", 0.20, 0.40, 1.42, 1.75, 0.15},
@@ -128,19 +128,31 @@ void Combatant::body_for_foul(const World& w, const Combatant& him, const Sight&
     const double there = d.touches, u = clamp(foul_t / there, 0, 1);
     const double k = foul_t < there ? smoothstep(u) : 1 - smoothstep((foul_t - there) / max2(foul_lasts - there, 0.1));
     // He steps in with it, as far as he must.
-    if (foul != Foul::Dust && foul != Foul::Spurn && foul_t < there && far > 0.98) {
-        in.move = way * clamp((far - 0.98) / max2(there - foul_t, 0.03) + max2(0, dot(was.vel, way)), 0, 3.4) * (hobbled > 0 ? 0.4 : 1);
+    // (For a kick he keeps so far off that the leg can go out.)
+    const double near = foul == Foul::Kick ? 1.10 : 0.98;
+    if (foul != Foul::Dust && foul != Foul::Spurn && foul_t < there && far > near) {
+        in.move = way * clamp((far - near) / max2(there - foul_t, 0.03) + max2(0, dot(was.vel, way)), 0, 3.4) * (hobbled > 0 ? 0.4 : 1);
         in.brisk = 60;
     }
     const V3 chest = h.b(Thorax).x;
+    // First he gathers himself for it, and it is seen; then all of him goes into it, and stays there a moment.
+    const double gathers = smoothstep(u / 0.40) * (1 - smoothstep((u - 0.45) / 0.35));
+    const double drives = foul_t < there ? smoothstep((u - 0.45) / 0.55) : 1 - smoothstep((foul_t - there - 0.09) / max2(foul_lasts - there - 0.09, 0.1));
     switch (foul) {
-        case Foul::Shove:
+        case Foul::Shove: {
+            // The palm drawn back to his own shoulder, that shoulder with it; then the arm, the shoulder and the front foot
+            // go in together, and the palm goes on with the man it has met.
             in.left = Wish::Palm;
-            in.left_to = vlerp(chest + way * 0.24 + V3{0, -0.05, 0}, him.h.b(Thorax).x - way * 0.11 + V3{0, 0.04, 0}, k);
-            in.twist = -0.95 * k;
-            in.bow += 0.24 * k;
-            in.reach = max2(in.reach, 0.30 * k);
+            in.left_quick = 30;
+            const V3 cocked = chest + rotate(yaw_q(p.yaw), V3{-0.24, 0.02, -0.16});
+            in.left_to = vlerp(cocked, him.h.b(Thorax).x - way * 0.11 + V3{0, 0.04, 0}, drives);
+            in.twist = 0.34 * gathers - 1.10 * drives;
+            in.bow += 0.36 * drives - 0.10 * gathers;
+            in.sink += 0.05 * gathers + 0.04 * drives;
+            in.press = drives - 0.8 * gathers;
+            in.reach = max2(in.reach, 0.50 * drives);
             break;
+        }
         case Foul::Grab:
             in.left = Wish::Fist;
             in.left_to = vlerp(chest + way * 0.24, blade_for(w, him), k);
@@ -152,17 +164,23 @@ void Combatant::body_for_foul(const World& w, const Combatant& him, const Sight&
             const V3 belt = h.b(Pelvis).x + rotate(yaw_q(p.yaw), V3{-0.24, 0.06, -0.05}), out = chest + way * 0.62 + V3{0, 0.24, 0};
             in.left = u < 0.45 ? Wish::Fist : Wish::Palm;
             in.left_to = u < 0.45 ? belt : vlerp(belt, out, smoothstep((u - 0.45) / 0.55));
-            in.twist = -0.70 * smoothstep((u - 0.4) / 0.6) * k;
+            // (Hidden from him behind his own hip, and then thrown with the whole shoulder.)
+            in.left_quick = 28;
+            in.twist = 0.30 * gathers - 0.85 * drives;
+            in.bow += 0.16 * drives;
+            in.reach = max2(in.reach, 0.18 * drives);
             break;
         }
         case Foul::Kick:
         case Foul::Spurn: {
             in.kick = foul_t < there ? 0.5 * u : 0.5 + 0.5 * clamp((foul_t - there) / max2(d.lasts - there, 0.1), 0, 1);
-// The sole goes to the front of his shin, or to the sword: the heel stays a foot's length short of it,
-            // and no farther out than his leg is long.
-            const V3 at = foul == Foul::Kick ? him.h.b(ShinR).x - way * 0.17 : w.bodies[him.weapon].x - way * 0.10;
+            // The ball of the foot goes into his belly, or to the sword on the floor: the place told is a foot's length short of
+            // it, and no farther out than his leg is long.
+            const bool body = foul == Foul::Kick;
+            const V3 at = body ? him.h.b(Pelvis).x - way * 0.27 : w.bodies[him.weapon].x - way * 0.10;
             const V3 hip = h.joint_world(ThighL);
-            V3 to_it = V3{at.x, foul == Foul::Kick ? clamp(at.y - 0.06, 0.12, 0.34) : 0.05, at.z} - hip;
+            V3 to_it = V3{at.x, body ? at.y + 0.02 : 0.05, at.z} - hip;
+            in.kick_high = body ? 1 : 0;
             const double leg = 0.955 * (h.plan.thigh_len + h.plan.shin_len);
             if (len(to_it) > leg) {
                 const double down = -to_it.y, out = dsqrt(max2(0, leg * leg - down * down));
@@ -171,13 +189,85 @@ void Combatant::body_for_foul(const World& w, const Combatant& him, const Sight&
             in.kick_to = hip + to_it;
             if (in.kick >= 1) in.kick = -1;
             // His weight over the other foot, that hip thrown forward, the trunk a little back from it.
-            in.twist = -0.38 * k;
-            in.bow -= 0.17 * k;
+            in.twist = body ? 0.22 * gathers - 0.55 * drives : -0.38 * k;
+            in.bow -= (body ? 0.34 : 0.17) * k;
             in.roll += 0.07 * k;
+            if (body) in.press = 0.6 * drives - 0.4 * gathers;
             if (foul_t >= there) in.move = in.move * 0.3;
             break;
         }
         default: break;
+    }
+}
+
+double Combatant::shown(double* sword) const {
+    const double e = shows_much_ * (shows_ == Foul::Shove ? smoothstep(shows_t_ / 0.10) * (1 - smoothstep((shows_t_ - 0.22) / 0.40))
+                                  : shows_ == Foul::Kick ? smoothstep(shows_t_ / 0.09) * (1 - smoothstep((shows_t_ - 0.34) / 0.56))
+                                  : shows_ == Foul::Dust ? smoothstep(shows_t_ / 0.12) * (1 - smoothstep((shows_t_ - 0.50) / 0.45)) : 0);
+    // (Once he wards or strikes again he is himself, or nearly.)
+    const bool busy = doing == Doing::Parrying || doing == Doing::Striking || doing == Doing::Lunging || doing == Doing::Raising || doing == Doing::Raised || doing == Doing::Skipping;
+    if (sword) *sword = busy || shows_ == Foul::Dust ? 0 : e;
+    return busy && shows_ != Foul::Dust ? 0.3 * e : e;
+}
+
+void Combatant::body_fouled(double dt, Wish& in) {
+    shows_t_ = min2(shows_t_ + dt, 9);
+    const double e = shown();
+    if (e < 1e-3) return;
+    const Q face = yaw_q(p.yaw);
+    // (What he is at with that hand himself comes first.)
+    const bool hand = in.left == Wish::Idle && foul == Foul::None && is_hurt(Where::LeftArm) < 2 && e > 0.12;
+    switch (shows_) {
+        case Foul::Shove:
+            // His chest goes and his head stays behind; his arms fly open, and his hips drop as he catches himself.
+            in.bow -= 0.50 * e;
+            in.nod = 0.40 * e;
+            in.sink += 0.07 * e;
+            in.press = -e;
+            if (hand) { in.left = Wish::Palm; in.left_quick = 26; in.left_to = h.b(Thorax).x + rotate(face, V3{-0.52, 0.16, -0.22}); }
+            break;
+        case Foul::Kick:
+            // He is bent double over it, his hand on the place.
+            in.bow += 0.72 * e;
+            in.nod = 0.45 * e;
+            in.sink += 0.11 * e;
+            in.press = -e;
+            if (hand) {
+                in.left = Wish::Press;
+                in.left_quick = 24;
+                const Body& B = h.b(Abdomen);
+                in.left_to = B.x + rotate(B.q, V3{0, -0.03, -(B.shapes[0].r + 0.05)});
+                in.left_in = rotate(B.q, V3{0, 0, 1});
+            }
+            break;
+        case Foul::Dust:
+            // His head goes back from it, and his hand comes up before his eyes.
+            in.bow -= 0.20 * e;
+            in.nod = -0.38 * e;
+            if (hand) {
+                in.left = Wish::Press;
+                in.left_quick = 24;
+                const Body& H = h.b(Head);
+                in.left_to = H.x + rotate(H.q, V3{0, 0.02, -(H.shapes[0].r + 0.04)});
+                in.left_in = rotate(H.q, V3{0, 0, 1});
+                in.left_along = up + rotate(face, V3{0.35, 0, 0});
+            }
+            break;
+        default: break;
+    }
+}
+
+void Combatant::sword_for_foul(Wish& in) const {
+    const Drawn& d = drawn(sword);
+    double e = 0;
+    shown(&e);
+    // Thrown wide, or fallen.
+    if (e > 1e-3) in.arm = mix(in.arm, shows_ == Foul::Kick ? d.point_at(0.45, -0.85) : d.point_at(0.80, 0.30), 0.80 * e);
+    // Shoving he keeps his own out of the way.
+    if (foul == Foul::Shove && (doing == Doing::Guarding || doing == Doing::Recovering)) {
+        const double there = foul_def(foul).touches;
+        const double k = foul_t < there ? smoothstep(foul_t / there) : 1 - smoothstep((foul_t - there) / max2(foul_lasts - there, 0.1));
+        in.arm = mix(in.arm, d.point_at(0.70, -0.10), 0.75 * k);
     }
 }
 
@@ -212,20 +302,27 @@ void Duel::fouls() {
         switch (f) {
             case Foul::Shove:
                 if (!met) break;
-                B.shove(n * (2.0 * much));
-                B.p.jolt(n * 2.6);
+                // He is out of whatever he was at, a parry too, and staggers back the length of a stride and more.
+                B.wounded(0.10 + 0.18 * much, n * 5.0);
+                B.shove(n * (3.9 * much), 0.44);
+                B.shows(f, much);
                 B.steady = 0;
                 B.charge = 0;
-                B.puts_down();
                 break;
             case Foul::Kick:
                 if (!met) break;
+                // In the belly: the breath goes out of him, and for a moment none comes back.
+                B.wounded(0.16 + 0.24 * much, n * -1.5);
+                B.shove(n * (2.4 * much), 0.30);
+                B.shows(f, much);
+                B.wind = max2(0, B.wind - 0.24 * much);
+                B.shaken = max2(B.shaken, 1.2 * much);
                 B.hobbled = 0.9 * much;
-                B.steady = min2(B.steady, 0.2);
-                B.p.jolt(n * 1.2);
+                B.steady = min2(B.steady, 0.1);
+                B.charge = 0;
                 break;
             case Foul::Dust:
-                if (met) B.blind = 0.9 * much;
+                if (met) { B.blind = 1.3 * much; B.shows(f, much); }
                 break;
             case Foul::Hilt:
                 if (met && now[i].wards) {

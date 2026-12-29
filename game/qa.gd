@@ -140,45 +140,49 @@ func _ready():
 						wait(5)
 						await shot("%s/look_%d_%d_%d.png" % [folder,v,k,n+1])
 		"fouls":
-			# Each foul as a strip of pictures: --qa fouls FOLDER WEAPON HIS
+			# Each foul as strips of pictures: both men from the side, what he sees who does it, and what he sees to whom it is
+			# done: --qa fouls FOLDER WEAPON HIS [WHICH, or 0 for all] 
+			# (Nothing is drawn but the pictures themselves. Every man is moved by game.advance and "step", never by a frame drawn.)
+			RenderingServer.render_loop_enabled=false
 			alone=true
 			plays=true
 			game.setup.mine=int(args[3])
 			game.setup.his=int(args[4])
-			for f in range(1,7):
-				var strip=[[],[]]
-				for v in 2:
-					view=10+v
+			var only=int(args[5]) if args.size()>5 else 0
+			for f in ([only] if only>0 else range(1,7)):
+				var strip=[[],[],[]]
+				for v in 3:
+					if v==2 and f>4: continue
+					view=[12,0,0][v]
 					game.begin(false,3)
+					game.mode="duel"
 					Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 					game.hud.visible=false
 					words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
 					game.ask("place %.2f" % (1.9 if f==3 else 1.35))
 					if f==6: game.ask("drop")
-					game.men[1].visible=v==0
-					game.swords[1].visible=v==0
 					for j in 40: game.advance(1./60.)
 					game.follow(1.)
 					var head=game.men[1].bone(4).origin
 					var at=[head,game.men[1].bone(2).origin+Vector3(.12,-.2,0),game.men[1].bone(21).origin,head,head,game.swords[1].global_position,Vector3(0,.1,-.5)][f]
-					words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 %.3f %.3f %.3f 0 0 0 1 %d 1" % [at.x,at.y,at.z,[0,1,2,3,1,5,2][f]]
-					for k in 14:
-						game.debt=0.
-						game.state=game.ask("step 7 "+words)
-						game.frame_state(.0375)
-						game.follow(.1)
-						await get_tree().process_frame
-						await RenderingServer.frame_post_draw
+					if v==2: game.ask("suffer %d" % f)
+					else: words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 %.3f %.3f %.3f 0 0 0 1 %d 1" % [at.x,at.y,at.z,[0,1,2,3,1,5,2][f]]
+					for k in 16:
+						for j in 4: game.advance(1./60.)
+						# (Two frames of nothing, for what has moved to be told to the server that draws.)
+						for j in 2: await get_tree().process_frame
+						RenderingServer.force_draw(false)
 						var im=get_viewport().get_texture().get_image()
 						var h=im.get_height()
-						im=im.get_region(Rect2i(int(im.get_width()*.5-h*.315),int(h*.17),int(h*.63),int(h*.75)))
-						im.resize(252,300,Image.INTERPOLATE_LANCZOS)
+						im=im.get_region(Rect2i(int(im.get_width()*.5-h*.46),int(h*.12),int(h*.92),int(h*.85)))
+						im.resize(325,300,Image.INTERPOLATE_LANCZOS)
 						im.convert(Image.FORMAT_RGB8)
 						strip[v].append(im)
-				var all=Image.create(252*7,1200,false,Image.FORMAT_RGB8)
-				for i in 14:
-					for v in 2: all.blit_rect(strip[v][i],Rect2i(0,0,252,300),Vector2i(252*(i%7),600*(i/7)+300*v))
-				all.save_png("%s/foul_%d.png" % [folder,f])
+				for v in 3:
+					if strip[v].is_empty(): continue
+					var all=Image.create(325*4,1200,false,Image.FORMAT_RGB8)
+					for i in 16: all.blit_rect(strip[v][i],Rect2i(0,0,325,300),Vector2i(325*(i%4),300*(i/4)))
+					all.save_png("%s/foul_%d_%s.png" % [folder,f,["side","mine","his"][v]])
 				print("foul ",f," ",game.state.m[0].fouled," him: ",game.state.m[1].doing)
 		"wards":
 			# A parry held and taken round from side to side, a picture every 1/30 s, from his right and from in front: --qa wards FOLDER WEAPON
@@ -534,7 +538,7 @@ func _ready():
 				if t[1]==4: point_to(game.camera.unproject_position(game.men[1].bone(4).origin)-game.get_viewport().get_visible_rect().size*.5)
 				else: point_at_side(t[2])
 				wait(4)
-				tap(t[0],true); wait(16); tap(t[0],false)
+				tap(t[0],true); wait(26); tap(t[0],false)
 				var m=game.state.m[1]
 				var told={1:true,4:m.doing=="hurt",3:m.blind>0.,2:m.hobbled>0.}[t[1]]
 				if int(game.state.m[0].fouled[t[1]])==1 and told: played.append(game.FOULS[t[1]])

@@ -203,6 +203,7 @@ func begin(watch,seed_value=-1):
 		had_steps[i]=0
 	sparks.clear()
 	dust.clear()
+	staggers=[-1,0.]
 	foul=0
 	knock=Vector3.ZERO
 	knock_v=Vector3.ZERO
@@ -690,6 +691,11 @@ func frame_state(dt):
 		blood.flows=gore>0.
 		blood.advance(dt)
 		sparks.advance(dt)
+		if staggers[1]>0.:
+			staggers[1]-=dt
+			var pace=vec(state.m[staggers[0]].com)-staggered_from
+			for seg in [23,27]: if pace.length()>.004: dust.scuff(men[staggers[0]].bone(seg).origin,pace.normalized(),.34)
+		if staggers[0]>=0: staggered_from=vec(state.m[staggers[0]].com)
 		dust.advance(dt)
 	hud.state=state
 	hud.cursor=cursor
@@ -890,23 +896,35 @@ func tell_hurt(who):
 
 # What no gentleman does: shove, kick, dust, hilt, his sword torn from his hand, his fallen sword kicked away.
 const FOULS=["","shove","kick","dust","hilt","sword torn away","sword kicked away"]
+var staggered_from=Vector3.ZERO
+var staggers=[-1,0.]     # Who is sent back just now, and for how long still, s: his feet scrape up the dust.
 func fouled(who,which,met,at):
 	var mine=who==0
+	var way=(men[1-who].bone(2).origin-men[who].bone(2).origin).normalized()
 	match which:
 		1:
-			sound.hit(false,.45 if met else .1)
-			if met: strike_eye((men[1-who].bone(2).origin-men[who].bone(2).origin).normalized(),.6 if mine else 2.2)
-		2: sound.foot(1. if met else .5)
+			sound.foot(.7)
+			sound.hit(false,.75 if met else .1)
+			if met:
+				strike_eye(way,1.3 if mine else 3.2)
+				dust.beat_out(at,way,.8)
+				staggers=[1-who,.42]
+		2:
+			sound.foot(1. if met else .5)
+			if met:
+				sound.hit(false,1.2)
+				strike_eye(way,1.6 if mine else 3.6)
+				dust.beat_out(men[1-who].bone(0).origin-way*.15,way,1.4)
+				staggers=[1-who,.30]
 		3:
-			var way=(men[1-who].bone(4).origin-at).normalized()
-			dust.throw_at(at,way)
+			dust.throw_at(at,men[1-who].bone(4).origin)
 			sound.tone(1,.5,1.7)
 		4:
 			sound.hit(false,1. if met else .1)
 			if met:
 				strike_eye((men[1-who].bone(2).origin-men[who].bone(2).origin).normalized(),1. if mine else 2.8)
 		6: sound.clash(weapon_of(1-who),weapon_of(1-who),.8)
-	var said=[["Missed him","He misses"],["You shove him back","He shoves you"],["His leg gives","He kicks your leg"],["Dust in his eyes","Dust in your eyes"],["Your hilt in his face","His hilt in your face"],["You tear the sword from his hand","He tears your sword from your hand: hold G"],["You kick his sword away","He kicks your sword away"]]
+	var said=[["Missed him","He misses"],["You shove him back","He shoves you"],["You kick the breath out of him","He kicks the breath out of you"],["Dust in his eyes","Dust in your eyes"],["Your hilt in his face","His hilt in your face"],["You tear the sword from his hand","He tears your sword from your hand: hold G"],["You kick his sword away","He kicks your sword away"]]
 	hud.word(said[which if met else 0][0 if mine else 1],hud.INK if not met else hud.GOLD if mine else hud.RED)
 
 # How he has fought, in a line, for the end.
