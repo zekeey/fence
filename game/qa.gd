@@ -57,6 +57,10 @@ func _ready():
 					game.menu.open("over")
 					await shot(folder+"/end.png")
 					break
+		"art":
+			# Whether all that is drawn keeps to its budget and to the style: --qa art FOLDER (or tools/art.sh)
+			get_tree().quit(await load("res://art/check.gd").new().run(game))
+			return
 		"menu":
 			game.begin(true,seed_value)
 			game.show_menu()
@@ -228,7 +232,7 @@ func _ready():
 				close_up=[1,2,1,21,6,4][f]
 				# (His sword arm out of the way.)
 				game.swords[1].visible=false
-				if f<3: for p in range(6,13): game.men[1].parts[p].visible=false
+				if f<3: for p in range(6,13): game.men[1].show_part(p,false)
 				for k in 4:
 					wait([4,50,120,200][k])
 					await shot("%s/open_%d_%d.png" % [folder,f,k])

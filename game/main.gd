@@ -92,10 +92,6 @@ const SWORDS=["Sabre","Épée","Rapier"]
 const LEVELS=["Apprentice","Rival","Master"]
 const SEG=["pelvis","belly","chest","neck","head","shoulder","upper arm","forearm","hand","fingers","fingers","thumb","thumb","shoulder","upper arm","forearm","hand","fingers","fingers","thumb","thumb","thigh","shin","foot","foot","thigh","shin","foot","foot"]
 const ORGANS=["brain","spine","heart","great artery","throat artery","collar artery","arm artery","wrist artery","thigh artery","shin artery","windpipe","lung","liver","stomach","bowel"]
-const DRESS=[
-	{"jacket":Color("243c5e"),"hose":Color("3a3c42"),"boot":Color("2b2320"),"skin":Color("a87a5c"),"hair":Color("3a2a1e")},
-	{"jacket":Color("5e211c"),"hose":Color("38322b"),"boot":Color("241e1c"),"skin":Color("9c6d50"),"hair":Color("1f1a18")},
-]
 
 func _ready():
 	# (Checks are silent, always.)
@@ -200,7 +196,7 @@ func begin(watch,seed_value=-1):
 	state=ask("start %d %d %d %d %d %d" % [mine,his,setup.level,seed_now,1 if watch else 2 if lessons.on or qa!=null and qa.alone else 0,0 if watch and qa==null or lessons.on else int(setup.terms)])
 	shapes=ask("shapes")
 	for i in 2:
-		men[i].build(shapes,i,DRESS[i])
+		men[i].build(shapes,i,men[i].model.DRESS[i])
 		swords[i].build(shapes,i)
 		trails[i].clear()
 		was_doing[i]=""
@@ -647,7 +643,7 @@ func frame_state(dt):
 	var contacts=PackedVector4Array()
 	for i in 2:
 		var m=state.m[i]
-		men[i].place(state.b)
+		men[i].place(state.b,dt)
 		swords[i].place(state.b)
 		swords[i].update(state.t,gore)
 		var strikes=m.doing in ["striking","lunging"]

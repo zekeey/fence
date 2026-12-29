@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://art/style.gdshaderinc"
 // Steel, red from the point back as far as it has been in someone, the blood
 // drying from dark and wet to brown.
 uniform vec3 steel : source_color = vec3(.80, .83, .86);

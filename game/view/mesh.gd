@@ -1,4 +1,5 @@
 extends RefCounted
+const Style = preload("res://art/style.gd")
 # Local axes. Profiles grow along Y. Features facing forward point down -Z.
 var mats = {}
 var cache = {}
@@ -9,10 +10,7 @@ func mat(color, rough = .85, metal = 0.0):
 	var key = str(color, rough, metal)
 	if mats.has(key):
 		return mats[key]
-	var m = StandardMaterial3D.new()
-	m.albedo_color = Color(color)
-	m.roughness = rough
-	m.metallic = metal
+	var m = Style.plain(color, rough, metal)
 	mats[key] = m
 	return m
 
@@ -59,6 +57,7 @@ func rod(parent, a, b, radius, color, sides=12):
 		m.bottom_radius = radius
 		m.radial_segments = sides
 		m.height = 1
+		m.rings = 0
 		cache[key] = m
 	var n = mesh(parent,cache[key],a,Vector3.ONE,color)
 	align(n,a,b)

@@ -1,0 +1,26 @@
+# Whether everything that is drawn keeps to its triangle budget and to the style: docs/ART_STYLE.md
+name: Art
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  style:
+    name: Budget and style
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: 4.7-stable
+      SUM: b639ca9c1ddea39bb3df89bd5283a51ca6047467abe6b25e9436566f2b2082ede633025073989ecf39c7d5d3c2493d80ea13e3af6dd5e261bbf89e462d6d2214
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/godot.zip" "https://github.com/godotengine/godot/releases/download/$VERSION/Godot_v${VERSION}_linux.x86_64.zip"
+          echo "$SUM  $RUNNER_TEMP/godot.zip" | sha512sum -c -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP"
+          echo "GODOT=$RUNNER_TEMP/Godot_v${VERSION}_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Budget and style
+        run: tools/art.sh
