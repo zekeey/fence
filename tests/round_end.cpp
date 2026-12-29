@@ -80,7 +80,8 @@ static void varied_strokes() {
         ++scored;
         if (d->drew < 0) ++doubles;
         for (int t = 0; t < 160; ++t) {
-            if ((t && touched(*d)) || !clear_of_opponent(*d) || !in_hand(*d)) {
+            // (As it struck he is seen for a moment; then the blade is drawn out, in a tenth of a second.)
+            if ((t && touched(*d)) || (t >= 24 && !clear_of_opponent(*d)) || !in_hand(*d)) {
                 std::printf("      weapons %d/%d, stroke %d, pose %d, tick %d\n", i % 3, i / 3 % 3, k, pose, t);
                 ++errors;
                 break;
@@ -104,7 +105,6 @@ int main() {
         for (int t = 0; t < 300 && d->fights(); ++t) d->step();
         auto& r = result[i];
         r.scored = d->halted == d->w.tick && d->won[0] == 1 && d->won[1] == 0;
-        r.clear = clear_of_opponent(*d);
         r.grip = in_hand(*d);
         d->events.clear();
         Order late = thrust(d->man[0]);
@@ -115,7 +115,7 @@ int main() {
             if (t > 50) d->order[1] = late;
             d->step();
             r.contacts += touched(*d);
-            r.clear &= clear_of_opponent(*d);
+            if (t >= 24) r.clear &= clear_of_opponent(*d);
             r.grip &= in_hand(*d);
             for (const auto& e : d->events)
                 if (e.kind == Event::Hit || e.kind == Event::Skip || e.kind == Event::Foul) r.quiet = false;
@@ -146,7 +146,7 @@ int main() {
         bool clear_at_wall = !d->fights();
         for (int t = 0; t < 900; ++t) {
             d->step();
-            clear_at_wall &= clear_of_opponent(*d) && d->man[0].p.root.z < Duel::yard;
+            clear_at_wall &= (t < 24 || clear_of_opponent(*d)) && d->man[0].p.root.z < Duel::yard;
             if (test == 1) {
                 if (d->halted >= 0) clear_at_wall &= !d->man[1].armed();
                 else clear_at_wall &= d->w.held(d->man[1].weapon) && in_hand(*d);

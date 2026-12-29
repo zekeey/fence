@@ -541,7 +541,7 @@ void Performer::place(World& w, Human& h, V3 at, double facing, Sword kind) {
 // A scoring stroke can already be inside him. The authored poses ignore
 // contact, so check the entire blade as the arm comes back. Turn at the
 // shoulder, keeping the hilt in the fist and every joint connected.
-bool Performer::clear_blade(Human& h, Body& sword, const Human& other, const Body* their_sword) {
+bool Performer::clear_blade(Human& h, Body& sword, const Human& other, const Body* their_sword, int most) {
     const V3 pivot = h.b(UpperArmR).point(h.plan.anchor_child(UpperArmR));
     auto turned = [&](V3 x, Q q) { return pivot + rotate(q, x - pivot); };
     // Test the other blade in the inverse frame so an arm that is
@@ -571,6 +571,7 @@ bool Performer::clear_blade(Human& h, Body& sword, const Human& other, const Bod
         const Q falling = axis_angle(normalize(-right - up), k * deg);
         for (Q turn : {out, conj(out), lift, conj(lift), rising, falling, conj(rising), conj(falling)}) {
             if (!clear(turn) || (keep_clear && !arm_clear(turn))) continue;
+            if (k > most) turn = qexp(qlog(turn) * (static_cast<double>(most) / k));
             auto carry = [&](Body& b) {
                 b.x = turned(b.x, turn);
                 b.q = qnormalize(turn * b.q);

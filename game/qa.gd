@@ -467,6 +467,32 @@ func _ready():
 						hits.append(game.state.m[0].doing=="hurt")
 						button(MOUSE_BUTTON_RIGHT,false)
 					failed+=check(parries==[true,false] and hits==[false,true],"camera %d side %d, on and off target, parries %s, hits %s" % [v,k,parries,hits])
+			# The hand set on the mark as he begins, and then kept still: it holds, and a click while he parries answers from there.
+			for v in 2:
+				var held_=[]
+				var back_=[]
+				for k in 7:
+					game.setup.warns=true
+					view=v
+					fresh_duel(seed_value)
+					game.ask("practice"); game.ask("place 1.75"); wait(25)
+					game.ask("he %d %d 0" % [2 if k==0 else 1,game.SIDES[k].parry]); wait(3)
+					var away=game.SIDES[k].way*1.05 if k else Vector2.ZERO
+					point_to(game.hud.foe+Vector2(away.x,-away.y)*game.hud.ring-get_viewport().get_visible_rect().size*.5)
+					tap(KEY_SHIFT,true)
+					var met_=false
+					var told_=false
+					var side_=-1
+					for t in 120:
+						wait(1)
+						if not told_ and game.state.m[1].through>.75: button(MOUSE_BUTTON_LEFT,true); button(MOUSE_BUTTON_LEFT,false); told_=true
+						met_=met_ or game.state.m[0].open>0.
+						if side_<0 and met_ and game.state.m[0].doing=="raising": side_=game.drawn_side
+						if game.state.m[0].doing=="hurt": break
+					tap(KEY_SHIFT,false)
+					if not met_: held_.append(k)
+					if side_!=k: back_.append([k,side_])
+				failed+=check(held_.is_empty() and back_.is_empty(),"camera %d, a still hand on the mark: not parried %s, answered from another side %s" % [v,held_,back_])
 			print("%d FAILED" % failed if failed else "all passed")
 		"hands":
 			alone=true

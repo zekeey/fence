@@ -75,7 +75,14 @@ func choice(name,key,items):
 	o.size_flags_horizontal=SIZE_EXPAND_FILL
 	for i in items: o.add_item(i)
 	o.select(int(game.setup[key]))
-	o.item_selected.connect(func(i): game.setup[key]=i; game.keep())
+	o.item_selected.connect(func(i):
+		game.setup[key]=i
+		game.keep()
+		# (The two who fight behind the menu change at once.)
+		if key=="dress" and game.mode=="menu":
+			game.begin(true)
+			game.mode="menu"
+			game.hud.visible=false)
 	h.add_child(o)
 
 func slider(name,key,from,to):

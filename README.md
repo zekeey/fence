@@ -49,7 +49,7 @@ the thin one your breath.
 
 ### What beats what
 
-- **Aim your parry.** A cursor too far inside or outside the arc lets the stroke through even on the correct side. (Switch off "Parries must be exact" in the menu, and the right side is enough; cuts then go to their usual place.) A successful parry gives you the turn. He can parry your answer, but he cannot strike or skip until he recovers.
+- **Aim your parry.** A cursor too far inside or outside the arc lets the stroke through even on the correct side. (Switch off "Parries must be exact" in the menu, and the right side is enough.) A successful parry gives you the turn. He can parry your answer, but he cannot strike or skip until he recovers.
 - **It gets quicker.** The first answer lands three quarters of a second after the parry, each one after it a twentieth sooner, down to 0.4 s. You need keep no time: an answer
   told early lands with the beat, one told late lands later, and too late the turn is lost.
 - **For a perfect parry**, aim close to the dot and parry just before the stroke lands. Your answer comes in two thirds of the time, and he has to guess the side.

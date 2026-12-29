@@ -13,8 +13,8 @@ const ALL=[
 	{"name":"Distance","steps":["Walk up to him: hold W","Skip away: press Space (alone it goes back; with A or D, aside)"],"why":"Every attack has a reach. Be inside it when you strike, and outside it when he does."},
 	{"name":"Six attacks","steps":["Point at a side of him, hold the left button, let go","Now from another side","And from a third"],"why":"Aim for the dot on the gold arc. Moving within the arc steers the blade. Aim too far away and you may miss or glance off."},
 	{"name":"Thrust and lunge","steps":["Point at his chest, inside the small ring; press left and let go","Do it again, but hold until it says Lunge, then let go"],"why":"The thrust goes exactly where you point. The lunge reaches half a metre farther."},
-	{"name":"Parry","steps":["Aim at the red dot and hold the right button or Shift","Again","Again","And once more"],"why":"Keep your cursor near the dot until the blades meet. Too far inside or outside the arc, the blow can get through. For a thrust, aim at the centre of his chest."},
-	{"name":"Answer","steps":["Parry him, then strike at once with the left button","Once more"],"why":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Aim close to the dot at the last moment for a perfect parry."},
+	{"name":"Parry","steps":["Aim at the red dot and hold the right button or Shift","Again","Again","And once more"],"why":"Keep your cursor near the dot until the blades meet. Too far inside or outside the arc, the blow can get through. For a thrust, aim at the centre of his chest.","lax":"On the right side a parry always works. A red ring in the middle is a thrust: point at his chest."},
+	{"name":"Answer","steps":["Parry him, then strike at once with the left button","Once more"],"why":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Aim close to the dot at the last moment for a perfect parry.","lax":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Parry at the last moment and he has to guess the side."},
 	{"name":"Feint","steps":["Hold left on one side; when his sword goes there, move to another side; let go","Once more"],"why":"He now parries the first side you show him, so strike on another."},
 	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. You take turns: he strikes, you parry and answer, he parries and answers. When the ring turns blue you can parry. Each turn is a little quicker, till one of you is wrong or late."},
 	{"name":"Running lunge","steps":["Hold W and press Space; then at once click left on his chest"],"why":"The longest reach there is. If it misses you are open for most of a second."},
@@ -350,7 +350,9 @@ func _draw():
 	var lines=[]
 	# (The one he is at is bold, and may take a line more.)
 	for i in l.steps.size(): lines.append((bold if i==step and done<=0. else sans).get_multiline_string_size(l.steps[i],HORIZONTAL_ALIGNMENT_LEFT,wide-62.,17).y+7.)
-	var why=sans.get_multiline_string_size(l.why,HORIZONTAL_ALIGNMENT_LEFT,wide-32.,14).y
+	# (With "Parries must be exact" switched off another thing is true.)
+	var says=l.why if game.setup.exact or not l.has("lax") else l.lax
+	var why=sans.get_multiline_string_size(says,HORIZONTAL_ALIGNMENT_LEFT,wide-32.,14).y
 	var tall=66.+why+38.
 	for h in lines: tall+=h
 	var y=30.
@@ -366,7 +368,7 @@ func _draw():
 		else: draw_arc(Vector2(x+26,y+4),6.,0,TAU,24,GOLD if now else Color(1,1,1,.35),2.,true)
 		draw_multiline_string(bold if now else sans,Vector2(x+46,y+10),l.steps[i],HORIZONTAL_ALIGNMENT_LEFT,wide-62.,17,-1,INK if now else GOOD if past else DIM)
 		y+=lines[i]
-	draw_multiline_string(sans,Vector2(x+18,y+18),l.why,HORIZONTAL_ALIGNMENT_LEFT,wide-32.,14,-1,DIM)
+	draw_multiline_string(sans,Vector2(x+18,y+18),says,HORIZONTAL_ALIGNMENT_LEFT,wide-32.,14,-1,DIM)
 	y+=why+14.
 	draw_string(sans,Vector2(x+18,y+16),"Enter: next    Backspace: back    T: slow    Esc: menu",HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(DIM,.55))
 	if said_for>0. and said!="":

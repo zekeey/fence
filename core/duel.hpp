@@ -334,6 +334,9 @@ struct Combatant {
 
 private:
     bool has_ = true;
+    V3 ring_;                      // Where his cursor was on the ring as the button came up,
+    bool held_ = false;            // and whether it is still down.
+    Order told(Order o) const { o.ring = ring_; return o; }
     double parry_drift_ = 0;       // How far a misplaced hand lets the blade fall back towards guard.
     ArmPose rest_;                 // Where the sword is when it does nothing else: at the point, below.
     V3 point_, point_v_;           // Where his point is being held, as Order::x and y; it lags behind what he is told.

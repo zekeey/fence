@@ -89,5 +89,28 @@ int main() {
         }
         check::that(hit && glanced == wide, wide ? "a wide cut that catches him only glances" : "a late cursor change does not spoil a well-aimed cut");
     }
+    // A quick click: what the hand does after it is no longer that cut's.
+    int clean = 0, tapped = 0;
+    for (Sword sword : carried)
+        for (int k = 0; k < 6; ++k) {
+            auto d = at_distance(sword, 1.75);
+            Order& a = d->order[0];
+            a.act = Act::Cut;
+            a.cut = static_cast<Cut>(k);
+            a.press = 1;
+            a.cursor = a.marked = true;
+            a.ring = -a.offset(a.cut, false);
+            a.mark = d->man[1].h.b(Thorax).x + a.ring * 0.40;
+            // (Not with his sword in the way.)
+            d->order[1].guard = k == 5 ? Guard::High : Guard::Low;
+            ++tapped;
+            for (int i = 0; i < 300; ++i) {
+                if (i == 48) a.ring = -a.ring;
+                d->step();
+                for (const auto& e : d->events) if (e.kind == Event::Hit && !(e.how & Event::Glancing)) { ++clean; i = 300; }
+                d->events.clear();
+            }
+        }
+    check::that(clean == tapped, "nor does a hand that goes on to the next thing after a quick click", "%.0f of %.0f", clean, tapped);
     return check::done();
 }

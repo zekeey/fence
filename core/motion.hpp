@@ -170,7 +170,8 @@ public:
     // One tick, before World::step.
     void step(World& w, Human& h, int weapon, const Wish& wish);
     // At the halt only, turn the whole sword arm clear of the other man.
-    bool clear_blade(Human& h, Body& sword, const Human& other, const Body* their_sword);
+    // (By so many degrees at the most.)
+    bool clear_blade(Human& h, Body& sword, const Human& other, const Body* their_sword, int most = 90);
     // A blow has met him, or his blade: his trunk gives that way. m/s, about.
     void jolt(const V3& push) { sway_v += push; }
     bool planted(int side) const { return !foot_[side].air; }

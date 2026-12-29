@@ -79,7 +79,7 @@ static V3 cut_mark(const Human& him, const Order& o, Sword sword, Cut cut, const
     const V3 centre = on_him(him, o.mark, sword, cut, from);
     if (!o.cursor) return centre;
     const V3 right = cross(normalize(flat(him.b(Thorax).x - from), {0, 0, -1}), up);
-    const V3 off = o.offset(cut, false);
+    const V3 off = o.offset(cut, false);   // (As his hand was when the button came up: Combatant::told.)
     const double gain = lerp(0.10, 0.40, smoothstep((len(off) - 0.16) / 0.38));
     return centre + (right * off.x + up * off.y) * gain;
 }
@@ -308,7 +308,7 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     cut = o.act == Act::Cut || parry_too ? o.cut : Cut::Thrust;
     strong = o.strong && act == Act::Cut && is_hurt(Where::SwordArm) < 2;
     charge = 0;
-    mark = o.marked ? (act == Act::Cut ? cut_mark(him, o, sword, cut, p.root) : o.mark) : p.root + rotate(yaw_q(p.yaw), V3{0, 0, -2}) + up * 1.25;
+    mark = o.marked ? (act == Act::Cut ? cut_mark(him, told(o), sword, cut, p.root) : o.mark) : p.root + rotate(yaw_q(p.yaw), V3{0, 0, -2}) + up * 1.25;
     spent = false;
     running = false;
     if (!parry_too) {
@@ -400,7 +400,7 @@ void Combatant::aim(const World& w, const Order& o, const Human& him) {
     if (o.marked && (ready || ((o.act == act || (o.act == Act::Thrust && act == Act::Lunge)) && progress < 0.4))) {
         V3 to = o.mark;
         if (const Technique* q = technique()) {
-            to = cut_mark(him, o, sword, cut, p.root);
+            to = cut_mark(him, told(o), sword, cut, p.root);
             // (From above and close to, it has to come down the more.)
             if (cut == Cut::Down && q->point) to.y -= (goes_for(sword, cut) == Where::Brow ? 0.15 : 0.35) * clamp(q->far - away_, 0, 0.8);
         }
@@ -485,6 +485,9 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
         takes_up_ = false;
         if (o.act == Act::Parry && o.hold && told_ == 0) { told_ = o.press; told_for_ = 0; told_to_ward_ = true; }
     }
+    // (A cut goes where his hand was as the button came up, wherever it goes afterwards.)
+    if (o.hold || held_ || o.press != pressed) ring_ = o.ring;
+    held_ = o.hold;
     if (o.press != pressed) {
         pressed = o.press;
         told_ = 0;
@@ -676,7 +679,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             } else {
                 if (act == Act::Cut && charge > 0.9) strong = true;
                 const bool lunge = act == Act::Lunge;
-                cut_error = act == Act::Cut ? len(o.offset(cut, false)) : 0;
+                cut_error = act == Act::Cut ? len(told(o).offset(cut, false)) : 0;
                 run_ = runs();
                 settle();
                 at_unarmed_ = !was.armed && !was.just_disarmed;
@@ -1443,7 +1446,7 @@ void Combatant::digest(Digest& mix) const {
     mix(has_); mix(point_); mix(point_v_); mix(stray_); mix(astray_); mix(told_); mix(told_for_); mix(told_to_ward_); mix(skipped_); mix(skips_to_); mix(skip_for_); mix(skip_press_);
     mix(last_sort_); mix(again_); mix(since_); mix(exposed_); mix(owed_); mix(wards_); mix(run_); mix(beat_); mix(over_);
     for (const Carriage* c : {&carried_, &carried_from_}) { mix(c->reach); mix(c->bow); mix(c->roll); mix(c->sink); }
-    mix(beaten_down_); mix(give_); mix(give_v_); mix(cut_error); mix(parry_drift_);
+    mix(beaten_down_); mix(give_); mix(give_v_); mix(cut_error); mix(parry_drift_); mix(ring_); mix(held_);
     mix(shoved_); mix(shoved_for_); mix(shoved_all_); mix(static_cast<int>(shows_)); mix(shows_t_); mix(shows_much_); mix(fouls_told_); mix(foul_for_); mix(fouled_ago_); mix(scoops_); mix(takes_up_); mix(at_unarmed_);
     mix(h.vigor); mix(h.limp);
     for (double x : h.limb_strength) mix(x);
@@ -1454,13 +1457,15 @@ void Combatant::digest(Digest& mix) const {
 
 void Duel::clear_blades() {
     // Moving one arm can put it in the way of the other blade.
-    for (int pass = 0; pass < 3; ++pass) {
+    // (Just after the halt a little at a time: he draws it out, it does not spring out.)
+    const bool draws = terms == Terms::FirstBlood && halted >= 0 && w.tick - halted < 24;
+    for (int pass = 0; pass < (draws ? 1 : 3); ++pass) {
         bool changed = false;
         for (int i = 0; i < 2; ++i) {
             Combatant& m = man[i];
             const Combatant& other = man[1 - i];
             const Body* blade = other.armed() ? &w.bodies[other.weapon] : nullptr;
-            if (m.armed() && m.p.clear_blade(m.h, w.bodies[m.weapon], other.h, blade)) changed = true;
+            if (m.armed() && m.p.clear_blade(m.h, w.bodies[m.weapon], other.h, blade, draws ? 3 : 90)) changed = true;
         }
         if (!changed) break;
     }
@@ -1549,7 +1554,8 @@ void Duel::step() {
     }
     // The scoring tick was simulated as a live strike. Clear it before
     // it is shown. A falling body can also move after the posed arms.
-    if (!fights() && (halted == w.tick || over == w.tick || man[0].flesh.out || man[1].flesh.out))
+    // (To first blood it stays as it struck, for that is what is seen while everything stands still; withdraw takes it out.)
+    if (!fights() && ((over == w.tick && halted != w.tick) || man[0].flesh.out || man[1].flesh.out))
         clear_blades();
     // (He who is left may yet die of what he was given.)
     if (over >= 0 && man[0].flesh.dead && man[1].flesh.dead) winner = -1;

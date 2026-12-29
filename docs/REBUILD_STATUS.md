@@ -758,3 +758,7 @@ Everything that lay about in pull requests and in branches made with ChatGPT, on
 | `codex/misura-detailed-fighters` | the sculpted uniform | a second costume (`game/view/uniformed.gd`), in the light and the colours of #6; 80,000 triangles, so it has a budget of its own |
 
 Between two masters 3.5 parries to an exchange and 43 of 100 seconds of a duel in one.
+
+**What a review of the seams found**, all seven mended and held by tests or the window's own checks: the deciding blow of a bout was shown with the blade already beside the man, for the blades were cleared before the pause that shows it; a cut or an answer glanced if the hand moved on after the click;
+a parry set exactly on the mark and held with a still hand slid off it as the other man crouched; an answer clicked with a still hand came from another side; with exact parries switched off cuts could not be steered either, and the lessons said what was no longer true;
+the costume chosen in the menu was not seen till the next duel.

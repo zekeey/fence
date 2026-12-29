@@ -376,8 +376,12 @@ func aim():
 			cursor=seen+over.limit_length(26.)
 	# Keep the target still through the final swing. The cursor can move off it at any time.
 	if not state.m[1].doing in ["striking","lunging"]:
+		var foe_was=foe
+		var ring_was=foe_ring
 		foe=camera.unproject_position(him)
 		foe_ring=clampf(camera.unproject_position(him+camera.global_basis.x*.40).distance_to(foe),56.,170.)
+		# (A parry that is held goes with him as he moves: only the hand takes it off its mark.)
+		if act==4 and hold and not camera.is_position_behind(him): cursor=foe+(at-foe_was)*foe_ring/ring_was-screen*.5
 	at=screen*.5+cursor
 	ring_aim=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
 	side=side_at(ring_aim)
@@ -583,7 +587,7 @@ func order():
 		act=0
 		hold=false
 		press+=1
-	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d%s" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0," %.4f %.4f" % [ring_aim.x,ring_aim.y] if setup.exact else ""]
+	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d%s" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0," %.4f %.4f" % [ring_aim.x,ring_aim.y] if setup.exact or act==1 and state.m[0].doing in ["raising","raised","striking"] else ""]
 
 # ---- Every frame. ----
 func _process(dt):
