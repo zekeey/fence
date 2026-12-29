@@ -46,10 +46,10 @@ V3 Combatant::blade_for(const World& w, const Combatant& him, double* far) const
     return best;
 }
 
-Foul Combatant::foul_for(const World& w, const Combatant& him, Foul f, const V3& at) const {
-    if (f == Foul::Kick && !him.armed() && len(flat(w.bodies[him.weapon].x - p.root)) < foul_def(Foul::Spurn).from) return Foul::Spurn;
+Foul Combatant::foul_for(const World& w, const Combatant& him, const Sight& was, Foul f, const V3& at) const {
+    if (f == Foul::Kick && !was.armed && len(flat(w.bodies[him.weapon].x - p.root)) < foul_def(Foul::Spurn).from) return Foul::Spurn;
     // (After a perfect parry there is the sword to take; else nothing.)
-    if (f == Foul::Grab && (wrests <= 0 || !him.armed())) return Foul::None;
+    if (f == Foul::Grab && (wrests <= 0 || !was.armed)) return Foul::None;
     if (f == Foul::Shove && has_ && at.y > him.h.b(Head).x.y - 0.16) return Foul::Hilt;
     return f;
 }
@@ -67,7 +67,7 @@ bool Combatant::may_foul(Foul f) const {
     return free || doing == Doing::Raising || doing == Doing::Raised;
 }
 
-void Combatant::try_foul(World& w, const Order& o, const Combatant& him) {
+void Combatant::try_foul(World& w, const Order& o, const Combatant& him, const Sight& was) {
     if (o.foul < 0) { foul = Foul::None; return; }     // (It is over.)
     if (foul != Foul::None) {
         foul_t += w.params.dt;
@@ -76,7 +76,7 @@ void Combatant::try_foul(World& w, const Order& o, const Combatant& him) {
     if (o.foul != fouls_told_) { fouls_told_ = o.foul; foul_for_ = 0.30; }
     if (foul_for_ <= 0) return;
     foul_for_ -= w.params.dt;
-    const Foul f = foul_for(w, him, o.which, o.marked ? o.mark : him.h.b(Thorax).x);
+    const Foul f = foul_for(w, him, was, o.which, o.marked ? o.mark : him.h.b(Thorax).x);
     if (f == Foul::None) { foul_for_ = 0; return; }
     auto refuse = [&](Refused why) { refused = why; refused_at = w.tick; no_skip = true; };
     if (!may_foul(f)) {
@@ -120,16 +120,16 @@ void Combatant::puts_down() {
     told_ = 0;
 }
 // What his body does for it.
-void Combatant::body_for_foul(const World& w, const Combatant& him, Wish& in) {
+void Combatant::body_for_foul(const World& w, const Combatant& him, const Sight& was, Wish& in) {
     if (foul == Foul::None) return;
-    const V3 to = flat(him.p.root - p.root), way = normalize(to, {0, 0, -1});
+    const V3 to = flat(was.root - p.root), way = normalize(to, {0, 0, -1});
     const double far = len(to);
     const FoulDef& d = foul_def(foul);
     const double there = d.touches, u = clamp(foul_t / there, 0, 1);
     const double k = foul_t < there ? smoothstep(u) : 1 - smoothstep((foul_t - there) / max2(foul_lasts - there, 0.1));
     // He steps in with it, as far as he must.
     if (foul != Foul::Dust && foul != Foul::Spurn && foul_t < there && far > 0.98) {
-        in.move = way * clamp((far - 0.98) / max2(there - foul_t, 0.03) + max2(0, dot(him.p.vel, way)), 0, 3.4) * (hobbled > 0 ? 0.4 : 1);
+        in.move = way * clamp((far - 0.98) / max2(there - foul_t, 0.03) + max2(0, dot(was.vel, way)), 0, 3.4) * (hobbled > 0 ? 0.4 : 1);
         in.brisk = 60;
     }
     const V3 chest = h.b(Thorax).x;

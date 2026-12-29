@@ -187,6 +187,17 @@ struct Exchange {
     double heat() const { return (blows - 1 < most ? blows > 1 ? blows - 1 : 0 : most) / static_cast<double>(most); }
 };
 
+// What a man goes by as he looks at the other: how he stood as the tick began. Both are looked at before either
+// does anything, so that neither is a tick ahead for being the first or the second of the two.
+struct Sight {
+    V3 root, vel;
+    Doing doing = Doing::Guarding;
+    double due = 9;                // How soon a stroke of his would land, s.
+    double open_for = 0;
+    bool answering = false, answer_comes = false;   // His answer is on its way, or he has not kept it back too long.
+    bool armed = true, just_disarmed = false;
+};
+
 struct Combatant {
     Human h;
     Performer p;
@@ -278,7 +289,9 @@ struct Combatant {
     bool with_point() const { return act != Act::Cut || technique()->point; }
     V3 middle() const { return p.root + up; }
     void enter(World& w, int id, V3 at, double yaw, Sword s);
-    void think(World& w, const Order& o, const Combatant& him, const Exchange& ex);
+    Sight seen() const;
+    // `him` is for where his body and his sword are, which nothing moves before World::step; the rest of what he is about is in `was`.
+    void think(World& w, const Order& o, const Combatant& him, const Sight& was, const Exchange& ex);
     void wards_from(double s) { wards_ = s; }
     void beaten_down();
     void takes_blow(double beat, double how);
@@ -299,7 +312,7 @@ struct Combatant {
     void puts_down();                               // He was drawn back for a stroke: no more.
     int fouls() const { int n = unarmed_hits; for (int k : fouled) n += k; return n; }
     // What a foul comes to, as things stand; and whether he could.
-    Foul foul_for(const World& w, const Combatant& him, Foul f, const V3& at) const;
+    Foul foul_for(const World& w, const Combatant& him, const Sight& was, Foul f, const V3& at) const;
     bool may_foul(Foul f) const;
     // The place on his blade a hand could take it by, and how far that is from this man's free shoulder, m.
     V3 blade_for(const World& w, const Combatant& him, double* far = nullptr) const;
@@ -345,8 +358,8 @@ private:
     bool takes_up_ = false;        // Free again, he takes up the parry he is still told to hold.
     bool at_unarmed_ = false;      // The other had no sword when this stroke was let go.
     void press_wound(World& w, struct Wish& in);
-    void try_foul(World& w, const Order& o, const Combatant& him);
-    void body_for_foul(const World& w, const Combatant& him, struct Wish& in);
+    void try_foul(World& w, const Order& o, const Combatant& him, const Sight& was);
+    void body_for_foul(const World& w, const Combatant& him, const Sight& was, struct Wish& in);
     double dear() const;           // What a stroke costs him now, over what it usually does.
     bool skip(World& w, const Order& o);
     void go(Doing d, double seconds);
