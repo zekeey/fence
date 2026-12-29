@@ -8,9 +8,9 @@
 //                                 TERMS 0: to the death; 1: to first blood, the best of six
 //   shapes                        what every body is made of, once after start
 //   step N FWD SIDE TURN LEAN CROUCH KNEEL GUARD ACT CUT HOLD PRESS STRONG
-//       X Y MARKED MX MY MZ SKIP SX SY FOUL WHICH 0   N ticks of 1/240 s with these orders, then the state
+//       X Y MARKED MX MY MZ SKIP SX SY FOUL WHICH 0 [RING_X RING_Y]   N ticks of 1/240 s with these orders, then the state
 //                                 (After a blow that tells some of them pass with everything still: DuelState::dwells.)
-//   both N ORDERS ORDERS          the same for two players: twenty-four numbers for the one, and then for the other
+//   both N ORDERS ORDERS          the same for two players: twenty-four numbers for the one (or twenty-six), and then for the other
 //   state                         the state as it is
 //   floor STEPS [X Z ML SPEED]... blood that has fallen on the floor, and so many 1/30 s of its flowing; what has changed
 //   place FAR                     the other man so far off (only after demo 2)
@@ -190,6 +190,7 @@ class Session {
                           static_cast<int>(m.act), refused_name(m.refused), m.refused_at, m.armed() ? 1 : 0, m.on_feet() ? 1 : 0, m.flesh.out ? 1 : 0, m.flesh.dead ? 1 : 0, m.faces, m.p.yaw,
                           static_cast<int>(m.guard), in_him, m.pressed);
             put(s);
+            put(d.order[i].covers(m.cut) ? "\"covered\":true," : "\"covered\":false,");
             std::snprintf(s, sizeof s, "\"steady\":%.3f,\"no_skip\":%d,\"same\":%d,\"skipped\":%.2f,\"running\":%d,\"opening_at\":%d,\"opening_for\":%.2f,\"opening\":[", m.steady, m.no_skip ? 1 : 0, m.same, min2(m.skipped, 9), m.running ? 1 : 0, m.opening_at, min2(m.opening_for, 9));
             put(s);
             v3(m.opening);
@@ -255,14 +256,15 @@ class Session {
 
     // One man's orders: twenty-four numbers. They may come from another machine: whatever is no number, or no order a hand
     // could give, is made one.
-    static bool order_from(const char*& p, Order& o) {
-        double v[24];
-        for (double& x : v) {
+    // (`ring`: with where his cursor is on the ring round the other man, too.)
+    static bool order_from(const char*& p, Order& o, bool ring) {
+        double v[26] = {};
+        for (int k = 0; k < (ring ? 26 : 24); ++k) {
             char* end;
-            x = std::strtod(p, &end);
+            const double x = std::strtod(p, &end);
             if (end == p) return false;
             p = end;
-            x = x == x ? clamp(x, -1e9, 1e9) : 0;
+            v[k] = x == x ? clamp(x, -1e9, 1e9) : 0;
         }
         auto part = [&](int k, double most) { return clamp(v[k], -most, most); };
         auto count = [&](int k) { return static_cast<int>(max2(v[k], 0)); };     // (These only ever grow. Less than none is for the duel itself to say.)
@@ -283,7 +285,12 @@ class Session {
         o.skip = count(18); o.skip_x = part(19, 1); o.skip_y = part(20, 1);
         o.foul = count(21);
         o.which = static_cast<Foul>(one_of(22, foul_count));
+        o.cursor = ring;
+        o.ring = {part(24, 10), part(25, 10), 0};
         return true;
+    }
+    static int numbers(const char* p) {
+        for (int n = 0;; ++n) { char* end; std::strtod(p, &end); if (end == p) return n; p = end; }
     }
 
 public:
@@ -400,7 +407,9 @@ public:
             Order o[2];
             const bool told = end != p;
             p = end;
-            if (!told || !order_from(p, o[0]) || (two && !order_from(p, o[1]))) return two ? "{\"error\":\"both wants forty-nine numbers\"}" : "{\"error\":\"step wants twenty-five numbers\"}";
+            const int men = two ? 2 : 1;
+            const bool ring = numbers(p) == 26 * men;
+            if (!told || (!ring && numbers(p) != 24 * men) || !order_from(p, o[0], ring) || (two && !order_from(p, o[1], ring))) return two ? "{\"error\":\"both wants forty-nine numbers\"}" : "{\"error\":\"step wants twenty-five numbers\"}";
             for (long i = 0; i < n && i < 240; ++i) {
                 for (int k = 0; k <= (two ? 1 : 0); ++k)
                     if (!duel->minded[k]) duel->order[k] = o[k];

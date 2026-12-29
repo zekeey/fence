@@ -101,6 +101,7 @@ func settings():
 	slider("Mouse speed","sensitivity",.2,3.)
 	slider("Sound","volume",0.,1.)
 	tick("Always face him","faces",false)
+	tick("Parries must be exact","exact",false)
 	tick("Show where he strikes","warns",false)
 	tick("Show where he is open","opens",false)
 	tick("Drum in an exchange","beats",false)
@@ -127,9 +128,9 @@ func open(which):
 	match which:
 		"start":
 			label("Misura",64,title)
-			label("A right parry always holds; what gets past it wounds.",15,null,Color(.95,.93,.88,.7))
-			box.position.y=32
-			box.add_theme_constant_override("separation",9)
+			label("Read the blade. Aim your parry. Answer.",15,null,Color(.95,.93,.88,.7))
+			box.position.y=20
+			box.add_theme_constant_override("separation",7)
 			choice("The duel","terms",["To the death","First blood, best of six"])
 			choice("Your sword","mine",game.SWORDS)
 			choice("His sword","his",game.SWORDS)

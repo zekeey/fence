@@ -25,7 +25,7 @@ var demo=false
 var ended=0.
 var debt=0.
 var slow=false
-var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true,"opens":true,"beats":true,"learned":0,"terms":0}
+var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true,"opens":true,"beats":true,"learned":0,"terms":0,"exact":true}
 # The player's hand.
 var cursor=Vector2.ZERO  # Where he points, on the screen, from its middle; the sword's point goes there.
 var point=Vector2.ZERO   # The same place on a plane before him: to his right, and above his chest, m.
@@ -53,11 +53,10 @@ var his_pace=Vector3.ZERO
 # The marks go with the other man: the middle of his chest on the screen, and how big the ring round him is.
 var foe=Vector2.ZERO
 var foe_ring=100.
+var ring_aim=Vector2.ZERO # Cursor relative to his chest, in ring radii, positive up.
 var skip=0               # How many skips he has been told to make, and the way of the last.
 var skip_way=Vector2.ZERO
 var leaping=0.           # So long he still waits to be told the way of one, s.
-var foe_met=Vector2.ZERO # Where the ring was as his stroke was let go, and how big: the side is taken from there.
-var foe_met_ring=100.
 var foul=0               # How many fouls he has been told to try, and which the last was: see FOULS.
 var foul_kind=0
 var leaves=false         # What he was drawing back for before the skip is given up when it comes.
@@ -352,33 +351,21 @@ func aim():
 		# From the side that plane is seen on edge: there the screen itself is the plane.
 		span=maxf(camera.unproject_position(centre+Vector3.UP*.5).distance_to(middle)*2.,60.)
 		point=Vector2(clampf((at.x-middle.x)/span,-.9,.9),clampf((middle.y-at.y)/span-.05,-1.,.85))
-	elif not drawing:
+	elif not drawing and not (act==4 and hold):
 		# The cursor goes no farther than the sword can, or it would have to come all the way back.
 		var seen=camera.unproject_position(chest+ahead*deep+right*point.x+Vector3.UP*point.y)-screen*.5
 		var over=cursor-seen
 		if over.length()>26. and not camera.is_position_behind(chest+ahead*deep):
 			cursor=seen+over.limit_length(26.)
-	# The side of him the cursor is on: there his strokes are parried.
-	var body=men[1].bone(2).origin
-	foe=camera.unproject_position(body)
-	foe_ring=clampf(camera.unproject_position(body+camera.global_basis.x*.40).distance_to(foe),56.,170.)
-	# (Once his stroke is on its way the ring moves with him, but the sides stay where they were:
-	# a parry that was right is not made wrong by his coming nearer.)
+	# Keep the target still through the final swing. The cursor can move off it at any time.
 	if not state.m[1].doing in ["striking","lunging"]:
-		foe_met=foe
-		foe_met_ring=foe_ring
-	side=side_at(Vector2(at.x-foe_met.x,foe_met.y-at.y)/foe_met_ring)
-	# (Drawn back, he goes over to another side only by his own hand, not because the other man moves.)
-	if not drawing: held_at=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
+		foe=camera.unproject_position(him)
+		foe_ring=clampf(camera.unproject_position(him+camera.global_basis.x*.40).distance_to(foe),56.,170.)
+	at=screen*.5+cursor
+	ring_aim=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
+	side=side_at(ring_aim)
+	if not drawing: held_at=ring_aim
 	swing=swing_at(held_at)
-	if state.m[1].doing in ["striking","lunging"]:
-		# (Nor by going after the mark where it is seen now: right by either ring is right.)
-		var now=side_at(Vector2(at.x-foe.x,foe.y-at.y)/foe_ring)
-		if SIDES[now].parry==needed(): side=now
-
-# The parry that meets the stroke he is making.
-func needed():
-	return int(state.m[1].cut) if int(state.m[1].act)==1 else 6
 
 func meets(from,way,on,normal):
 	var towards=way.dot(normal)
@@ -498,7 +485,8 @@ func _input(e):
 		if act==4 and hold:
 			# A parry goes along to the side he points to.
 			aim()
-			var right=state.m[1].doing in ["striking","lunging"] and cut==needed()
+			# (Without exact parries, one that is right as the stroke comes stays so.)
+			var right=not setup.exact and state.m[1].doing in ["striking","lunging"] and cut==(int(state.m[1].cut) if int(state.m[1].act)==1 else 6)
 			if SIDES[side].parry!=cut and not right: give(4,SIDES[side].parry,true)
 	elif e is InputEventMouseButton:
 		if e.button_index==MOUSE_BUTTON_LEFT:
@@ -578,7 +566,7 @@ func order():
 		act=0
 		hold=false
 		press+=1
-	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0]
+	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d%s" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0," %.4f %.4f" % [ring_aim.x,ring_aim.y] if setup.exact else ""]
 
 # ---- Every frame. ----
 func _process(dt):
@@ -617,6 +605,9 @@ func advance(dt):
 	if camera.is_position_behind(body):
 		hud.foe=Vector2(-9999,-9999)
 		hud.coming=-1
+	elif state.m[1].doing in ["striking","lunging"] and not demo:
+		hud.foe=foe
+		hud.ring=foe_ring
 	else:
 		hud.foe=camera.unproject_position(body)
 		hud.ring=clampf(camera.unproject_position(body+camera.global_basis.x*.40).distance_to(hud.foe),56.,170.)

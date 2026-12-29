@@ -11,10 +11,10 @@ var bold=preload("res://art/fonts/DMSans_700Bold.ttf")
 # Of each: its name; what to do, step by step (the step he is at is lit); how often.
 const ALL=[
 	{"name":"Distance","steps":["Walk up to him: hold W","Skip away: press Space (alone it goes back; with A or D, aside)"],"why":"Every attack has a reach. Be inside it when you strike, and outside it when he does."},
-	{"name":"Six attacks","steps":["Point at a side of him, hold the left button, let go","Now from another side","And from a third"],"why":"The side you point at is the attack you get. The gold arc shows which."},
+	{"name":"Six attacks","steps":["Point at a side of him, hold the left button, let go","Now from another side","And from a third"],"why":"Aim for the dot on the gold arc. Moving within the arc steers the blade. Aim too far away and you may miss or glance off."},
 	{"name":"Thrust and lunge","steps":["Point at his chest, inside the small ring; press left and let go","Do it again, but hold until it says Lunge, then let go"],"why":"The thrust goes exactly where you point. The lunge reaches half a metre farther."},
-	{"name":"Parry","steps":["Red mark: point there and hold the right button, or Shift","Again","Again","And once more"],"why":"On the correct side a parry always works. A red ring in the middle is a thrust: point at his chest."},
-	{"name":"Answer","steps":["Parry him, then strike at once with the left button","Once more"],"why":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Parry at the last moment and he has to guess the side."},
+	{"name":"Parry","steps":["Aim at the red dot and hold the right button or Shift","Again","Again","And once more"],"why":"Keep your cursor near the dot until the blades meet. Too far inside or outside the arc, the blow can get through. For a thrust, aim at the centre of his chest."},
+	{"name":"Answer","steps":["Parry him, then strike at once with the left button","Once more"],"why":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Aim close to the dot at the last moment for a perfect parry."},
 	{"name":"Feint","steps":["Hold left on one side; when his sword goes there, move to another side; let go","Once more"],"why":"He now parries the first side you show him, so strike on another."},
 	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. You take turns: he strikes, you parry and answer, he parries and answers. When the ring turns blue you can parry. Each turn is a little quicker, till one of you is wrong or late."},
 	{"name":"Running lunge","steps":["Hold W and press Space; then at once click left on his chest"],"why":"The longest reach there is. If it misses you are open for most of a second."},
@@ -308,7 +308,7 @@ func saw(e):
 				var need=int(game.state.m[1].cut) if int(game.state.m[1].act)==1 else 6
 				if last_parry<0: say("Too late, or not at all: hold the right button or Shift before it lands")
 				elif last_parry!=need: say("Wrong side: the red mark was %s" % side_name(need))
-				else: say("Turn to him, and hold it till it has landed")
+				else: say("Keep facing him and stay on the dot until the blades meet")
 		7,8:
 			if who==0:
 				parried=0.

@@ -7,7 +7,7 @@
 // lunge, parry or take up his sword. Each takes a set time and looks one way
 // (motion.hpp). What beats what is a matter of rules, not of chance:
 //
-//   a parry on the side of the stroke stops it, always, and leaves the striker open;
+//   a parry aimed at the incoming stroke stops it and leaves the striker open;
 //   one begun just before the stroke lands (`perfect`) leaves him open longer,
 //     and strikes the sword from his hand if he put all he had into it;
 //   having the sword on that side stops a plain stroke, but it costs breath, more than
@@ -114,6 +114,12 @@ struct Order {
     // The place in the world his stroke is meant for, settled as it is sent off.
     bool marked = false;
     V3 mark;
+    // The player's cursor measured from the opponent's chest in ring radii, right and up.
+    // A scripted order or a computer fighter gives the technique directly.
+    bool cursor = false;
+    V3 ring;
+    V3 offset(Cut line, bool defending) const;
+    bool covers(Cut incoming) const;
     Act act = Act::None;           // Begun when it is given: see `press`.
     Cut cut = Cut::Down;           // Which cut to make, or to parry.
     bool hold = false;             // Kept raised, or kept in the parry, while it is held.
@@ -216,7 +222,8 @@ struct Combatant {
     Cut cut = Cut::Down;
     bool strong = false;
     double charge = 0;             // What he has gathered by keeping it drawn back, 0..1.
-    V3 mark;                       // Where the thrust under way is going.
+    V3 mark;                       // Where the stroke under way is going.
+    double cut_error = 0;          // Distance from the chosen arc in ring radii when the cut starts.
     bool spent = false;            // This stroke has met something: it is over.
     Guard guard = Guard::Middle;
     int pressed = 0;
@@ -327,6 +334,7 @@ struct Combatant {
 
 private:
     bool has_ = true;
+    double parry_drift_ = 0;       // How far a misplaced hand lets the blade fall back towards guard.
     ArmPose rest_;                 // Where the sword is when it does nothing else: at the point, below.
     V3 point_, point_v_;           // Where his point is being held, as Order::x and y; it lags behind what he is told.
     V3 stray_;                     // The same for a thrust on its way: to the right and up, rad.

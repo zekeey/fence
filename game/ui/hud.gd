@@ -36,15 +36,15 @@ const GOLD=Color("f2c867")
 const GUARD=Color("8fc1f0")
 const GOOD=Color("9fd08a")
 # Of each side: its name, the way to it in degrees, and half its breadth.
-const SIDES=[["Middle",0,0],["Above",90,25],["Upper right",38,22],["Right",-10,22],["Below",-90,34],["Left",190,22],["Upper left",142,22]]
+const SIDES=[["Middle",0,0],["Above",90,25],["Upper right",41,22],["Right",-3,22],["Below",-90,34],["Left",183,22],["Upper left",139,22]]
 const CUTS=["Downward cut","Cut from the right","Cut from the left","Level cut from the right","Level cut from the left","Rising cut","Thrust"]
 const HELP=[
 	["Move the mouse","aim: your sword's point follows"],
 	["Gold diamond","where he is open: a hit there is worth most"],
-	["Hold left, let go","draw back, then strike on the side of him you point at"],
+	["Hold left, let go","aim at the gold arc and release to strike"],
 	["The same, at his middle","a thrust exactly where you aim; held a little longer, a lunge"],
 	["Turn while you hold","show him one side and strike on another"],
-	["Red mark round him","his stroke: aim there and hold right, or Shift, to parry"],
+	["Red mark round him","aim at its centre and hold right or Shift to parry"],
 	["Blow upon blow","without a pause both of you get quicker, and hits tell more"],
 	["Space, with W A S D","skip that way; W, then a thrust at once: a running lunge"],
 	["W A S D    Z  X","step, lean"],
@@ -313,9 +313,14 @@ func his_bar(m):
 # Round the other man: red where his stroke is coming from, blue where it is
 # being parried. He carries it with him; aim there to parry. On him, where he
 # is open. And the player's own aim.
+func arc_target(c,R,k,color):
+	var target=c if k==0 else c+Vector2.from_angle(deg_to_rad(-SIDES[k][1]))*R*1.05
+	draw_circle(target,5.,Color(0,0,0,.65*color.a))
+	draw_circle(target,3.,color)
+
 func field(screen,me):
 	var does=me.doing
-	var parry=parrying and does=="parrying"
+	var parry=parrying and does=="parrying" and me.covered
 	var c=foe
 	var R=ring
 	var wide=clampf(R*.15,9.,20.)
@@ -330,7 +335,7 @@ func field(screen,me):
 		if parry and parried>0:
 			wedge(c,R-2.,R+wide,SIDES[parried][1],SIDES[parried][2],GUARD)
 		elif parry:
-			draw_arc(c,R*.45,0,TAU,40,GUARD,5.,true)
+			draw_arc(c,R*.30,0,TAU,40,GUARD,5.,true)
 	if coming>=0:
 		# It fills as he draws back, and flares as it comes.
 		var now=coming_near>=1.
@@ -344,8 +349,10 @@ func field(screen,me):
 			wedge(c,R,R+wide*1.5,s[1],s[2],Color(red,.28*red.a))
 			wedge(c,R,R+wide*1.5*coming_near+1.,s[1],s[2]+(5. if now else 0.),Color(red,.95*red.a))
 		else:
-			draw_arc(c,R*.45,0,TAU,40,Color(red,.28),8.,true)
-			draw_arc(c,R*.45,-PI*.5,-PI*.5+TAU*coming_near,40,Color(red,.95),8.,true)
+			draw_arc(c,R*.30,0,TAU,40,Color(red,.28),8.,true)
+			draw_arc(c,R*.30,-PI*.5,-PI*.5+TAU*coming_near,40,Color(red,.95),8.,true)
+		# The centre of the mark is the most accurate place to meet the blade.
+		arc_target(c,R,coming,red)
 	var at=screen*.5+cursor
 	# Where he is open.
 	var on_it=false
@@ -364,8 +371,12 @@ func field(screen,me):
 	# The side his attack goes in on: faint while he only points, plain when he is drawn back for it.
 	if me.armed and foe.x>-900. and not parrying:
 		var s=SIDES[swing]
-		if swing==0: draw_arc(c,R*.36,0,TAU,40,Color(GOLD,.95 if raised else .30),4. if raised else 1.6,true)
-		else: wedge(c,R*1.30,R*1.30+(wide*.9 if raised else wide*.35),s[1],s[2],Color(GOLD,.95 if raised else .40))
+		if swing!=coming:
+			if swing==0: draw_arc(c,R*.36,0,TAU,40,Color(GOLD,.95 if raised else .30),4. if raised else 1.6,true)
+			else:
+				var gold=Color(GOLD,.95 if raised else .40)
+				wedge(c,R,R+(wide*.9 if raised else wide*.35),s[1],s[2],gold)
+				arc_target(c,R,swing,gold)
 		# And the place it goes for.
 		if raised and goes_for>=0:
 			var way=Vector2.from_angle(deg_to_rad(-s[1])) if swing>0 else Vector2(0,1)

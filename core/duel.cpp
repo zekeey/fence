@@ -58,6 +58,31 @@ const char* refused_name(Refused r) {
 }
 
 bool parry_covers(Cut p, Cut c) { return p == c; }
+
+// One ring is 40 cm at the opponent. Mirror the incoming line for the defender.
+V3 Order::offset(Cut line, bool defending) const {
+    if (!cursor) return {};
+    static constexpr V3 ways[cut_count] = {{0, 1, 0}, {0.76, 0.65, 0}, {-0.76, 0.65, 0},
+                                           {1, -0.05, 0}, {-1, -0.05, 0}, {0, -1, 0}, {}};
+    V3 target = ways[static_cast<int>(line)] * 1.05;
+    if (defending) target.x = -target.x;
+    return ring - target;
+}
+
+bool Order::covers(Cut incoming) const {
+    return len(offset(incoming, true)) <= (incoming == Cut::Thrust ? 0.30 : 0.36);
+}
+
+// Each cut still has its own line. Keep small corrections fine near the centre
+// of the arc, then carry the full cursor displacement into the swing.
+static V3 cut_mark(const Human& him, const Order& o, Sword sword, Cut cut, const V3& from) {
+    const V3 centre = on_him(him, o.mark, sword, cut, from);
+    if (!o.cursor) return centre;
+    const V3 right = cross(normalize(flat(him.b(Thorax).x - from), {0, 0, -1}), up);
+    const V3 off = o.offset(cut, false);
+    const double gain = lerp(0.10, 0.40, smoothstep((len(off) - 0.16) / 0.38));
+    return centre + (right * off.x + up * off.y) * gain;
+}
 V3 place_on(const Human& h, int k) { return h.b(place[k].seg).point(place[k].at - h.plan.seg[place[k].seg].com); }
 bool guard_covers(Guard g, Cut c) {
     switch (g) {
@@ -283,7 +308,7 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     cut = o.act == Act::Cut || parry_too ? o.cut : Cut::Thrust;
     strong = o.strong && act == Act::Cut && is_hurt(Where::SwordArm) < 2;
     charge = 0;
-    mark = o.marked ? (act == Act::Cut ? on_him(him, o.mark, sword, cut, p.root) : o.mark) : p.root + rotate(yaw_q(p.yaw), V3{0, 0, -2}) + up * 1.25;
+    mark = o.marked ? (act == Act::Cut ? cut_mark(him, o, sword, cut, p.root) : o.mark) : p.root + rotate(yaw_q(p.yaw), V3{0, 0, -2}) + up * 1.25;
     spent = false;
     running = false;
     if (!parry_too) {
@@ -294,6 +319,7 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     answering = !parry_too && !running && open_for > 0;
     if (parry_too) {
         if (doing == Doing::Beaten) owed_ = takes - t;
+        parry_drift_ = 0;
         go(Doing::Parrying, timing::parry * (0.7 + 0.3 * pace()));
         // (In an exchange he need not throw it up: it comes round, and is there a little before the blow.)
         flow_.begin(sword, from, drawn(sword).parry[static_cast<int>(cut)], owed_ > 0 ? clamp(due_ - 0.10, takes, 0.32) : takes, due_ - 0.07);   // (There a little before it.)
@@ -374,7 +400,7 @@ void Combatant::aim(const World& w, const Order& o, const Human& him) {
     if (o.marked && (ready || ((o.act == act || (o.act == Act::Thrust && act == Act::Lunge)) && progress < 0.4))) {
         V3 to = o.mark;
         if (const Technique* q = technique()) {
-            to = on_him(him, to, sword, cut, p.root);
+            to = cut_mark(him, o, sword, cut, p.root);
             // (From above and close to, it has to come down the more.)
             if (cut == Cut::Down && q->point) to.y -= (goes_for(sword, cut) == Where::Brow ? 0.15 : 0.35) * clamp(q->far - away_, 0, 0.8);
         }
@@ -650,6 +676,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             } else {
                 if (act == Act::Cut && charge > 0.9) strong = true;
                 const bool lunge = act == Act::Lunge;
+                cut_error = act == Act::Cut ? len(o.offset(cut, false)) : 0;
                 run_ = runs();
                 settle();
                 at_unarmed_ = !was.armed && !was.just_disarmed;
@@ -680,6 +707,12 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
         }
         case Doing::Parrying:
             in.arm = flow_.on() ? flow_.step(d.parry[static_cast<int>(cut)], dt) : d.parry[static_cast<int>(cut)];
+            // Reach after a misplaced cursor instead of showing a perfect guard on a miss.
+            if (o.cursor) {
+                const double drift = smoothstep((len(o.offset(cut, true)) - 0.15) / 0.60);
+                parry_drift_ = lerp(parry_drift_, drift, min2(1, dt * 20));
+                in.arm = mix(in.arm, rest, 0.75 * parry_drift_);
+            }
             // (It gives as the blow comes on it, and goes with it a little.)
             if (give_ > 1e-4) in.arm = mix(in.arm, rest, give_);
             in.press = 0.15;
@@ -1070,6 +1103,7 @@ void Duel::meet() {
     // A sword held out stops a cut from its side. A thrust it stops only if it is really where the thrust goes.
     auto stands_in_the_way = [&](int b) {
         const Combatant &A = man[1 - b], &B = man[b];
+        if (!order[b].covers(A.cut)) return false;
         if (A.cut != Cut::Thrust) return guard_covers(B.guard, A.cut);
         V3 a0, a1, b0, b1;
         blade_of(w, A, a0, a1);
@@ -1085,7 +1119,7 @@ void Duel::meet() {
         const Combatant &A = man[i], &B = man[1 - i];
         const V3 to = flat(A.p.root - B.p.root);
         const bool faced = dot(normalize(to), rotate(yaw_q(B.p.yaw), {0, 0, -1})) > 0.35;
-        if (faced && B.armed() && doing[1 - i] == Doing::Parrying && B.t >= in_the_way && parry_covers(B.cut, A.cut)) fate[i].what = 1;
+        if (faced && B.armed() && doing[1 - i] == Doing::Parrying && B.t >= in_the_way && parry_covers(B.cut, A.cut) && order[1 - i].covers(A.cut)) fate[i].what = 1;
         else if (faced && B.armed() && doing[1 - i] == Doing::Guarding && stands_in_the_way(1 - i)) fate[i].what = 2;
         else if (met[i].flesh) fate[i].what = 3;
         else if (met[i].steel && live(1 - i)) fate[i].what = 4;
@@ -1112,7 +1146,8 @@ void Duel::meet() {
             const double beat = exchange.beat() * B.tempo;
             // (What he has seen again and again he meets the more exactly.)
             // (Nor does he meet it exactly who had to guess it.)
-            const bool perfect = !plain && !(B.reels() && B.guesses) && B.t <= timing::perfect + 0.03 * min2(3, A.same);
+            const bool precise = len(order[1 - i].offset(A.cut, true)) <= 0.20;
+            const bool perfect = precise && !plain && !(B.reels() && B.guesses) && B.t <= timing::perfect + 0.03 * min2(3, A.same);
             const double longer = A.running ? 1.3 : 1;      // (Run onto it, he takes longer to come to himself.)
             A.stop((beat + 0.10) * longer, back * 2.4);
             A.guesses = perfect;
@@ -1171,6 +1206,9 @@ void Duel::meet() {
                 // (The six are made to come in aslant, each its own way: that is no fault in them.)
                 if (A.act != Act::Cut && !(how & (Event::Clean | Event::Open)) && dot(line, met[i].in) < 0.55) how |= Event::Glancing;
             }
+            // A sweeping blade may still brush him when aimed well past the mark.
+            // Judge that cut by the hand at release, not by where the cursor went afterwards.
+            if (A.cut_error > 0.55) how = Event::Glancing;
             if (A.running) how |= Event::Running;
             if (doing[1 - i] == Doing::Skipping) how |= Event::Caught;
             double worth = 0.75 + 0.25 * A.steady;
@@ -1405,7 +1443,7 @@ void Combatant::digest(Digest& mix) const {
     mix(has_); mix(point_); mix(point_v_); mix(stray_); mix(astray_); mix(told_); mix(told_for_); mix(told_to_ward_); mix(skipped_); mix(skips_to_); mix(skip_for_); mix(skip_press_);
     mix(last_sort_); mix(again_); mix(since_); mix(exposed_); mix(owed_); mix(wards_); mix(run_); mix(beat_); mix(over_);
     for (const Carriage* c : {&carried_, &carried_from_}) { mix(c->reach); mix(c->bow); mix(c->roll); mix(c->sink); }
-    mix(beaten_down_); mix(give_); mix(give_v_);
+    mix(beaten_down_); mix(give_); mix(give_v_); mix(cut_error); mix(parry_drift_);
     mix(shoved_); mix(shoved_for_); mix(shoved_all_); mix(static_cast<int>(shows_)); mix(shows_t_); mix(shows_much_); mix(fouls_told_); mix(foul_for_); mix(fouled_ago_); mix(scoops_); mix(takes_up_); mix(at_unarmed_);
     mix(h.vigor); mix(h.limp);
     for (double x : h.limb_strength) mix(x);

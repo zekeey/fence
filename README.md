@@ -27,7 +27,7 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | Turn to another side while you hold | a feint: he sees one attack, and it comes from the other side |
 | Let go of left | strike |
 | The same, pointed at his middle | a thrust exactly where you point; held a little longer it is a lunge, and longer still one with all your strength |
-| Hold right, or Shift | parry on the side of him you point to |
+| Hold right, or Shift | parry by aiming at the incoming mark |
 | W A S D | step |
 | Space, with W A S D | skip that way; back, if none is held |
 | W and Space, then a thrust | a running lunge |
@@ -41,22 +41,22 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | V, T, H, Esc | change the view, slow time, the list of keys, pause |
 
 The marks are on the other man and go with him: his blood and breath over his head, and a red mark round him on
-the side his stroke is coming from, which fills as it nears. Point there and hold the right button or Shift. In the
-middle, it is a thrust. You keep your front to him by yourself, and the
+the side his stroke is coming from, which fills as it nears. Hold the right button or Shift and aim at the dot on the red arc. For a thrust,
+aim at the centre of his chest. The mark stays still during the final swing. Keep your cursor on it until contact.
+The same aiming rules apply with warnings off. You keep your front to him by yourself, and the
 view follows him, unless you switch off "Always face him" in the menu: then you turn by hand with the arrow keys, and the view goes with you. The blue bar is your blood and
 the thin one your breath.
 
 ### What beats what
 
-- **A parry on the side of the stroke stops it, always**, and the turn is yours: answer. He can neither strike nor skip now, but he can parry, and if
-  he does the turn is his. So it goes to and fro, until one of you is wrong, or late, or lets his turn go by.
+- **Aim your parry.** A cursor too far inside or outside the arc lets the stroke through even on the correct side. (Switch off "Parries must be exact" in the menu, and the right side is enough; cuts then go to their usual place.) A successful parry gives you the turn. He can parry your answer, but he cannot strike or skip until he recovers.
 - **It gets quicker.** The first answer lands three quarters of a second after the parry, each one after it a twentieth sooner, down to 0.4 s. You need keep no time: an answer
   told early lands with the beat, one told late lands later, and too late the turn is lost.
-- **To break it** there are three ways. *A perfect parry*, begun just before the stroke lands: your answer comes in two thirds of the time, and he has to guess the side; if he had put all he had
-  into his stroke (a strong cut or a lunge) it also strikes the sword from his hand. *A feint*: turn to another side while your answer is on its way; it costs you an eighth of a second. *Another answer
-  than the last*: whoever always gives the same one is met perfectly.
+- **For a perfect parry**, aim close to the dot and parry just before the stroke lands. Your answer comes in two thirds of the time, and he has to guess the side.
+  If he made a strong cut or a lunge, he also loses his sword. You can also feint by switching sides as you draw back. This costs an eighth of a second.
+  Vary your answers so he cannot anticipate your next move.
 - When your own stroke has been parried, a ring at your aim fills up; when it turns blue you can parry.
-- **Your sword stops a plain stroke from the side it is on**, but it costs breath. A strong cut, or a lunge
+- **A well-aimed guard stops a plain stroke**, but it costs breath. A strong cut, or a lunge
   he has gathered himself for, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.
 - **Being hit** cuts short whatever you were doing.
 - **Where you point is where it goes in**: the heart, the lungs, the belly and the vessels each bleed as they should.
@@ -155,6 +155,10 @@ and the parries in between nothing, so that it ends with a mistake and not with 
 tells (up to a third more). A drum sounds with each blow, fuller as it goes on; it follows you and never the other way about. When nothing has met for 1.7 s it is over.
 
 ### Aim
+
+The dot on the gold arc sets up the usual target for each directional attack. Move the cursor within that
+side to steer the blade higher, lower or across. A wide swing that still catches him can be a glancing hit.
+The thrust and lunge go directly where you point.
 
 The gold diamond on him is where he is open just now: the place farthest from his sword. A hit there is
 worth about half as much again, and gives you a little breath back. A thrust within 5 cm of the middle of the head,

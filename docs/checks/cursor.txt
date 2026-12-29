@@ -1,0 +1,9 @@
+PASS  pointing at the mirrored upper arc stops the cut
+PASS  too near or too far on the same side lets the cut through
+PASS  moving the cursor off the mark during a held parry uncovers the line
+PASS  a perfect parry needs both timing and precise aim
+PASS  a passive guard also needs to be in the way
+PASS  the cursor can steer a held attack within its line  (18 of 18)
+PASS  a late cursor change does not spoil a well-aimed cut
+PASS  a wide cut that catches him only glances
+all passed

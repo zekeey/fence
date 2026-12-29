@@ -432,6 +432,42 @@ func _ready():
 					await shot(folder+"/parried_%d.png" % shots)
 					shots+=1
 				if shots>4: break
+		"aim":
+			# Keep the same sector and change only the distance from the mark.
+			alone=true
+			game.setup.mine=0
+			game.setup.his=0
+			game.setup.terms=0
+			game.hud.show_help=false
+			var failed=0
+			for v in 2:
+				view=v
+				for k in 7:
+					var hits=[]
+					var parries=[]
+					for on in [true,false]:
+						game.setup.warns=v==0
+						fresh_duel(seed_value)
+						game.ask("practice")
+						game.ask("place 1.60")
+						wait(25)
+						var line=game.SIDES[k].parry
+						game.ask("he %d %d 0" % [2 if k==0 else 1,line])
+						wait(18)
+						var away=game.SIDES[k].way*(1.05 if on else 1.74)
+						if not on and k==0: away=Vector2(.43,0)
+						for t in 45:
+							var at=game.hud.foe+Vector2(away.x,-away.y)*game.hud.ring
+							point_to(at-get_viewport().get_visible_rect().size*.5)
+							if t==0: button(MOUSE_BUTTON_RIGHT,true)
+							wait(1)
+							if t==7 and k==2 and v==0: await shot("%s/aim_%s.png" % [folder,on])
+							if game.state.m[0].open>0. or game.state.m[0].doing=="hurt": break
+						parries.append(game.state.m[0].open>0.)
+						hits.append(game.state.m[0].doing=="hurt")
+						button(MOUSE_BUTTON_RIGHT,false)
+					failed+=check(parries==[true,false] and hits==[false,true],"camera %d side %d, on and off target, parries %s, hits %s" % [v,k,parries,hits])
+			print("%d FAILED" % failed if failed else "all passed")
 		"hands":
 			alone=true
 			# The player's hand, as events, and what comes of each.
