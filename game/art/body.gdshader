@@ -43,6 +43,7 @@ uniform bool dyed = false;        // Whether the mesh carries dyes, or is all of
 uniform vec4 dyes[16] : source_color;
 uniform float roughs[16];
 uniform sampler2D marks : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform sampler2D base_map : source_color, hint_default_white, filter_linear_mipmap;    // A picture somebody has painted on a fighter of his own: docs/FIGHTER.md.
 // Dyes that are not cloth: see view/duellist.gd.
 const int SKIN = 0;
 const int CAPE = 3;                // (And its lining is the next.)
@@ -92,7 +93,8 @@ void fragment() {
 		discard;
 	}
 	int slot = dyed ? int(COLOR.r * 16.0) : -1;
-	vec3 cloth = dyed ? dyes[slot].rgb : tint;
+	vec3 paint = dyed ? vec3(1.0) : texture(base_map, UV).rgb;
+	vec3 cloth = dyed ? dyes[slot].rgb : tint * paint;
 	float smoothed = dyed ? roughs[slot] : rough;
 	float bright = dyed && slot >= SILVER ? 1.0 : 0.0;
 	vec3 mark = dyed ? texture(marks, UV).rgb : vec3(0.0);
@@ -167,7 +169,7 @@ void fragment() {
 	float thread = mark.r * (bright > 0.0 ? 0.0 : 1.0);
 	cloth = mix(cloth, dyes[SILVER].rgb, thread);
 	bright = max(bright, thread * .55);
-	ALBEDO = mix(cloth, drained, !dyed || slot == SKIN ? drain * .8 : 0.0);
+	ALBEDO = mix(cloth, drained * paint, !dyed || slot == SKIN ? drain * .8 : 0.0);
 	ROUGHNESS = mix(smoothed, .45, thread);
 	METALLIC = metal;
 	if (bright > 0.0) {

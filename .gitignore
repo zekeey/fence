@@ -11,3 +11,5 @@
 *.app/
 *.zip
 *.log
+__pycache__/
+/Models/

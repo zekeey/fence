@@ -12,6 +12,6 @@ tools/bridge.sh || exit 1
 "$ENGINE" --headless --path game --import >/dev/null 2>&1 || true
 # (It ends of itself; if it cannot even begin, after so many frames.)
 said=$("$ENGINE" --headless --audio-driver Dummy --quit-after 3000 --path game -- --qa art /tmp 2>&1)
-echo "$said" | grep -E '^(kind|all|fighter|weapon|dressing|innards|prop|place|effect|FAIL|[0-9]+ FAILED)|SCRIPT ERROR|SHADER ERROR'
+echo "$said" | grep -E '^(kind|all|fighter|sculpted|weapon|dressing|innards|prop|place|effect|FAIL|[0-9]+ FAILED)|SCRIPT ERROR|SHADER ERROR'
 if echo "$said" | grep -qE 'SCRIPT ERROR|SHADER ERROR'; then echo "THE CHECK ITSELF WENT WRONG"; exit 1; fi
 echo "$said" | grep -q '^all in style and within budget$' || { echo "NOT IN STYLE"; exit 1; }

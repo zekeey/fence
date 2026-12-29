@@ -127,9 +127,8 @@ func open(which):
 	add_child(box)
 	match which:
 		"start":
-			label("Misura",64,title)
-			label("Read the blade. Aim your parry. Answer.",15,null,Color(.95,.93,.88,.7))
-			box.position.y=20
+			label("Misura",54,title)
+			box.position.y=16
 			box.add_theme_constant_override("separation",7)
 			choice("The duel","terms",["To the death","First blood, best of six"])
 			choice("Your sword","mine",game.SWORDS)
@@ -137,6 +136,7 @@ func open(which):
 			choice("Opponent","level",game.LEVELS)
 			button("Fight",func(): close(); game.begin(false)).grab_focus()
 			two("Learn to fight",func(): open("learn"),"The attacks",func(): shown=-1; open("books"))
+			choice("Costume","dress",game.DRESSES)
 			choice("View","view",game.VIEWS)
 			settings()
 			button("Quit",game.quit_game)

@@ -36,6 +36,15 @@ func run(game):
 	things={}
 	look(game)
 	for k in things: note(worst,things[k])
+	# The other costume. (It has a budget of its own, and no part in that of a whole duel.)
+	game.setup.dress=1
+	game.begin(false,3)
+	await game.get_tree().process_frame
+	await game.get_tree().process_frame
+	things={}
+	look(game)
+	for k in things: note(worst,things[k])
+	game.setup.dress=0
 	print("%-10s %-10s %10s %10s %8s %8s" % ["kind","","triangles","of","draws","of"])
 	for k in worst:
 		var t=worst[k]

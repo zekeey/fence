@@ -920,6 +920,24 @@ func _ready():
 					for i in strip_.size(): all_.blit_rect(strip_[i],Rect2i(0,0,236,200),Vector2i(236*(i%8),200*(i/8)))
 					all_.save_png(folder+"/dance.png")
 			print("from ",from_)
+		"dress":
+			# Both costumes in a duel of the computer's, and each man cut open: --qa dress FOLDER
+			for d in game.DRESSES.size():
+				game.setup.dress=d
+				alone=false
+				game.begin(true,5); game.menu.close(); game.hud.visible=false
+				for v in [0,2]:
+					view=v
+					wait(190)
+					await shot("%s/%s_%d.png" % [folder,game.DRESSES[d],v])
+				view=0
+				alone=true
+				game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+				game.ask("practice"); game.ask("place 1.5"); wait(20)
+				for g in ["gape 0 .12 1","gape 2 1.2 0","gape 3 .5 0"]: game.ask(g)
+				wait(60)
+				await shot("%s/%s_open.png" % [folder,game.DRESSES[d]])
+			game.setup.dress=0
 		"reels":
 			# The player's cut is parried: the ring that says when he can parry again, before and after: --qa reels FOLDER
 			alone=true

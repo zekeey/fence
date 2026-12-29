@@ -25,7 +25,7 @@ var demo=false
 var ended=0.
 var debt=0.
 var slow=false
-var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true,"opens":true,"beats":true,"learned":0,"terms":0,"exact":true}
+var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true,"opens":true,"beats":true,"learned":0,"terms":0,"exact":true,"dress":0}
 # The player's hand.
 var cursor=Vector2.ZERO  # Where he points, on the screen, from its middle; the sword's point goes there.
 var point=Vector2.ZERO   # The same place on a plane before him: to his right, and above his chest, m.
@@ -188,6 +188,22 @@ func keep():
 func ask(line):
 	return JSON.parse_string(core.run(line))
 
+# What they both wear: the cape, or the uniform. (That is read from its file when it is first wanted.)
+const DRESSES=["Cape","Uniform"]
+const Uniform=preload("res://view/fighter_model.gd")
+var worn=0
+var uniforms=[]
+func wear(k):
+	if k==worn: return
+	worn=k
+	if k==1 and uniforms.is_empty(): uniforms=Uniform.load_fighters()
+	for i in 2:
+		var f=(preload("res://view/uniformed.gd") if k==1 else preload("res://view/figure.gd")).new()
+		if k==1: f.model=uniforms[i]
+		add_child(f)
+		men[i].queue_free()
+		men[i]=f
+
 func begin(watch,seed_value=-1):
 	demo=watch
 	var seed_now=seed_value if seed_value>=0 else randi()%1000000
@@ -195,8 +211,9 @@ func begin(watch,seed_value=-1):
 	var mine=setup.mine
 	state=ask("start %d %d %d %d %d %d" % [mine,his,setup.level,seed_now,1 if watch else 2 if lessons.on or qa!=null and qa.alone else 0,0 if watch and qa==null or lessons.on else int(setup.terms)])
 	shapes=ask("shapes")
+	wear(int(setup.dress))
 	for i in 2:
-		men[i].build(shapes,i,men[i].model.DRESS[i])
+		men[i].build(shapes,i,Uniform.DRESS[i] if worn==1 else men[i].model.DRESS[i])
 		swords[i].build(shapes,i)
 		trails[i].clear()
 		was_doing[i]=""

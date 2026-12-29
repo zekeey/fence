@@ -178,6 +178,11 @@ About a metre in a little over a quarter of a second.
 
 A stroke at nothing takes half as long again to come back from as one that lands.
 
+## What they wear
+
+"Costume" in the start menu. **Cape** is the caped duellist ([how it is made, and what it may cost](docs/ART_STYLE.md)). **Uniform** is a [sculpted model with a face, a braided doublet, gloves and boots](docs/visual/duelists.png); it has five times
+the triangles. Both move with the same 29 parts, and neither changes the fight. [The Blender guide](docs/FIGHTER.md) explains how to edit a part of the uniformed one, or to replace all of it with `Models/player.glb` and `Models/opponent.glb`.
+
 ## Build and check
 
 | | |
@@ -189,5 +194,6 @@ A stroke at nothing takes half as long again to come back from as one that lands
 | `tools/reach.sh` | from how far each attack lands, and when; `tools/reach.sh meets` measures it anew after an attack has been redrawn |
 | `tools/art.sh` | whether everything drawn keeps to its triangle budget and the style, see [docs/ART_STYLE.md](docs/ART_STYLE.md) |
 | `tools/app.sh` | the Mac app |
+| `tools/fighter.sh` | the dressed duelist, Blender templates and model tests |
 
 `core/` is the simulation, `bridge/` hands it to the window, `game/` is the window (Godot).

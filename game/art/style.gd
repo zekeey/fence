@@ -8,6 +8,7 @@ extends RefCounted
 # part of it, and nothing else has one: so whoever fights stands out from where he stands.
 const KINDS={
 	"fighter":{"tris":16000,"draws":44,"inked":true},
+	"sculpted":{"tris":86000,"draws":95,"inked":false},    # The uniform: a sculpted model, for a computer and not for a phone.
 	"weapon":{"tris":8000,"draws":12,"inked":true},
 	"dressing":{"tris":3000,"draws":20,"inked":false},     # Linen, on all of him that can have it.
 	"innards":{"tris":14000,"draws":50,"inked":false},     # Seen only while a man is laid open.

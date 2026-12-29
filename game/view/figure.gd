@@ -177,7 +177,8 @@ func wind(seg,height):
 	var turns=[]
 	for k in 6:
 		var r=ring_at(seg,y+half*(1.-k*.4))
-		var tight=.0045 if k in [0,5] else .0065
+		# (His breeches are full about the hips: over them, not in them.)
+		var tight=(.0045 if k in [0,5] else .0065)+{PELVIS:.016,THIGH_R:.006}.get(SAME.get(seg,seg),0.)
 		turns.append([r[0],r[1]+tight,r[2]+tight,r[3]])
 	var mat=material("a89c84",.95)
 	add(n,shell(turns,centres[seg],x),mat)
