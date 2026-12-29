@@ -741,3 +741,20 @@ ground, and for a thrust he holds out his free hand. The times are as they were,
 `--qa tells FOLDER WEAPON` shows all seven as the other man sees them, with nothing drawn on the screen; `tests/duel.cpp`, part 1, holds the angles. The grids take 0.8 s longer to make as the game starts, on a 2.1 GHz Xeon.
 
 Not there: the forearm has no turning of its own along its length. What the body model calls that turns it about the upper arm, so the wrist has to do the rest.
+
+### Put together (branch `misura-together`)
+
+Everything that lay about in pull requests and in branches made with ChatGPT, on top of `main`:
+
+| From | What | How it went |
+| --- | --- | --- |
+| #6 | the caped duellist, one style, a budget of triangles | as it was |
+| #7 | physics only for what is loose, orders for two players | as it was |
+| #9 | shove, kick and dust that tell | as it was |
+| #10 | attacks drawn back on their own side, a forearm that does not swivel | as it was |
+| #8 | the same telegraphs, done another way | left out: #10 covers it, and measured nearer to the side each attack comes from. Its own stricter test (`tests/telegraph.cpp`) fails 8 of its 42 checks on #10's poses, six of them on how soon a feint shows |
+| `codex/fix-round-end` | blades withdrawn at the halt, no click carried into the next bout | merged by hand with the two-player step of #7 |
+| `codex/cursor-aim` | cuts steered with the cursor, parries that must be aimed | its orders carried over to #7's reading of them, for one player and for two; "Parries must be exact" in the menu turns it off |
+| `codex/misura-detailed-fighters` | the sculpted uniform | a second costume (`game/view/uniformed.gd`), in the light and the colours of #6; 80,000 triangles, so it has a budget of its own |
+
+Between two masters 3.5 parries to an exchange and 43 of 100 seconds of a duel in one.

@@ -1887,6 +1887,7 @@ static void smooth() {
         V3 was[2][3], v[2][3];
         for (int t = 0; t < 240 * 40 && d->over < 0; ++t) {
             d->step();
+            if (!d->fights()) break;      // (As it ends the blades are taken out of the way at once: tests/round_end.cpp.)
             for (int m = 0; m < 2; ++m) {
                 const Combatant& M = d->man[m];
                 const SwordDef& s = sword_def(M.sword);
