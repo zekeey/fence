@@ -37,30 +37,19 @@ jobs:
           ditto -x -k Misura-mac.zip "$RUNNER_TEMP/away"
           "$RUNNER_TEMP/away/Misura.app/Contents/MacOS/Misura" --headless --audio-driver Dummy --quit-after 60000 -- --qa hands "$PWD/pictures" 2>&1 | tee said.txt | tail -n 25
           grep -q '^all passed' said.txt
-      # (A machine without a graphics card may be too slow to draw it: that alone does not spoil the build.
-      #  What it said, what stood on the screen and where it was at the end are kept with the pictures.)
-      - name: Pictures of it in its window
+      # (These machines have no graphics card, and Apple's own drawing in its place takes minutes over one
+      #  picture of the court. So this shows only that the window opens, and keeps what was said meanwhile.)
+      - name: Does its window open
         continue-on-error: true
-        timeout-minutes: 9
+        timeout-minutes: 2
         run: |
-          for by in opengl3 opengl3_angle; do
-            to="$PWD/pictures/$by"; mkdir -p "$to"
-            "$RUNNER_TEMP/away/Misura.app/Contents/MacOS/Misura" --verbose --audio-driver Dummy --rendering-driver $by --resolution 640x360 -- --qa menu "$to" > "$to/said.txt" 2>&1 &
-            it=$!
-            for k in $(seq 1 40); do
-              sleep 5
-              kill -0 $it 2>/dev/null || break
-              if [ $k = 6 ]; then screencapture -x "$to/screen.png" || true; fi
-            done
-            if kill -0 $it 2>/dev/null; then
-              echo "$by: still going after 200 s"
-              sample $it 3 -file "$to/where.txt" >/dev/null 2>&1 || true
-              kill -9 $it || true
-            fi
-            wait $it && echo "$by: ended well" || echo "$by: ended with $?"
-            grep -iE "opengl|angle|metal|error|using" "$to/said.txt" | head -n 20 || true
-            ls -la "$to"
-          done
+          "$RUNNER_TEMP/away/Misura.app/Contents/MacOS/Misura" --verbose --audio-driver Dummy --resolution 640x360 -- --qa menu "$PWD/pictures" > pictures/said.txt 2>&1 &
+          it=$!
+          sleep 40
+          screencapture -x pictures/screen.png || true
+          kill -0 $it && echo "still open after 40 s"
+          kill -9 $it || true
+          ! grep -iE "shader error|script error|parse error" pictures/said.txt
       # (Zipped twice, or the app would lose the right to be started.)
       - uses: actions/upload-artifact@v4
         with:
