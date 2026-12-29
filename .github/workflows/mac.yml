@@ -8,7 +8,8 @@ permissions:
 jobs:
   app:
     name: Build and start
-    runs-on: macos-latest
+    # (The Intel ones are free sooner; the app is made for both kinds all the same.)
+    runs-on: macos-15-intel
     timeout-minutes: 25
     env:
       VERSION: 4.7-stable
