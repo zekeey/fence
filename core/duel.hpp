@@ -316,6 +316,7 @@ struct Combatant {
     bool may_foul(Foul f) const;
     // The place on his blade a hand could take it by, and how far that is from this man's free shoulder, m.
     V3 blade_for(const World& w, const Combatant& him, double* far = nullptr) const;
+    void digest(Digest& mix) const;                 // All that the rules go by.
     double fresh() const;          // 1 while he has breath, less as the last of it goes.
     double pace() const;           // How long he takes over things: 1 for a sound man.
 
@@ -430,8 +431,12 @@ struct Event {
 enum class Terms { Death, FirstBlood };
 constexpr int bouts = 6;
 
-class Duel {
-public:
+// Who fights: a player against the computer, who shows what he is about for longer than a player does (Combatant::tempo);
+// or two players, on the same terms in everything.
+enum class Against { Computer, Player };
+
+// All there is to a duel at one moment. Copied, it is the same duel over again: see Duel.
+struct DuelState {
     static constexpr double yard = 5.78;  // From the middle to each of the four sides, m.
     World w;
     Combatant man[2];
@@ -451,19 +456,42 @@ public:
     static constexpr double rests = 2.6;  // From the one to the other, s.
     bool fights() const { return over < 0 && halted < 0; }
     std::vector<Event> events;     // Since they were last taken.
+    // A blow that tells holds everything still for a moment, and the last one is seen slowly. The duel itself does it, so
+    // that it is the same for both, however quick each one's screen is. Only if it is asked for: `dwells`.
+    bool dwells = false;
+    long steps = 0;                // How often it has been told to step: ticks of the clock on the wall, not of the fight (w.tick).
+    int still = 0, slowed = 0;     // So many more of them it stands still, and then goes slowly.
+    double pace() const { return still > 0 ? 0 : slowed > 0 ? 0.3 : 1; }
 
-    void start(Sword a, Sword b, int level, uint64_t seed, Terms t = Terms::Death);
+protected:
+    bool had_[2] = {true, true};
+    double ebbs_[2] = {0, 0};      // What one who is past help loses besides, a tick.
+    int behind_ = 0;               // Tenths of a tick gone by in the slow part.
+};
+
+// It can be copied at any moment and gone back to: with the same orders the same comes of it again, bit for bit. That is
+// what playing over a network asks for (go back, put in the order that came late, and go on to now).
+class Duel : public DuelState {
+public:
+    Duel() = default;
+    Duel(const Duel& o) : DuelState(o) { settle(); }
+    Duel& operator=(const Duel& o) { DuelState::operator=(o); settle(); return *this; }
+
+    void start(Sword a, Sword b, int level, uint64_t seed, Terms t = Terms::Death, Against who = Against::Computer);
     void step();
+    // The whole of it, bodies and rules: whether two players still have the same duel before them.
+    uint64_t hash() const;
 
 private:
-    bool had_[2] = {true, true};
+    void settle() { for (auto& m : man) m.h.world = &w; }     // (They stand in this one's world, not in the one they were copied from.)
+    bool waits();                  // Held still, or not yet at the next tick of a slow part.
+    void dwell(size_t from);       // Whether anything has happened, from that event on, to dwell upon.
     void meet();                   // What the strokes under way have met.
     void fouls();                  // What the fouls under way come to.
     void openings();               // Where each is open to the other.
     void halt(bool first, bool second);    // One of them has drawn blood, or both,
     void next_bout();              // and they begin again.
     void stands_down(int i);       // Till then he does nothing.
-    double ebbs_[2] = {0, 0};      // What one who is past help loses besides, a tick.
 };
 
 // Does a parry against `p` stop the stroke `c`? And does standing in guard `g`?

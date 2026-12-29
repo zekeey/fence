@@ -1,8 +1,6 @@
 #include "physics.hpp"
 #include "solve.hpp"
 
-#include <cstring>
-
 namespace misura {
 namespace {
 
@@ -513,12 +511,7 @@ double World::kinetic_energy() const {
 }
 
 uint64_t World::hash() const {
-    uint64_t h = 1469598103934665603ull;
-    auto mix = [&](double d) {
-        uint64_t u;
-        std::memcpy(&u, &d, 8);
-        for (int i = 0; i < 8; ++i) { h ^= (u >> (8 * i)) & 0xff; h *= 1099511628211ull; }
-    };
+    Digest mix;
     for (const auto& b : bodies) {
         mix(b.x.x); mix(b.x.y); mix(b.x.z);
         mix(b.q.w); mix(b.q.x); mix(b.q.y); mix(b.q.z);
@@ -539,7 +532,7 @@ uint64_t World::hash() const {
         mix(c.body * 1024.0 + c.key); mix(c.anchor.x); mix(c.anchor.z);
         mix(c.local.x); mix(c.local.y); mix(c.local.z); mix(c.sliding);
     }
-    return h;
+    return mix.h;
 }
 
 }  // namespace misura

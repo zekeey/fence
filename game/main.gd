@@ -64,8 +64,6 @@ var leaves=false         # What he was drawing back for before the skip is given
 var blows_was=0          # The blows of the exchange so far, to hear each new one.
 var his_blood=[1.,1.]    # What each had left, to tell what a hit has cost.
 var clock=0.
-var stopped=0.          # A blow that tells holds everything still for a moment.
-var drawn_out=0.        # And the last one is seen slowly.
 # The camera's own heading: it does not turn when he does.
 var view_yaw=0.
 var eye=Vector3.ZERO
@@ -232,8 +230,6 @@ func begin(watch,seed_value=-1):
 	his_blood=[1.,1.]
 	hud.hits=[]
 	hud.said=["",Color.WHITE,0.]
-	stopped=0.
-	drawn_out=0.
 	ended=0.
 	debt=0.
 	slow=false
@@ -578,18 +574,16 @@ func advance(dt):
 	clock+=dt
 	if mode=="paused":
 		return
-	var pace=.25 if slow else 1.
-	if stopped>0.:
-		stopped-=dt
-		pace=0.
-	elif drawn_out>0.:
-		drawn_out-=dt
-		pace*=.3
+	# (A blow that tells holds everything still for a moment, and the last one is seen slowly. The duel does that itself,
+	# DuelState::dwells: it is told of every tick all the same.)
+	var held=float(state.pace)
+	var clocked=.25 if slow and held>0. else 1.
+	var pace=clocked*held
 	if leaping>0.:
 		leaping-=dt
 		if leaping<=0. or way_pressed()!=Vector2.ZERO: spring_off()
 	turn_over(dt*pace)
-	debt+=dt*TICKS*pace
+	debt+=dt*TICKS*clocked
 	var n=int(debt)
 	debt-=n
 	if n>0:
@@ -786,7 +780,6 @@ func happen(e):
 				if how&3: sound.tone(6,.55 if how&2 else .32,1.25 if how&2 else 1.)
 			if fresh:
 				sound.hit(kind==2,clampf(.35+e[6]*7.+(.2 if how&2 else 0.),.35,1.))
-				stopped=(.10 if how&2 or e[6]>.05 else .075 if e[6]>.03 else .055)
 				var into=(men[who].bone(2).origin-men[1-who].bone(2).origin).normalized()
 				strike_eye(into,1.3 if mine else 1.9)
 				if setup.gore and e[6]>.005:
@@ -825,17 +818,14 @@ func happen(e):
 		5:
 			hud.say("You are senseless" if who==0 else "He is senseless",hud.INK,true)
 		6:
-			drawn_out=.9
 			hud.say("You are dead" if who==0 else "He is dead",hud.INK,true)
 		7:
 			hud.word(parry_of(0) if who==0 else "He parries",hud.GUARD if who==0 else hud.INK)
 		8:
-			stopped=.10
 			hud.word("Perfect: "+parry_of(0) if who==0 else "He parries perfectly",hud.GOLD if who==0 else hud.INK)
 		9:
 			hud.word("Blocked" if who==0 else "He blocks",hud.INK)
 		10:
-			stopped=.06
 			hud.word("Your guard is broken" if who==0 else "His guard is broken",hud.RED if who==0 else hud.GOLD)
 		11:
 			sound.tone(1,.55,1.5)
@@ -843,12 +833,10 @@ func happen(e):
 		14:
 			if not setup.gore: return
 			sound.hit(true,1.)
-			stopped=.14
 			hud.say(("Your belly is cut open" if int(e[3])==4 else "Your chest is laid open") if who==0 else "His belly is cut open" if int(e[3])==4 else "His chest is laid open",hud.RED if who==0 else hud.GOLD,true)
 		13:
 			# A bout is decided.
 			sound.tone(6,.5 if who==0 else .25,.7)
-			drawn_out=.7
 			# (What this very hit did stays.)
 			hud.banners=hud.banners.filter(func(b): return b[2]>(3.39 if b[3] else 2.39))
 			hud.said[2]=0.
@@ -920,7 +908,6 @@ func fouled(who,which,met,at):
 		4:
 			sound.hit(false,1. if met else .1)
 			if met:
-				stopped=.08
 				strike_eye((men[1-who].bone(2).origin-men[who].bone(2).origin).normalized(),1. if mine else 2.8)
 		6: sound.clash(weapon_of(1-who),weapon_of(1-who),.8)
 	var said=[["Missed him","He misses"],["You shove him back","He shoves you"],["His leg gives","He kicks your leg"],["Dust in his eyes","Dust in your eyes"],["Your hilt in his face","His hilt in your face"],["You tear the sword from his hand","He tears your sword from your hand: hold G"],["You kick his sword away","He kicks your sword away"]]

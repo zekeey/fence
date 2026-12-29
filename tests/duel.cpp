@@ -1954,7 +1954,120 @@ static void whole_duels() {
     check::that(twice[0] == twice[1], "the same duel comes out the same");
 }
 
-// All of it, or with an argument one part: 1 the rules, 4 more of them, 5 what no gentleman does, 6 wounds, 2 and 7 the players of one idea (9 FROM TO: some of them), 3 whole duels.
+// Two players, on the same terms: neither gets anything for standing where he stands, or for being the first or the second.
+static void two_players() {
+    // The computer plays both, since it plays the same twice; but without the time it gives a player.
+    auto begun = [](int k, bool changed) {
+        auto d = std::make_unique<Duel>();
+        const Sword a = carried[k % 3], b = carried[k / 3 % 3];
+        d->start(changed ? b : a, changed ? a : b, 1, k, Terms::Death, Against::Player);
+        for (int i = 0; i < 2; ++i) {
+            const int who = changed ? 1 - i : i;
+            d->minded[i] = true;
+            d->mind[i].level = who ? 1 + k % 2 : 1;
+            d->mind[i].rng = Rng(k * 2 + 11 + who);
+        }
+        return d;
+    };
+    {
+        Duel d;
+        d.start(Sword::Sabre, Sword::Rapier, 0, 3, Terms::Death, Against::Player);
+        check::that(d.man[0].tempo == d.man[1].tempo && !d.minded[0] && !d.minded[1], "of two players neither is slower than the other, nor moved by the computer");
+    }
+    // The same duel with the two of them in each other's places: what happens, to whom, and when.
+    struct What { long tick; int kind, who, how, seg; bool operator==(const What&) const = default; };
+    constexpr int n = 32;
+    std::vector<int> alike(n), lasted(n);
+    side_by_side(n, [&](int k) {
+        std::vector<What> all[2];
+        for (int c = 0; c < 2; ++c) {
+            auto d = begun(k, c);
+            for (int t = 0; t < 240 * 30 && d->over < 0; ++t) {
+                d->step();
+                const size_t from = all[c].size();
+                for (const auto& e : d->events) all[c].push_back({e.tick, e.kind, c && e.who >= 0 ? 1 - e.who : e.who, e.how, e.wound.seg});
+                // (Of what happens to both in one tick either may be told first.)
+                std::sort(all[c].begin() + from, all[c].end(), [](const What& x, const What& y) { return x.kind != y.kind ? x.kind < y.kind : x.who < y.who; });
+                d->events.clear();
+            }
+        }
+        alike[k] = all[0] == all[1];
+        lasted[k] = static_cast<int>(all[0].size());
+    });
+    const int same = std::accumulate(alike.begin(), alike.end(), 0);
+    // (The sine of half a turn is not quite 0 to a computer. Now and then that grows till one of them has his sword again a tick later.)
+    check::that(same * 10 >= n * 8, "with their places changed the same duel comes of it, blow for blow", "%.0f of 32, of %.0f events", same, std::accumulate(lasted.begin(), lasted.end(), 0));
+    // Told the same in the same tick, they strike each other in the same tick.
+    int both = 0;
+    for (int k = 0; k < 8; ++k) {
+        Duel d;
+        d.start(Sword::Sabre, Sword::Sabre, 1, 5, Terms::Death, Against::Player);
+        d.man[1].p.root = {0, 0, 1.6 - reaches(Sword::Sabre, k)};
+        for (int t = 0; t < 60; ++t) d.step();
+        d.events.clear();
+        d.order[0] = d.order[1] = stroke(k);
+        long at[2] = {-1, -1};
+        int clash = 0;
+        for (int t = 0; t < 300; ++t) {
+            d.step();
+            for (const auto& e : d.events) { if (e.kind == Event::Hit && at[e.who] < 0) at[e.who] = e.tick; clash += e.kind == Event::Clash; }
+            d.events.clear();
+        }
+        both += at[0] == at[1] && (at[0] >= 0 || clash > 0);
+    }
+    check::that(both == 8, "two who do the same at the same moment fare the same", "%.0f of 8 strokes", both);
+}
+
+// Going back to a moment and on from it again, as playing over a network does all the time.
+static void going_back() {
+    constexpr int n = 12, back = 32;
+    std::vector<int> right(n), tried(n), held(n), kept(n, 1);
+    side_by_side(n, [&](int k) {
+        auto make = [&] {
+            auto d = std::make_unique<Duel>();
+            d->start(carried[k % 3], carried[k / 3 % 3], 2, 50 + k, k % 4 == 3 ? Terms::FirstBlood : Terms::Death);
+            d->minded[0] = d->dwells = true;
+            return d;
+        };
+        auto d = make(), never = make();
+        for (int t = 0; t < 240 * 40; ++t) {
+            // (Now and then, and each time something has just happened.)
+            if (t % 97 == 0 || (!d->events.empty() && d->events.back().tick == d->w.tick - 1 && d->still == 0)) {
+                const Duel was = *d;
+                for (int i = 0; i < back; ++i) d->step();
+                const uint64_t first = d->hash();
+                *d = was;
+                kept[k] = kept[k] && d->man[0].h.world == &d->w && d->man[1].h.world == &d->w && d->hash() == was.hash();
+                for (int i = 0; i < back; ++i) d->step();
+                right[k] += d->hash() == first;
+                ++tried[k];
+                *d = was;
+            }
+            d->step();
+            never->step();
+            held[k] += d->pace() < 1;
+        }
+        kept[k] = kept[k] && d->hash() == never->hash();
+    });
+    const int all = std::accumulate(tried.begin(), tried.end(), 0);
+    check::that(std::accumulate(right.begin(), right.end(), 0) == all && all > 0, "gone back 32 ticks and on again, the same comes of it to the last bit", "%.0f of %.0f times", std::accumulate(right.begin(), right.end(), 0), all);
+    check::that(std::accumulate(kept.begin(), kept.end(), 0) == n && std::accumulate(held.begin(), held.end(), 0) > 0, "and a duel gone back in again and again is the one that never was", "%.0f of 12", std::accumulate(kept.begin(), kept.end(), 0));
+    // A blow that tells holds the duel itself still: for so many ticks of the clock on the wall, and none of the fight.
+    Duel d, plain;
+    for (Duel* x : {&d, &plain}) {
+        x->start(Sword::Sabre, Sword::Sabre, 1, 5, Terms::Death, Against::Player);
+        x->dwells = x == &d;
+        x->man[1].p.root = {0, 0, 1.6 - reaches(Sword::Sabre, 1)};
+        x->order[0] = stroke(1);
+        for (int t = 0; t < 400; ++t) x->step();
+    }
+    check::that(plain.w.tick == 400 && d.steps == 400 && d.w.tick < 400 - 12 && d.w.tick > 400 - 40, "a blow that tells holds them both still for a moment", "%.0f of 400 ticks", 400 - d.w.tick);
+    const uint64_t h = d.hash();
+    d.man[1].wind -= 1e-9;
+    check::that(d.hash() != h, "and if anything the rules go by is not the same, it shows");
+}
+
+// All of it, or with an argument one part: 1 the rules, 4 more of them, 8 two players, 5 what no gentleman does, 6 wounds, 2 and 7 the players of one idea (9 FROM TO: some of them), 3 whole duels.
 int main(int argc, char** argv) {
     const int part = argc > 1 ? argv[1][0] - '0' : 0;
     if (part == 0 || part == 1) {
@@ -1977,6 +2090,7 @@ int main(int argc, char** argv) {
         never_hangs();
         their_own();
     }
+    if (part == 0 || part == 8) { two_players(); going_back(); }
     if (part == 0 || part == 5) { like_a_man(); dishonour(); }
     if (part == 0 || part == 6) wounds();
     if (part == 0 || part == 2) no_easy_way(0, 16);

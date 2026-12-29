@@ -1016,7 +1016,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
 
 // ---- The duel. ------------------------------------------------------------------
 
-void Duel::start(Sword a, Sword b, int level, uint64_t seed, Terms t) {
+void Duel::start(Sword a, Sword b, int level, uint64_t seed, Terms t, Against who) {
     *this = Duel{};
     terms = t;
     w.params.yard = yard;
@@ -1025,10 +1025,8 @@ void Duel::start(Sword a, Sword b, int level, uint64_t seed, Terms t) {
     for (int i = 0; i < 2; ++i) {
         mind[i].level = level;
         mind[i].rng = Rng(seed * 2 + 11 + i);
-        minded[i] = i == 1;
-        if (i == 1) man[i].tempo = level == 0 ? 1.45 : level == 1 ? 1.28 : 1.15;
-        // (The world has grown since he was put in it.)
-        man[i].h.world = &w;
+        minded[i] = i == 1 && who == Against::Computer;
+        if (minded[i]) man[i].tempo = level == 0 ? 1.45 : level == 1 ? 1.28 : 1.15;
     }
 }
 
@@ -1311,7 +1309,65 @@ void Duel::openings() {
     }
 }
 
+bool Duel::waits() {
+    if (still > 0) { --still; return true; }
+    if (slowed <= 0) { behind_ = 0; return false; }
+    --slowed;
+    behind_ += 3;
+    if (behind_ < 10) return true;
+    behind_ -= 10;
+    return false;
+}
+
+void Duel::dwell(size_t from) {
+    auto at_least = [](int& k, double s) { k = max2(k, s * 240); };
+    for (size_t i = from; i < events.size(); ++i) switch (const Event& e = events[i]; e.kind) {
+        case Event::Hit: at_least(still, e.how & Event::Open || e.wound.depth > 0.05 ? 0.10 : e.wound.depth > 0.03 ? 0.075 : 0.055); break;
+        case Event::Foul: if (e.how && static_cast<Foul>(static_cast<int>(e.strength)) == Foul::Hilt) at_least(still, 0.08); break;
+        case Event::Perfect: at_least(still, 0.10); break;
+        case Event::Broken: at_least(still, 0.06); break;
+        case Event::Opened: at_least(still, 0.14); break;
+        case Event::Died: at_least(slowed, 0.90); break;
+        case Event::FirstBlood: at_least(slowed, 0.70); break;
+        default: break;
+    }
+}
+
+uint64_t Duel::hash() const {
+    Digest mix;
+    const uint64_t bodies = w.hash();
+    mix(static_cast<double>(bodies >> 32)); mix(static_cast<double>(bodies & 0xffffffffu));
+    for (const auto& m : man) m.digest(mix);
+    mix(w.tick); mix(steps); mix(still); mix(slowed); mix(behind_);
+    mix(exchange.blows); mix(exchange.last); mix(exchange.gap); mix(exchange.longest); mix(exchange.turns);
+    mix(over); mix(winner); mix(bout); mix(won[0]); mix(won[1]); mix(halted); mix(mortal); mix(drew); mix(ebbs_[0]); mix(ebbs_[1]);
+    return mix.h;
+}
+
+void Combatant::digest(Digest& mix) const {
+    mix(p.root); mix(p.vel); mix(p.yaw); mix(p.steps); mix(faces);
+    mix(static_cast<int>(sword)); mix(static_cast<int>(doing)); mix(t); mix(takes); mix(static_cast<int>(act)); mix(static_cast<int>(cut)); mix(strong); mix(charge); mix(mark); mix(spent);
+    mix(static_cast<int>(guard)); mix(pressed); mix(open_for); mix(numb); mix(shaken); mix(steady); mix(lands); mix(progress); mix(same); mix(running); mix(skipped); mix(skips);
+    mix(opening_at); mix(opening_for); mix(tempo); mix(wind);
+    mix(static_cast<int>(foul)); mix(foul_t); mix(foul_lasts); mix(foul_done); mix(foul_missed); mix(unarmed_hits); mix(dust); mix(blind); mix(hobbled);
+    for (int k = 0; k < foul_count; ++k) { mix(fouled[k]); mix(knows[k]); }
+    mix(sharp); mix(answering); mix(guesses); mix(step_to); mix(wrests);
+    for (int k = 0; k < where_count; ++k) { mix(hurt[k]); mix(bound[k]); }
+    mix(eye); mix(lame); mix(presses); mix(on_it); mix(off_it); mix(dries_in);
+    mix(has_); mix(point_); mix(point_v_); mix(stray_); mix(astray_); mix(told_); mix(told_for_); mix(told_to_ward_); mix(skipped_); mix(skips_to_); mix(skip_for_); mix(skip_press_);
+    mix(last_sort_); mix(again_); mix(since_); mix(exposed_); mix(owed_); mix(wards_); mix(run_); mix(beat_); mix(beaten_down_); mix(give_); mix(give_v_);
+    mix(shoved_); mix(shoved_for_); mix(fouls_told_); mix(foul_for_); mix(fouled_ago_); mix(scoops_); mix(takes_up_); mix(at_unarmed_);
+    mix(h.vigor); mix(h.limp);
+    for (double x : h.limb_strength) mix(x);
+    mix(flesh.blood); mix(flesh.breath); mix(flesh.still); mix(flesh.out); mix(flesh.dead);
+    for (double x : flesh.left) mix(x);
+    for (const auto& q : flesh.wounds) { mix(q.seg); mix(q.kind); mix(q.at); mix(q.depth); mix(q.length); mix(q.bleeds); mix(q.pours); mix(q.parts); mix(q.leaks); mix(q.tick); }
+}
+
 void Duel::step() {
+    ++steps;
+    if (waits()) return;
+    const size_t so_far = events.size();
     for (int i = 0; i < 2; ++i) {
         if (minded[i] && fights()) order[i] = mind[i].think(w, man[i], man[1 - i], w.tick, exchange);
         if (!fights() && !man[i].flesh.dead) stands_down(i);
@@ -1364,6 +1420,7 @@ void Duel::step() {
     }
     // (He who is left may yet die of what he was given.)
     if (over >= 0 && man[0].flesh.dead && man[1].flesh.dead) winner = -1;
+    if (dwells) dwell(so_far);
     if (events.size() > 400) events.erase(events.begin(), events.begin() + 200);
 }
 
