@@ -705,3 +705,20 @@ now and then grows till a duel takes another turn.
 - **Going back.** A `Duel` can be copied at any moment and gone back to; the same comes of it again to the last bit. `Duel::hash` takes in the rules as well as the bodies, so two machines can tell whether they still have the same duel.
 
 Not there yet: a second player's keys or screen in the window, the network, and matches. No telephone has been measured, and the sums have not been compared between a Mac and another machine.
+
+### Attacks that can be read, and an arm that does not throw its elbow over (`Drawn::over`, `Wish::sights`)
+
+**The forearm.** Two faults made it swivel while a stroke was held.
+
+- An arm can come to one place in two ways, the elbow out or across the body. The grid of a thrust drawn back (`Drawn::push`) had one place, just over the middle of the other man, taken the other way than those round it: with the sabre the forearm turned 3.0 rad there and back
+  as the aim passed it. A grid is now gone over again once it is made, and such a place is taken the way its neighbours are (0.5 rad at most between two).
+- From one side to another he went straight through the angles of his arm, which took the blade within 2 to 5 cm of the middle of his own head. `Drawn::over` now looks for the way that asks least of the arm and stays clear of his head and trunk (25 cm at the least).
+  It takes him as long as before (0.29 s), and he is still for the last 18 % of it, not 30.
+
+**The sides.** With "Show where he strikes" off there was little to go by: seen from in front, the sabre was held 123 degrees off its side for the cuts from above and from the right, for they began behind the head, and most of the épée's points stood in the middle.
+Now hand and blade lie within 30 degrees of the side they come from before he is half drawn back, and stay there as long as he holds it, with all three swords. His shoulders and hips lean the same way, he sinks lower the longer he holds, from below he crouches with the point near the
+ground, and for a thrust he holds out his free hand. The times and what each attack reaches are as they were (`tools/reach.sh`). The rapier's *mezzo mandritto* has lost the beat before the backhand, which went to the other side first, and is now called what is left of it, *riverso*.
+
+`--qa tells FOLDER WEAPON` shows all seven as the other man sees them, with nothing drawn on the screen; `tests/duel.cpp`, part 1, holds the angles. The grids take 0.8 s longer to make as the game starts, on a 2.1 GHz Xeon.
+
+Not there: the forearm has no turning of its own along its length. What the body model calls that turns it about the upper arm, so the wrist has to do the rest.

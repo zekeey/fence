@@ -304,6 +304,7 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     // (Nor is a hurt arm quick.)
     raise *= hurting::raises[is_hurt(Where::SwordArm)];
     stray_ = {};
+    carried_from_ = carried_;
     // (Going over he is as quick as anyone.)
     go(Doing::Raising, raise * pace() * lerp(tempo, 1, was_up));
     aim(w, o, him);
@@ -320,6 +321,9 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     up_.arm[0] = from;
     if (q && q->winds && was_up < 0.5) { up_.when[1] = 0.55; up_.arm[1] = drawn(sword).line[static_cast<int>(cut)].wind; up_.n = 3; }
     up_.when[up_.n - 1] = 1;
+    // Over from one side to another it goes round him, not through him.
+    over_ = was_up > 0.15 && (!answering || turns);
+    if (over_) up_ = drawn(sword).over(sword, from, swing.ready());
     // An answer goes round from the parry in one: the point swings up and about, back beyond where it is drawn to, and is
     // coming already when he lets it go. The heavier the sword, the wider.
     if (answering && !turns) {
@@ -601,18 +605,22 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
     const ArmPose& rest = rest_;
     if (doing == Doing::Striking || doing == Doing::Lunging) progress = clamp(t / run_, 0, 1);
     aim(w, o, him.h);
-    auto carried_so = [&](const Carriage& c) { in.reach = c.reach; in.bow = c.bow; in.roll = c.roll; in.sink = c.sink; };
+    if (doing != Doing::Raising && doing != Doing::Raised) carried_ = {};
+    auto carried_so = [&](const Carriage& c) { carried_ = c; in.reach = c.reach; in.bow = c.bow; in.roll = c.roll; in.sink = c.sink; };
     const double u = clamp(t / takes, 0, 1);
     switch (doing) {
         case Doing::Raising: {
             // Drawn back quickly and far, and held there a moment before it comes.
             // (An answer he does not hold: it goes round and comes.)
-            const double held = answering ? 0.05 : timing::loaded;
+            const double held = over_ ? timing::loaded_over : answering ? 0.05 : timing::loaded;
             const double up = smoothstep(u / (1 - held));
             up_.arm[up_.n - 1] = swing.ready();
-            in.arm = up_.n == 2 ? mix(from, swing.ready(), up) : answering ? up_.at(0.95 * lerp(smoothstep(u), u, 0.55)) : up_.at(clamp(u / (1 - held), 0, 1));
-            carried_so(mix(Carriage{}, swing.carriage(0), up));
-            in.press = -0.7 * up;
+            in.arm = up_.n == 2 ? mix(from, swing.ready(), up) : over_ ? up_.at(up) : answering ? up_.at(0.95 * lerp(smoothstep(u), u, 0.55)) : up_.at(clamp(u / (1 - held), 0, 1));
+            // (His whole body goes to the side it comes from; and held there he does not stand still, but winds himself up.)
+            const double winds = 0.25 * smoothstep((u - (1 - held)) / held);
+            carried_so(mix(carried_from_, swing.carriage(0), up * (1 + winds)));
+            in.press = -(0.7 + winds) * up;
+            in.sights = act == Act::Cut ? 0 : smoothstep(u / 0.45);
             if (o.act == Act::None) { wind = max2(0, wind - 0.07); go(Doing::Recovering, 0.22); in.arm = from; break; }  // Told to leave it: that costs breath too.
             if (t >= takes) { go(Doing::Raised, 1); from = in.arm; }
             if (doing != Doing::Raised) break;
@@ -620,8 +628,9 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
         }
         case Doing::Raised: {
             in.arm = answering ? mix(from, swing.ready(), smoothstep(t / 0.12)) : swing.ready();
-            carried_so(swing.carriage(0));
-            in.press = -0.7;
+            carried_so(mix(Carriage{}, swing.carriage(0), 1.25));
+            in.press = -0.95;
+            in.sights = act == Act::Cut ? 0 : 1;
             // Kept back, he gathers himself: more goes into it, and it shows.
             in.crouch = max2(in.crouch, 0.45 * charge);
             // (Left too long, he has to put it down: his breath is gone.)
@@ -1355,7 +1364,9 @@ void Combatant::digest(Digest& mix) const {
     for (int k = 0; k < where_count; ++k) { mix(hurt[k]); mix(bound[k]); }
     mix(eye); mix(lame); mix(presses); mix(on_it); mix(off_it); mix(dries_in);
     mix(has_); mix(point_); mix(point_v_); mix(stray_); mix(astray_); mix(told_); mix(told_for_); mix(told_to_ward_); mix(skipped_); mix(skips_to_); mix(skip_for_); mix(skip_press_);
-    mix(last_sort_); mix(again_); mix(since_); mix(exposed_); mix(owed_); mix(wards_); mix(run_); mix(beat_); mix(beaten_down_); mix(give_); mix(give_v_);
+    mix(last_sort_); mix(again_); mix(since_); mix(exposed_); mix(owed_); mix(wards_); mix(run_); mix(beat_); mix(over_);
+    for (const Carriage* c : {&carried_, &carried_from_}) { mix(c->reach); mix(c->bow); mix(c->roll); mix(c->sink); }
+    mix(beaten_down_); mix(give_); mix(give_v_);
     mix(shoved_); mix(shoved_for_); mix(fouls_told_); mix(foul_for_); mix(fouled_ago_); mix(scoops_); mix(takes_up_); mix(at_unarmed_);
     mix(h.vigor); mix(h.limp);
     for (double x : h.limb_strength) mix(x);

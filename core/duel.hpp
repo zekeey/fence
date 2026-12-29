@@ -161,7 +161,8 @@ constexpr double hurt = 0.30, hurt_strong = 0.44;
 constexpr double to_lunge = 0.50;       // A thrust kept back till so much of that is gathered goes out as a lunge.
 constexpr double charge = 0.38;         // Kept drawn back so long, a cut or a lunge has all he can put into it.
 constexpr double riposte = 0.80;        // For so long after a parry he can answer quicker.
-constexpr double loaded = 0.30;         // The last of the raising he is drawn back and still: the sign of what is coming.
+constexpr double loaded = 0.40;         // The last of the raising he is drawn back and still: the sign of what is coming.
+constexpr double loaded_over = 0.18;    // Gone over to another, less of it: the way is longer, and the time shorter.
 constexpr double shaken = 1.0;          // After a stroke on his guard no breath comes back for so long.
 constexpr double skip = 0.28, landing = 0.16;    // Off the ground, and coming to himself after.
 constexpr double skip_again = 1.2;      // A second skip sooner than this costs twice as much and goes less far.
@@ -343,6 +344,8 @@ private:
     Swing up_;                     // The way his sword goes up for it.
     double away_ = 9;              // How far off the other is, m.
     double due_ = 9;               // And how soon a stroke of his would land, s.
+    bool over_ = false;            // It goes over from another side, that he was drawn back for.
+    Carriage carried_, carried_from_;   // How his body goes with it, and how it did as this began.
     double beat_ = timing::beat;   // The beat his answer has to keep, s,
     bool beaten_down_ = false;
     double give_ = 0, give_v_ = 0; // and how his blade gives as it takes a blow.

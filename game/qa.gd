@@ -57,6 +57,10 @@ func _ready():
 					game.menu.open("over")
 					await shot(folder+"/end.png")
 					break
+		"tells":
+			# What the player sees of each attack with the marks turned off: a row for every side, as it is drawn back, held and
+			# let go: --qa tells FOLDER WEAPON
+			await tells(folder,int(args[3]) if args.size()>3 else 0)
 		"art":
 			# Whether all that is drawn keeps to its budget and to the style: --qa art FOLDER (or tools/art.sh)
 			get_tree().quit(await load("res://art/check.gd").new().run(game))
@@ -966,6 +970,50 @@ func sheets(folder,weapon,which):
 			for v in 2: all.blit_rect(strip[v][i],Rect2i(0,0,252,300),Vector2i(252*(i%7),600*(i/7)+300*v))
 		all.save_png("%s/sheet_%d_%02d.png" % [folder,weapon,k])
 		print("sheet_%d_%02d: %s; pictures: %s" % [weapon,k,game.called(0,k)[0] if k<8 else "",", ".join(names)])
+
+func tells(folder,weapon):
+	alone=true
+	plays=true
+	game.setup.his=weapon
+	game.setup.mine=weapon
+	words="0 0 0 0 0 0 0 0 0 0 0 0 0.1 -0.3 0 0 0 0 0 0 0 0 0 0"
+	const WIDE=230
+	const HIGH=300
+	var all=Image.create(WIDE*8,HIGH*7,false,Image.FORMAT_RGB8)
+	for k in 7:
+		game.begin(false,3)
+		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+		game.mode="duel"
+		game.ask("practice")
+		view=0
+		game.hud.visible=false
+		game.ask("place %.2f" % (game.shapes.far[weapon][k]+.15))
+		for j in 40: game.advance(1./60.)
+		game.follow(1.)
+		game.ask("he %d %d 0" % [1 if k<6 else 2,k])
+		var taken=0
+		# At so much of the raising, and then so much of the stroke.
+		for at in [["raising",.02],["raising",.25],["raising",.45],["raising",.65],["raising",.95],["striking",.25],["striking",.45],["striking",.60]]:
+			for j in 400:
+				var m=game.state.m[1]
+				if m.doing==at[0] and m.through>=at[1] or at[0]=="raising" and m.doing in ["raised","striking"]: break
+				game.debt=0.
+				game.state=game.ask("step 2 "+words)
+				game.frame_state(2./240.)
+				game.follow(2./240.)
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var im=get_viewport().get_texture().get_image()
+			var h=im.get_height()
+			var on=game.camera.unproject_position(game.men[1].bone(2).origin)*h/get_viewport().get_visible_rect().size.y
+			var tall=h*.66
+			var wide=tall*WIDE/HIGH
+			im=im.get_region(Rect2i(int(clampf(on.x-wide*.5,0,im.get_width()-wide)),int(clampf(on.y-tall*.45,0,h-tall)),int(wide),int(tall)))
+			im.resize(WIDE,HIGH,Image.INTERPOLATE_LANCZOS)
+			im.convert(Image.FORMAT_RGB8)
+			all.blit_rect(im,Rect2i(0,0,WIDE,HIGH),Vector2i(WIDE*taken,HIGH*k))
+			taken+=1
+	all.save_png("%s/tells_%d.png" % [folder,weapon])
 
 # What the first review of the window found, each kept as a check.
 func fresh_duel(seed_value):

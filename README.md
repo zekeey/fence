@@ -73,7 +73,7 @@ The start menu lists them with the book and page each is from. In short:
 | right | **Traversone**: level sweep to the belly | **Battement de quarte et coup droit**: beat and straight thrust | **Inquartata**: thrust, slipping the body aside (point) |
 | below | **Montante interno**: rising cut from below | **Dégagement en ligne basse**: under the hand to the thigh | **Ferire sotto la spada**: ducking thrust under his sword (point) |
 | left | **Molinello di fianco a sinistra**: backhand cut to the flank | **Dégagement dans la ligne du dehors**: disengage to the outside | **Rovescio tondo**: level backhand |
-| upper left | **Cut 2**: slanting backhand | **Froissement et coup droit, main en tierce**: grinding glide over the arm | **Mezzo mandritto, riverso**: beat, then backhand |
+| upper left | **Cut 2**: slanting backhand | **Froissement et coup droit, main en tierce**: grinding glide over the arm | **Riverso**: falling backhand |
 
 The sabre is after Del Frate (1868), Masiello (1887) and Hutton (1889); the rapier after Viggiani (1575), Giganti and Fabris (1606)
 and Capo Ferro (1610). For the épée the French books of the time could not be read, so its strokes are from the Brussels
@@ -81,6 +81,9 @@ Règlement d'escrime (1895), a book of foil and sabre whose foil thrusts serve t
 and Breckinridge (1941).
 
 The names, the targets and how the body moves are from the books. Which attack answers to which side, and how long each takes, are the game's.
+
+You can read an attack on the man himself, with "Show where he strikes" switched off: before it is half drawn back his hand, his blade and his shoulders are on the side it comes from. For the one from below he crouches with the point near the ground; for a thrust
+he crouches behind his point and holds out his free hand. How far he shows it is the game's too: the books would hide it.
 
 An attack kept drawn back for more than half a second has all your strength in it. It breaks through a sword that only stands in the way, and it costs more breath.
 
