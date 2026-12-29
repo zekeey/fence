@@ -38,6 +38,42 @@ func _ready():
 	var folder=args[2]
 	var seed_value=int(args[3]) if args.size()>3 else 3
 	match what:
+		"tells":
+			# One row per sword in Cut order, halfway through each wind-up, from both defender cameras.
+			alone=true
+			game.setup.mine=0
+			game.setup.faces=true
+			game.setup.warns=false
+			game.setup.opens=false
+			game.setup.beats=false
+			for v in 2:
+				view=v
+				var page=Image.create(7*280,3*240,false,Image.FORMAT_RGB8)
+				for w in 3:
+					game.setup.his=w
+					for k in 7:
+						fresh_duel(seed_value)
+						game.hud.visible=false
+						game.ask("practice")
+						game.ask("place 2.1")
+						wait(25)
+						game.ask("he %d %d 0" % [1 if k<6 else 2,k])
+						wait(1)
+						for t in 40:
+							if game.state.m[1].through>=.50: break
+							wait(1)
+						await get_tree().process_frame
+						await RenderingServer.frame_post_draw
+						var im=get_viewport().get_texture().get_image()
+						var h=im.get_height()
+						var chest=game.camera.unproject_position(game.men[1].bone(2).origin)
+						var mid=chest.x*im.get_width()/get_viewport().get_visible_rect().size.x
+						var width=int(h*7./6.)
+						im=im.get_region(Rect2i(int(mid-width*.5),0,width,h))
+						im.resize(280,240,Image.INTERPOLATE_LANCZOS)
+						im.convert(Image.FORMAT_RGB8)
+						page.blit_rect(im,Rect2i(0,0,280,240),Vector2i(280*k,240*w))
+				page.save_png("%s/tells_%d.png" % [folder,v])
 		"sheet":
 			# One attack as a strip of pictures, from his right side and from in front, for whoever draws it:
 			# --qa sheet FOLDER WEAPON WHICH (0..5 by Cut, 6 thrust, 7 lunge, 8..14 parries, 15 on guard; -1 all)

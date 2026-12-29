@@ -161,7 +161,7 @@ constexpr double hurt = 0.30, hurt_strong = 0.44;
 constexpr double to_lunge = 0.50;       // A thrust kept back till so much of that is gathered goes out as a lunge.
 constexpr double charge = 0.38;         // Kept drawn back so long, a cut or a lunge has all he can put into it.
 constexpr double riposte = 0.80;        // For so long after a parry he can answer quicker.
-constexpr double loaded = 0.30;         // The last of the raising he is drawn back and still: the sign of what is coming.
+constexpr double loaded = 0.40;         // The last of the raising he is drawn back and still: the sign of what is coming.
 constexpr double shaken = 1.0;          // After a stroke on his guard no breath comes back for so long.
 constexpr double skip = 0.28, landing = 0.16;    // Off the ground, and coming to himself after.
 constexpr double skip_again = 1.2;      // A second skip sooner than this costs twice as much and goes less far.
