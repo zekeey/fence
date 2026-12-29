@@ -706,6 +706,25 @@ now and then grows till a duel takes another turn.
 
 Not there yet: a second player's keys or screen in the window, the network, and matches. No telephone has been measured, and the sums have not been compared between a Mac and another machine.
 
+### A shove, a kick and a handful of dust that tell (`Combatant::shows`, `Wish::kick_high`, `game/view/dust.gd`)
+
+The player: "The kick and shove animations look terrible as well as feeling like they don't really do anything", and the dust "should be a little longer in duration". Looked at from the side, so it was: a shove was an arm
+held out while the other man slid half a step back as stiff as a post; the kick touched his shin, was hidden from the player's own view, and nothing was to be seen on him; and the air stopped the dust half way to his face.
+
+| | Before | Now |
+| --- | --- | --- |
+| Shove | meets him after 0.20 s; back about half a step; only a stroke he was drawn back for is put down | after 0.27 s, the shoulder drawn back first and then the front foot, shoulder and palm together; back more than 0.65 m; out of whatever he was at, a parry too, for up to 0.28 s |
+| Kick | after 0.24 s, on the shin; slower steps for 0.9 s | after 0.34 s, the knee drawn up first and then the sole into his belly; 0.24 of his breath gone and none back for 1.2 s; out of whatever he was at for up to 0.40 s; slower steps for 0.9 s as before |
+| Dust | blinds for 0.9 s; the cloud gone after 0.45 to 1.1 s | blinds for 1.3 s; the cloud reaches his head, hangs there and is gone after 0.9 to 2.3 s |
+
+- **It is seen on him.** For each there is a way his body takes it (`body_fouled`, `sword_for_foul`): flung open and leaning back on his heels, bent double with his hand on the place, or his head back and his hand before his eyes. As soon as he
+  wards or strikes again there is little left of it, so that his blade is where the rules have it.
+- **It is felt.** Both hold the duel still for a moment (0.05 and 0.075 s, `Duel::dwell`), jolt the view, thud, and knock dust out of his coat and up from under his feet.
+- **Still a moment and no more.** What is struck on the heels of any of them can be parried by a man who sees it 0.35 s after it is begun (252 ways of 252), and each tells 0.7 times as much as the last. Against the master, a player who does nothing but
+  shove and strike won 1 of 24, kick and strike 0, dust and strike 0, all of them at once 0.
+
+To see them: `--qa fouls FOLDER WEAPON HIS [WHICH]` draws each from the side, as he sees it who does it, and as he sees it to whom it is done.
+
 ### Attacks that can be read, and an arm that does not throw its elbow over (`Drawn::over`, `Wish::sights`)
 
 **The forearm.** Two faults made it swivel while a stroke was held.
@@ -717,7 +736,7 @@ Not there yet: a second player's keys or screen in the window, the network, and 
 
 **The sides.** With "Show where he strikes" off there was little to go by: seen from in front, the sabre was held 123 degrees off its side for the cuts from above and from the right, for they began behind the head, and most of the épée's points stood in the middle.
 Now hand and blade lie within 30 degrees of the side they come from before he is half drawn back, and stay there as long as he holds it, with all three swords. His shoulders and hips lean the same way, he sinks lower the longer he holds, from below he crouches with the point near the
-ground, and for a thrust he holds out his free hand. The times and what each attack reaches are as they were (`tools/reach.sh`). The rapier's *mezzo mandritto* has lost the beat before the backhand, which went to the other side first, and is now called what is left of it, *riverso*.
+ground, and for a thrust he holds out his free hand. The times are as they were, and each attack still goes in at its own place from the distance it is meant for (`tools/reach.sh`, `tests/duel.cpp`). The rapier's *mezzo mandritto* has lost the beat before the backhand, which went to the other side first, and is now called what is left of it, *riverso*.
 
 `--qa tells FOLDER WEAPON` shows all seven as the other man sees them, with nothing drawn on the screen; `tests/duel.cpp`, part 1, holds the angles. The grids take 0.8 s longer to make as the game starts, on a 2.1 GHz Xeon.
 

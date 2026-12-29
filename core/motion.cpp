@@ -584,6 +584,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     spring(side_, side_v_, in.roll, 30, dt);
     spring(low_, low_v_, in.sink, 30, dt);
     spring(twist_, twist_v_, clamp(in.twist, -1.2, 0.5), 26, dt);
+    spring(nod_, nod_v_, clamp(in.nod, -0.7, 0.7), 24, dt);
     turn_ = in.armed && !fresh_ ? turn_ + clamp(in.arm.turn - turn_, -16 * dt, 16 * dt) : ease(turn_, in.armed ? clamp(in.arm.turn, -0.8, 1.2) : 0, 26, dt);
     // The trunk gives to a blow and comes back, once.
     sway_v += (sway_ * -190 - sway_v * 21) * dt;
@@ -659,20 +660,26 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         f.t = 0;
         f.takes = 1;
         const double u = clamp(in.kick, 0, 1);
-        const V3 knee_up = root + rotate(Qy, V3{stance[1].x, 0.44, -0.20});
+        const double high = clamp(in.kick_high, 0, 1);
+        const V3 knee_up = root + rotate(Qy, V3{stance[1].x, lerp(0.44, 0.60, high), lerp(-0.20, -0.24, high)});
         auto curve = [](const V3& a, const V3& b, const V3& c, const V3& d, double t) {
             const double r = 1 - t;
             return a * (r * r * r) + b * (3 * r * r * t) + c * (3 * r * t * t) + d * (t * t * t);
         };
         if (u < 0.5) {
             // (Slow to leave the floor, quickest as it meets him.)
-            const double t = u * 2, e = t * (0.45 + 0.55 * t);
+            // (Into his body it is a stamp: the knee comes up and is seen there, and then all of it goes out at once.)
+            const double t = u * 2, low = t * (0.45 + 0.55 * t);
+            const double stamp = t < 0.60 ? 0.52 * smoothstep(t / 0.60) : 0.52 + 0.48 * lerp(smoothstep((t - 0.60) / 0.40), sqr((t - 0.60) / 0.40), 0.45);
+            const double e = lerp(low, stamp, high);
             f.at = curve(kick_from_, kick_from_ + (knee_up - kick_from_) * 0.35 + up * 0.14, knee_up, in.kick_to, e);
-            kick_toes_ = t < 0.55 ? 0.75 * smoothstep(t / 0.55) : lerp(0.75, -0.30, smoothstep((t - 0.55) / 0.45));
+            const double soles = lerp(-0.30, -1.10, high), points = lerp(0.75, 0.45, high);
+            kick_toes_ = t < 0.55 ? points * smoothstep(t / 0.55) : lerp(points, soles, smoothstep((t - 0.55) / 0.40));
         } else {
-            const double t = smoothstep(u * 2 - 1);
+            // (It stays on him a moment, and pushes.)
+            const double t = smoothstep(clamp((u * 2 - 1 - 0.14 * high) / (1 - 0.14 * high), 0, 1));
             f.at = curve(in.kick_to, knee_up, home[1] + (knee_up - home[1]) * 0.45, home[1], t);
-            kick_toes_ = t < 0.4 ? lerp(-0.30, 0.55, t / 0.4) : lerp(0.55, 0.12, (t - 0.4) / 0.6);
+            kick_toes_ = t < 0.4 ? lerp(lerp(-0.30, -1.10, high), 0.55, t / 0.4) : lerp(0.55, 0.12, (t - 0.4) / 0.6);
         }
         f.from = f.to = f.at;
         const double ahead = u < 0.5 ? smoothstep(u * 2) : 1 - smoothstep(u * 2 - 1);
@@ -747,7 +754,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     q[Thorax] = trunk(1.0, 1.0);
     // He keeps his eyes ahead.
     q[Neck] = qslerp(q[Thorax], Qy, 0.55);
-    q[Head] = Qy * axis_angle(axis_x, -0.10 - 0.35 * stoop_) * axis_angle(axis_z, -0.4 * roll);
+    q[Head] = Qy * axis_angle(axis_x, -0.10 - 0.35 * stoop_ - nod_) * axis_angle(axis_z, -0.4 * roll);
 
     const double l1 = plan.thigh_len, l2 = plan.shin_len;
     V3 ankle[2];

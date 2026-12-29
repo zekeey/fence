@@ -27,7 +27,7 @@
 //   a skip takes him out of reach, aside or in, but he can neither strike nor ward while
 //     he is off the ground, comes down unsteady, and pays for it in breath, twice over for two at once;
 //   and there are the things no gentleman does (Foul): they wound little or not at all, but each
-//     wins a moment. No parry is any use against them, nor do they undo one; they want him near,
+//     wins a moment: a shove sends him staggering back and out of whatever he was at, a kick in the belly takes his breath. No parry is any use against them, nor do they undo one; they want him near,
 //     whoever tries one can ward nothing while he is at it, and a stroke he was drawn back for is put
 //     down. The moment is never long enough to make the next stroke sure, and he who has had
 //     one done to him is the readier for it when it comes again;
@@ -248,7 +248,7 @@ struct Combatant {
     double wary(Foul f) const;     // So much of it still tells.
     int unarmed_hits = 0;          // How often he has struck a man who had no sword.
     int dust = 1;                  // Handfuls of it. Kneeling he takes up another.
-    double blind = 0, hobbled = 0; // Dust in his eyes, and a leg kicked from under him: for so long still, s.
+    double blind = 0, hobbled = 0; // Dust in his eyes, and kicked in the belly, bent over it and hardly able to step: for so long still, s.
     bool sharp = false;            // It was a perfect one.
     bool answering = false;        // The stroke he is at is his answer.
     bool guesses = false;          // His last was perfectly parried.
@@ -307,7 +307,10 @@ struct Combatant {
     void gather_again();                            // Through his guard, he is quickly ready to go on.
     void disarm(World& w, const V3& push);
     void mend();                                    // Whole, rested and knowing nothing yet, for practice.
-    void shove(const V3& v) { shoved_ = v; shoved_for_ = 0.24; }
+    // Sent that way, m/s at first and less and less, for so long, s.
+    void shove(const V3& v, double seconds) { shoved_ = v; shoved_for_ = shoved_all_ = seconds; }
+    // How it is seen on him: thrown open by a shove, bent over a kick, his hand before his eyes for dust; so much of it, 0..1.
+    void shows(Foul f, double much) { shows_ = f; shows_t_ = 0; shows_much_ = much; }
     bool strikes_unarmed() const { return at_unarmed_; }
     void misses_foul();
     void puts_down();                               // He was drawn back for a stroke: no more.
@@ -355,7 +358,9 @@ private:
     void begin(World& w, const Order& o, bool again, const Exchange& ex, const Human& him);
     void settle();
     V3 shoved_;                    // Pushed, he goes that way, m/s, for so long, s.
-    double shoved_for_ = 0;
+    double shoved_for_ = 0, shoved_all_ = 0.24;
+    Foul shows_ = Foul::None;      // What was last done to him, how long ago, s, and how much of it told.
+    double shows_t_ = 9, shows_much_ = 0;
     int fouls_told_ = 0;           // The last foul he was told of, how long he will still remember it, s, and since the last, s.
     double foul_for_ = 0, fouled_ago_ = 9;
     double scoops_ = 0;            // How long he has been down on his knee, s.
@@ -364,6 +369,9 @@ private:
     void press_wound(World& w, struct Wish& in);
     void try_foul(World& w, const Order& o, const Combatant& him, const Sight& was);
     void body_for_foul(const World& w, const Combatant& him, const Sight& was, struct Wish& in);
+    double shown(double* sword = nullptr) const;     // How much of what was done to him is to be seen just now, 0..1; and on his sword.
+    void body_fouled(double dt, struct Wish& in);    // His body as it is done to him,
+    void sword_for_foul(struct Wish& in) const;      // and his sword, out of the way of what he does or thrown aside by what is done.
     double dear() const;           // What a stroke costs him now, over what it usually does.
     bool skip(World& w, const Order& o);
     void go(Doing d, double seconds);

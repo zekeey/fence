@@ -845,7 +845,7 @@ static void to_and_fro() {
 
 // In an exchange no sword stands still for long, none jumps, and the two do not drift out of each other's reach.
 static void dances() {
-    constexpr int n = 24;
+    constexpr int n = 108;   // (Of fewer the share that falls short goes up and down by a hundredth from one seed to another.)
     struct Ran { int turns = 0, longest = 0, missed = 0, answers = 0; double still = 0, leap = 0; };
     std::vector<Ran> r(n);
     side_by_side(n, [&](int i) {
@@ -1513,7 +1513,7 @@ static void like_a_man() {
     });
     check::that(tip < 36 && hand < 11 && turns < 42, "taken from side to side a parry goes no faster than an arm can take it", "the point at most %.0f m/s, the hand %.1f m/s", tip, hand);
     check::that(starts < 0.02 && in_place == all && all > 100, "without a jump on the way, and it comes to where it belongs", "%.3f m from one tick to the next; there %.0f times", starts, in_place);
-    // The kick: with the leg that is behind, the other foot stands, and the sole meets his shin.
+    // The kick: with the leg that is behind, the other foot stands, and the sole meets his belly.
     double far_off = 0, slides = 0, leaps = 0;
     int met = 0, kicks = 0;
     for (Sword s : carried)
@@ -1543,8 +1543,10 @@ static void like_a_man() {
                         if (!A.foul_done) bent_ = bent_ || bend < 0.45;
                         if (A.foul_done && gap == 9) {
                             const V3 sole = A.h.b(FootL).point({0, 0, -0.12});
-                            const Body& S = B.h.b(ShinR);
-                            for (int k = 0; k <= 10; ++k) gap = min2(gap, len(vlerp(S.point(S.shapes[0].a), S.point(S.shapes[0].b), k / 10.0) - sole) - S.shapes[0].r);
+                            for (int seg : {static_cast<int>(Pelvis), static_cast<int>(Abdomen)}) {
+                                const Body& S = B.h.b(seg);
+                                for (int k = 0; k <= 10; ++k) gap = min2(gap, len(vlerp(S.point(S.shapes[0].a), S.point(S.shapes[0].b), k / 10.0) - sole) - S.shapes[0].r);
+                            }
                         }
                     }
                 }
@@ -1552,7 +1554,7 @@ static void like_a_man() {
                 met += B.knows[static_cast<int>(Foul::Kick)] == 1 && bent_;
                 far_off = max2(far_off, absd(gap));
             }
-    check::that(met == kicks && far_off < 0.08, "a kick comes from a bent knee, and the foot meets his shin", "%.0f of 27, %.2f m off at the worst", met, far_off);
+    check::that(met == kicks && far_off < 0.08, "a kick comes from a bent knee, and the foot meets his belly", "%.0f of 27, %.2f m off at the worst", met, far_off);
     check::that(slides < 0.012 && leaps < 0.04, "the other foot stands, and neither leg jumps", "%.3f m, %.3f m from one tick to the next", slides, leaps);
 }
 
@@ -1579,7 +1581,7 @@ static void dishonour() {
             const double wind = d->man[0].wind;
             for (int t = 0; t < 180; ++t) { if (all[f] == Foul::Kick && t == 60) b.fwd = -1; d->step(); }
             const Combatant &A = d->man[0], &B = d->man[1];
-            if (all[f] == Foul::Shove) back += x - B.p.root.z > 0.35;
+            if (all[f] == Foul::Shove) back += x - B.p.root.z > 0.65;
             if (all[f] == Foul::Kick) { auto e = with(Sword::Sabre, s, 1.4); for (int t = 0; t < 180; ++t) { if (t == 60) e->order[1].fwd = -1; e->step(); } held_up += x - B.p.root.z < 0.75 * (x - e->man[1].p.root.z); }
             if (all[f] == Foul::Dust) blind += B.blind > 0.1;
             if (all[f] == Foul::Hilt) stopped += B.doing != Doing::Raised;
@@ -1589,6 +1591,25 @@ static void dishonour() {
     check::that(back == 3 && held_up == 3 && blind == 3 && stopped == 3, "a shove sends him back, a kick keeps him from getting away, dust blinds him, a hilt stops his stroke");
     if (back + held_up + blind + stopped != 12) std::printf("      (%d %d %d %d of 3)\n", back, held_up, blind, stopped);
     check::that(clean == 12, "none of them wounds him, and each costs breath", "%.0f of 12", clean);
+    // Neither a parry he holds nor a stroke he is drawn back for keeps a shove or a kick from him: he is out of both. And the
+    // kick has his breath.
+    int out = 0, gasps = 0;
+    for (Sword s : carried)
+        for (Foul f : {Foul::Shove, Foul::Kick})
+            for (Act at : {Act::Parry, Act::Cut}) {
+                auto d = with(Sword::Sabre, s, 1.4);
+                Order &a = d->order[0], &b = d->order[1];
+                b.act = at; b.hold = true; b.press = 1;
+                for (int t = 0; t < 110; ++t) d->step();
+                const bool was = at == Act::Parry ? d->man[1].doing == Doing::Parrying : d->man[1].doing == Doing::Raising || d->man[1].doing == Doing::Raised;
+                a.which = f; a.foul = 1;
+                double before = 0;
+                bool met = false;
+                for (int t = 0; t < 120 && !met; ++t) { before = d->man[1].wind; d->step(); met = d->man[0].foul_done; }
+                out += was && met && d->man[1].doing == Doing::Hurt;
+                gasps += f == Foul::Kick && before - d->man[1].wind > 0.2;
+            }
+    check::that(out == 12 && gasps == 6, "a shove and a kick break a parry and a stroke alike, and the kick takes his breath", "%.0f of 12, %.0f of 6", out, gasps);
     // And whatever is struck on the heels of it can be parried by a man who sees it 0.35 s after it is begun.
     constexpr int tried = 3 * 4 * 7 * 3;
     std::vector<int> through(tried);
