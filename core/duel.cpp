@@ -1020,7 +1020,7 @@ void Duel::start(Sword a, Sword b, int level, uint64_t seed, Terms t) {
 
 void Duel::meet() {
     struct { bool flesh = false, steel = false; int seg = 0; V3 at, in, along; double speed = 0; } met[2];
-    const bool tells[2] = {!man[0].spent && man[0].armed() && man[0].strikes(), !man[1].spent && man[1].armed() && man[1].strikes()};
+    const bool tells[2] = {man[0].tells(), man[1].tells()};
     auto live = [&](int i) { return tells[i]; };
     for (const auto& e : w.touches)
         for (int i = 0; i < 2; ++i) {
@@ -1313,6 +1313,11 @@ void Duel::step() {
     exchange.step(w.tick);
     if (fights()) fouls();
     openings();
+    // Only a stroke under way can meet the other man. The two swords are always watched, to know on which side of each
+    // other they are.
+    if (man[0].armed() && man[1].armed()) w.sweeps.push_back({man[0].weapon, man[1].weapon, 1});
+    for (int i = 0; i < 2; ++i)
+        if (fights() && man[i].tells() && !man[1 - i].flesh.out) w.sweeps.push_back({man[i].weapon, man[1 - i].h.first_body, seg_count});
     w.step();
     if (fights()) meet();
     if (practice)

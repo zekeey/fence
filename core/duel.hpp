@@ -267,6 +267,8 @@ struct Combatant {
     double through() const { return doing == Doing::Striking || doing == Doing::Lunging ? progress : -1; }
     // Whether he is in the part of it that tells.
     bool strikes() const { return through() >= swing.meets - 0.30 && through() <= swing.meets + 0.26; }
+    // And has met nothing yet: only then is it looked for what his blade comes to.
+    bool tells() const { return !spent && armed() && strikes(); }
     // How long after letting it go the stroke under way is meant to meet him, s.
     double should() const { return lands * run_ / runs(); }
     // How long from now the stroke would take to land, let go now; on guard, a thrust told now, s.

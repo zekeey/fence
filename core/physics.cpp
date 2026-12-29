@@ -29,13 +29,9 @@ V3 World::joint_angles(int j) const { return joint_angles_of(joint_relative(j), 
 
 void World::integrate(double h) {
     for (auto& b : bodies) {
+        if (b.led) continue;
         b.x_prev = b.x;
         b.q_prev = b.q;
-        if (b.led) {
-            b.x += b.v * h;
-            b.q = qnormalize(qexp(b.w * h) * b.q);
-            continue;
-        }
         if (b.inv_mass <= 0) continue;
         b.v += (params.gravity + b.force * b.inv_mass) * h;
         b.x += b.v * h;
@@ -265,7 +261,7 @@ void World::forget_contacts(int first, int count) {
     auto moved = [&](const Near& q) {
         return (q.a >= first && q.a < first + count) || (q.b >= first && q.b < first + count);
     };
-    for (auto* list : {&near_, &near_was_}) {
+    for (auto* list : {&near_, &near_was_, &crossed_}) {
         size_t k = 0;
         for (const auto& q : *list)
             if (!moved(q)) (*list)[k++] = q;
@@ -440,7 +436,26 @@ void World::help(double h) {
     }
 }
 
+bool World::loose() const {
+    for (const auto& b : bodies)
+        if (!b.led && b.inv_mass > 0) return true;
+    return false;
+}
+
 void World::step() {
+    touches.clear();
+    carry();
+    if (loose()) solve();
+    else {
+        contacts_.clear();
+        near_.clear();
+    }
+    sweeps.clear();
+    helps.clear();
+    ++tick;
+}
+
+void World::solve() {
     int n = params.substeps;
     double h = params.dt / n;
     for (auto& b : bodies) { b.floor_force = 0; b.floor_point = {}; }
@@ -449,7 +464,6 @@ void World::step() {
         g.strain = 0;
         if (!g.on) g.free_for += params.dt;
     }
-    touches.clear();
     find_near();
     for (int s = 0; s < n; ++s) {
         muscles(h);
@@ -483,8 +497,6 @@ void World::step() {
         J.drive.effort = J.effort_acc / n;
     }
     pierce();
-    helps.clear();
-    ++tick;
 }
 
 double World::kinetic_energy() const {
@@ -521,7 +533,8 @@ uint64_t World::hash() const {
         mix(g.rest.w); mix(g.rest.x); mix(g.rest.y); mix(g.rest.z);
     }
     for (const auto& l : lodged) { mix(l.weapon * 1024.0 + l.body); mix(l.depth); mix(l.torn); mix(l.line.x); mix(l.line.y); mix(l.line.z); }
-    for (const auto& n : near_) { mix(n.gap); mix(n.side.x); mix(n.side.y); mix(n.side.z); }
+    for (const auto* list : {&near_, &crossed_})
+        for (const auto& n : *list) { mix(n.gap); mix(n.side.x); mix(n.side.y); mix(n.side.z); }
     for (const auto& c : contacts_) {
         mix(c.body * 1024.0 + c.key); mix(c.anchor.x); mix(c.anchor.z);
         mix(c.local.x); mix(c.local.y); mix(c.local.z); mix(c.sliding);
