@@ -37,13 +37,30 @@ jobs:
           ditto -x -k Misura-mac.zip "$RUNNER_TEMP/away"
           "$RUNNER_TEMP/away/Misura.app/Contents/MacOS/Misura" --headless --audio-driver Dummy --quit-after 60000 -- --qa hands "$PWD/pictures" 2>&1 | tee said.txt | tail -n 25
           grep -q '^all passed' said.txt
-      # (A machine without a screen may not be able to open a window: that alone does not spoil the build.)
+      # (A machine without a graphics card may be too slow to draw it: that alone does not spoil the build.
+      #  What it said, what stood on the screen and where it was at the end are kept with the pictures.)
       - name: Pictures of it in its window
         continue-on-error: true
-        timeout-minutes: 4
+        timeout-minutes: 9
         run: |
-          "$RUNNER_TEMP/away/Misura.app/Contents/MacOS/Misura" --audio-driver Dummy -- --qa menu "$PWD/pictures" 2>&1 | tail -n 25
-          ls -la pictures
+          for by in opengl3 opengl3_angle; do
+            to="$PWD/pictures/$by"; mkdir -p "$to"
+            "$RUNNER_TEMP/away/Misura.app/Contents/MacOS/Misura" --verbose --audio-driver Dummy --rendering-driver $by --resolution 640x360 -- --qa menu "$to" > "$to/said.txt" 2>&1 &
+            it=$!
+            for k in $(seq 1 40); do
+              sleep 5
+              kill -0 $it 2>/dev/null || break
+              if [ $k = 6 ]; then screencapture -x "$to/screen.png" || true; fi
+            done
+            if kill -0 $it 2>/dev/null; then
+              echo "$by: still going after 200 s"
+              sample $it 3 -file "$to/where.txt" >/dev/null 2>&1 || true
+              kill -9 $it || true
+            fi
+            wait $it && echo "$by: ended well" || echo "$by: ended with $?"
+            grep -iE "opengl|angle|metal|error|using" "$to/said.txt" | head -n 20 || true
+            ls -la "$to"
+          done
       # (Zipped twice, or the app would lose the right to be started.)
       - uses: actions/upload-artifact@v4
         with:
