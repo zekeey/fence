@@ -127,6 +127,8 @@ when a hand is held to it. Blood lies on the floor and runs along the joints and
 bound with linen, you both go back to your places with your swords in your hands, rested, and the next begins. You keep your wounds, a little the better for it: what was badly hurt is only hurt, what was hurt stays so, and they
 hardly bleed. Four bouts won, and it is yours; three each after six is even. A mortal wound cannot be bound: he who has one dies of it, and the other has won, whatever the score.
 
+At the halt the fighters step apart and lower their points. Clicks, skips and fouls during the break are discarded. Keep Shift or the right button held to start the next bout with a parry.
+
 ### Without honour
 
 The masters teach these things and the duelling codes forbid them. Each wins you a moment and no more: whatever you strike on the
@@ -178,6 +180,7 @@ A stroke at nothing takes half as long again to come back from as one that lands
 | --- | --- |
 | `tools/build.sh` | the simulation as a library |
 | `tools/test.sh` | every test, results in `docs/checks/` |
+| `tools/test.sh round_end` | checks blade clearance, grip and controls between bouts |
 | `tools/bridge.sh` | the simulation for the game window |
 | `tools/reach.sh` | from how far each attack lands, and when; `tools/reach.sh meets` measures it anew after an attack has been redrawn |
 | `tools/art.sh` | whether everything drawn keeps to its triangle budget and the style, see [docs/ART_STYLE.md](docs/ART_STYLE.md) |

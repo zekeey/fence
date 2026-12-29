@@ -138,7 +138,7 @@ func open(which):
 			two("Learn to fight",func(): open("learn"),"The attacks",func(): shown=-1; open("books"))
 			choice("View","view",game.VIEWS)
 			settings()
-			button("Quit",func(): get_tree().quit())
+			button("Quit",game.quit_game)
 			label("New here? Learn to fight. In the duel, H shows the controls.",14,null,Color(.95,.93,.88,.6))
 		"books":
 			books()

@@ -22,6 +22,13 @@ constexpr double sooner[carried_count][8][2] = {
 #include "meets.inc"
 };
 
+void stay_in_yard(V3& move, const V3& root, double yard) {
+    if (yard <= 0) return;
+    const double room = yard - 0.40;
+    move.x = clamp(move.x, (-room - root.x) * 8, (room - root.x) * 8);
+    move.z = clamp(move.z, (-room - root.z) * 8, (room - root.z) * 8);
+}
+
 int sort_of(Act a, Cut c) { return a == Act::Cut ? 10 + static_cast<int>(c) : static_cast<int>(a); }
 double off_line(const V3& p, const V3& a, const V3& b) {
     const V3 d = b - a;
@@ -530,11 +537,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             in.move = shoved_ * (0.15 + 0.85 * clamp(shoved_for_ / shoved_all_, 0, 1)) + in.move * 0.2;
             in.brisk = 70;
         }
-        const double room = w.params.yard - 0.40;
-        if (w.params.yard > 0) {
-            in.move.x = clamp(in.move.x, (-room - p.root.x) * 8, (room - p.root.x) * 8);
-            in.move.z = clamp(in.move.z, (-room - p.root.z) * 8, (room - p.root.z) * 8);
-        }
+        stay_in_yard(in.move, p.root, w.params.yard);
     }
     {
         // How steady he is: he loses it at once and has it again by and by.
@@ -1228,6 +1231,39 @@ void Duel::halt(bool first, bool second) {
     events.push_back({Event::FirstBlood, w.tick, drew, man[drew < 0 ? 0 : 1 - drew].middle(), static_cast<double>(bout), {}});
 }
 
+// A neutral order would finish the stroke and put the point straight back
+// into the other man. Break off instead, even in the middle of a lunge.
+void Combatant::withdraw(World& w, const Combatant& him) {
+    const double dt = w.params.dt;
+    doing = armed() ? Doing::Guarding : Doing::Unarmed;
+    act = Act::None;
+    foul = Foul::None;
+    spent = true;
+    in_him = answering = running = strong = false;
+    open_for = wrests = charge = 0;
+    shaken = max2(0, shaken - dt);
+
+    Wish in;
+    in.kind = sword;
+    in.armed = armed();
+    in.face = faces = p.yaw;
+    in.limp = 0.5 * is_hurt(Where::Legs);
+    in.lame = lame;
+    press_wound(w, in);
+
+    // Leave room for both weapons. If one has his back to the wall the
+    // other takes the remaining distance, without turning either around.
+    const V3 back = flat(p.root - him.p.root);
+    const double gap = len(back);
+    // Clear the other man's hands before bringing the point across to rest.
+    const double lower = 7 * smoothstep((gap - 1.5) / 0.6);
+    in.arm = mix(p.now(), drawn(sword).lowered, 1 - dexp(-lower * dt));
+    in.move = normalize(back, rotate(yaw_q(p.yaw), axis_z)) * clamp((2.4 - gap) * 3, 0, 1.55);
+    in.brisk = 55;
+    stay_in_yard(in.move, p.root, w.params.yard);
+    p.step(w, h, weapon, in);
+}
+
 // Nothing is asked of him; and what he was told meanwhile is not done afterwards.
 void Duel::stands_down(int i) {
     const int skip = order[i].skip;
@@ -1277,22 +1313,20 @@ void Combatant::again(World& w, V3 at, double yaw) {
     // (What he was told last he was told in the bout before.)
     n.skips = skips; n.pressed = pressed; n.skipped_ = skipped_; n.skip_press_ = skip_press_; n.fouls_told_ = fouls_told_;
     n.refused_at = refused_at;
-    n.p.root = p.root;
-    n.p.yaw = p.yaw;
     *this = n;
     faces = yaw;
     from = rest_ = drawn(sword).point_at(0, 0);
-    // All of him goes there at once, as he stands, and his sword with him; at the next tick he is on guard.
-    const V3 was = flat(p.root);
-    const Q turned = yaw_q(yaw - p.yaw);
-    const V3 lay = w.bodies[weapon].x - h.b(HandR).x;
-    auto carry = [&](Body& b) { b.x = flat(at) + rotate(turned, b.x - was); b.q = qnormalize(turned * b.q); b.v = b.w = V3{}; };
-    for (int i = 0; i < seg_count; ++i) carry(h.b(i));
-    carry(w.bodies[weapon]);
-    if (len(lay) > 0.7) w.bodies[weapon].x = h.b(HandR).x;
+    // Pose him now, including a sword left on the floor. Even a frame
+    // ending on the exact restart tick must show a closed grip.
     w.forget_contacts(h.first_body, seg_count);
     w.forget_contacts(weapon, 1);
     p.place(w, h, at, yaw, sword);
+    Wish in;
+    in.face = yaw;
+    in.kind = sword;
+    in.armed = true;
+    in.arm = rest_;
+    p.step(w, h, weapon, in);
 }
 
 void Duel::openings() {
@@ -1380,6 +1414,44 @@ void Combatant::digest(Digest& mix) const {
     for (const auto& q : flesh.wounds) { mix(q.seg); mix(q.kind); mix(q.at); mix(q.depth); mix(q.length); mix(q.bleeds); mix(q.pours); mix(q.parts); mix(q.leaks); mix(q.tick); }
 }
 
+void Duel::clear_blades() {
+    // Moving one arm can put it in the way of the other blade.
+    for (int pass = 0; pass < 3; ++pass) {
+        bool changed = false;
+        for (int i = 0; i < 2; ++i) {
+            Combatant& m = man[i];
+            const Combatant& other = man[1 - i];
+            const Body* blade = other.armed() ? &w.bodies[other.weapon] : nullptr;
+            if (m.armed() && m.p.clear_blade(m.h, w.bodies[m.weapon], other.h, blade)) changed = true;
+        }
+        if (!changed) break;
+    }
+}
+
+// The animation gives the solver velocities, not target poses. Check
+// both targets together before the solver sweeps the blades between them.
+// Only authored bodies take part. Loose weapons and falls stay physical.
+void Duel::withdraw() {
+    const double dt = w.params.dt;
+    for (int i = 0; i < 2; ++i)
+        if (!man[i].flesh.out) man[i].withdraw(w, man[1 - i]);
+    for (Body& b : w.bodies) {
+        if (!b.led) continue;
+        b.x_prev = b.x;
+        b.q_prev = b.q;
+        b.x += b.v * dt;
+        b.q = qnormalize(qexp(b.w * dt) * b.q);
+    }
+    clear_blades();
+    for (Body& b : w.bodies) {
+        if (!b.led) continue;
+        b.v = (b.x - b.x_prev) / dt;
+        b.w = qlog(b.q * conj(b.q_prev)) / dt;
+        b.x = b.x_prev;
+        b.q = b.q_prev;
+    }
+}
+
 void Duel::step() {
     ++steps;
     if (waits()) return;
@@ -1391,12 +1463,15 @@ void Duel::step() {
         if (halted >= 0 && over < 0) man[i].flesh.blood -= ebbs_[i];
     }
     const Sight sight[2] = {man[0].seen(), man[1].seen()};
-    for (int i = 0; i < 2; ++i)
-        if (!man[i].flesh.out) {
+    if (!fights()) withdraw();
+    else {
+        for (int i = 0; i < 2; ++i) {
+            if (man[i].flesh.out) continue;
             const int skips = man[i].skips;
             man[i].think(w, order[i], man[1 - i], sight[1 - i], exchange);
             if (man[i].skips != skips) events.push_back({Event::Skip, w.tick, i, man[i].p.root, 0, {}});
         }
+    }
     exchange.step(w.tick);
     if (fights()) fouls();
     openings();
@@ -1434,6 +1509,10 @@ void Duel::step() {
             for (Combatant& M : man) { M.dress(); for (auto& q : M.flesh.wounds) q.pours = q.bleeds = 0; }
         } else next_bout();
     }
+    // The scoring tick was simulated as a live strike. Clear it before
+    // it is shown. A falling body can also move after the posed arms.
+    if (!fights() && (halted == w.tick || over == w.tick || man[0].flesh.out || man[1].flesh.out))
+        clear_blades();
     // (He who is left may yet die of what he was given.)
     if (over >= 0 && man[0].flesh.dead && man[1].flesh.dead) winner = -1;
     if (dwells) dwell(so_far);

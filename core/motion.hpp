@@ -89,6 +89,7 @@ struct Drawn {
     // `a` and `b`: the way to the place it is meant for.
     Swing attack(int c, double a, double b) const;
     ArmPose parry[cut_count];
+    ArmPose lowered;                  // At the halt, hand by the hip and point out to the side.
     ArmPose low;                      // His sword beaten down,
     ArmPose hilt;                     // and his hilt thrust in the other man's face.
     // Drawn back already, and over to be drawn back for another: the shortest way for his arm that does not take the
@@ -168,6 +169,8 @@ public:
     void place(World& w, Human& h, V3 at, double facing, Sword kind);
     // One tick, before World::step.
     void step(World& w, Human& h, int weapon, const Wish& wish);
+    // At the halt only, turn the whole sword arm clear of the other man.
+    bool clear_blade(Human& h, Body& sword, const Human& other, const Body* their_sword);
     // A blow has met him, or his blade: his trunk gives that way. m/s, about.
     void jolt(const V3& push) { sway_v += push; }
     bool planted(int side) const { return !foot_[side].air; }

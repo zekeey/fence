@@ -207,6 +207,7 @@ Drawn work_out(Sword kind) {
         return p;
     };
     const ArmPose guard = on(on_guard(0, 0), nullptr, "guard");
+    d.lowered = on({{0.32, -0.36, -0.18}, {0.55, -0.62, -0.56}, {0, -1, 0}, 0.10}, &guard, "at rest");
     d.low = on(on_guard(0.1, -0.9), &guard, "beaten down");
     d.hilt = on({{0.04, 0.20, -0.62}, {0.10, 0.93, 0.34}, {0, 0.34, -0.93}, 0.75}, &guard, "hilt foremost");
     grid(Drawn::wide, Drawn::high, [&](int i, int j) { return on_guard(lerp(-tip_wide, tip_wide, i / (Drawn::wide - 1.0)), lerp(tip_low, tip_high, j / (Drawn::high - 1.0))); },
@@ -535,6 +536,52 @@ void Performer::place(World& w, Human& h, V3 at, double facing, Sword kind) {
     }
     for (int i = 0; i < seg_count; ++i) h.b(i).led = true;
     (void)w;
+}
+
+// A scoring stroke can already be inside him. The authored poses ignore
+// contact, so check the entire blade as the arm comes back. Turn at the
+// shoulder, keeping the hilt in the fist and every joint connected.
+bool Performer::clear_blade(Human& h, Body& sword, const Human& other, const Body* their_sword) {
+    const V3 pivot = h.b(UpperArmR).point(h.plan.anchor_child(UpperArmR));
+    auto turned = [&](V3 x, Q q) { return pivot + rotate(q, x - pivot); };
+    // Test the other blade in the inverse frame so an arm that is
+    // already clear cannot sweep back onto the other point.
+    auto arm_clear = [&](Q q) {
+        if (!their_sword) return true;
+        const V3 at = turned(their_sword->x, conj(q));
+        const Q rotation = conj(q) * their_sword->q;
+        for (int i = UpperArmR; i <= ThumbtipR; ++i)
+            if (blade_near(*their_sword, at, rotation, h.b(i), 0.012)) return false;
+        return true;
+    };
+    auto clear = [&](Q q) {
+        const V3 at = turned(sword.x, q);
+        const Q rotation = q * sword.q;
+        for (int i = 0; i < seg_count; ++i)
+            if (blade_near(sword, at, rotation, other.b(i), 0.045)) return false;
+        return true;
+    };
+    if (clear(Q{})) return false;
+    const bool keep_clear = arm_clear(Q{});
+    // Prefer the shortest way out, to the outside in a tie.
+    const V3 right = rotate(yaw_q(yaw), axis_x);
+    for (int k = 1; k <= 90; ++k) {
+        const Q out = yaw_q(-k * deg), lift = axis_angle(right, k * deg);
+        const Q rising = axis_angle(normalize(right - up), k * deg);
+        const Q falling = axis_angle(normalize(-right - up), k * deg);
+        for (Q turn : {out, conj(out), lift, conj(lift), rising, falling, conj(rising), conj(falling)}) {
+            if (!clear(turn) || (keep_clear && !arm_clear(turn))) continue;
+            auto carry = [&](Body& b) {
+                b.x = turned(b.x, turn);
+                b.q = qnormalize(turn * b.q);
+            };
+            for (int i = UpperArmR; i <= ThumbtipR; ++i) carry(h.b(i));
+            carry(sword);
+            arm_[0][1] = joint_angles_of(conj(h.b(ClavR).q) * h.b(UpperArmR).q, h.plan.seg[UpperArmR].j.twist);
+            return true;
+        }
+    }
+    return false;
 }
 
 void Performer::seize(const World& w, int weapon) {

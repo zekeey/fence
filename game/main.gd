@@ -111,6 +111,7 @@ func _ready():
 	blood.setup(court.floor_mesh.material_override)
 	sound=preload("res://view/sound.gd").new()
 	add_child(sound)
+	get_tree().auto_accept_quit=false
 	sparks=preload("res://view/sparks.gd").new()
 	add_child(sparks)
 	dust=preload("res://view/dust.gd").new()
@@ -211,9 +212,7 @@ func begin(watch,seed_value=-1):
 	blood.clear()
 	cursor=Vector2.ZERO
 	press=0
-	left_down=false
-	answers=0
-	let_go()
+	cancel_actions()
 	last_word={}
 	hurt_was=[[0,0,0,0,0,0],[0,0,0,0,0,0]]
 	hud.me_told=[-1,"",0.]
@@ -221,8 +220,6 @@ func begin(watch,seed_value=-1):
 	his_was=Vector3.ZERO
 	his_pace=Vector3.ZERO
 	skip=0
-	leaping=0.
-	leaves=false
 	blows_was=0
 	his_blood=[1.,1.]
 	hud.hits=[]
@@ -251,6 +248,14 @@ func let_go():
 	drawing=false
 	turning=0.
 
+# A click, pending answer or delayed skip belongs to the bout it was made in.
+func cancel_actions():
+	let_go()
+	left_down=false
+	answers=0
+	leaping=0.
+	leaves=false
+
 func show_menu():
 	mode="menu"
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -261,10 +266,7 @@ func pause():
 	if mode!="duel" or demo and qa==null:
 		return
 	mode="paused"
-	leaping=0.
-	let_go()
-	left_down=false
-	answers=0
+	cancel_actions()
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	menu.open("pause")
 
@@ -274,7 +276,21 @@ func resume():
 	let_go()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
+var quitting=false
+func quit_game():
+	if quitting: return
+	quitting=true
+	sound.stop()
+	get_tree().paused=true
+	# Start the wait on a fresh frame. A long loading frame can otherwise
+	# exhaust the timer before the mixer releases stopped playbacks.
+	await get_tree().process_frame
+	await get_tree().create_timer(.2,true,false,true).timeout
+	get_tree().quit()
+
 func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and sound!=null:
+		quit_game()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and mode=="duel" and not demo and qa==null:
 		pause()
 
@@ -441,6 +457,10 @@ func _input(e):
 		# (Or the same press would go on to the button that has just come up.)
 		get_viewport().set_input_as_handled()
 		return
+	if state.halted>=0 or state.over>=0:
+		# View, help, speed and pause still work. A held parry is read at the restart.
+		if not (e is InputEventKey and e.physical_keycode in [KEY_ESCAPE,KEY_H,KEY_V,KEY_T]):
+			return
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.physical_keycode:
 			KEY_ESCAPE:
@@ -579,13 +599,16 @@ func advance(dt):
 	if leaping>0.:
 		leaping-=dt
 		if leaping<=0. or way_pressed()!=Vector2.ZERO: spring_off()
-	turn_over(dt*pace)
+	if state.halted<0 and state.over<0: turn_over(dt*pace)
 	debt+=dt*TICKS*clocked
 	var n=int(debt)
 	debt-=n
 	if n>0:
 		var words=qa.order() if qa!=null and qa.plays else ("0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" if demo else order())
+		var fighting=state.halted<0 and state.over<0
 		state=ask("step %d %s" % [n,words])
+		if fighting and (state.halted>=0 or state.over>=0):
+			cancel_actions()
 	frame_state(dt*pace)
 	lessons.think(dt*pace,dt)
 	follow(dt)
@@ -647,7 +670,7 @@ func frame_state(dt):
 		men[i].place(state.b,dt)
 		swords[i].place(state.b)
 		swords[i].update(state.t,gore)
-		var strikes=m.doing in ["striking","lunging"]
+		var strikes=state.halted<0 and state.over<0 and m.doing in ["striking","lunging"]
 		var kind=weapon_of(i)
 		trails[i].weight=1.5 if m.strong else 1. if int(m.act)==1 else .8
 		var tip=vec(m.tip)
@@ -851,7 +874,7 @@ func happen(e):
 				trails[i].clear()
 				hurt_was[i]=[]
 				for k in 6: hurt_was[i].append(int(state.m[i].hurt[k]))
-			let_go()
+			cancel_actions()
 			blows_was=0
 			his_was=Vector3.ZERO
 			view_yaw=0.

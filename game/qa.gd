@@ -563,13 +563,23 @@ func _ready():
 			var bouts_=0
 			var linen=0
 			var kept_=true
+			var ignored_=false
 			for k in 60*150:
 				if game.state.m[0].doing=="on guard" and int(game.state.halted)<0:
 					if game.hud.coming>=0 and game.state.m[1].through>.5: point_at_side(game.hud.coming); button(MOUSE_BUTTON_RIGHT,true); wait(26); button(MOUSE_BUTTON_RIGHT,false)
 					elif k%70==0: point_at_side([6,1,3][k/70%3]); button(MOUSE_BUTTON_LEFT,true); wait(4); button(MOUSE_BUTTON_LEFT,false)
 				tap(KEY_W,game.men[0].bone(0).origin.distance_to(game.men[1].bone(0).origin)>1.7)
 				# (Between two bouts he keeps the parry down, and asks for what is not to be done then.)
-				if int(game.state.halted)>=0 and int(game.state.t-game.state.halted)>300: tap(KEY_SHIFT,true)
+				if game.state.halted>=0 and game.state.t-game.state.halted>300:
+					if not ignored_:
+						var before_=[game.press,game.skip,game.foul]
+						button(MOUSE_BUTTON_LEFT,true)
+						tap(KEY_SPACE,true); tap(KEY_SPACE,false)
+						tap(KEY_E,true); tap(KEY_E,false)
+						ignored_=true
+						failed+=check(before_==[game.press,game.skip,game.foul] and not game.left_down and game.leaping==0.,"a click, skip and shove during the halt do not queue up")
+						button(MOUSE_BUTTON_LEFT,false)
+					tap(KEY_SHIFT,true)
 				wait(1)
 				if int(game.state.bout)-1>bouts_:
 					wait(6)
@@ -921,7 +931,7 @@ func _ready():
 				total+=u
 				if k%60==0: await get_tree().process_frame
 			print("a frame's work: %.2f ms on average, %.2f at worst; %d frames a second drawn" % [total/600000.,worst/1000.,Engine.get_frames_per_second()])
-	get_tree().quit()
+	game.quit_game()
 
 func sheets(folder,weapon,which):
 	alone=true
