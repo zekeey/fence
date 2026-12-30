@@ -964,6 +964,14 @@ func _ready():
 				wait(60)
 				await shot("%s/%s_open.png" % [folder,game.DRESSES[d]])
 			game.setup.dress=0
+		"turns":
+			# He shows one side and goes over to another: how the new mark lights up: --qa turns FOLDER
+			alone=true
+			game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE; game.hud.show_help=false
+			game.ask("practice"); game.ask("place 1.7"); wait(20)
+			game.ask("he 1 3 0"); wait(14); await shot(folder+"/turn_0.png")
+			game.ask("he 1 1 0"); wait(4); await shot(folder+"/turn_1.png")
+			print("lit for %.2f s" % game.hud.turned)
 		"reels":
 			# The player's cut is parried: the ring that says when he can parry again, before and after: --qa reels FOLDER
 			alone=true

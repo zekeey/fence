@@ -889,6 +889,55 @@ static void dances() {
     check::that(still < 0.16 && leap < 15, "from the parry into the answer the sword neither stops nor jumps", "it stands %.2f s at most; %.1f m/s from one tick to the next", still, leap);
 }
 
+// The computer's feints can be followed by a man who sees the new side in 0.35 s and needs 0.2 s to take his hand there.
+static void its_feints() {
+    constexpr int n = 36;
+    std::vector<int> feints(n, 0), through(n, 0);
+    std::vector<double> soonest(n, 9);
+    side_by_side(n, [&](int i) {
+        auto d = std::make_unique<Duel>();
+        d->start(carried[i % 3], carried[i / 3 % 3], 1 + i % 2, 6000 + i);
+        d->practice = true;
+        Order o;
+        int seen = -1, turned = 0;
+        long due = 0, shown = 0;
+        Cut to = Cut::Down;
+        for (int t = 0; t < 240 * 50 && d->over < 0; ++t) {
+            Combatant& A = d->man[0];
+            const Combatant& B = d->man[1];
+            A.flesh.blood = A.wind = 1;
+            const V3 w = flat(B.p.root - A.p.root);
+            o.turn = clamp(wrap_angle(datan2(-w.x, -w.z) - A.faces) * 6, -1, 1);
+            o.fwd = clamp((len(w) - 1.8) * 5, -1, 1);
+            const bool raises = B.doing == Doing::Raising || B.doing == Doing::Raised, at = raises || B.doing == Doing::Striking || B.doing == Doing::Lunging;
+            if (at && B.pressed != seen && len(w) < 3) {
+                turned = due > 0 || (o.act == Act::Parry && t - shown < 240) ? turned + 1 : 0;
+                seen = B.pressed;
+                shown = t;
+                to = B.act == Act::Cut ? B.cut : Cut::Thrust;
+                due = t + 132;
+            }
+            if (!A.armed()) { o.act = Act::TakeUp; o.hold = true; }
+            else if (o.act == Act::TakeUp) { o.act = Act::None; o.hold = false; }
+            else if (due && t >= due) { o.act = Act::Parry; o.cut = to; o.hold = true; ++o.press; due = 0; }
+            else if (!at && !due && o.act == Act::Parry) { o.act = Act::None; o.hold = false; turned = 0; }
+            d->order[0] = o;
+            d->step();
+            for (const auto& e : d->events)
+                if (e.who == 0 && (e.kind == Event::Hit || e.kind == Event::Parried || e.kind == Event::Perfect)) {
+                    if (turned) { ++feints[i]; through[i] += e.kind == Event::Hit; soonest[i] = min2(soonest[i], (t - shown) / 240.0); }
+                    turned = 0;
+                }
+            d->events.clear();
+        }
+    });
+    int all = 0, in = 0;
+    double least = 9;
+    for (int i = 0; i < n; ++i) { all += feints[i]; in += through[i]; least = min2(least, soonest[i]); }
+    check::that(all > 40 && in * 10 < all, "the computer's feints leave a man of flesh time to go after them", "%.0f of %.0f got through", in, all);
+    std::printf("      (from the turn to the blow %.2f s at the least)\n", least);
+}
+
 static void from_every_side() {
     int met = 0, all = 0, grazed = 0;
     std::string lost;
@@ -2205,6 +2254,7 @@ int main(int argc, char** argv) {
         exchanges();
         to_and_fro();
         dances();
+        its_feints();
         from_every_side();
         never_hangs();
         their_own();

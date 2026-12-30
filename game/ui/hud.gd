@@ -25,6 +25,8 @@ var marked_well=false
 var hint=-1              # The side a lesson wants him to point to, or -1.
 var swing=1              # The side an attack would go in on: main.gd, SIDES.
 var coming_near=0.       # How near it is, 0..1.
+var turned=0.            # He has just gone over to another side: for how long it is still lit up, s.
+var coming_was=-1
 var coming=-1            # The side his stroke is to be parried on, or -1.
 var said=["",Color.WHITE,0.] # What has just come of a stroke.
 var raised=false         # He keeps an attack drawn back,
@@ -89,6 +91,9 @@ func _process(dt):
 	for h in hits: h[4]-=dt
 	hits=hits.filter(func(h): return h[4]>0.)
 	dawn+=dt
+	turned-=dt
+	if coming>=0 and coming_was>=0 and coming!=coming_was: turned=.35
+	coming_was=coming
 	me_told[2]-=dt
 	him_told[2]-=dt
 	for b in banners:
@@ -351,6 +356,12 @@ func field(screen,me):
 		else:
 			draw_arc(c,R*.30,0,TAU,40,Color(red,.28),8.,true)
 			draw_arc(c,R*.30,-PI*.5,-PI*.5+TAU*coming_near,40,Color(red,.95),8.,true)
+		# Gone over from another side, the new mark lights up, so that a feint is seen for what it is.
+		if turned>0.:
+			var lit=Color(1,1,1,clampf(turned/.30,0.,1.)*red.a)
+			var out=R*(1.+.30*(1.-turned/.35))
+			if coming>0: wedge(c,out,out+wide*.8,SIDES[coming][1],SIDES[coming][2]+4.,lit)
+			else: draw_arc(c,out*.42,0,TAU,40,lit,5.,true)
 		# The centre of the mark is the most accurate place to meet the blade.
 		arc_target(c,R,coming,red)
 	var at=screen*.5+cursor

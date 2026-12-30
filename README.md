@@ -54,7 +54,7 @@ the thin one your breath.
   told early lands with the beat, one told late lands later, and too late the turn is lost.
 - **For a perfect parry**, aim close to the dot and parry just before the stroke lands. Your answer comes in two thirds of the time, and he has to guess the side.
   If he made a strong cut or a lunge, he also loses his sword. You can also feint by switching sides as you draw back. This costs an eighth of a second.
-  Vary your answers so he cannot anticipate your next move.
+  Vary your answers so he cannot anticipate your next move. The computer feints too, but it gives you time: from the moment the mark goes over to the new side, where it lights up, its blow takes two thirds of a second or more to land.
 - When your own stroke has been parried, a ring at your aim fills up; when it turns blue you can parry.
 - **A well-aimed guard stops a plain stroke**, but it costs breath. A strong cut, or a lunge
   he has gathered himself for, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.

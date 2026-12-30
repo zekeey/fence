@@ -349,6 +349,8 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
         const Technique* k = technique();
         step_to = (k ? k->far - (sword == Sword::Epee ? 0.17 : 0.09) : (act == Act::Lunge ? 2.15 : 1.68) + sword_def(sword).blade - 0.93) - 0.11;
     }
+    // (What a man has begun to parry he has to see is another, and take his hand there.)
+    if (was_up > 0) takes = max2(takes, turns_in - lands);
     // The way up: round, if that is how it is made, and straight from one to another.
     up_.n = 2;
     up_.when[0] = 0;
@@ -948,7 +950,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
             gathers_ = false;
             order.hold = true;
             // An answer comes at once; but the better he is, the oftener he shows one side first to a man who will throw up a hurried parry.
-            feints_ = order.act == Act::Cut && rng.range(0, 1) < (0.14 + 0.22 * wards_much()) * level;
+            feints_ = order.act == Act::Cut && rng.range(0, 1) < (0.08 + 0.09 * wards_much()) * level;
             strike_at_ = feints_ ? tick + static_cast<long>(rng.range(26, 46)) : 0;
             bides_ = 0;
             ++order.press;
@@ -976,7 +978,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
                 if (plan_ == Act::Cut && him.is_hurt(Where::Brow) > 0 && rng.range(0, 1) < 0.25 * level) order.cut = him.eye ? (rng.range(0, 1) < 0.5 ? Cut::RightDown : Cut::RightLevel) : (rng.range(0, 1) < 0.5 ? Cut::LeftDown : Cut::LeftLevel);
                 // (One who parries everything has to be shown something first.)
                 if (level > 0 && plan_ != Act::Cut && !helpless && rng.range(0, 1) < 0.35 * level * wards_much()) plan_ = Act::Cut;
-                feints_ = plan_ == Act::Cut && level > 0 && rng.range(0, 1) < (0.10 + 0.20 * wards_much()) * level;
+                feints_ = plan_ == Act::Cut && level > 0 && rng.range(0, 1) < (0.07 + 0.09 * wards_much()) * level;
                 means_ = true;
                 meant_at_ = tick;
                 given_up_ = tick + 300;
@@ -1075,7 +1077,7 @@ void Duel::start(Sword a, Sword b, int level, uint64_t seed, Terms t, Against wh
         mind[i].level = level;
         mind[i].rng = Rng(seed * 2 + 11 + i);
         minded[i] = i == 1 && who == Against::Computer;
-        if (minded[i]) man[i].tempo = level == 0 ? 1.45 : level == 1 ? 1.28 : 1.15;
+        if (minded[i]) { man[i].tempo = level == 0 ? 1.45 : level == 1 ? 1.28 : 1.15; man[i].turns_in = level == 0 ? 0.82 : level == 1 ? 0.74 : 0.66; }
     }
 }
 
@@ -1346,7 +1348,7 @@ void Mind::again(const Combatant& him, long tick) {
 
 void Combatant::again(World& w, V3 at, double yaw) {
     Combatant n;
-    n.h = h; n.flesh = flesh; n.weapon = weapon; n.sword = sword; n.tempo = tempo;
+    n.h = h; n.flesh = flesh; n.weapon = weapon; n.sword = sword; n.tempo = tempo; n.turns_in = turns_in;
     for (int k = 0; k < where_count; ++k) { n.hurt[k] = hurt[k]; n.bound[k] = bound[k]; }
     n.eye = eye; n.lame = lame; n.dries_in = dries_in;
     for (int k = 0; k < foul_count; ++k) { n.fouled[k] = fouled[k]; n.knows[k] = knows[k]; }
@@ -1437,7 +1439,7 @@ void Combatant::digest(Digest& mix) const {
     mix(p.root); mix(p.vel); mix(p.yaw); mix(p.steps); mix(faces);
     mix(static_cast<int>(sword)); mix(static_cast<int>(doing)); mix(t); mix(takes); mix(static_cast<int>(act)); mix(static_cast<int>(cut)); mix(strong); mix(charge); mix(mark); mix(spent);
     mix(static_cast<int>(guard)); mix(pressed); mix(open_for); mix(numb); mix(shaken); mix(steady); mix(lands); mix(progress); mix(same); mix(running); mix(skipped); mix(skips);
-    mix(opening_at); mix(opening_for); mix(tempo); mix(wind);
+    mix(opening_at); mix(opening_for); mix(tempo); mix(turns_in); mix(wind);
     mix(static_cast<int>(foul)); mix(foul_t); mix(foul_lasts); mix(foul_done); mix(foul_missed); mix(unarmed_hits); mix(dust); mix(blind); mix(hobbled);
     for (int k = 0; k < foul_count; ++k) { mix(fouled[k]); mix(knows[k]); }
     mix(sharp); mix(answering); mix(guesses); mix(step_to); mix(wrests);

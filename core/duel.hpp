@@ -244,6 +244,7 @@ struct Combatant {
     V3 opening;                    // Where he is open just now, world.
     int opening_at = 0;            // Which of the places it is (Duel).
     double opening_for = 0;        // How long it has been there, s.
+    double turns_in = 0;           // Gone over to another side, his stroke lands no sooner than so long after, s: the computer shows its feints.
     double tempo = 1;              // How much longer than others he takes to raise a stroke: a beginner shows his.
     double wind = 1;               // Breath: what is left for quick work, 0..1.
     // The foul he is at, how long he has been, and how long it takes him; and whether it has met him or missed.
