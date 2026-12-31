@@ -769,3 +769,24 @@ master's strokes were feints. Now a stroke of the computer's that goes over to a
 **Marks that jumped.** The player: "The UI has changed in a recent update it made it super weirdly jiggly." The ring round the other man stood still on the screen through his final swing, so that one could aim at a mark on it, and sprang back to him after it, by up to 86 pixels; and with a parry held the cursor sprang with it. It still stands still
 through the swing, but comes back in a sixth of a second (`ring_follows`), 7 pixels from one picture to the next at the most. All marks are placed after the camera has moved, not before. `--qa marks FOLDER VIEW` measures it.
 
+### Wounds that tell, and a thrust that lives by its moment (branch `misura-wounded`; `Combatant::bears`, `coil`, `timed`, `hasty`)
+
+The player: "You should not be able to die from bleeding out unless you hit an artery. … I want there to be separate wounded stances … These should change with levels of wounding, and get progressively hard to react in time, but you should still be able to put up a fight." And: "First hitter should only win 60%. Duels should last a while. Attacks cannot be spammed … I also don't like the left click hold for the lunge … give q a general purpose … and give e the thrust, as long as it's timed perfectly."
+
+**What kills.** Before, 29 to 33 of 90 deaths came with no artery hurt at all: every hit took blood at once, and it ran on. Now what does not spurt stops at 0.74 of a man's blood (`Flesh::keeps`; he faints at 0.45), so only arteries bleed to death (`Flesh::spurts`). In their place there are three levels to each wound, and a further blow to head, chest or belly at the third is the end (`Flesh::slain`). A plain blow to a whole place passes by heart, great artery and neck (`spared`).
+
+**Stances.** `Combatant::bears` turns the six levels into how he carries himself, eased so that a new wound tells in a moment and not at once; the worst leads, the others show at half. In a stroke he masters himself to a third of it. `--qa stances FOLDER WEAPON` draws all of them.
+
+**Balance**, 360 duels between two computers of the same level, each weapon against each:
+
+| | first hitter wins | half of the duels last longer than |
+| --- | --- | --- |
+| apprentice | 62 % | 33 s |
+| rival | 61 % | 49 s |
+| master | 61 % | 52 s |
+
+Before it was 63 to 83 %, and a master's duel took 36 s. Of ten hits the first is one: that alone makes 60. What brought it down besides the wounds: who is hit gets some of his breath back, unless he has only flailed. The sabre opens fewer arteries, so its edge cuts deeper and lames a limb sooner, and the épée is drawn back 7 % longer: sabre 45, épée 53, rapier 52 of 100.
+
+**One trick.** 36 players with one trick each against a master, 24 duels each: none wins more than 6. The four new ones are a perfect thrust out of Q again and again, the same as a man times it, a full cut out of Q, and only waiting for a miss.
+
+**Found on the way:** two computers could stand before each other for ever, both told to wind themselves up and neither able to; and the arm, put into a new parry's or a foul's way back while it was still on its way to the last one, could jump 13 cm in a tick.

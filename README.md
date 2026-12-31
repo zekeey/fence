@@ -26,14 +26,14 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | Press left | draw back for an attack on the side of him you point to |
 | Turn to another side while you hold | a feint: he sees one attack, and it comes from the other side |
 | Let go of left | strike |
-| The same, pointed at his middle | a thrust exactly where you point; held a little longer it is a lunge, and longer still one with all your strength |
+| Hold Q | draw back, out of his reach, wound up for whatever comes next (below) |
+| E | thrust, exactly where you point. How much is in it lies in the moment (below) |
 | Hold right, or Shift | parry by aiming at the incoming mark |
 | W A S D | step |
 | Space, with W A S D | skip that way; back, if none is held |
-| W and Space, then a thrust | a running lunge |
-| Q, straight after a perfect parry | tear the sword from his hand |
-| E | shove him; pointed at his face, your hilt goes in it |
-| F | kick him in the belly; or his fallen sword, out of his reach |
+| W and Space, then E | a running lunge |
+| F | shove him; pointed at his face, your hilt goes in it; below his belt, a kick; at his fallen sword, away with it |
+| F, straight after a perfect parry | tear the sword from his hand |
 | R | a handful of dust in his eyes. Kneel (B) to take up another |
 | Z X | lean |
 | C, B | crouch, kneel |
@@ -47,6 +47,32 @@ The same aiming rules apply with warnings off. You keep your front to him by you
 view follows him, unless you switch off "Always face him" in the menu: then you turn by hand with the arrow keys, and the view goes with you. The blue bar is your blood and
 the thin one your breath.
 
+### Drawing back, and the thrust
+
+**Q winds you up.** Your weight goes on the foot behind, your arm comes in, your chest goes out of his reach: a stroke meant for where you stood may miss. After 0.42 s you are ripe, and whatever you do next has more in it:
+
+| Q, then | |
+| --- | --- |
+| left button | a cut with all your strength, without the long raise it otherwise takes |
+| E | a lunge, if the moment is right |
+| parry | it beats his blade away: an eighth of his breath is gone, and it costs you none |
+| F | he feels it a quarter more |
+| Space | a fifth farther |
+
+It costs breath, and nobody stays wound up longer than 1.4 s.
+
+**E lives by its moment.** A ring closes on your aim as you wind yourself up. Press E as it gets there:
+
+| How near | |
+| --- | --- |
+| within 0.025 s | perfect: a lunge with all you have, the deepest and the quickest there is. It breaks a guard that only stands in the way |
+| within 0.13 s | a good lunge, with the less in it the farther off |
+| beyond, or without Q | limper and slower the farther off, down to a poke of half the depth |
+
+After a parry you are wound up well enough already: E is then a good thrust at once. So is E in a skip forward.
+
+**Nothing comes for nothing.** A stroke that meets nothing leaves you half as long again in coming back from it. Another on its heels is made in haste: up to three fifths slower, with less in it, and nearly twice as dear; the next one more so. A parry of yours, or a second's rest, ends that. Only by parry and answer do strokes follow each other quickly.
+
 ### What beats what
 
 - **Aim your parry.** A cursor too far inside or outside the arc lets the stroke through even on the correct side. (Switch off "Parries must be exact" in the menu, and the right side is enough.) A successful parry gives you the turn. He can parry your answer, but he cannot strike or skip until he recovers.
@@ -57,7 +83,7 @@ the thin one your breath.
   Vary your answers so he cannot anticipate your next move. The computer feints too, but it gives you time: from the moment the mark goes over to the new side, where it lights up, its blow takes two thirds of a second or more to land.
 - When your own stroke has been parried, a ring at your aim fills up; when it turns blue you can parry.
 - **A well-aimed guard stops a plain stroke**, but it costs breath. A strong cut, or a lunge
-  he has gathered himself for, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.
+  let go at the perfect moment, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.
 - **Being hit** cuts short whatever you were doing.
 - **Where you point is where it goes in**: the heart, the lungs, the belly and the vessels each bleed as they should.
 
@@ -89,17 +115,21 @@ An attack kept drawn back for more than half a second has all your strength in i
 
 ### Wounds
 
-A wound is more than blood: it takes something from you. The little figure under your name shows where you are hurt, and the one over his head where he is: orange is hurt, red is badly
-hurt. A hit makes a place one worse; one on the gold diamond, or with all your strength, makes it badly hurt at once.
+**Only an artery bleeds a man to death.** The heart or the great artery takes seconds, the neck a quarter of a minute, the thigh half a minute, the arm more than a minute; a hand on it slows it. The bar then has a red frame, and it says how long you have.
+Everything else bleeds and stops of itself, at the mark on the bar. Besides that a man dies of a blow with all his enemy has to brain or spine, or of one blow too many in the same vital place. A plain blow to a place still whole does not find the heart or the throat.
 
-| Hurt in | What it takes |
-| --- | --- |
-| Brow | blood runs into the eye on that side: half darkened, and the red mark there is faint. The computer sees what comes from that side late, and often takes it for something else |
-| Sword arm | every stroke takes a fifth longer to raise, badly hurt two fifths, and then there is no full strength in it. Parries are as quick as ever |
-| Left arm | shoves and dust are weak and slow; badly hurt it can do none of them |
-| Chest | breath comes back slowly |
-| Belly | it bleeds, and goes on bleeding |
-| Legs | slower steps, and shorter skips and lunges |
+Each place has three levels, and the little figure shows them: amber, red, and dark red with a white edge. A hit makes a place one worse; one with all your strength, or a sabre's edge on a limb, two. **Struck once more in the head, the chest or the belly when it is dark red, he dies.**
+
+| Hurt in | How he stands: hurt, badly, at its worst | What it takes |
+| --- | --- | --- |
+| Head | blood in one eye; he sways; dizzy, his point wanders | he sees that side badly. It dries, a level in a quarter of a minute |
+| Sword arm | his guard sinks, and sinks lower; his other hand holds the wrist | strokes are slower to raise; at its worst no strength in them |
+| Left arm | held close; it hangs; useless | shoves and dust are weaker; at its worst none, and it holds no wound |
+| Chest | a shoulder drops; bent over it; he heaves for breath | breath comes back slowly |
+| Belly | a little bent; bent over; nearly doubled up | he is slower in all he does |
+| Legs | he limps; he keeps his weight off it; he goes down on a knee wherever he stops | slower steps, shorter skips and lunges |
+
+Several wounds show together, the worst the most. All of them make a parry come a little later, but never more than 0.12 s; and a stroke slower to raise, but never by more than 35 in 100. A right parry in time always works, and a hit does its full harm however hurt he is who made it. The computer suffers the same.
 
 Each attack goes for a place of its own, whose name lights up as you draw back:
 
@@ -115,8 +145,8 @@ Each attack goes for a place of its own, whose name lights up as you draw back:
 A thrust goes where you point it. What is in the way is hit first: a cut to the belly may find an arm held low.
 
 **The free hand.** Of itself his left hand goes to the worst wound it can reach, an artery before all else, and stays there while he wards and strikes; it comes away for a lunge, a skip, a shove or dust, and goes
-back. With the hand on it a wound loses a little more than half of what it would. It wells out between the fingers then, where an open artery spurts with the heart. It costs him nothing, and there is no key for it. A badly
-hurt left arm holds nothing; neither can he get at a shin, his back, or that arm itself. In a duel to the death nothing is bound. Only blood in the eye dries, in a quarter of a minute.
+back. With the hand on it a wound loses a little more than half of what it would. It wells out between the fingers then, where an open artery spurts with the heart. It costs him nothing, and there is no key for it. A useless
+left arm holds nothing; neither can he get at a shin, his back, or that arm itself. In a duel to the death nothing is bound. Only blood in the eye dries, in a quarter of a minute.
 
 A wound is a real opening: cloth, skin, fat, muscle and bone show in it. A cut that hurts belly or chest badly lays it open, and one sees the organs; bowel slips out of an open belly, and goes back
 when a hand is held to it. Blood lies on the floor and runs along the joints and the carving. None of it changes the fight, and "Blood" in the menu turns all of it off.
@@ -124,7 +154,7 @@ when a hand is held to it. Blood lies on the floor and runs along the joints and
 ### To the death, or to first blood
 
 "The duel" in the start menu. **To the death** is one fight, till one of you is dead. **First blood, best of six**: whoever is hit first loses the bout, and one drawn by both at once is fought again. Then your wounds are
-bound with linen, you both go back to your places with your swords in your hands, rested, and the next begins. You keep your wounds, a little the better for it: what was badly hurt is only hurt, what was hurt stays so, and they
+bound with linen, you both go back to your places with your swords in your hands, rested, and the next begins. You keep your wounds, a little the better for it: each is one level better, but none is gone, and they
 hardly bleed. Four bouts won, and it is yours; three each after six is even. A mortal wound cannot be bound: he who has one dies of it, and the other has won, whatever the score.
 
 At the halt the fighters step apart and lower their points. Clicks, skips and fouls during the break are discarded. Keep Shift or the right button held to start the next bout with a parry.
@@ -136,10 +166,10 @@ heels of one can still be parried, and each tells less the oftener it is done to
 
 | | What it does | What it costs |
 | --- | --- | --- |
-| Q straight after a perfect parry | the sword comes away from him | you have to have parried perfectly |
-| Shove (E) | he staggers back a good stride, his arms flung wide, and out of whatever he was at: a parry he held or a stroke he was drawn back for is gone | the shoulder goes back first, and he can see it |
-| Hilt in the face (E at his head) | stops what he is about | the shortest reach of them all, and his parry stops it |
-| Kick (F) | bent double: a quarter of his breath is gone and none comes back for a second; whatever he was at is gone too, and he can hardly step, nor lunge far, for most of a second | the slowest of them: the knee comes up first |
+| F straight after a perfect parry | the sword comes away from him | you have to have parried perfectly |
+| Shove (F at his chest) | he staggers back a good stride, his arms flung wide, and out of whatever he was at: a parry he held or a stroke he was drawn back for is gone | the shoulder goes back first, and he can see it |
+| Hilt in the face (F at his face) | stops what he is about | the shortest reach of them all, and his parry stops it |
+| Kick (F below his belt) | bent double: a quarter of his breath is gone and none comes back for a second; whatever he was at is gone too, and he can hardly step, nor lunge far, for most of a second | the slowest of them: the knee comes up first |
 | Dust (R) | he sees badly for more than a second, his hand before his eyes. Thrown at you, the marks are gone | one handful |
 
 All of them want him near (dust: within 2.3 m) and cost breath, twice as much for two within three seconds. You cannot parry while you are at it, a stroke you were drawn back for is put
@@ -150,7 +180,7 @@ The computer fights fair until you do not: struck out of your hand, your sword i
 ### Blow upon blow
 
 There is nothing to keep time with. The rhythm is what the two of you make of it: parry, answer, he parries that and answers, and an **exchange**
-has begun. Click left while you parry, before or after the blades meet, and your answer goes off as they do, in one swing with the parry; keep the button down and it waits till you let go. Your feet go with it: the one who answers comes in, the other gives way. An answer costs a third of the breath of another stroke,
+has begun. Click left (or press E for a thrust) while you parry, before or after the blades meet, and your answer goes off as they do, in one swing with the parry; keep the button down and it waits till you let go. Your feet go with it: the one who answers comes in, the other gives way. An answer costs a third of the breath of another stroke,
 and the parries in between nothing, so that it ends with a mistake and not with an empty chest. The longer it goes on the more a hit
 tells (up to a third more). A drum sounds with each blow, fuller as it goes on; it follows you and never the other way about. When nothing has met for 1.7 s it is over.
 
@@ -174,7 +204,7 @@ About a metre in a little over a quarter of a second.
 | Any skip | out of the way at once | a sixth of your breath, and no breath back for 0.7 s; a second within 1.2 s costs twice that and goes less far. In the air you can neither strike nor parry, a hit then is worth 1.4 times as much, and you land with your aim wide open |
 | Back | any stroke falls short | you are out of your own reach too |
 | Aside | downward and slanting cuts miss; a thrust or lunge does too, unless his aim keeps up with you | a level cut often still finds you |
-| Forward, then a thrust | a lunge that reaches about a metre farther, and quicker | if it is parried you are open for a third longer; if it meets nothing you can neither parry nor skip for most of a second |
+| Forward, then E | a lunge that reaches about a metre farther, and quicker | if it is parried you are open for a third longer; if it meets nothing you can neither parry nor skip for most of a second |
 
 A stroke at nothing takes half as long again to come back from as one that lands.
 
