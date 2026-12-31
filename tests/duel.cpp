@@ -879,6 +879,8 @@ static void dances() {
                 if (e.kind == Event::Hit) from = -1;
             }
             d->events.clear();
+            // (As it ends the blades are taken out of the way at once: tests/round_end.cpp.)
+            if (!d->fights()) break;
             for (int m = 0; m < 2; ++m) {
                 const Combatant& M = d->man[m];
                 if (!M.armed() || M.flesh.out) { still[m] = 0; went[m] = V3{}; continue; }
@@ -2367,6 +2369,39 @@ static void what_kills() {
             d->events.clear();
         }
         check::that(struck > 6 && !d->man[1].flesh.dead, "in practice nobody dies of one blow too many", "%.0f of them", struck);
+    }
+    // Hurt as badly as can be and perfectly parried, he can still parry the answer, if he sets about it at once on the right side.
+    {
+        constexpr int n = 3 * 6 * 7;
+        std::vector<int> through(n), came(n);
+        side_by_side(n, [&](int i) {
+            const Sword s = carried[i / 42];
+            const int first = i % 42 / 7, then = i % 7;
+            auto d = apart(s, s, reaches(s, first) - 0.1);
+            d->minded[0] = d->minded[1] = false;
+            Combatant &A = d->man[0], &B = d->man[1];
+            for (int k = 0; k < where_count; ++k) A.hurt[k] = k == static_cast<int>(Where::Legs) ? 0 : 3;
+            Order &a = d->order[0], &b = d->order[1];
+            a = stroke(first);
+            bool perfect = false;
+            for (int t = 0; t < 700; ++t) {
+                if (b.press == 0 && A.through() >= 0 && A.should() - A.t < 0.09) { b.act = Act::Parry; b.cut = A.act == Act::Cut ? A.cut : Cut::Thrust; b.hold = true; b.press = 1; }
+                if (b.press == 1 && B.open_for > 0) {
+                    b = stroke(then);
+                    b.marked = true;
+                    b.press = 2;
+                    a.act = Act::Parry; a.cut = then < 6 ? static_cast<Cut>(then) : Cut::Thrust; a.hold = true; a.press = 2;
+                }
+                if (b.press == 2) b.mark = A.h.b(Thorax).x;
+                d->step();
+                for (const auto& e : d->events) { perfect = perfect || (e.kind == Event::Perfect && e.who == 1); through[i] += e.kind == Event::Hit && e.who == 0; }
+                d->events.clear();
+                A.flesh.blood = 1;
+            }
+            came[i] = perfect;
+        });
+        const int hit = std::accumulate(through.begin(), through.end(), 0), all = std::accumulate(came.begin(), came.end(), 0);
+        check::that(all > n / 2 && hit == 0, "even at his worst, and perfectly parried, a right parry held from the first stops the answer", "%.0f of %.0f got through", hit, all);
     }
     // One stroke at nothing, and at once another: the second is slower, and the third more so; after a breath it is not.
     {

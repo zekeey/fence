@@ -530,7 +530,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
     since_ += dt;
     if (doing == Doing::Striking || doing == Doing::Lunging) idle_ = 0;
     else if (doing != Doing::Raising && doing != Doing::Raised) idle_ += dt;
-    if (idle_ > 1.2) flurry = 0;
+    if (idle_ > 1.2) flurry = 0, hasty = 0;
     fouled_ago_ += dt;
     wrests = max2(0, wrests - dt);
     // Down on his knee he takes up a handful of dust.
@@ -1142,7 +1142,7 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
     if (!means_) order.winds = false;
     double want = want_;
     if ((me.doing == Doing::Raising || me.doing == Doing::Raised) && order.act != Act::Parry) want = (order.act == Act::Lunge ? lunges_at - 0.35 : me.act == Act::Lunge ? lunges_at - 0.35 : order.act == Act::Thrust ? thrusts_at - 0.30 : attacks_at(order.cut) - 0.22) - shorter;
-    else if (me.wind < 0.3) want = max2(want, lunges_at + 0.4);
+    else if (me.wind < 0.3 && !(means_ && order.winds)) want = max2(want, lunges_at + 0.4);
     const double gap = far - want;
     order.fwd = absd(gap) < 0.05 ? 0 : clamp(gap * 4, -1, 1);
     if (means_ && gap > 0) order.fwd = 1;
@@ -1245,7 +1245,8 @@ void Duel::meet() {
             const double longer = A.running ? 1.3 : 1;      // (Run onto it, he takes longer to come to himself.)
             A.stop((beat + 0.10) * longer, back * 2.4);
             A.guesses = perfect;
-            A.wards_from(beat * (perfect ? timing::wards_late : heavy ? timing::wards_heavy : timing::wards_again));
+            // (A hurt man may begin it the sooner, as his takes the longer: it is there at the same time as another's.)
+            A.wards_from(max2(0.05, beat * (perfect ? timing::wards_late : heavy ? timing::wards_heavy : timing::wards_again) - A.dulled()));
             const bool first = exchange.turns == 1;
             // (A parry he was wound up for beats the other's blade away: it takes his breath, but gives no surer hit.)
             if (B.braced) { A.wind = max2(0, A.wind - 0.12); A.p.jolt(back * 1.2); }

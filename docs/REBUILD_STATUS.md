@@ -782,11 +782,14 @@ The player: "You should not be able to die from bleeding out unless you hit an a
 | | first hitter wins | half of the duels last longer than |
 | --- | --- | --- |
 | apprentice | 62 % | 33 s |
-| rival | 61 % | 49 s |
-| master | 61 % | 52 s |
+| rival | 61 % | 48 s |
+| master | 58 % | 49 s |
 
-Before it was 63 to 83 %, and a master's duel took 36 s. Of ten hits the first is one: that alone makes 60. What brought it down besides the wounds: who is hit gets some of his breath back, unless he has only flailed. The sabre opens fewer arteries, so its edge cuts deeper and lames a limb sooner, and the épée is drawn back 7 % longer: sabre 45, épée 53, rapier 52 of 100.
+Before it was 63 to 83 %, and a master's duel took 36 s. Of ten hits the first is one: that alone makes 60. What brought it down besides the wounds: who is hit gets some of his breath back, unless he has only flailed. The sabre opens fewer arteries, so its edge cuts deeper and lames a limb sooner, and the épée is drawn back 7 % longer: sabre 46, épée 54, rapier 50 of 100.
 
 **One trick.** 36 players with one trick each against a master, 24 duels each: none wins more than 6. The four new ones are a perfect thrust out of Q again and again, the same as a man times it, a full cut out of Q, and only waiting for a miss.
 
 **Found on the way:** two computers could stand before each other for ever, both told to wind themselves up and neither able to; and the arm, put into a new parry's or a foul's way back while it was still on its way to the last one, could jump 13 cm in a tick.
+
+**What a review found**, all mended and held by tests: a partner in a lesson could be killed; the word on a thrust was wrong if another key was pressed during it; a cut with the cursor in the middle of him always glanced; the strength from Q was lost on going over to another side; Q said nothing when refused for want of breath, or held too long;
+a man hurt in many places and perfectly parried could not parry the answer however right he was (`wards_from` now lets him begin as much sooner as his parry is later); and a short-winded apprentice could draw back again and again and never strike.
