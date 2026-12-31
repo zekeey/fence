@@ -594,6 +594,29 @@ func _process(dt):
 	if core==null or qa!=null:
 		return
 	advance(dt)
+	keep_up(dt)
+
+# If the machine cannot draw it fast enough at full sharpness, the scene (not the words on it) is drawn a little coarser.
+# If that is no help (the screen itself may be the slow one), it is left as sharp as it was.
+const SHARPNESS=[1.,.85,.72,.6]
+var sharp=0
+var lagging=0.
+var frame_time=.008
+var slower=0.            # How long a frame took before it was made coarser, or 0.
+var enough=0.            # And how long it may take.
+func keep_up(dt):
+	if enough<=0.: enough=1.35/clampf(DisplayServer.screen_get_refresh_rate(),50.,100.)
+	if dt<.1: frame_time=lerpf(frame_time,dt,.04)
+	lagging=lagging+dt if frame_time>enough else 0.
+	if lagging<1.5 or sharp<0: return
+	lagging=0.
+	if slower>0. and frame_time>slower*.93:
+		sharp=-1
+		get_viewport().scaling_3d_scale=1.
+	elif sharp<SHARPNESS.size()-1:
+		slower=frame_time
+		sharp+=1
+		get_viewport().scaling_3d_scale=SHARPNESS[sharp]
 
 func advance(dt):
 	dt=minf(dt,.05)
@@ -615,6 +638,7 @@ func advance(dt):
 	if n>0:
 		var words=qa.order() if qa!=null and qa.plays else ("0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" if demo else order())
 		var fighting=state.halted<0 and state.over<0
+		core.run("at %.4f" % debt)
 		state=ask("step %d %s" % [n,words])
 		if fighting and (state.halted>=0 or state.over>=0):
 			cancel_actions()

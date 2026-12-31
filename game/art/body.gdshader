@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://art/style.gdshaderinc"
+#include "res://art/carried.gdshaderinc"
 // What a man is and wears. The cloth, leather and metal of him are told apart by the dye each corner of the mesh
 // carries, and the thread, ink and folds on them are read from a picture of marks (red, green, blue).
 // Plain shell with open wounds. Each wound is a slit in world space, as long and deep as the blade made it, and it
@@ -79,6 +80,7 @@ float wave(float x){ return fract(sin(x)*43758.5453); }
 float lane(float x){ float i=floor(x); float f=fract(x); f=f*f*(3.-2.*f); return mix(wave(i),wave(i+1.),f); }
 
 void vertex() {
+	if (carried) carry(VERTEX, NORMAL, CUSTOM0, CUSTOM1);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

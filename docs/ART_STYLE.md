@@ -55,3 +55,13 @@ It is held by the same 29 body parts as the simulation, so movement, wounds, org
 To make another costume, write a file like `duellist.gd` with the same functions and set `model` in `figure.gd`.
 
 Known: no blade cuts the hanging part of the cape, and no blood soaks into it. The part over chest and shoulder does take both.
+
+## Frames a second
+
+Measure with `--qa shown FOLDER`: it keeps its window on top, for a window that is covered is not drawn at all and seems to be quick. `--qa fps FOLDER` says what each thing costs.
+
+The caped duellist first hung on the engine's `Skeleton3D`. On a Mac (OpenGL over Metal) that alone cost more than the rest of the picture: 40 meshes a man, each written out anew every frame. 70 pictures a second in a window and 57 on the whole screen, against 120 without him.
+He is now bent as he is drawn, in `art/carried.gdshaderinc`, by the same bones: 120 of 120. Use that for any other costume that is one skin; do not use `Skeleton3D`.
+
+The duel goes in 240 ticks a second, and a screen shows other moments than those. What is drawn stands between the last two ticks (`at` in `bridge/session.hpp`), so that movement is even, and in the slow finish too. If a machine still cannot keep up, the scene is drawn a little coarser (`keep_up` in `game/main.gd`).
+

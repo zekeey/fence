@@ -972,6 +972,71 @@ func _ready():
 			game.ask("he 1 3 0"); wait(14); await shot(folder+"/turn_0.png")
 			game.ask("he 1 1 0"); wait(4); await shot(folder+"/turn_1.png")
 			print("lit for %.2f s" % game.hud.turned)
+		"shown":
+			# How many pictures a second really come to the screen, the window on top of all others: --qa shown FOLDER [FULL]
+			get_window().always_on_top=true
+			if args.size()>3 and int(args[3])==1: get_window().mode=Window.MODE_FULLSCREEN
+			game.setup.level=2
+			print("window %s, on the screen %s, of a screen %s, scale %.2f" % [get_window().size,DisplayServer.window_get_size(),DisplayServer.screen_get_size(),DisplayServer.screen_get_scale()])
+			for d in game.DRESSES.size():
+				game.setup.dress=d
+				game.begin(true,21); game.menu.close(); game.hud.visible=true
+				for part_ in (3 if d else 6):
+					if OS.has_environment("TRY") and d==0:
+						for m in game.men:
+							if part_==1: m.visible=false
+							if part_==2: m.visible=true; m.bones.process_mode=Node.PROCESS_MODE_DISABLED
+							for n in m.find_children("*","MeshInstance3D",true,false):
+								if part_==2 and n.skin!=null: n.skeleton=NodePath(""); n.skin=null
+					var times_=[]
+					var t0_=Time.get_ticks_usec()
+					var last_=t0_
+					while Time.get_ticks_usec()-t0_<3000000:
+						await RenderingServer.frame_post_draw
+						var now_=Time.get_ticks_usec()
+						times_.append((now_-last_)/1000.)
+						last_=now_
+						if times_.back()>25.: print("   a hitch of %.0f ms, %.1f s in, %s" % [times_.back(),(now_-t0_)/1000000.+part_*3,[game.state.m[0].doing,game.state.m[1].doing,"sparks" if game.sparks.light.visible else ""]])
+						if game.state.over>=0: game.begin(true,22)
+						game.advance(minf(times_.back()/1000.,.05))
+					times_.sort()
+					print("%-8s %d: %3d pictures a second, the middle one %.1f ms, one in twenty over %.1f, one in a hundred over %.1f; %d triangles; window %s, screen at %.0f Hz" % [game.DRESSES[d],part_,times_.size()/3,times_[times_.size()/2],times_[int(times_.size()*.95)],times_[int(times_.size()*.99)],RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),get_viewport().get_texture().get_size(),DisplayServer.screen_get_refresh_rate()])
+			game.setup.dress=0
+		"fps":
+			# What a frame costs, all told, in each costume, and with this and that left out: --qa fps FOLDER [VIEW]
+			# (Drawn by force: a window that is covered by another is not drawn at all, and seems to be quick.)
+			alone=true
+			view=int(args[3]) if args.size()>3 else 0
+			await get_tree().process_frame
+			await get_tree().process_frame
+			for d in game.DRESSES.size():
+				game.setup.dress=d
+				game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE; game.hud.show_help=false
+				game.ask("practice"); game.ask("place 1.7"); wait(60)
+				for k in 5: await get_tree().process_frame
+				var sun_=game.court.find_children("*","DirectionalLight3D",true,false)
+				for without in ["warming up","nothing left out","no hud","no ink","no shadows","no men","no swords","no court","no blood","no msaa","half size"]:
+					game.hud.visible=without!="no hud"
+					for m in game.men:
+						m.visible=without!="no men"
+						for n in m.find_children("*","MeshInstance3D",true,false):
+							if n.material_override is ShaderMaterial and n.material_override.shader.resource_path.ends_with("ink.gdshader"): n.visible=without!="no ink"
+					for l in sun_: l.shadow_enabled=without!="no shadows"
+					for w in game.swords: w.visible=without!="no swords"
+					game.court.visible=without!="no court"
+					game.blood.visible=without!="no blood"
+					get_viewport().msaa_3d=Viewport.MSAA_DISABLED if without=="no msaa" else Viewport.MSAA_4X
+					get_viewport().scaling_3d_scale=.5 if without=="half size" else 1.
+					for k in 3: game.advance(1./60.); RenderingServer.force_draw(false)
+					get_viewport().get_texture().get_image()
+					var t0_=Time.get_ticks_usec()
+					for k in 40: game.advance(1./60.); RenderingServer.force_draw(false)
+					get_viewport().get_texture().get_image()
+					var all_=(Time.get_ticks_usec()-t0_)/40000.
+					t0_=Time.get_ticks_usec()
+					for k in 40: game.advance(1./60.)
+					print("%-8s %-16s %5.1f ms a frame, of it %.1f the game's own; %d triangles, %d draws, at %s" % [game.DRESSES[d],without,all_,(Time.get_ticks_usec()-t0_)/40000.,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),get_viewport().get_texture().get_size()])
+			game.setup.dress=0
 		"reels":
 			# The player's cut is parried: the ring that says when he can parry again, before and after: --qa reels FOLDER
 			alone=true

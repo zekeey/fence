@@ -486,6 +486,9 @@ struct DuelState {
     long steps = 0;                // How often it has been told to step: ticks of the clock on the wall, not of the fight (w.tick).
     int still = 0, slowed = 0;     // So many more of them it stands still, and then goes slowly.
     double pace() const { return still > 0 ? 0 : slowed > 0 ? 0.3 : 1; }
+    // A screen shows more moments than there are ticks, or other ones. How far it is from the tick before to this one, `part` of
+    // a step after the last: 0..1.
+    double shown(double part) const { return still > 0 ? 1 : slowed > 0 ? min2(1, (behind_ + 3 * part) / 10) : part; }
 
 protected:
     bool had_[2] = {true, true};

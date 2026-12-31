@@ -170,7 +170,25 @@ class Session {
         return out;
     }
 
+    double part = 0;
+    bool between = false;
+    // As everything stood between the last two ticks, so that it moves evenly however many pictures a second are drawn.
     std::string state() {
+        if (!between || !duel) return state_now();
+        const double back = (1 - duel->shown(part)) * duel->w.params.dt;
+        std::vector<Body>& all = duel->w.bodies;
+        std::vector<std::pair<V3, Q>> was;
+        was.reserve(all.size());
+        for (Body& b : all) {
+            was.push_back({b.x, b.q});
+            b.x -= b.v * back;
+            b.q = qnormalize(qexp(b.w * -back) * b.q);
+        }
+        std::string said = state_now();
+        for (size_t i = 0; i < all.size(); ++i) { all[i].x = was[i].first; all[i].q = was[i].second; }
+        return said;
+    }
+    std::string state_now() {
         Duel& d = *duel;
         char s[512];
         const Exchange& x = d.exchange;
@@ -399,6 +417,8 @@ public:
             }
         }
         if (w == "state") return state();
+        // (How far the screen is into the next tick, 0..1: what is told after this is as it was between the two.)
+        if (w == "at") { std::sscanf(line, "%*s %lf", &part); part = part >= 0 && part < 1 ? part : 0; between = true; return "{}"; }
         if (w == "step" || w == "both") {
             if (two != (w == "both")) return two ? "{\"error\":\"two players: both, not step\"}" : "{\"error\":\"one player: step, not both\"}";
             const char* p = std::strstr(line, w.c_str()) + w.size();

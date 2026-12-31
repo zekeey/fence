@@ -9,7 +9,9 @@ var model=preload("res://view/duellist.gd")
 var parts=[]             # Where each part of the body is.
 var pieces={}            # What is drawn of him, by name: [mesh, ink, material, the parts whose wounds are seen in it].
 var piece_of=[]          # The piece each part belongs to.
-var bones
+var bones                # What they hang under, at his hips; and where each bone rests (turned about), and is.
+var rests=[]
+var rows=PackedVector4Array()
 var cape
 var first=0
 var hidden_head=false
@@ -54,9 +56,10 @@ func build(shapes,owner_id,colors):
 		if int(shapes.bodies[i].owner)==owner_id and first<0:
 			first=i
 	var plan=shapes.plan
-	bones=Skeleton3D.new()
+	bones=Node3D.new()
 	add_child(bones)
-	var skin=Skin.new()
+	rests=[]
+	rows=PackedVector4Array()
 	for seg in SEGS:
 		var n=Node3D.new()
 		add_child(n)
@@ -64,13 +67,12 @@ func build(shapes,owner_id,colors):
 		piece_of.append("")
 		centres.append(vec(plan[seg],0))
 		n.position=centres[seg]
-		bones.add_bone(str(seg))
-		skin.add_bind(seg,Transform3D(Basis.IDENTITY,-centres[seg]))
+		rests.append(Transform3D(Basis.IDENTITY,-centres[seg]))
 	var knots=model.Cape.rests()
 	for j in model.Cape.CORDS:
 		for i in model.Cape.KNOTS:
-			var k=bones.add_bone("knot%d_%d" % [j,i])
-			skin.add_bind(k,model.Cape.lie(knots,j,i).affine_inverse())
+			rests.append(model.Cape.lie(knots,j,i).affine_inverse())
+	rows.resize(rests.size()*3)
 	cape=model.Cape.new()
 	var meshes=model.build()
 	for name in meshes:
@@ -78,12 +80,11 @@ func build(shapes,owner_id,colors):
 		var covers=model.COVERS[name]
 		var n=MeshInstance3D.new()
 		n.mesh=meshes[name]
-		n.skin=skin
 		n.material_override=mat
 		var line=Style.ink(n)
 		for m in [n,line]:
 			bones.add_child(m)
-			m.skeleton=NodePath("..")
+			m.material_override.set_shader_parameter("carried",true)
 			# (Left to itself the engine loses him from the picture now and then: it takes the box round the mesh, not round him.)
 			m.custom_aabb=AABB(Vector3(-1.5,-1.3,-1.5),Vector3(3.,2.8,3.))
 		pieces[name]=[n,line,mat,covers]
@@ -218,15 +219,22 @@ func place(b,dt=0.):
 		var turn=Quaternion(b[k+3],b[k+4],b[k+5],b[k+6]).normalized()
 		var at=Vector3(b[k],b[k+1],b[k+2])
 		parts[seg].transform=Transform3D(Basis(turn),at)
-		bones.set_bone_pose_position(seg,at-root)
-		bones.set_bone_pose_rotation(seg,turn)
+		carry(seg,Transform3D(Basis(turn),at-root))
 	cape.advance(parts,centres,dt)
 	for j in cape.CORDS:
 		for i in cape.KNOTS:
 			var f=cape.lie(cape.at,j,i)
-			var k=SEGS+j*cape.KNOTS+i
-			bones.set_bone_pose_position(k,f.origin-root)
-			bones.set_bone_pose_rotation(k,f.basis.get_rotation_quaternion())
+			carry(SEGS+j*cape.KNOTS+i,Transform3D(f.basis,f.origin-root))
+	for name in pieces:
+		for m in pieces[name].slice(0,2): m.material_override.set_shader_parameter("bone",rows)
+
+# From where it rests to where it is: three rows of it, for the shader.
+func carry(k,to):
+	var t=to*rests[k]
+	var b=t.basis
+	rows[k*3]=Vector4(b.x.x,b.y.x,b.z.x,t.origin.x)
+	rows[k*3+1]=Vector4(b.x.y,b.y.y,b.z.y,t.origin.y)
+	rows[k*3+2]=Vector4(b.x.z,b.y.z,b.z.z,t.origin.z)
 
 func bone(seg):
 	return parts[seg].global_transform

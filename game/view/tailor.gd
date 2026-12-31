@@ -48,11 +48,14 @@ func finish():
 		a[Mesh.ARRAY_NORMAL]=n
 		a[Mesh.ARRAY_TEX_UV]=p.uv
 		a[Mesh.ARRAY_COLOR]=p.dye
-		a[Mesh.ARRAY_BONES]=p.bones
-		a[Mesh.ARRAY_WEIGHTS]=p.weights
+		# (Bent as it is drawn: art/carried.gdshaderinc.)
+		var which=PackedFloat32Array()
+		for q in p.bones: which.append(q)
+		a[Mesh.ARRAY_CUSTOM0]=which
+		a[Mesh.ARRAY_CUSTOM1]=p.weights
 		a[Mesh.ARRAY_INDEX]=p.faces
 		var m=ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a,[],{},(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)|(Mesh.ARRAY_CUSTOM_RGBA_FLOAT<<Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
 		made[name]=m
 	return made
 
