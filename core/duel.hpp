@@ -239,6 +239,9 @@ struct Combatant {
     double charge = 0;             // What he has gathered by keeping it drawn back, 0..1.
     double coil = -1;              // How long he has been winding himself back, s; -1 if he is not.
     double snap = 0;               // How well timed out of that his last thrust was, 0..1: 1 is perfect.
+    int thrusts = 0;               // How many he has begun, and how far off the ripe moment the last was let go, s:
+    double off_ripe = -9;          // -9 if he had not wound himself up at all, 9 if he had stayed so too long.
+    bool rich = false;             // He was wound up for what he is at; gone over to another side it still counts.
     bool braced = false;           // He was wound up for this parry: it costs the other the more.
     bool heaves = false;           // And for this foul: there is more behind it.
     bool loaded() const { return coil >= timing::ripe - timing::loads; }
@@ -385,7 +388,7 @@ private:
     bool wound_ = false;           // He was told to wind himself back already,
     bool winds_ = false;           // and has not come to it yet;
     double uncoils_ = 0;           // and since he was told no longer to, s.
-    void winds(const Order& o, double dt);
+    void winds(const Order& o, long tick, double dt);
     double timed() const;          // What a thrust let go now would have of him, 0..1.
     double idle_ = 9;              // How long since his last stroke was over, s.
     double exposed_ = 0;           // He comes back from a stroke that met nothing: how much of it he must see through.

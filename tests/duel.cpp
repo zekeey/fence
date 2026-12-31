@@ -2334,6 +2334,40 @@ static void what_kills() {
         std::printf("      (near it %.0f cm; from E to the hit %.2f, %.2f and %.2f s)\n", 100 * depth[1], takes[2], takes[1], takes[0]);
         check::that(takes[2] > 0.45, "and even that one can be seen coming", "%.2f s", takes[2]);
     }
+    // What he was wound up for stays with him when he goes over to another side, with a cut and with a parry.
+    {
+        bool strong = false, braced = false;
+        for (int k = 0; k < 2; ++k) {
+            auto d = apart(Sword::Sabre, Sword::Sabre, 4);
+            Order o;
+            o.winds = true;
+            for (int t = 0; t < 300; ++t) {
+                if (o.press == 0 && d->man[0].coil >= timing::ripe) { o.act = k ? Act::Parry : Act::Cut; o.cut = Cut::RightDown; o.hold = true; o.press = 1; }
+                if (o.press == 1 && d->man[0].t > 0.12 && d->man[0].doing == (k ? Doing::Parrying : Doing::Raising)) { o.cut = Cut::LeftDown; o.press = 2; }
+                d->order[0] = o;
+                d->step();
+                if (o.press == 2 && d->man[0].cut == Cut::LeftDown) { (k ? braced : strong) = k ? d->man[0].braced : d->man[0].strong; break; }
+            }
+        }
+        check::that(strong && braced, "wound up, he is so still when he goes over to another side");
+    }
+    // A partner in practice is never killed, however often the same place is struck.
+    {
+        auto d = apart(Sword::Sabre, Sword::Sabre, reaches(Sword::Sabre, 0) - 0.1);
+        d->practice = true;
+        d->order[1].guard = Guard::Low;
+        int struck = 0;
+        for (int t = 0; t < 240 * 40; ++t) {
+            Order& o = d->order[0];
+            d->man[0].wind = 1;
+            if (d->man[0].doing == Doing::Guarding && t % 60 == 0) { o.act = Act::Cut; o.cut = Cut::Down; o.hold = false; ++o.press; }
+            o.fwd = clamp((len(flat(d->man[1].p.root - d->man[0].p.root)) - reaches(Sword::Sabre, 0) + 0.1) * 5, -1, 1);
+            d->step();
+            for (const auto& e : d->events) struck += e.kind == Event::Hit;
+            d->events.clear();
+        }
+        check::that(struck > 6 && !d->man[1].flesh.dead, "in practice nobody dies of one blow too many", "%.0f of them", struck);
+    }
     // One stroke at nothing, and at once another: the second is slower, and the third more so; after a breath it is not.
     {
         double up[4];

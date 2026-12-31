@@ -601,6 +601,28 @@ func _ready():
 			var ends=game.state.m[0].coil<0. and game.state.m[0].doing=="on guard"
 			tap(KEY_Q,false)
 			failed+=check(ends and back_>.10,"drawing back takes his head %.2f m out of reach, and does not last for ever" % back_)
+			# Without breath Q says why it does nothing; and held too long, that it has to be pressed again.
+			fresh_duel(seed_value)
+			for k in 12: tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(26)
+			while game.state.m[0].wind>.075 and game.state.t<9000: tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(20)
+			var gasps=game.state.m[0].wind
+			tap(KEY_Q,true); wait(2); tap(KEY_Q,false)
+			if gasps<.075: failed+=check(game.state.m[0].refused!="" and game.state.t-game.state.m[0].refused_at<30,"out of breath, Q says so")
+			fresh_duel(seed_value)
+			tap(KEY_Q,true); wait(100)
+			var again_=game.hud.moment[0]
+			strike_with_point(); wait(4); tap(KEY_Q,false)
+			failed+=check(again_=="Q again" and game.hud.moment[0]=="Too late","held too long: %s, and the thrust then: %s" % [again_,game.hud.moment[0]])
+			# The word on a thrust is said once, and stays true whatever he presses during it.
+			fresh_duel(seed_value)
+			point_at_side(0); tap(KEY_Q,true); wait(25); strike_with_point(); tap(KEY_Q,false); wait(10)
+			var word_=game.hud.moment[0]; var left_=game.hud.moment[2]
+			button(MOUSE_BUTTON_RIGHT,true); wait(3); button(MOUSE_BUTTON_RIGHT,false)
+			failed+=check(word_=="Perfect" and game.hud.moment[0]=="Perfect" and game.hud.moment[2]<=left_,"a parry pressed during the thrust does not change what is said of it")
+			# With the cursor in his middle a cut goes where it usually does, and does not glance.
+			fresh_duel(seed_value)
+			game.ask("place 1.65"); point_at_side(3); wait(6); point_at_side(0); wait(4); game.hud.hits=[]; click(); wait(60)
+			failed+=check(game.hud.hits.size()>0 and not str(game.hud.hits[0][2]).contains("Glancing"),"struck with the cursor in his middle: %s" % [game.hud.hits])
 			# In his middle the button strikes from the side he pointed to last: it never thrusts.
 			fresh_duel(seed_value)
 			point_at_side(5); wait(4); point_at_side(0); wait(4); click()

@@ -14,7 +14,7 @@ const ALL=[
 	{"name":"Six attacks","steps":["Point at a side of him, hold the left button, let go","Now from another side","And from a third"],"why":"Aim for the dot on the gold arc. Moving within the arc steers the blade. Aim too far away and you may miss or glance off."},
 	{"name":"Thrust and lunge","steps":["Point at his chest and press E: a thrust","Now hold Q: a ring closes on your aim. Press E as it gets there","Hold Q again until the ring is closed, then strike with the left button"],"why":"Q draws you back, out of his reach, and makes whatever comes next stronger: a cut, a parry, a shove, a skip. The thrust lives by its moment: near it you lunge, exactly on it (a twentieth of a second) you lunge with all you have, and far from it there is little in it."},
 	{"name":"Parry","steps":["Aim at the red dot and hold the right button or Shift","Again","Again","And once more"],"why":"Keep your cursor near the dot until the blades meet. Too far inside or outside the arc, the blow can get through. For a thrust, aim at the centre of his chest.","lax":"On the right side a parry always works. A red ring in the middle is a thrust: point at his chest."},
-	{"name":"Answer","steps":["Parry him, then strike at once: the left button, or E to thrust","Once more"],"why":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Aim close to the dot at the last moment for a perfect parry.","lax":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Parry at the last moment and he has to guess the side."},
+	{"name":"Answer","steps":["Parry him, then strike at once: the left button, or point at his chest and press E","Once more"],"why":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Aim close to the dot at the last moment for a perfect parry.","lax":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Parry at the last moment and he has to guess the side."},
 	{"name":"Feint","steps":["Hold left on one side; when his sword goes there, move to another side; let go","Once more"],"why":"He now parries the first side you show him, so strike on another."},
 	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. You take turns: he strikes, you parry and answer, he parries and answers. When the ring turns blue you can parry. Each turn is a little quicker, till one of you is wrong or late."},
 	{"name":"Running lunge","steps":["Hold W and press Space; then at once E, on his chest"],"why":"The longest reach there is. If it misses you are open for most of a second."},
@@ -187,7 +187,8 @@ func think(dt,real):
 		3,4:
 			if clock>(2.4 if at==3 else 2.6) and him.doing=="on guard" and me.doing in ["on guard","parrying","raised"] and parried>1.6: strike()
 			if at==3 and me.doing in ["raised"] and clock>1.: say("Let the left button go: this one is the right button, or Shift")
-			if at==4 and parried<9. and parried>1.7:
+			if at==4 and began and was in ["striking","lunging"] and int(me.act)!=1 and parried<9. and him.doing!="hurt": say("The thrust goes where you point: bring your aim to his chest first")
+			if at==4 and parried<9. and parried>1.7 and said_for<=0.:
 				say("Quicker: press left as soon as you have parried")
 				parried=9.
 		5:

@@ -313,8 +313,10 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     const bool turning_over = doing == Doing::Raising || doing == Doing::Raised;
     const double was_hasty = hasty;
     // What he wound himself up for goes into this, whatever it is.
-    const bool wound = loaded();
+    const bool wound = loaded() || (rich && (parry_too ? doing == Doing::Parrying : turning_over));
     const double moment = timed();
+    rich = wound;
+    if (wants == Act::Thrust || wants == Act::Lunge) { ++thrusts; off_ripe = coil >= 0 ? coil - timing::ripe : wound_ && !winds_ ? 9 : -9; }
     coil = -1;
     winds_ = false;
     braced = wound && parry_too;
@@ -477,16 +479,17 @@ Sight Combatant::seen() const {
 
 // He winds himself back: his weight on the foot behind, his arm drawn in, his chest out of the other's reach. By itself it is
 // nothing; it goes into what he does next.
-void Combatant::winds(const Order& o, double dt) {
+void Combatant::winds(const Order& o, long tick, double dt) {
     const bool can = has_ && !flesh.out && foul == Foul::None && shoved_for_ <= 0 && numb <= 0 && blind <= 0 &&
                      (doing == Doing::Guarding || (doing == Doing::Parrying && (owed_ <= 0 || open_for > 0)) || (doing == Doing::Recovering && t > max2(0.5, exposed_) * takes));
     if (o.winds && !wound_) winds_ = true;
     if (!o.winds) winds_ = false;
     wound_ = o.winds;
     if (coil < 0) {
-        if (!winds_ || !can) return;
+        if (!winds_) return;
+        if (has_ && wind < 0.08) { winds_ = false; refused = Refused::Spent; refused_at = tick; no_skip = false; return; }
+        if (!can) return;
         winds_ = false;
-        if (wind < 0.08) { refused = Refused::Spent; return; }
         wind -= 0.03;
         coil = uncoils_ = 0;
         return;
@@ -544,7 +547,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
         if (skip(w, o)) skip_for_ = 0;
         else if (skip_for_ <= 0 && o.press == pressed && told_ == 0) { refused = Refused::Busy; refused_at = w.tick; no_skip = true; }
     }
-    winds(o, dt);
+    winds(o, w.tick, dt);
     try_foul(w, o, him, was);
     if (takes_up_) {
         takes_up_ = false;
@@ -1329,6 +1332,7 @@ void Duel::meet() {
             events.push_back({Event::Hit, w.tick, 1 - i, met[i].at, worth, x, how});
             const Where place = where_of(x.seg);
             const bool limb = place == Where::SwordArm || place == Where::LeftArm || place == Where::Legs, lames = limb && A.sword == Sword::Sabre && !thrust && !(how & Event::Glancing);
+            if (practice) for (int& k : B.hurt) k = k > 2 ? 2 : k;     // (Nobody dies of it.)
             B.hurts(x.seg, x.at, A.strong || A.charge > 0.9 || lames ? 2 : 1, how & Event::Glancing);
             {
                 Wound& y = B.flesh.wounds.back();
@@ -1539,7 +1543,7 @@ void Combatant::digest(Digest& mix) const {
     for (int k = 0; k < foul_count; ++k) { mix(fouled[k]); mix(knows[k]); }
     mix(sharp); mix(answering); mix(guesses); mix(step_to); mix(wrests);
     for (int k = 0; k < where_count; ++k) { mix(hurt[k]); mix(bound[k]); }
-    mix(breath_); mix(coiled_); mix(masters_); for (double a : ails_) mix(a); mix(coil); mix(snap); mix(braced); mix(heaves); mix(wound_); mix(winds_); mix(uncoils_); mix(idle_); mix(flurry); mix(hasty); mix(flesh.slain); mix(eye); mix(lame); mix(presses); mix(on_it); mix(off_it); mix(dries_in);
+    mix(rich); mix(thrusts); mix(off_ripe); mix(breath_); mix(coiled_); mix(masters_); for (double a : ails_) mix(a); mix(coil); mix(snap); mix(braced); mix(heaves); mix(wound_); mix(winds_); mix(uncoils_); mix(idle_); mix(flurry); mix(hasty); mix(flesh.slain); mix(eye); mix(lame); mix(presses); mix(on_it); mix(off_it); mix(dries_in);
     mix(has_); mix(point_); mix(point_v_); mix(stray_); mix(astray_); mix(told_); mix(told_for_); mix(told_to_ward_); mix(skipped_); mix(skips_to_); mix(skip_for_); mix(skip_press_);
     mix(last_sort_); mix(again_); mix(since_); mix(exposed_); mix(owed_); mix(wards_); mix(run_); mix(beat_); mix(over_);
     for (const Carriage* c : {&carried_, &carried_from_}) { mix(c->reach); mix(c->bow); mix(c->roll); mix(c->sink); }

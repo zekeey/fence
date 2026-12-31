@@ -272,7 +272,6 @@ func let_go():
 func cancel_actions():
 	let_go()
 	winds=false
-	thrust_was=-1
 	coil_was=-1.
 	hud.moment=["",0.,0.]
 	left_down=false
@@ -654,7 +653,10 @@ func order():
 		act=0
 		hold=false
 		press+=1
-	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d%s" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong)+2*int(winding()),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0," %.4f %.4f" % [ring_aim.x,ring_aim.y] if setup.exact or act==1 and state.m[0].doing in ["raising","raised","striking"] else ""]
+	# (Pointed at the middle of him, a cut goes where it usually goes from its side.)
+	var ring=ring_aim
+	if act==1 and ring.length()<.50: ring=SIDES[maxi(drawn_side,1)].way.normalized()*1.05
+	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d%s" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong)+2*int(winding()),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0," %.4f %.4f" % [ring.x,ring.y] if setup.exact or act==1 and state.m[0].doing in ["raising","raised","striking"] else ""]
 
 # Q: he winds himself back, for whatever comes next. (Touched and let go between two frames, it is told all the same.)
 var winds=false
@@ -862,18 +864,23 @@ func frame_state(dt):
 	state.e=[]
 
 # How well his thrust was timed, as it sets out.
-var thrust_was=-1
+var thrust_was=0
 var coil_was=-1.
 func tell_moment():
 	var m=state.m[0]
 	hud.coil=float(m.coil) if m.armed else -1.
 	if m.coil>=.4 and coil_was<.4 and coil_was>=0. and not demo: sound.tone(6,.10,2.)
-	if int(m.act) in [2,3] and m.doing in ["raising","raised","striking","lunging"] and int(m.press)!=thrust_was:
-		thrust_was=int(m.press)
-		if int(m.running)==0 and int(m.answering)==0 or float(m.snap)>.56:
-			hud.moment=["Perfect" if m.snap>=1. else "Good" if m.snap>=.56 else "No wind-up" if coil_was<0. else "Too soon" if coil_was<.42 else "Too late",float(m.snap),1.]
-			if m.snap>=1. and not demo: sound.tone(6,.5,1.5)
-	if m.coil>=0. or m.doing!="raising": coil_was=float(m.coil)
+	# (Wound up for too long he has let it go, with the key still down.)
+	if coil_was>1.3 and m.coil<0. and int(m.thrusts)==thrust_was and m.doing=="on guard" and Input.is_physical_key_pressed(KEY_Q): hud.moment=["Q again",0.,1.]
+	coil_was=float(m.coil)
+	if int(m.thrusts)<thrust_was: thrust_was=0
+	if int(m.thrusts)==thrust_was: return
+	thrust_was=int(m.thrusts)
+	# (An answer, or one out of a skip, has no moment to keep.)
+	if (int(m.running)==1 or int(m.answering)==1) and float(m.snap)<.56: return
+	var off=float(m.off_ripe)
+	hud.moment=["Perfect" if m.snap>=1. else "Good" if m.snap>=.56 else "No wind-up" if off<-5. else "Too soon" if off<0. else "Too late",float(m.snap),1.]
+	if m.snap>=1. and not demo: sound.tone(6,.5,1.5)
 
 # What goes on between them is heard: a drum with every blow that follows blow, louder and fuller the
 # longer it lasts, and nothing when it stops.
