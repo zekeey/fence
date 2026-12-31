@@ -5,6 +5,7 @@ extends Node
 var game
 var plays=false
 var alone=false          # The other man stands still.
+var was_him_=""
 var view=-1
 var close_up=1
 var words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
@@ -972,6 +973,44 @@ func _ready():
 			game.ask("he 1 3 0"); wait(14); await shot(folder+"/turn_0.png")
 			game.ask("he 1 1 0"); wait(4); await shot(folder+"/turn_1.png")
 			print("lit for %.2f s" % game.hud.turned)
+		"marks":
+			# How evenly the marks on the screen move, at 120 pictures a second: of each, how far off the straight way it is from
+			# one picture to the next, in pixels: --qa marks FOLDER [VIEW]
+			view=int(args[3]) if args.size()>3 else 0
+			alone=false
+			game.setup.level=2
+			var log_={}
+			var jumps_=[]
+			for seed_ in 3:
+				game.begin(false,30+seed_); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE; game.hud.show_help=false
+				var last_={}
+				var held_=false
+				for k in 120*14:
+					# (He parries what comes, walks, and answers.)
+					if game.hud.coming>=0 and not held_: point_at_side(game.hud.coming); tap(KEY_SHIFT,true); held_=true
+					if held_ and game.state.m[0].open>0.: button(MOUSE_BUTTON_LEFT,true); button(MOUSE_BUTTON_LEFT,false)
+					if game.hud.coming<0 and held_: tap(KEY_SHIFT,false); held_=false
+					tap(KEY_W,game.men[0].bone(0).origin.distance_to(game.men[1].bone(0).origin)>1.9)
+					game.advance(1./120.*(1.+.12*sin(k*1.7)))
+					var now_={"ring":game.hud.foe,"ring's size":Vector2(game.hud.ring,0),"bar over him":game.hud.over_him,"aim":game.hud.cursor,"his chest itself":game.camera.unproject_position(game.men[1].bone(2).origin),"point of the sword":game.hud.tip,"opening":game.hud.opening}
+					for q in now_:
+						var h=last_.get(q,[])
+						h.append(now_[q])
+						if h.size()>3: h.pop_front()
+						last_[q]=h
+						if h.size()==3 and h[0].x>-900. and h[1].x>-900. and h[2].x>-900.:
+							var off=(h[2]-2.*h[1]+h[0]).length()
+							if not log_.has(q): log_[q]=[]
+							log_[q].append(off)
+							if q=="ring" and off>6.: jumps_.append("%s/%s %.0f" % [game.state.m[1].doing,was_him_,off])
+					was_him_=game.state.m[1].doing
+			for q in log_:
+				var l=log_[q]; l.sort()
+				var many=0
+				for x in l: many+=int(x>3.)
+				print("%-20s middle %.2f  one in twenty %.1f  one in a hundred %.1f  most %.0f; over 3 pixels in %.1f of 100 pictures" % [q,l[l.size()/2],l[int(l.size()*.95)],l[int(l.size()*.99)],l.back(),100.*many/l.size()])
+			print("the ring jumps: ",jumps_.slice(0,24))
+			check(log_["ring"].back()<20. and log_["bar over him"].back()<20.,"the marks on him go with him and do not jump")
 		"shown":
 			# How many pictures a second really come to the screen, the window on top of all others: --qa shown FOLDER [FULL]
 			get_window().always_on_top=true

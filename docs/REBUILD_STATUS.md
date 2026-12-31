@@ -765,3 +765,7 @@ the costume chosen in the menu was not seen till the next duel.
 
 **The computer's feints.** The player: "The feigns are too strong. I can't react in time." Against a player who sees a new side in 0.30 to 0.40 s and needs 0.12 to 0.28 s to take the hand there, 67 of 100 of the master's feints got through and 47 of the rival's, and of plain strokes none: 0.54 and 0.59 s from the turn to the blow, and a third of all the
 master's strokes were feints. Now a stroke of the computer's that goes over to another side lands no sooner than 0.66 s after it (master; rival 0.74, apprentice 0.82: `Combatant::turns_in`), about a third fewer are feints, and the new mark lights up white as he goes over. 6 of 100 get through, and none of the rival's. The player's own feints are as they were.
+
+**Marks that jumped.** The player: "The UI has changed in a recent update it made it super weirdly jiggly." The ring round the other man stood still on the screen through his final swing, so that one could aim at a mark on it, and sprang back to him after it, by up to 86 pixels; and with a parry held the cursor sprang with it. It still stands still
+through the swing, but comes back in a sixth of a second (`ring_follows`), 7 pixels from one picture to the next at the most. All marks are placed after the camera has moved, not before. `--qa marks FOLDER VIEW` measures it.
+

@@ -235,6 +235,8 @@ func begin(watch,seed_value=-1):
 	hud.him_told=[-1,"",0.]
 	his_was=Vector3.ZERO
 	his_pace=Vector3.ZERO
+	astray=Vector2.ZERO
+	astray_ring=0.
 	skip=0
 	blows_was=0
 	his_blood=[1.,1.]
@@ -374,19 +376,50 @@ func aim():
 		var over=cursor-seen
 		if over.length()>26. and not camera.is_position_behind(chest+ahead*deep):
 			cursor=seen+over.limit_length(26.)
-	# Keep the target still through the final swing. The cursor can move off it at any time.
-	if not state.m[1].doing in ["striking","lunging"]:
-		var foe_was=foe
-		var ring_was=foe_ring
-		foe=camera.unproject_position(him)
-		foe_ring=clampf(camera.unproject_position(him+camera.global_basis.x*.40).distance_to(foe),56.,170.)
-		# (A parry that is held goes with him as he moves: only the hand takes it off its mark.)
-		if act==4 and hold and not camera.is_position_behind(him): cursor=foe+(at-foe_was)*foe_ring/ring_was-screen*.5
 	at=screen*.5+cursor
 	ring_aim=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
 	side=side_at(ring_aim)
 	if not drawing: held_at=ring_aim
 	swing=swing_at(held_at)
+
+# What is drawn on the two of them, once the camera has moved.
+func place_marks():
+	hud.cursor=cursor
+	var eye_on=not camera.is_position_behind(men[1].bone(4).origin)
+	hud.over_him=camera.unproject_position(men[1].bone(4).origin+Vector3.UP*.30) if eye_on else Vector2(-999,-999)
+	hud.tip=camera.unproject_position(vec(state.m[0].tip))
+	var near_him=men[1].bone(0).origin.distance_to(men[0].bone(0).origin)
+	var open_at=vec(state.m[1].opening)
+	hud.opening=camera.unproject_position(open_at) if setup.opens and eye_on and near_him<4. and not state.m[1].dead else Vector2(-999,-999)
+	hud.open_ring=maxf(camera.unproject_position(open_at+camera.global_basis.x*.08).distance_to(camera.unproject_position(open_at)),7.) if eye_on else 7.
+
+# The ring round him, after the camera has moved. It is where he is. Only through the final swing it holds still, for whoever
+# aims at a mark on it; and then it does not spring back to him but comes, in a sixth of a second.
+var astray=Vector2.ZERO     # How far it is from where he is, on the screen, and how much bigger.
+var astray_ring=0.
+var let_loose=1.        # Since it was let go again, s.
+func ring_follows(dt):
+	var him=men[1].bone(2).origin
+	if camera.is_position_behind(him): return
+	var is_at=camera.unproject_position(him)
+	var is_big=clampf(camera.unproject_position(him+camera.global_basis.x*.40).distance_to(is_at),56.,170.)
+	if state.m[1].doing in ["striking","lunging"] and not demo:
+		astray=foe-is_at
+		astray_ring=foe_ring-is_big
+		let_loose=0.
+	else:
+		let_loose+=dt
+		var left=exp(-dt*20.*minf(let_loose/.09,1.))
+		astray*=left
+		astray_ring*=left
+	var foe_was=foe
+	var ring_was=foe_ring
+	foe=is_at+astray
+	foe_ring=is_big+astray_ring
+	# (A parry that is held goes with him as he moves: only the hand takes it off its mark.)
+	if act==4 and hold:
+		var middle_=get_viewport().get_visible_rect().size*.5
+		cursor=foe+(middle_+cursor-foe_was)*foe_ring/ring_was-middle_
 
 func meets(from,way,on,normal):
 	var towards=way.dot(normal)
@@ -650,12 +683,11 @@ func advance(dt):
 	if camera.is_position_behind(body):
 		hud.foe=Vector2(-9999,-9999)
 		hud.coming=-1
-	elif state.m[1].doing in ["striking","lunging"] and not demo:
+	else:
+		ring_follows(dt)
 		hud.foe=foe
 		hud.ring=foe_ring
-	else:
-		hud.foe=camera.unproject_position(body)
-		hud.ring=clampf(camera.unproject_position(body+camera.global_basis.x*.40).distance_to(hud.foe),56.,170.)
+	place_marks()
 	if mode=="duel" and state.over>=0:
 		if ended==0. and int(state.terms)==1 and not state.m[0].dead and not state.m[1].dead:
 			# The last bout over, they are bound as after the others.
@@ -757,18 +789,11 @@ func frame_state(dt):
 		if staggers[0]>=0: staggered_from=vec(state.m[staggers[0]].com)
 		dust.advance(dt)
 	hud.state=state
-	hud.cursor=cursor
 	# (A skip has taken him out of what he was drawing back for.)
 	if state.m[0].doing=="skipping" and leaves:
 		leaves=false
 		let_go()
-	var eye_on=not camera.is_position_behind(men[1].bone(4).origin)
-	hud.over_him=camera.unproject_position(men[1].bone(4).origin+Vector3.UP*.30) if eye_on else Vector2(-999,-999)
-	hud.tip=camera.unproject_position(vec(state.m[0].tip))
-	var near_him=men[1].bone(0).origin.distance_to(men[0].bone(0).origin)
-	var open_at=vec(state.m[1].opening)
-	hud.opening=camera.unproject_position(open_at) if setup.opens and eye_on and near_him<4. and not state.m[1].dead else Vector2(-999,-999)
-	hud.open_ring=maxf(camera.unproject_position(open_at+camera.global_basis.x*.08).distance_to(camera.unproject_position(open_at)),7.) if eye_on else 7.
+	place_marks()
 	hear_exchange()
 	hud.side=side
 	hud.parried=0
