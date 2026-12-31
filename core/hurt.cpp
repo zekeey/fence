@@ -101,22 +101,36 @@ V3 on_him(const Human& h, const V3& at, Sword s, Cut c, const V3& from) {
     }
 }
 
-void Combatant::hurts(int seg, const V3& at, int much) {
+double Combatant::dulled() const {
+    double s = 0;
+    for (int k = 0; k < where_count; ++k) s += hurting::dulls[k][hurt[k]];
+    return min2(s, hurting::dullest);
+}
+double Combatant::slowed_by() const {
+    double s = hurting::raises[is_hurt(Where::SwordArm)];
+    for (int k = 0; k < where_count; ++k) s += hurting::burdens[k][hurt[k]];
+    return min2(s, hurting::slowest);
+}
+
+void Combatant::hurts(int seg, const V3& at, int much, bool grazed) {
     const int k = static_cast<int>(where_of(seg));
     const bool first = hurt[k] == 0;
-    hurt[k] = hurt[k] + much > 2 ? 2 : hurt[k] + much;
+    // Head, chest and belly are vital: struck there again when it is as bad as it can be, he dies of it.
+    const Where place = static_cast<Where>(k);
+    if (hurt[k] == 3 && !grazed && (place == Where::Brow || place == Where::Chest || place == Where::Belly)) flesh.slain = true;
+    hurt[k] = hurt[k] + much > 3 ? 3 : hurt[k] + much;
     // (To his right is +x. Hurt on the other side as well, it stays with the first.)
     if (seg == Head && first) eye = at.x < 0 ? 1 : 0;
     if (seg == Head) dries_in = hurting::dries;
     if (static_cast<Where>(k) == Where::Legs && first) lame = seg >= ThighL ? 1 : 0;
-    if (static_cast<Where>(k) == Where::Belly && !flesh.wounds.empty()) flesh.wounds.back().pours += hurting::pours[much > 2 ? 2 : much];
+    if (static_cast<Where>(k) == Where::Belly && !flesh.wounds.empty()) flesh.wounds.back().pours += hurting::pours[much > 3 ? 3 : much];
 }
 
 void Combatant::dress() {
     for (int k = 0; k < where_count; ++k) {
         if (hurt[k] == 0) continue;
         bound[k] = true;
-        if (hurt[k] == 2) hurt[k] = 1;
+        if (hurt[k] > 1) --hurt[k];
     }
     for (auto& q : flesh.wounds) { q.opens = false; q.leaks = 1; q.pours *= hurting::dressed; q.bleeds *= hurting::dressed; }
     if (!flesh.wounds.empty()) flesh.blood = min2(1, flesh.blood + hurting::restores);
@@ -145,7 +159,7 @@ void Combatant::press_wound(World& w, Wish& in) {
     if (is_hurt(Where::Brow) > 0 && (dries_in -= w.params.dt) <= 0) { --hurt[static_cast<int>(Where::Brow)]; dries_in = hurting::dries; }
     // (Something better to do: a foul, a lunge, off the ground, or his sword on the floor; or an arm that is of no use.)
     const bool swings = doing == Doing::Striking || doing == Doing::Lunging;
-    if (in.left != Wish::Idle || doing == Doing::Skipping || doing == Doing::Lunging || doing == Doing::TakingUp || shoved_for_ > 0 || is_hurt(Where::LeftArm) == 2) { presses = -1; return; }
+    if (in.left != Wish::Idle || doing == Doing::Skipping || doing == Doing::Lunging || doing == Doing::TakingUp || shoved_for_ > 0 || is_hurt(Where::LeftArm) == 3) { presses = -1; return; }
     constexpr unsigned arteries = 1u << static_cast<int>(Part::Heart) | 1u << static_cast<int>(Part::Aorta) | 1u << static_cast<int>(Part::Carotid) | 1u << static_cast<int>(Part::Subclavian) |
                                   1u << static_cast<int>(Part::Brachial) | 1u << static_cast<int>(Part::Radial) | 1u << static_cast<int>(Part::Femoral);
     // The worst he can get at with that hand: not on that arm itself, nor below the knee, nor on his back.
@@ -185,7 +199,55 @@ void Combatant::press_wound(World& w, Wish& in) {
     // (What he cannot get at he leaves, for the next.)
     off_it = on_it ? 0 : off_it + w.params.dt;
     if (off_it > 1.0) q.beyond = w.tick + 240 * 12;
-    if (on_it) q.leaks = hurting::leaks + (1 - hurting::leaks) * (is_hurt(Where::LeftArm) ? 0.5 : 0);
+    if (on_it) q.leaks = hurting::leaks + (1 - hurting::leaks) * (is_hurt(Where::LeftArm) ? 0.3 * is_hurt(Where::LeftArm) : 0);
+}
+
+// How he stands with his wounds: each place has a way of its own, by how badly it is hurt; the worst of them leads, and the
+// others show through. It is the same for the player and for the computer, and to be read by either.
+void Combatant::bears(Wish& in, double dt) {
+    static constexpr double much[4] = {0, 0.34, 0.68, 1};
+    double b[where_count];
+    int worst = 0;
+    for (int k = 0; k < where_count; ++k) { b[k] = much[hurt[k]]; if (b[k] > b[worst]) worst = k; }
+    for (int k = 0; k < where_count; ++k) if (k != worst) b[k] *= 0.55;
+    auto of = [&](Where p) { return b[static_cast<int>(p)]; };
+    const double head = of(Where::Brow), arm = of(Where::SwordArm), left = of(Where::LeftArm), chest = of(Where::Chest), belly = of(Where::Belly);
+    // (In the middle of a stroke or a parry he masters himself: it shows the less.)
+    const bool at_it = doing == Doing::Striking || doing == Doing::Lunging || doing == Doing::Skipping;
+    const double k = at_it ? 0.35 : doing == Doing::Parrying || doing == Doing::Raising || doing == Doing::Raised ? 0.7 : 1;
+    // Breath: quicker and deeper the worse the chest is, and the shorter he is of it.
+    const double pants = clamp(max2(chest, 0.7 * (1 - wind)), 0, 1);
+    heaves_ += dt * 2 * pi * (0.28 + 0.85 * pants);
+    const double breathes = dsin(heaves_);
+    in.sink += 0.004 * breathes * (0.4 + 2.2 * pants) * k;
+    in.bow += k * (0.30 * belly + 0.15 * chest + 0.05 * head) + 0.012 * breathes * pants;
+    in.crouch = max2(in.crouch, k * (0.42 * belly + 0.12 * chest));
+    // To the side of the wound: the chest drops a shoulder, the belly draws him over it.
+    in.roll += k * (0.11 * chest - 0.05 * belly);
+    in.nod += k * (0.10 * chest + 0.14 * belly);
+    // Struck on the head he is not quite steady on his feet.
+    if (head > 0) {
+        const double t = static_cast<double>(heaves_) * 0.55;
+        in.roll += 0.075 * head * dsin(t * 1.3) * k;
+        in.bow += 0.05 * head * dsin(t * 0.9 + 1) * k;
+        in.nod += 0.16 * head * (0.6 + 0.4 * dsin(t)) * k;
+    }
+    // The leg: a limp, a leg dragged; and when it hardly carries him he goes down on a knee wherever he stands still.
+    const int leg = is_hurt(Where::Legs);
+    in.limp = leg == 0 ? 0 : leg == 1 ? 0.45 : leg == 2 ? 0.85 : 1;
+    if (leg == 3 && !at_it && len(in.move) < 0.12 && shoved_for_ <= 0) in.kneel = true;
+    else if (leg == 3) in.crouch = max2(in.crouch, 0.35);
+    // An arm that hangs.
+    in.hangs = left;
+    // The sword arm: the hilt sinks, the elbow comes in; at the worst the other hand holds the wrist.
+    if (arm > 0 && has_ && doing == Doing::Guarding) in.arm = mix(in.arm, drawn(sword).lowered, 0.40 * arm);
+    if (is_hurt(Where::SwordArm) == 3 && has_ && in.left == Wish::Idle && is_hurt(Where::LeftArm) < 2 && (doing == Doing::Guarding || doing == Doing::Parrying)) {
+        in.left = Wish::Press;
+        in.left_quick = 7;
+        in.left_to = h.b(ForearmR).point({0, -0.085, -0.045});
+        in.left_in = normalize(h.b(ForearmR).point({0, -0.085, 0}) - in.left_to);
+        in.twist = -0.22;
+    }
 }
 
 }  // namespace misura

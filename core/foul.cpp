@@ -87,7 +87,7 @@ void Combatant::try_foul(World& w, const Order& o, const Combatant& him, const S
     const double costs = foul_def(f).costs * (fouled_ago_ < 3.0 ? 2 : 1);
     if (wind < costs + 0.02) return refuse(Refused::Spent);
     if (f == Foul::Dust && dust == 0) return refuse(Refused::NoDust);
-    if ((f == Foul::Shove || f == Foul::Dust || f == Foul::Grab) && is_hurt(Where::LeftArm) == 2) return refuse(Refused::CutHand);
+    if ((f == Foul::Shove || f == Foul::Dust || f == Foul::Grab) && is_hurt(Where::LeftArm) == 3) return refuse(Refused::CutHand);
     refused = Refused::No;
     wind -= costs;
     shaken = max2(shaken, 0.5);
@@ -216,7 +216,7 @@ void Combatant::body_fouled(double dt, Wish& in) {
     if (e < 1e-3) return;
     const Q face = yaw_q(p.yaw);
     // (What he is at with that hand himself comes first.)
-    const bool hand = in.left == Wish::Idle && foul == Foul::None && is_hurt(Where::LeftArm) < 2 && e > 0.12;
+    const bool hand = in.left == Wish::Idle && foul == Foul::None && is_hurt(Where::LeftArm) < 3 && e > 0.12;
     switch (shows_) {
         case Foul::Shove:
             // His chest goes and his head stays behind; his arms fly open, and his hips drop as he catches himself.
@@ -386,7 +386,7 @@ void Mind::answer_in_kind(const World& w, const Combatant& me, const Combatant& 
     else if (him.doing == Doing::Raised && him.t > 0.15 && far < 1.45) f = roll < 0.6 ? Foul::Shove : Foul::Kick;
     else if (far < 1.25) f = roll < 0.4 ? Foul::Hilt : roll < 0.75 ? Foul::Shove : Foul::Kick;
     else if (me.dust > 0 && far > 1.5 && far < 2.2 && means_ && roll < 0.02) f = Foul::Dust;
-    if (f == Foul::None || !me.may_foul(f) || (me.is_hurt(Where::LeftArm) == 2 && (f == Foul::Shove || f == Foul::Dust || f == Foul::Grab))) return;
+    if (f == Foul::None || !me.may_foul(f) || (me.is_hurt(Where::LeftArm) == 3 && (f == Foul::Shove || f == Foul::Dust || f == Foul::Grab))) return;
     order.which = f;
     ++order.foul;
     foul_at_ = tick + static_cast<long>(rng.range(1, 2.2) * (level == 1 ? 700 : 480));

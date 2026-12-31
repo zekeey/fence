@@ -141,6 +141,7 @@ struct Wish {
     V3 left_to, left_in, left_along;     // (Laid on himself: the way into him, and the way the fingers go, if it is not as the arm comes.)
     double left_quick = 20;   // How fast its joints may turn for it, rad/s.
     double twist = 0;
+    double hangs = 0;         // That arm is hurt, and hangs, so much, 0..1.
     double sights = 0;        // Drawn back for a thrust, his free hand goes out before him along the line of it, 0..1.
     // The foot that is behind comes through to a place (its heel's) and goes back: how far through that he is, 0..1, or -1.
     double kick = -1;

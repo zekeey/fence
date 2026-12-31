@@ -81,15 +81,21 @@ Where goes_for(Sword s, Cut c);
 // The place on him that is seen nearest to `at` by one who stands at `from`.
 Where place_near(const Human& h, const V3& at, const V3& from);
 namespace hurting {
-constexpr double raises[3] = {1, 1.20, 1.42};      // Sword arm: a stroke takes so many times as long to raise,
-constexpr double gathers[3] = {1, 1, 0.55};        // and so much of his strength can be gathered in it.
-constexpr double steps[3] = {1, 0.82, 0.64};       // Legs: his pace,
-constexpr double springs[3] = {1, 0.68, 0.38};     // and how far a lunge or a skip takes him.
-constexpr double breathes[3] = {1, 0.80, 0.62};    // Chest: how fast breath comes back.
-constexpr double pours[3] = {0, 0.0022, 0.0048};   // Belly: what such a hit bleeds over the rest, a share of all his blood a second.
-constexpr double feeble[3] = {1, 0.65, 0};         // and what is left of a shove or a throw.
-constexpr double sees_late[3] = {0, 0.07, 0.13};   // Brow: so much later the computer sees what comes from that side, s,
-constexpr double misreads[3] = {0, 0.18, 0.36};    // and so much oftener takes it for something else. (The player's eye is darkened.)
+// Whole, hurt, badly hurt, and so badly that it is hardly of use to him: four of each.
+constexpr double raises[4] = {1, 1.08, 1.17, 1.27};     // Sword arm: a stroke takes so many times as long to raise,
+constexpr double gathers[4] = {1, 1, 0.7, 0};           // and so much of his strength can be gathered in it.
+constexpr double steps[4] = {1, 0.86, 0.70, 0.52};      // Legs: his pace,
+constexpr double springs[4] = {1, 0.76, 0.48, 0.15};    // and how far a lunge or a skip takes him.
+constexpr double breathes[4] = {1, 0.84, 0.68, 0.52};   // Chest: how fast breath comes back.
+constexpr double pours[4] = {0, 0.0022, 0.0048, 0.0060};    // Belly: what such a hit bleeds over the rest, a share of all his blood a second.
+constexpr double feeble[4] = {1, 0.65, 0.35, 0};        // and what is left of a shove or a throw.
+constexpr double sees_late[4] = {0, 0.05, 0.09, 0.13};  // Brow: so much later the computer sees what comes from that side, s,
+constexpr double misreads[4] = {0, 0.14, 0.26, 0.38};   // and so much oftener takes it for something else. (The player's eye is darkened.)
+// Whatever is hurt, all of him is the slower for it: his parry comes up so much later, s, by the place (as in Where),
+constexpr double dulls[6][4] = {{0, 0.012, 0.028, 0.045}, {0, 0.015, 0.032, 0.050}, {0, 0, 0.006, 0.012}, {0, 0.010, 0.022, 0.036}, {0, 0.012, 0.028, 0.045}, {0, 0.004, 0.012, 0.022}};
+constexpr double dullest = 0.12;                        // but all together never more than this,
+constexpr double burdens[6][4] = {{0, 0.01, 0.03, 0.05}, {0, 0, 0, 0}, {0, 0.01, 0.02, 0.03}, {0, 0.02, 0.05, 0.08}, {0, 0.03, 0.07, 0.11}, {0, 0.02, 0.04, 0.07}};
+constexpr double slowest = 1.35;                        // and his strokes never take longer than this to raise. So he can always put up a fight.
 constexpr double leaks = 0.55;                     // With his hand on it so much of the blood of a wound still comes.
 constexpr double dries = 14;                       // Blood in the eye is the less by one after so long, s.
 constexpr double dressed = 0.12;                   // Bound between two bouts, so much of it still comes,
@@ -258,6 +264,8 @@ struct Combatant {
     int dust = 1;                  // Handfuls of it. Kneeling he takes up another.
     double blind = 0, hobbled = 0; // Dust in his eyes, and kicked in the belly, bent over it and hardly able to step: for so long still, s.
     bool sharp = false;            // It was a perfect one.
+    int flurry = 0;                // How many strokes he has made one on the heels of the other, with no parry of his between,
+    double hasty = 0;              // and how much this one suffers for it, 0..1.
     bool answering = false;        // The stroke he is at is his answer.
     bool guesses = false;          // His last was perfectly parried.
     double step_to = 0;            // How far from the other his answer is meant for, m.
@@ -275,8 +283,11 @@ struct Combatant {
     void dress();                                  // Bound between two bouts.
     // For the next bout: in his place again, his sword in his hand, rested; his wounds he keeps.
     void again(World& w, V3 at, double yaw);
-    void hurts(int seg, const V3& at, int much);   // Hit there (the segment's frame).
+    void hurts(int seg, const V3& at, int much, bool grazed = false);   // Hit there (the segment's frame).
     V3 press_at(const Wound& q) const;             // Where his hand goes for it, world.
+    double dulled() const;         // How much later his parries come up, s,
+    double slowed_by() const;      // and how many times as long his strokes take, for all his wounds together.
+    void bears(Wish& in, double dt);      // How he stands with them.
     int is_hurt(Where p) const { return hurt[static_cast<int>(p)]; }
     bool in_him = false;           // His point is in the other man.
     double in_deep = 0;
@@ -353,6 +364,8 @@ private:
     int last_sort_ = -1;           // What he struck last, how many times running, and how long ago.
     int again_ = 0;
     double since_ = 9;
+    double heaves_ = 0;            // How far he is in a breath, rad.
+    double idle_ = 9;              // How long since his last stroke was over, s.
     double exposed_ = 0;           // He comes back from a stroke that met nothing: how much of it he must see through.
     double owed_ = 0;              // Beaten back, and parrying already: so long till he can do anything else, s.
     double wards_ = 9;             // Beaten back, he can parry again after so long, s.

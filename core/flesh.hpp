@@ -48,10 +48,14 @@ struct Flesh {
     std::vector<Wound> wounds;
     double still = 0;              // How long he has been senseless, s.
     bool out = false, dead = false;
+    bool slain = false;            // Struck once too often in a vital place.
     unsigned cause = 0;        // The Parts that killed him, 0 for loss of blood.
 
     Flesh() { for (double& x : left) x = 1; }
-    double loses(long tick) const;   // Share of his blood a second, now.
+    double loses(long tick) const;   // Share of his blood a second, now,
+    double spurts(long tick) const;  // and so much of it from arteries and from the heart.
+    // Cuts bleed, and stop: from them alone nobody dies, and nobody is down to less than this. An artery does not stop.
+    static constexpr double keeps = 0.74, faints = 0.45;
     // After World::step: what every weapon did to him this tick. Returns how
     // many times a wound was added or deepened (Wound::grew says which).
     int struck(World& w, Human& h);

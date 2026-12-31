@@ -396,7 +396,7 @@ public:
                 int p = 0, much = 0, side = 0;
                 std::sscanf(line, "%*s %d %d %d", &p, &much, &side);
                 Combatant& M = duel->man[0];
-                if (p >= 0 && p < where_count) { M.hurt[p] = much < 0 ? 0 : much > 2 ? 2 : much; M.bound[p] = false; }
+                if (p >= 0 && p < where_count) { M.hurt[p] = much < 0 ? 0 : much > 3 ? 3 : much; M.bound[p] = false; }
                 if (p == static_cast<int>(Where::Brow)) M.eye = side ? 1 : 0;
                 if (p == static_cast<int>(Where::Legs)) M.lame = side ? 1 : 0;
                 return state();
