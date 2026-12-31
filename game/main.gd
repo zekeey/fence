@@ -271,6 +271,10 @@ func let_go():
 # A click, pending answer or delayed skip belongs to the bout it was made in.
 func cancel_actions():
 	let_go()
+	winds=false
+	thrust_was=-1
+	coil_was=-1.
+	hud.moment=["",0.,0.]
 	left_down=false
 	answers=0
 	leaping=0.

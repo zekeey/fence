@@ -1083,6 +1083,24 @@ func _ready():
 					for k in 40: game.advance(1./60.)
 					print("%-8s %-16s %5.1f ms a frame, of it %.1f the game's own; %d triangles, %d draws, at %s" % [game.DRESSES[d],without,all_,(Time.get_ticks_usec()-t0_)/40000.,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),get_viewport().get_texture().get_size()])
 			game.setup.dress=0
+		"moment":
+			# What is seen as he draws back, at the right moment, after the thrust, and with an artery open: --qa moment FOLDER [VIEW]
+			alone=true
+			view=int(args[3]) if args.size()>3 else 0
+			var n_=0
+			for t in [[14,false],[25,false],[25,true],[10,true]]:
+				fresh_duel(4)
+				game.hud.show_help=n_==0
+				game.ask("place 2.1"); wait(6); point_at_side(0); wait(2)
+				if n_==3:
+					game.ask("practice")
+					for q in [[0,1,0],[1,2,0],[3,3,0],[5,2,0]]: game.ask("hurt %d %d %d" % q)
+					game.ask("bleed 2 0 .10 1"); wait(90)
+				tap(KEY_Q,true); wait(t[0])
+				if t[1]: strike_with_point(); wait(12)
+				await shot("%s/moment_%d.png" % [folder,n_])
+				tap(KEY_Q,false)
+				n_+=1
 		"stances":
 			# How he stands with each wound, whole, hurt, badly, and as bad as can be; from before him and from his side: --qa stances FOLDER [WEAPON]
 			alone=true

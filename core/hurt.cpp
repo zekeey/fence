@@ -247,7 +247,7 @@ void Combatant::bears(Wish& in, double dt) {
     else if (leg > 0 && !at_it) { in.roll += (lame == 0 ? -1 : 1) * (in.left == Wish::Press ? 0.02 : 0.34) * of(Where::Legs); in.crouch = max2(in.crouch, 0.55 * of(Where::Legs)); }
     // (On his knee he is low enough.)
     if (in.kneel) in.crouch = min2(in.crouch, 0.25);
-    if (stoops) { in.crouch = min2(in.crouch, 0.10); in.stoop *= 1 - 0.45 * of(Where::Legs); }
+    if (stoops) { in.crouch = min2(in.crouch, 0.10); in.stoop *= 1 - 0.60 * of(Where::Legs); }
     in.crouch = min2(in.crouch, 0.8);
     // An arm that hangs.
     in.hangs = left;

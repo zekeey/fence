@@ -47,7 +47,7 @@ const HELP=[
 	["Gold diamond","where he is open: a hit there is worth most"],
 	["Hold left, let go","aim at the gold arc and release to strike"],
 	["Hold Q","draw back, out of his reach; whatever you do next is stronger"],
-	["E, as the ring closes","thrust where you aim: a lunge with all you have. Off the moment it is weak"],
+	["E, as the ring closes","thrust where you aim; right on the moment, a full lunge"],
 	["Turn while you hold","show him one side and strike on another"],
 	["Red mark round him","aim at its centre and hold right or Shift to parry"],
 	["Blow upon blow","without a pause both of you get quicker, and hits tell more"],
