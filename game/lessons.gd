@@ -12,14 +12,14 @@ var bold=preload("res://art/fonts/DMSans_700Bold.ttf")
 const ALL=[
 	{"name":"Distance","steps":["Walk up to him: hold W","Skip away: press Space (alone it goes back; with A or D, aside)"],"why":"Every attack has a reach. Be inside it when you strike, and outside it when he does."},
 	{"name":"Six attacks","steps":["Point at a side of him, hold the left button, let go","Now from another side","And from a third"],"why":"Aim for the dot on the gold arc. Moving within the arc steers the blade. Aim too far away and you may miss or glance off."},
-	{"name":"Thrust and lunge","steps":["Point at his chest, inside the small ring; press left and let go","Do it again, but hold until it says Lunge, then let go"],"why":"The thrust goes exactly where you point. The lunge reaches half a metre farther."},
+	{"name":"Thrust and lunge","steps":["Point at his chest and press E: a thrust","Now hold Q: a ring closes on your aim. Press E as it gets there","Hold Q again until the ring is closed, then strike with the left button"],"why":"Q draws you back, out of his reach, and makes whatever comes next stronger: a cut, a parry, a shove, a skip. The thrust lives by its moment: near it you lunge, exactly on it (a twentieth of a second) you lunge with all you have, and far from it there is little in it."},
 	{"name":"Parry","steps":["Aim at the red dot and hold the right button or Shift","Again","Again","And once more"],"why":"Keep your cursor near the dot until the blades meet. Too far inside or outside the arc, the blow can get through. For a thrust, aim at the centre of his chest.","lax":"On the right side a parry always works. A red ring in the middle is a thrust: point at his chest."},
-	{"name":"Answer","steps":["Parry him, then strike at once with the left button","Once more"],"why":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Aim close to the dot at the last moment for a perfect parry.","lax":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Parry at the last moment and he has to guess the side."},
+	{"name":"Answer","steps":["Parry him, then strike at once: the left button, or E to thrust","Once more"],"why":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Aim close to the dot at the last moment for a perfect parry.","lax":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Parry at the last moment and he has to guess the side."},
 	{"name":"Feint","steps":["Hold left on one side; when his sword goes there, move to another side; let go","Once more"],"why":"He now parries the first side you show him, so strike on another."},
 	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. You take turns: he strikes, you parry and answer, he parries and answers. When the ring turns blue you can parry. Each turn is a little quicker, till one of you is wrong or late."},
-	{"name":"Running lunge","steps":["Hold W and press Space; then at once click left on his chest"],"why":"The longest reach there is. If it misses you are open for most of a second."},
-	{"name":"Where you wound him","steps":["Cut his sword arm: strike from his upper left","Now another place: draw back, and read what it goes for","And a third"],"why":"Each attack goes for its own place. A hurt sword arm strikes slowly, a hurt leg cannot lunge far, blood in his eye hides that side, a wound in the chest takes his breath, and one in the belly goes on bleeding."},
-	{"name":"Shove, kick, hilt","steps":["Close to him: E shoves him","F kicks him in the belly","E while you point at his face: your hilt goes in it"],"why":"Each wins you a moment, and leaves you no guard while you do it."},
+	{"name":"Running lunge","steps":["Hold W and press Space; then at once E, on his chest"],"why":"The longest reach there is. If it misses you are open for most of a second."},
+	{"name":"Where you wound him","steps":["Cut his sword arm: strike from his upper left","Now another place: draw back, and read what it goes for","And a third"],"why":"Each attack goes for its own place. A hurt sword arm strikes slowly, a hurt leg cannot lunge far, blood in his eye hides that side, a wound in the chest takes his breath, one in the belly bends him over. The little figure shows how badly: amber, red, dark red. Struck once more in head, chest or belly when it is dark red, he dies; and an open artery kills by itself."},
+	{"name":"Shove, kick, hilt","steps":["Close to him, point at his chest: F shoves him","Point below his belt: F kicks him","Point at his face: F puts your hilt in it"],"why":"Each wins you a moment, and leaves you no guard while you do it. After a perfect parry F tears the sword from his hand."},
 	{"name":"Dust","steps":["Within two metres: R throws dust in his eyes","Kneel with B until you have another handful"],"why":"He sees badly for most of a second. The brown dot by your name shows whether you have any."},
 	{"name":"Your sword on the floor","steps":["Hold G until it is in your hand"],"why":"Get clear of him first. If you have fought fair he waits for you, once."},
 ]
@@ -92,7 +92,7 @@ func set_up():
 	match at:
 		0: game.ask("place 3.4")
 		1: keep=1.65
-		2: keep=1.65 if step==0 else 2.25
+		2: keep=[1.65,2.15,1.65][mini(step,2)]
 		3,4: keep=1.75
 		5: keep=1.65; ward=1
 		6: keep=1.7; ward=1
@@ -202,8 +202,8 @@ func think(dt,real):
 			elif int(game.state.exchange[3])>1 and said_for<=0.: say("%d blows, and then a pause. Strike back as soon as you have parried" % int(game.state.exchange[3]))
 			if clock>2.4 and blows==0 and him.doing=="on guard" and me.doing in ["on guard","parrying","raised"]: strike()
 		7:
-			if began and me.doing=="striking": say("Too late: click while you are still in the air" if int(me.act)==2 else "Point at his chest, inside the small ring, before you skip")
-			elif began and me.doing=="lunging" and int(me.running)==0: say("That was the plain lunge. Skip first, and click while you are in the air")
+			if began and me.doing=="striking": say("Too late: press E while you are still in the air" if int(me.act)==2 else "This one is E, not the left button")
+			elif began and me.doing=="lunging" and int(me.running)==0: say("That was the plain lunge. Skip first, and press E while you are in the air")
 			elif began and was=="lunging" and int(me.running)==1 and said_for<=0.: say("He was out of reach: start a little nearer" if far()>1.5 else "You went past him: keep the cursor on his chest, and start from farther off")
 			tried=tried or me.doing in ["striking","lunging"]
 			if me.doing=="on guard" and tried:
@@ -237,10 +237,14 @@ func strike():
 func missed():
 	# (Not over what has just been said of the same stroke.)
 	if said_for>(0. if said_color==GOOD else 3.4): return
-	if at==2 and step==1 and int(game.state.m[0].act)==2: say("Let go too soon: hold it till it says Lunge")
+	if at==2 and step==1 and float(game.state.m[0].snap)<.56: say(off_the_moment())
 	elif at==5: parried_feint()
 	elif far()>2.0 and at!=2: say("Too far off: step in with W")
 	else: say("That met nothing. Stand still, point, and try again")
+
+func off_the_moment():
+	var w=game.hud.moment[0]
+	return "Hold Q first, and watch the ring close" if w=="No wind-up" else w+": press E just as the ring closes on your aim"
 
 func parried_feint():
 	if turned: say("Too quick: wait till his sword goes to the first side, then move, and let go")
@@ -253,7 +257,7 @@ func hint():
 		1:
 			for k in [3,5,1,2,6,4]:
 				if not sides.has(int(game.SIDES[k].cut)): h=k; break
-		2,7: h=0
+		2,7: h=3 if at==2 and step==2 else 0
 		8: h=6 if step==0 else -1
 		5:
 			# (The first side; and once he has gone to parry there, the other, and that it stays.)
@@ -273,19 +277,21 @@ func saw(e):
 				clock=minf(clock,.4)
 				match at:
 					1:
-						if int(me.act)!=1: say("That was the thrust. Point at a side of him, outside the small ring")
+						if int(me.act)!=1: say("That was the thrust. Point at a side of him, and use the left button")
 						elif sides.has(int(me.cut)):
 							if said_for<=0. or said_color!=GOOD: say("From that side you have struck already: point at another")
 						else:
 							sides.append(int(me.cut))
 							well(game.called(0,int(me.cut))[0])
 					2:
-						if int(me.act)==1: say("That was a side attack. Point at his chest, inside the small ring")
-						elif step==0:
-							if int(me.act)==2: well(game.called(0,6)[0]); set_up()
-							else: say("That was already the lunge. Let go sooner")
-						elif int(me.act)==3: well()
-						else: say("Hold it longer, till it says Lunge")
+						if step<2 and int(me.act)==1: say("That was a side attack. Point at his chest, and press E")
+						elif step==0: well(game.called(0,6)[0]); set_up()
+						elif step==1:
+							if int(me.act)==3: well("Perfect" if float(me.snap)>=1. else "Good: that was a lunge"); set_up()
+							else: say(off_the_moment())
+						elif int(me.act)!=1: say("Now the left button instead of E")
+						elif int(me.strong)==1: well("With all you have")
+						else: say("Hold Q first, till the ring has closed")
 					4:
 						if parried<1.7:
 							parried=9.
@@ -297,12 +303,12 @@ func saw(e):
 						if int(me.running)==1: well()
 					8:
 						var place=PLACE_OF[int(e[4])]
-						if step==0 and place!=1: say("That was %s. Point at his upper left, outside the small ring" % game.HIS_PLACES[place])
+						if step==0 and place!=1: say("That was %s. Point at his upper left" % game.HIS_PLACES[place])
 						elif sides.has(place):
 							if said_for<=0. or said_color!=GOOD: say("That was %s again: strike from another side" % game.HIS_PLACES[place])
 						else:
 							sides.append(place)
-							well(["Blood in his eye","Now he strikes slowly","That arm is weak now","That takes his breath","That goes on bleeding","Now he cannot lunge so far"][place])
+							well(["Blood in his eye","Now he strikes slower","That arm is weak now","That takes his breath","That bends him over","Now he cannot lunge so far"][place])
 			elif at in [3,4,6]:
 				met=0
 				var need=int(game.state.m[1].cut) if int(game.state.m[1].act)==1 else 6
@@ -327,9 +333,10 @@ func saw(e):
 			match at:
 				9:
 					if which==[1,2,4][mini(step,2)]: well(["He is thrown back","That took his breath","That stopped him"][mini(step,2)])
-					elif step==2 and which==1: say("Point at his face first, then E")
+					elif step==2 and which==1: say("Point at his face first, then F")
 					elif step==0 and which==4: say("That was your hilt, for you pointed at his face. Point at his chest for the shove")
-					elif which==2: say("That was the kick: now E")
+					elif step==1: say("That was the shove: point lower, below his belt")
+					elif which==2: say("That was the kick: point higher")
 				10:
 					if step==0 and which==3: well("He is blinded. Now kneel")
 

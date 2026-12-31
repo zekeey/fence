@@ -209,7 +209,7 @@ class Session {
                           static_cast<int>(m.guard), in_him, m.pressed);
             put(s);
             put(d.order[i].covers(m.cut) ? "\"covered\":true," : "\"covered\":false,");
-            std::snprintf(s, sizeof s, "\"coil\":%.3f,\"snap\":%.3f,\"braced\":%d,\"hasty\":%.2f,\"spurts\":%.5f,\"slain\":%d,", m.coil, m.snap, m.braced ? 1 : 0, m.hasty, m.flesh.spurts(d.w.tick), m.flesh.slain ? 1 : 0);
+            std::snprintf(s, sizeof s, "\"coil\":%.3f,\"snap\":%.3f,\"braced\":%d,\"hasty\":%.2f,\"spurts\":%.5f,\"slain\":%d,\"answering\":%d,", m.coil, m.snap, m.braced ? 1 : 0, m.hasty, m.flesh.spurts(d.w.tick), m.flesh.slain ? 1 : 0, m.answering ? 1 : 0);
             put(s);
             std::snprintf(s, sizeof s, "\"steady\":%.3f,\"no_skip\":%d,\"same\":%d,\"skipped\":%.2f,\"running\":%d,\"opening_at\":%d,\"opening_for\":%.2f,\"opening\":[", m.steady, m.no_skip ? 1 : 0, m.same, min2(m.skipped, 9), m.running ? 1 : 0, m.opening_at, min2(m.opening_for, 9));
             put(s);

@@ -102,7 +102,10 @@ void Combatant::try_foul(World& w, const Order& o, const Combatant& him, const S
     if (f == Foul::Dust) --dust;
     // It takes him out of a parry, and out of a stroke he is drawn back for.
     if (f == Foul::Hilt) { act = Act::None; go(Doing::Recovering, foul_lasts); exposed_ = 0.9; }
-    else if (doing == Doing::Parrying || doing == Doing::Raising || doing == Doing::Raised) go(Doing::Recovering, timing::parry_after);
+    else if (doing == Doing::Parrying || doing == Doing::Raising || doing == Doing::Raised) {
+        go(Doing::Recovering, timing::parry_after);
+        flow_.begin(sword, p.now(), rest_, takes);
+    }
     // (A parry still held he takes up again after it.)
     if (o.act == Act::Parry && o.hold) { told_ = o.press; told_for_ = 0; told_to_ward_ = true; }
 }

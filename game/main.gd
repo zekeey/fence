@@ -454,10 +454,10 @@ func side_at(d):
 			next=k
 	return next
 
-# The side of him an attack goes in on: the way to the cursor from the middle of him; in the middle it is a thrust.
-# (Near the line between two sides, or on the edge of the middle, it stays as it was.)
+# The side of him an attack goes in on: the way to the cursor from the middle of him.
+# (Near the line between two sides, and in the middle itself, it stays as it was.)
 func swing_at(d):
-	if d.length()<(.50 if swing==0 else .36): return 0
+	if d.length()<.30: return swing
 	var best=-9.
 	var next=swing
 	for k in range(1,SIDES.size()):
@@ -467,10 +467,10 @@ func swing_at(d):
 			next=k
 	return next
 
-# He is told to make the attack from that side, or the thrust.
+# He is told to make the attack from that side.
 func strike_from(k,keep_up):
 	drawn_side=k
-	give(2 if k==0 else 1,SIDES[k].cut,keep_up)
+	give(1,SIDES[k].cut,keep_up)
 
 # While he parries and the stroke is still on its way, the parry goes before anything else.
 func comes_on():
@@ -488,6 +488,7 @@ func turn_over(dt):
 	var m=state.m[0]
 	# The blades have met: now his answer, kept back only if the button is still down.
 	if answers>0 and act!=4: answers=0
+	if answers==3 and (float(m.open)>0. or not comes_on()): thrust()
 	# (The stroke never came: a click is then an attack of his own, and with the button down he goes on parrying.)
 	if answers>0 and not comes_on() and (float(m.open)>0. or answers==2 and not left_down):
 		draw_back()
@@ -525,13 +526,10 @@ func _input(e):
 			KEY_H: hud.show_help=not hud.show_help
 			KEY_V: setup.view=(int(setup.view)+1)%VIEWS.size(); keep(); hud.say(VIEWS[setup.view],Color(1,1,1,.8))
 			KEY_T: slow=not slow; hud.say("Slow" if slow else "Full speed",Color(1,1,1,.8))
-			KEY_Q:
-				if demo: pass
-				elif int(state.m[0].wrests)==1 and state.m[1].armed: foul_play(5)
-				else: hud.say("Q tears his sword from his hand, straight after a perfect parry",Color(1,1,1,.8))
-			KEY_E: if not demo: foul_play(1)
+			KEY_Q: if not demo: winds=true
+			KEY_E: if not demo: thrust()
 			KEY_R: if not demo: foul_play(3)
-			KEY_F: if not demo: foul_play(2)
+			KEY_F: if not demo: without_honour()
 			KEY_SPACE: if not demo: leap()
 			KEY_G: if not demo and state.m[0].armed: hud.say("Your sword is in your hand",Color(1,1,1,.8))
 	if demo:
@@ -605,6 +603,25 @@ func spring_off():
 	skip+=1
 	skip_way=way_pressed()
 
+# E: the thrust, where he points. How much there is in it lies in the moment: see Combatant::timed. (While he parries it is his
+# answer, as the blades meet.)
+func thrust():
+	if comes_on():
+		answers=3
+		return
+	answers=0
+	drawing=false
+	aim()
+	meant=mark-men[1].bone(2).origin
+	give(2,SIDES[0].cut)
+
+# F: whatever is nearest to hand: his sword, after a perfect parry; else by where he points the hilt, the shoulder or the boot.
+func without_honour():
+	aim()
+	if int(state.m[0].wrests)==1 and state.m[1].armed: foul_play(5)
+	elif not state.m[1].armed or mark.y<men[1].bone(0).origin.y+.08: foul_play(2)
+	else: foul_play(1)
+
 # What no gentleman does. (Told while he is drawn back, it puts that down; with the button still held he draws back again after it.)
 func foul_play(kind):
 	aim()
@@ -633,7 +650,14 @@ func order():
 		act=0
 		hold=false
 		press+=1
-	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d%s" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0," %.4f %.4f" % [ring_aim.x,ring_aim.y] if setup.exact or act==1 and state.m[0].doing in ["raising","raised","striking"] else ""]
+	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d%s" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong)+2*int(winding()),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0," %.4f %.4f" % [ring_aim.x,ring_aim.y] if setup.exact or act==1 and state.m[0].doing in ["raising","raised","striking"] else ""]
+
+# Q: he winds himself back, for whatever comes next. (Touched and let go between two frames, it is told all the same.)
+var winds=false
+func winding():
+	var told=winds or Input.is_physical_key_pressed(KEY_Q)
+	winds=false
+	return told and not taking_up()
 
 # ---- Every frame. ----
 func _process(dt):
@@ -815,6 +839,7 @@ func frame_state(dt):
 	for k in SIDES.size():
 		if SIDES[k].parry==int(state.m[0].cut): hud.parried=k
 	hud.raised=drawing and act in [1,2]
+	tell_moment()
 	hud.swing=swing
 	hud.goes_for=int(state.m[0].aims) if int(state.m[0].aims)>=0 else int(called(0,int(SIDES[swing].cut))[4])
 	hud.parrying=act==4
@@ -831,6 +856,20 @@ func frame_state(dt):
 		lessons.saw(e)
 	for i in 2: his_blood[i]=state.m[i].blood
 	state.e=[]
+
+# How well his thrust was timed, as it sets out.
+var thrust_was=-1
+var coil_was=-1.
+func tell_moment():
+	var m=state.m[0]
+	hud.coil=float(m.coil) if m.armed else -1.
+	if m.coil>=.4 and coil_was<.4 and coil_was>=0. and not demo: sound.tone(6,.10,2.)
+	if int(m.act) in [2,3] and m.doing in ["raising","raised","striking","lunging"] and int(m.press)!=thrust_was:
+		thrust_was=int(m.press)
+		if int(m.running)==0 and int(m.answering)==0 or float(m.snap)>.56:
+			hud.moment=["Perfect" if m.snap>=1. else "Good" if m.snap>=.56 else "No wind-up" if coil_was<0. else "Too soon" if coil_was<.42 else "Too late",float(m.snap),1.]
+			if m.snap>=1. and not demo: sound.tone(6,.5,1.5)
+	if m.coil>=0. or m.doing!="raising": coil_was=float(m.coil)
 
 # What goes on between them is heard: a drum with every blow that follows blow, louder and fuller the
 # longer it lasts, and nothing when it stops.
@@ -919,7 +958,8 @@ func happen(e):
 		5:
 			hud.say("You are senseless" if who==0 else "He is senseless",hud.INK,true)
 		6:
-			hud.say("You are dead" if who==0 else "He is dead",hud.INK,true)
+			var again_=": struck once too often" if int(state.m[who].slain)==1 else ""
+			hud.say(("You are dead" if who==0 else "He is dead")+again_,hud.INK,true)
 		7:
 			hud.word(parry_of(0) if who==0 else "He parries",hud.GUARD if who==0 else hud.INK)
 		8:
@@ -969,19 +1009,19 @@ func happen(e):
 const PLACES=["your brow","your sword arm","your left arm","your chest","your belly","your leg"]
 const HIS_PLACES=["his brow","his sword arm","his left arm","his chest","his belly","his leg"]
 const EFFECTS=[
-	["Blood in his eye: he sees that side badly","He hardly sees on that side"],
-	["His sword arm: he strikes slowly","His sword arm, badly: slow, and no strength in it"],
-	["His left arm: shoves and throws weakly","His left arm is no use to him"],
-	["His chest: he is short of breath","His chest, badly: he hardly gets his breath"],
-	["His belly: it goes on bleeding","His belly, badly: it bleeds hard"],
-	["His leg: he cannot lunge so far","His leg, badly: he can hardly spring"]]
+	["Blood in his eye: he sees that side badly","His head, badly: he sways","His head: he is dizzy. Once more there is his death"],
+	["His sword arm: he strikes slower","His sword arm, badly: his guard sinks","His sword arm hardly serves him: no strength in it"],
+	["His left arm: he shoves and throws weakly","His left arm hangs","His left arm is no use to him"],
+	["His chest: he is short of breath","His chest, badly: he is bent over it","His chest: he hardly gets his breath. Once more there is his death"],
+	["His belly is hurt","His belly, badly: he is bent over it","His belly: he can hardly stand up straight. Once more there is his death"],
+	["His leg: he limps","His leg, badly: he drags it","His leg gives way: he goes down on his knee"]]
 const MY_EFFECTS=[
-	["Blood in your eye","You hardly see on that side"],
-	["Your sword arm: you strike slowly","Your sword arm, badly: slow, and no strength in it"],
-	["Your left arm: shoves and throws weakly","Your left arm is no use to you"],
-	["Your chest: you are short of breath","Your chest, badly: you hardly get your breath"],
-	["Your belly: it goes on bleeding","Your belly, badly: it bleeds hard"],
-	["Your leg: you cannot lunge so far","Your leg, badly: you can hardly spring"]]
+	["Blood in your eye","Your head, badly: you sway","Your head: you are dizzy. Once more there is your death"],
+	["Your sword arm: you strike slower","Your sword arm, badly: your guard sinks","Your sword arm hardly serves you: no strength in it"],
+	["Your left arm: you shove and throw weakly","Your left arm hangs","Your left arm is no use to you"],
+	["Your chest: you are short of breath","Your chest, badly: you are bent over it","Your chest: you hardly get your breath. Once more there is your death"],
+	["Your belly is hurt","Your belly, badly: you are bent over it","Your belly: you can hardly stand up straight. Once more there is your death"],
+	["Your leg: you limp","Your leg, badly: you drag it","Your leg gives way: you go down on your knee"]]
 var hurt_was=[[0,0,0,0,0,0],[0,0,0,0,0,0]]
 func tell_hurt(who):
 	var now=state.m[who].hurt

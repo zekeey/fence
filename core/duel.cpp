@@ -224,6 +224,8 @@ void Combatant::gather_again() {
 }
 
 void Combatant::wounded(double seconds, const V3& push) {
+    // (Fright gives him some of his breath back: he who is struck is not the less dangerous for it. But not one who has only flailed.)
+    if (flurry < 2 && hasty <= 0) wind = max2(wind, min2(0.7, wind + 0.40));
     go(Doing::Hurt, seconds);
     spent = true;
     if (!told_to_ward_) told_ = 0;
@@ -322,7 +324,7 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
         // (An answer comes out of the parry, that winds him up as well as need be; and a skip forward carries it.)
         const bool answers = !fresh_from_it && open_for > 0;
         snap = max2(moment, answers || runs ? timing::a_lunge : 0);
-        if (!runs) act = snap > timing::a_lunge || (snap >= timing::a_lunge && (!answers || away_ > 1.85)) ? Act::Lunge : Act::Thrust;
+        if (!runs) act = snap > timing::a_lunge || (snap >= timing::a_lunge && (!answers || away_ > 1.78)) ? Act::Lunge : Act::Thrust;
         if (act == Act::Lunge) charge = min2(snap >= 1 ? 1 : 0.8 * (snap - timing::a_lunge) / (0.9 - timing::a_lunge), hurting::gathers[is_hurt(Where::SwordArm)]);
     } else if (act == Act::Lunge) snap = timing::a_lunge;
     mark = o.marked ? (act == Act::Cut ? cut_mark(him, told(o), sword, cut, p.root) : o.mark) : p.root + rotate(yaw_q(p.yaw), V3{0, 0, -2}) + up * 1.25;
@@ -354,13 +356,15 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     raise *= 1 - (was_up > 0 ? 0 : act == Act::Cut ? 0.15 : 0.05) * heat;
     // (Out of breath he is slow, and there is little behind it.)
     raise *= 1 + 0.8 * (1 - fresh());
+    // (The epee has the least of a warning in it, being all point: it is drawn back a little longer.)
+    if (sword == Sword::Epee) raise *= 1.07;
     // (Nor is a hurt arm quick.)
     raise *= slowed_by();
     // One stroke on the heels of another, with nothing of the other man's between, is made in haste: it comes later, there
     // is less behind it, and it costs more breath; the more of them, the worse. (An answer to a parry is another matter.)
     hasty = answering ? 0 : clamp(1 - (idle_ - 0.25) / 0.95, 0, 1) * min2(1, 0.45 + 0.30 * flurry);
     if (turning_over) hasty = was_hasty;
-    raise *= 1 + 0.45 * hasty;
+    raise *= 1 + 0.60 * hasty;
     stray_ = {};
     carried_from_ = carried_;
     // (Going over he is as quick as anyone.)
@@ -1071,13 +1075,16 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
             if (far < lunges_at + 0.3 && given_up_ < tick + 60) given_up_ = tick + 60;
             want_ = need - 0.12;
             until_ = tick + 40;
+            // (Close to a man who shoves and kicks there is no time for that.)
+            if (plan_ != Act::Cut && far < 1.55 && !order.winds) { plan_ = Act::Cut; feints_ = false; }
             // For a thrust he winds himself up on the way in, and lets it go when he is ripe, as nearly as he can tell.
             if (plan_ == Act::Cut || far > need + 0.35) order.winds = false;
             else if (!order.winds) {
                 const double off_by = level == 0 ? 0.22 : level == 1 ? 0.12 : 0.055;
                 errs_ = rng.range(-off_by, off_by);
                 order.winds = me.coil < 0;
-            } else if (me.coil > timing::ripe + max2(errs_, 0) + 0.10 || (me.coil < 0 && me.wind < 0.10)) order.winds = false;
+                winds_at_ = tick;
+            } else if (me.coil > timing::ripe + max2(errs_, 0) + 0.10 || (me.coil < 0 && tick > winds_at_ + 40)) order.winds = false;
             // From just out of reach he may come in with a skip, and strike out of it.
             if (level > 0 && plan_ != Act::Cut && far > lunges_at + 0.15 && far < lunges_at + 0.9 && me.wind > 0.55 && me.skipped > 2.5 && rng.range(0, 1) < 0.004 * level) {
                 order.skip_x = 0;
@@ -1312,11 +1319,17 @@ void Duel::meet() {
             if (how & Event::Open) A.wind = min2(1, A.wind + 0.08);
             const School& art = school(A.sword);
             const Technique* q = A.technique();
-            const double force = (1 - 0.40 * A.hasty) * (q ? q->force * (!A.strong ? 1 : q->point ? 1.5 : 2.1) : A.act == Act::Lunge ? art.lunge_depth * (1 + 0.55 * A.charge) : art.thrust_depth * lerp(timing::limp_force, 1, clamp(A.snap / timing::a_lunge, 0, 1)));
+            // (The edge opens fewer arteries than the point does. It cuts the deeper for it, and lames a limb sooner.)
+            const double bites = A.sword == Sword::Sabre ? 1.15 : 1;
+            const double force = bites * (1 - 0.40 * A.hasty) * (q ? q->force * (!A.strong ? 1 : q->point ? 1.5 : 2.1) : A.act == Act::Lunge ? art.lunge_depth * (1 + 0.55 * A.charge) : art.thrust_depth * lerp(timing::limp_force, 1, clamp(A.snap / timing::a_lunge, 0, 1)));
+            // (A plain blow to a place still whole does not find the heart or the throat: for that it takes all a man has, or a second.)
+            const bool spared = !(A.strong || A.charge > 0.9) && B.hurt[static_cast<int>(where_of(met[i].seg))] == 0;
             // (Fighting for first blood nobody drives it home.)
-            const Wound& x = B.flesh.blow(w, B.h, met[i].seg, met[i].at, met[i].in, met[i].along, thrust, force * (terms == Terms::FirstBlood ? 0.72 : 1), !practice && (A.strong || A.charge > 0.9), met[i].speed, A.weapon, worth);
+            const Wound& x = B.flesh.blow(w, B.h, met[i].seg, met[i].at, met[i].in, met[i].along, thrust, force * (terms == Terms::FirstBlood ? 0.72 : 1), !practice && (A.strong || A.charge > 0.9), met[i].speed, A.weapon, worth, spared);
             events.push_back({Event::Hit, w.tick, 1 - i, met[i].at, worth, x, how});
-            B.hurts(x.seg, x.at, A.strong || A.charge > 0.9 ? 2 : 1, how & Event::Glancing);
+            const Where place = where_of(x.seg);
+            const bool limb = place == Where::SwordArm || place == Where::LeftArm || place == Where::Legs, lames = limb && A.sword == Sword::Sabre && !thrust && !(how & Event::Glancing);
+            B.hurts(x.seg, x.at, A.strong || A.charge > 0.9 || lames ? 2 : 1, how & Event::Glancing);
             {
                 Wound& y = B.flesh.wounds.back();
                 const bool belly = y.seg == Abdomen || y.seg == Pelvis;

@@ -82,11 +82,11 @@ Where goes_for(Sword s, Cut c);
 Where place_near(const Human& h, const V3& at, const V3& from);
 namespace hurting {
 // Whole, hurt, badly hurt, and so badly that it is hardly of use to him: four of each.
-constexpr double raises[4] = {1, 1.08, 1.17, 1.27};     // Sword arm: a stroke takes so many times as long to raise,
+constexpr double raises[4] = {1, 1.06, 1.13, 1.22};     // Sword arm: a stroke takes so many times as long to raise,
 constexpr double gathers[4] = {1, 1, 0.7, 0};           // and so much of his strength can be gathered in it.
 constexpr double steps[4] = {1, 0.86, 0.70, 0.52};      // Legs: his pace,
 constexpr double springs[4] = {1, 0.76, 0.48, 0.15};    // and how far a lunge or a skip takes him.
-constexpr double breathes[4] = {1, 0.84, 0.68, 0.52};   // Chest: how fast breath comes back.
+constexpr double breathes[4] = {1, 0.88, 0.76, 0.62};   // Chest: how fast breath comes back.
 constexpr double pours[4] = {0, 0.0022, 0.0048, 0.0060};    // Belly: what such a hit bleeds over the rest, a share of all his blood a second.
 constexpr double feeble[4] = {1, 0.65, 0.35, 0};        // and what is left of a shove or a throw.
 constexpr double sees_late[4] = {0, 0.05, 0.09, 0.13};  // Brow: so much later the computer sees what comes from that side, s,
@@ -454,6 +454,7 @@ private:
     long meant_at_ = 0;            // since then,
     long given_up_ = 0;            // and gives it up if he has not come near enough by then.
     bool feints_ = false;
+    long winds_at_ = 0;            // When he began to wind himself back.
     double errs_ = 0;              // So far from the ripe moment he will let his thrust go, s.
     int shown_ = -1, empty_ = 0;   // The stroke he last saw drawn back, and how many running came to nothing.
     bool hurt_him_ = false;

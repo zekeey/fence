@@ -216,7 +216,7 @@ void Combatant::bears(Wish& in, double dt) {
     const double head = of(Where::Brow), left = of(Where::LeftArm), chest = of(Where::Chest), belly = of(Where::Belly);
     // (In the middle of a stroke or a parry he masters himself: it shows the less.)
     const bool at_it = doing == Doing::Striking || doing == Doing::Lunging || doing == Doing::Skipping;
-    const double wants = at_it ? 0.35 : doing == Doing::Parrying || doing == Doing::Raising || doing == Doing::Raised ? 0.7 : 1;
+    const double wants = doing == Doing::TakingUp ? 0.1 : at_it ? 0.35 : doing == Doing::Parrying || doing == Doing::Raising || doing == Doing::Raised ? 0.7 : 1;
     masters_ += clamp(wants - masters_, -5 * dt, 5 * dt);
     const double k = masters_;
     // Breath: quicker and deeper the worse the chest is, and the shorter he is of it.
@@ -224,17 +224,17 @@ void Combatant::bears(Wish& in, double dt) {
     breath_ += dt * 2 * pi * (0.28 + 0.85 * pants);
     const double breathes = dsin(breath_);
     in.sink += 0.004 * breathes * (0.4 + 2.2 * pants) * k;
-    in.bow += k * (0.52 * belly + 0.26 * chest + 0.08 * head) + 0.012 * breathes * pants;
+    in.bow += k * (0.80 * belly + 0.44 * chest + 0.12 * head) + 0.012 * breathes * pants;
     in.crouch = max2(in.crouch, k * (0.50 * belly + 0.22 * chest));
     // To the side of the wound: the chest drops a shoulder, the belly draws him over it.
-    in.roll += k * (0.20 * chest - 0.08 * belly);
+    in.roll += k * (0.26 * chest - 0.10 * belly);
     in.nod += k * (0.22 * chest + 0.10 * belly);
     // Struck on the head he is not quite steady on his feet.
     if (head > 0) {
         const double t = static_cast<double>(breath_) * 0.55;
-        in.roll += 0.12 * head * dsin(t * 1.3) * k;
-        in.bow += 0.08 * head * dsin(t * 0.9 + 1) * k;
-        in.nod += 0.30 * head * (0.7 + 0.3 * dsin(t)) * k;
+        in.roll += 0.20 * head * dsin(t * 1.3) * k;
+        in.bow += 0.10 * head * dsin(t * 0.9 + 1) * k;
+        in.nod += 0.55 * head * (0.7 + 0.3 * dsin(t)) * k;
     }
     // The leg: a limp, a leg dragged; and when it hardly carries him he goes down on a knee wherever he stands still.
     const int leg = is_hurt(Where::Legs);
@@ -244,10 +244,10 @@ void Combatant::bears(Wish& in, double dt) {
     if (leg == 3 && !at_it && !stoops && !up_to_strike && coiled_ < 0.3 && len(in.move) < 0.12 && shoved_for_ <= 0) in.kneel = true;
     else if (leg == 3) in.crouch = max2(in.crouch, 0.35);
     // (Standing, he keeps his weight off it.)
-    else if (leg > 0 && !at_it) { in.roll += (lame == 0 ? -1 : 1) * 0.20 * of(Where::Legs); in.crouch = max2(in.crouch, 0.40 * of(Where::Legs)); }
+    else if (leg > 0 && !at_it) { in.roll += (lame == 0 ? -1 : 1) * (in.left == Wish::Press ? 0.02 : 0.34) * of(Where::Legs); in.crouch = max2(in.crouch, 0.55 * of(Where::Legs)); }
     // (On his knee he is low enough.)
     if (in.kneel) in.crouch = min2(in.crouch, 0.25);
-    if (stoops) in.crouch = min2(in.crouch, 0.10);
+    if (stoops) { in.crouch = min2(in.crouch, 0.10); in.stoop *= 1 - 0.45 * of(Where::Legs); }
     in.crouch = min2(in.crouch, 0.8);
     // An arm that hangs.
     in.hangs = left;

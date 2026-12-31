@@ -116,11 +116,12 @@ double Flesh::loses(long tick) const {
 }
 
 // What a wound crosses on its way down, and what that costs him.
-void Flesh::reach(Wound& now, const Human& h, double radius) {
+void Flesh::reach(Wound& now, const Human& h, double radius, bool spared) {
     const int seg = now.seg;
     // What lies on the way.
     const SegmentDef& S = h.plan.seg[seg];
     for (const auto& o : organs) {
+        if (spared && (o.part == Part::Heart || o.part == Part::Aorta || o.part == Part::Carotid)) continue;
         const bool mirrored = o.paired;
         for (int side = 0; side < (mirrored ? 2 : 1); ++side) {
             const int where = side ? other_side(o.seg) : o.seg;
@@ -287,7 +288,7 @@ int Flesh::struck(World& w, Human& h) {
     return changed;
 }
 
-const Wound& Flesh::blow(World& w, Human& h, int seg, const V3& at, const V3& in, const V3& along, bool thrust, double force, bool deadly, double speed, int by, double worth) {
+const Wound& Flesh::blow(World& w, Human& h, int seg, const V3& at, const V3& in, const V3& along, bool thrust, double force, bool deadly, double speed, int by, double worth, bool spared) {
     const Body& F = h.b(seg);
     const Capsule* f = &F.shapes[0];
     double near = 1e9;
@@ -315,14 +316,14 @@ const Wound& Flesh::blow(World& w, Human& h, int seg, const V3& at, const V3& in
         const double under = min2(now.depth, f->r);
         now.length = 2 * dsqrt(max2(0, 2 * f->r * under - under * under)) + length;
     }
-    reach(now, h, f->r);
+    reach(now, h, f->r, spared);
     if (!deadly) now.parts &= ~(1u << static_cast<int>(Part::Brain) | 1u << static_cast<int>(Part::Spine));
     now.bleeds *= 0.5;
     now.pours *= 0.5;
     // What it costs him at once: more in the trunk than in a limb, most in the head.
     const bool head = seg == Head || seg == Neck, trunk = seg == Pelvis || seg == Abdomen || seg == Thorax;
     const double hard = thrust ? now.depth / 0.10 : now.depth / 0.027;
-    const double shed = (head ? 0.064 : trunk ? 0.045 : 0.030) * clamp(0.55 + 0.45 * hard, 0.6, 1.9) * worth;
+    const double shed = (head ? 0.052 : trunk ? 0.036 : 0.024) * clamp(0.55 + 0.45 * hard, 0.6, 1.9) * worth;
     if (blood > keeps) blood = max2(keeps, blood - shed);
     // A hurt limb is slower; it is not lost to him.
     for (double& x : left) x = max2(x, 0.35);

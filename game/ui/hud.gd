@@ -29,6 +29,8 @@ var turned=0.            # He has just gone over to another side: for how long i
 var coming_was=-1
 var coming=-1            # The side his stroke is to be parried on, or -1.
 var said=["",Color.WHITE,0.] # What has just come of a stroke.
+var coil=-1.             # How long he has been winding himself back, s, or -1;
+var moment=["",0.,0.]    # and how well his last thrust was timed: the word, 0..1, for how long still.
 var raised=false         # He keeps an attack drawn back,
 var parried=0             # The side he is really parrying on.
 var parrying=false       # or a parry; asked for, not yet done.
@@ -44,17 +46,18 @@ const HELP=[
 	["Move the mouse","aim: your sword's point follows"],
 	["Gold diamond","where he is open: a hit there is worth most"],
 	["Hold left, let go","aim at the gold arc and release to strike"],
-	["The same, at his middle","a thrust exactly where you aim; held a little longer, a lunge"],
+	["Hold Q","draw back, out of his reach; whatever you do next is stronger"],
+	["E, as the ring closes","thrust where you aim: a lunge with all you have. Off the moment it is weak"],
 	["Turn while you hold","show him one side and strike on another"],
 	["Red mark round him","aim at its centre and hold right or Shift to parry"],
 	["Blow upon blow","without a pause both of you get quicker, and hits tell more"],
-	["Space, with W A S D","skip that way; W, then a thrust at once: a running lunge"],
+	["Space, with W A S D","skip that way; W, then E at once: a running lunge"],
 	["W A S D    Z  X","step, lean"],
 	["C   B","crouch, kneel"],
 	["Hold G","take up your sword"],
 	["Without honour",""],
-	["Q, after a perfect parry","tear the sword from his hand"],
-	["E    F","shove him, or your hilt in his face if you aim there; kick him in the belly"],
+	["F","shove him; aimed at his face your hilt, below his belt a kick"],
+	["F, after a perfect parry","tear the sword from his hand"],
 	["R","a handful of dust in his eyes; kneel to take up another"],
 	["V   T   H   Esc","view, slow time, this list, pause"],
 ]
@@ -94,6 +97,7 @@ func _process(dt):
 	turned-=dt
 	if coming>=0 and coming_was>=0 and coming!=coming_was: turned=.35
 	coming_was=coming
+	moment[2]-=dt*1.1
 	me_told[2]-=dt
 	him_told[2]-=dt
 	for b in banners:
@@ -114,13 +118,17 @@ func bar(at,width,m,color,name,right):
 	var v=width*clampf(m.wind,0.,1.)
 	draw_rect(Rect2(at+Vector2(width-v if right else 0.,14),Vector2(v,4)),Color("e2c77a") if m.wind>.12 else Color("c06a4c"))
 	var words="%d%% blood" % int(round(fill*100.))
-	if m.loses>.0004:
-		words+="   losing %.1f a second" % (m.loses/.55*100.)
+	# (Only an artery bleeds a man to death. The rest stops by itself, and the line marks where.)
+	draw_rect(Rect2(at+Vector2(width*(.74-.45)/.55,0),Vector2(1.5,10)),Color(1,1,1,.45))
+	var spurts=float(m.spurts)>.0004 and not m.dead
+	if spurts:
+		words="An artery is open: %d s" % int(ceil((m.blood-.45)/m.spurts))
+		draw_rect(Rect2(at-Vector2(2,2),Vector2(width+4,14)),Color(1.,.25,.16,.55+.45*sin(Time.get_ticks_msec()*.012)),false,2.)
 	if m.dead: words="dead"
 	elif m.out: words="senseless"
 	var a=HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
 	text(bold,at+Vector2(0,-8),name,17,INK,a,width)
-	text(mono,at+Vector2(0,36),words,13,DIM if m.loses<.004 else Color("f0b7a4"),a,width)
+	text(bold if spurts else mono,at+Vector2(0,36),words,15 if spurts else 13,Color("ff7a5c") if spurts else DIM,a,width)
 	doll(at+Vector2(30,62),1.,1.,m,me_told,-1)
 
 # Where he can be hurt (Core: Where).
@@ -154,10 +162,11 @@ func darkness():
 var dawn=9.              # Since the bout began, s.
 
 # A little figure of a man, as he is seen: from behind (`right` 1) or facing (-1). Whole he is pale, a place
-# that is hurt is amber, one badly hurt is red, and a bound one has a white band. `at` is where his neck is.
+# that is hurt is amber, one badly hurt is red, one at its worst dark red and ringed in white, and a bound one has a white band. `at` is where his neck is.
 const WHOLE=Color("98928a")
 const HURT=Color("efa63c")
 const BADLY=Color("f04a33")
+const WORST=Color("a3122b")
 func doll(at,size,right,m,told,aimed):
 	var parts=[
 		[[Vector2(0,-9),Vector2(0,-9)],11.],
@@ -169,7 +178,7 @@ func doll(at,size,right,m,told,aimed):
 	draw_circle(at+Vector2(0,24)*size,42.*size,Color(0,0,0,.30))
 	for k in 6:
 		var worse=int(m.hurt[k])
-		var col=[WHOLE,HURT,BADLY][worse]
+		var col=[WHOLE,HURT,BADLY,WORST][worse]
 		if told[2]>0. and told[0]==k: col=col.lerp(Color.WHITE,.5+.5*sin(Time.get_ticks_msec()*.016)*minf(told[2],1.))
 		var lines=[parts[k][0]]
 		if k==5: lines.append([Vector2(5,33),Vector2(7,46),Vector2(7,58)])
@@ -179,6 +188,7 @@ func doll(at,size,right,m,told,aimed):
 			var pts=PackedVector2Array()
 			for p in lines[i]: pts.append(at+p*size)
 			if aimed==k: stroke(pts,(parts[k][1]+4.)*size,GOLD)
+			elif worse==3 and tint!=WHOLE: stroke(pts,(parts[k][1]+3.)*size,Color(1,1,1,.85))
 			stroke(pts,parts[k][1]*size,tint)
 		if int(m.bound[k])==1:
 			var mid=at+([Vector2(0,-11),Vector2(15*right,13),Vector2(-15*right,13),Vector2(0,8),Vector2(0,23),Vector2((7. if int(m.lame)==0 else -7.)*right,45)][k])*size
@@ -202,8 +212,8 @@ func bloodied(size,left,much):
 		var r=RandomNumberGenerator.new()
 		r.seed=11
 		for i in 16: runs.append([r.randf(),r.randf_range(.25,1.),r.randf_range(.5,1.),r.randf_range(0.,TAU)])
-	var wide=size.x*(.30 if much==1 else .44)
-	var deep=.62 if much==1 else .86
+	var wide=size.x*[.30,.30,.40,.48][much]
+	var deep=[.62,.62,.78,.88][much]
 	var edge=0. if left==1 else size.x
 	var way=1. if left==1 else -1.
 	var red=Color(.36,.02,.015)
@@ -212,7 +222,7 @@ func bloodied(size,left,much):
 	var now=Time.get_ticks_msec()*.0004
 	for q in runs:
 		var x=edge+way*wide*q[0]*.8
-		var tall=size.y*(.25+.7*q[1])*(1. if much==2 else .75)
+		var tall=size.y*(.25+.7*q[1])*(1. if much>1 else .75)
 		var thick=lerpf(26.,9.,q[0])*q[2]
 		var a=(1.-q[0]*.75)*deep*.7
 		var last=Vector2(x,-10)
@@ -263,7 +273,7 @@ func _draw():
 	elif doing=="unarmed":
 		doing="Your sword is on the floor: hold G"
 	if doing in ["on guard","recovering","parrying","beaten","hurt"]: doing=""
-	if fighting and me.open>0. and me.armed: doing="Strike back!  (Q: tear his sword from his hand)" if int(me.wrests)==1 and him.armed else "Strike back!"
+	if fighting and me.open>0. and me.armed: doing="Strike back!  (F: tear his sword from his hand)" if int(me.wrests)==1 and him.armed else "Strike back!"
 	text(sans,Vector2(W*.5-300,H-62),doing,18,INK,HORIZONTAL_ALIGNMENT_CENTER,600)
 	var since=(state.t-me.refused_at)/240.
 	if fighting and me.refused!="" and since<1.3:
@@ -348,7 +358,7 @@ func field(screen,me):
 		if parry and coming==parried: red=GUARD
 		# (What comes from the side of the eye with blood in it is seen the worse.)
 		var way=signf(cos(deg_to_rad(SIDES[coming][1]))) if coming in [2,3,5,6] else 0.
-		if red!=GUARD and way==(-1. if int(me.eye)==1 else 1.): red.a=[1.,.55,.30][int(me.hurt[0])]
+		if red!=GUARD and way==(-1. if int(me.eye)==1 else 1.): red.a=[1.,.60,.42,.30][int(me.hurt[0])]
 		if coming>0:
 			var s=SIDES[coming]
 			wedge(c,R,R+wide*1.5,s[1],s[2],Color(red,.28*red.a))
@@ -383,15 +393,13 @@ func field(screen,me):
 	if me.armed and foe.x>-900. and not parrying:
 		var s=SIDES[swing]
 		if swing!=coming:
-			if swing==0: draw_arc(c,R*.36,0,TAU,40,Color(GOLD,.95 if raised else .30),4. if raised else 1.6,true)
-			else:
-				var gold=Color(GOLD,.95 if raised else .40)
-				wedge(c,R,R+(wide*.9 if raised else wide*.35),s[1],s[2],gold)
-				arc_target(c,R,swing,gold)
+			var gold=Color(GOLD,.95 if raised else .40)
+			wedge(c,R,R+(wide*.9 if raised else wide*.35),s[1],s[2],gold)
+			arc_target(c,R,swing,gold)
 		# And the place it goes for.
 		if raised and goes_for>=0:
-			var way=Vector2.from_angle(deg_to_rad(-s[1])) if swing>0 else Vector2(0,1)
-			text(bold,c+way*(R*1.30+wide+(26. if swing>0 else 0.))+Vector2(-80,5),PLACE[goes_for],15,GOLD,HORIZONTAL_ALIGNMENT_CENTER,160)
+			var way=Vector2.from_angle(deg_to_rad(-s[1]))
+			text(bold,c+way*(R*1.30+wide+26.)+Vector2(-80,5),PLACE[goes_for],15,GOLD,HORIZONTAL_ALIGNMENT_CENTER,160)
 	# The point of the sword, if it has not come up with his aim yet.
 	if me.armed and tip.distance_to(at)>14. and does=="on guard":
 		draw_circle(tip,3.,Color(1,1,1,.55))
@@ -402,12 +410,26 @@ func field(screen,me):
 		draw_arc(at,26.,0,TAU,36,Color(0,0,0,.4),6.,true)
 		draw_arc(at,26.,-PI*.5,-PI*.5+TAU*maxf(me.wards,.02),36,GUARD if again else Color(1,1,1,.55),4.,true)
 		if again: text(bold,at+Vector2(-60,50),"Parry!",15,GUARD,HORIZONTAL_ALIGNMENT_CENTER,120)
+	# Winding himself back: a ring that closes on the mark, and is on it at the right moment (timing::ripe).
+	if coil>=0. and me.armed:
+		var off=coil-.42
+		var near_=absf(off)
+		var tint=GOLD if near_<=.030 else GOOD if near_<=.13 else Color(INK,.75) if off<0. else Color(INK,.35)
+		draw_arc(at,20.,0,TAU,40,Color(0,0,0,.45),7.,true)
+		draw_arc(at,20.,0,TAU,40,Color(INK,.55) if near_>.030 else GOLD,3.,true)
+		if off<.03: draw_arc(at,20.+maxf(-off,0.)*125.,0,TAU,48,tint,3.,true)
+		if near_<=.045: draw_circle(at,20.,Color(GOLD,.35))
+		# (And wound up as he is, everything else has more in it, too.)
+		elif off>0.: draw_arc(at,26.,0,TAU,40,Color("ff9a3c",.6),2.,true)
+	if moment[2]>0. and moment[0]!="":
+		var hue=GOLD if moment[1]>=1. else GOOD if moment[1]>.55 else Color("f0b48a")
+		text(bold,at+Vector2(-100,-44),moment[0],22 if moment[1]>=1. else 16,Color(hue,clampf(moment[2]*2.,0.,1.)),HORIZONTAL_ALIGNMENT_CENTER,200)
 	# What he has gathered, by waiting.
 	if raised and does in ["raising","raised"]:
 		var full=me.charge>.9
 		draw_arc(at,34.,0,TAU,40,Color(0,0,0,.4),6.,true)
 		draw_arc(at,34.,-PI*.5,-PI*.5+TAU*maxf(me.charge,.02),40,Color("ff9a3c") if full else GOLD,4.,true)
-		var words="With all you have" if full else "Lunge" if int(me.act)==3 else ""
+		var words="With all you have" if full else ""
 		text(sans,at+Vector2(-150,62),words if does=="raised" else "",14,INK,HORIZONTAL_ALIGNMENT_CENTER,300)
 	tell_hits(screen)
 
