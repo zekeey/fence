@@ -95,6 +95,8 @@ void Combatant::try_foul(World& w, const Order& o, const Combatant& him, const S
     foul_t = 0;
     foul_lasts = foul_def(f).lasts;
     foul_done = foul_missed = false;
+    heaves = loaded();
+    coil = -1;
     fouled_ago_ = 0;
     ++fouled[static_cast<int>(f)];
     if (f == Foul::Dust) --dust;
@@ -280,7 +282,7 @@ void Duel::fouls() {
         if (A.flesh.out || A.foul == Foul::None || A.foul_done || A.foul_t < foul_def(A.foul).touches) continue;
         auto& q = now[i];
         q.due = true;
-        q.much = B.wary(A.foul) * (A.foul == Foul::Shove || A.foul == Foul::Dust ? hurting::feeble[A.is_hurt(Where::LeftArm)] : 1);
+        q.much = (A.heaves ? 1.25 : 1) * B.wary(A.foul) * (A.foul == Foul::Shove || A.foul == Foul::Dust ? hurting::feeble[A.is_hurt(Where::LeftArm)] : 1);
         const V3 n = normalize(flat(B.p.root - A.p.root), {0, 0, -1});
         const double far = len(flat(B.p.root - A.p.root));
         const bool before = dot(n, rotate(yaw_q(A.p.yaw), {0, 0, -1})) > 0.5, sees = dot(-n, rotate(yaw_q(B.p.yaw), {0, 0, -1})) > 0.2;

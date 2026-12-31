@@ -205,42 +205,53 @@ void Combatant::press_wound(World& w, Wish& in) {
 // How he stands with his wounds: each place has a way of its own, by how badly it is hurt; the worst of them leads, and the
 // others show through. It is the same for the player and for the computer, and to be read by either.
 void Combatant::bears(Wish& in, double dt) {
-    static constexpr double much[4] = {0, 0.34, 0.68, 1};
-    double b[where_count];
     int worst = 0;
-    for (int k = 0; k < where_count; ++k) { b[k] = much[hurt[k]]; if (b[k] > b[worst]) worst = k; }
-    for (int k = 0; k < where_count; ++k) if (k != worst) b[k] *= 0.55;
-    auto of = [&](Where p) { return b[static_cast<int>(p)]; };
-    const double head = of(Where::Brow), arm = of(Where::SwordArm), left = of(Where::LeftArm), chest = of(Where::Chest), belly = of(Where::Belly);
+    for (int k = 0; k < where_count; ++k) if (hurt[k] > hurt[worst]) worst = k;
+    // (A new wound tells on him in a moment, not at once.)
+    for (int k = 0; k < where_count; ++k) {
+        const double b = hurting::much(hurt[k]) * (k == worst ? 1 : 0.55);
+        ails_[k] = b > ails_[k] ? min2(b, ails_[k] + 1.6 * dt) : max2(b, ails_[k] - 1.6 * dt);
+    }
+    auto of = [&](Where p) { return ails_[static_cast<int>(p)]; };
+    const double head = of(Where::Brow), left = of(Where::LeftArm), chest = of(Where::Chest), belly = of(Where::Belly);
     // (In the middle of a stroke or a parry he masters himself: it shows the less.)
     const bool at_it = doing == Doing::Striking || doing == Doing::Lunging || doing == Doing::Skipping;
-    const double k = at_it ? 0.35 : doing == Doing::Parrying || doing == Doing::Raising || doing == Doing::Raised ? 0.7 : 1;
+    const double wants = at_it ? 0.35 : doing == Doing::Parrying || doing == Doing::Raising || doing == Doing::Raised ? 0.7 : 1;
+    masters_ += clamp(wants - masters_, -5 * dt, 5 * dt);
+    const double k = masters_;
     // Breath: quicker and deeper the worse the chest is, and the shorter he is of it.
     const double pants = clamp(max2(chest, 0.7 * (1 - wind)), 0, 1);
-    heaves_ += dt * 2 * pi * (0.28 + 0.85 * pants);
-    const double breathes = dsin(heaves_);
+    breath_ += dt * 2 * pi * (0.28 + 0.85 * pants);
+    const double breathes = dsin(breath_);
     in.sink += 0.004 * breathes * (0.4 + 2.2 * pants) * k;
-    in.bow += k * (0.30 * belly + 0.15 * chest + 0.05 * head) + 0.012 * breathes * pants;
-    in.crouch = max2(in.crouch, k * (0.42 * belly + 0.12 * chest));
+    in.bow += k * (0.52 * belly + 0.26 * chest + 0.08 * head) + 0.012 * breathes * pants;
+    in.crouch = max2(in.crouch, k * (0.50 * belly + 0.22 * chest));
     // To the side of the wound: the chest drops a shoulder, the belly draws him over it.
-    in.roll += k * (0.11 * chest - 0.05 * belly);
-    in.nod += k * (0.10 * chest + 0.14 * belly);
+    in.roll += k * (0.20 * chest - 0.08 * belly);
+    in.nod += k * (0.22 * chest + 0.10 * belly);
     // Struck on the head he is not quite steady on his feet.
     if (head > 0) {
-        const double t = static_cast<double>(heaves_) * 0.55;
-        in.roll += 0.075 * head * dsin(t * 1.3) * k;
-        in.bow += 0.05 * head * dsin(t * 0.9 + 1) * k;
-        in.nod += 0.16 * head * (0.6 + 0.4 * dsin(t)) * k;
+        const double t = static_cast<double>(breath_) * 0.55;
+        in.roll += 0.12 * head * dsin(t * 1.3) * k;
+        in.bow += 0.08 * head * dsin(t * 0.9 + 1) * k;
+        in.nod += 0.30 * head * (0.7 + 0.3 * dsin(t)) * k;
     }
     // The leg: a limp, a leg dragged; and when it hardly carries him he goes down on a knee wherever he stands still.
     const int leg = is_hurt(Where::Legs);
     in.limp = leg == 0 ? 0 : leg == 1 ? 0.45 : leg == 2 ? 0.85 : 1;
-    if (leg == 3 && !at_it && len(in.move) < 0.12 && shoved_for_ <= 0) in.kneel = true;
+    // (To strike he gets up off it.)
+    const bool stoops = doing == Doing::TakingUp, up_to_strike = doing == Doing::Raising || doing == Doing::Raised;
+    if (leg == 3 && !at_it && !stoops && !up_to_strike && coiled_ < 0.3 && len(in.move) < 0.12 && shoved_for_ <= 0) in.kneel = true;
     else if (leg == 3) in.crouch = max2(in.crouch, 0.35);
+    // (Standing, he keeps his weight off it.)
+    else if (leg > 0 && !at_it) { in.roll += (lame == 0 ? -1 : 1) * 0.20 * of(Where::Legs); in.crouch = max2(in.crouch, 0.40 * of(Where::Legs)); }
+    // (On his knee he is low enough.)
+    if (in.kneel) in.crouch = min2(in.crouch, 0.25);
+    if (stoops) in.crouch = min2(in.crouch, 0.10);
+    in.crouch = min2(in.crouch, 0.8);
     // An arm that hangs.
     in.hangs = left;
-    // The sword arm: the hilt sinks, the elbow comes in; at the worst the other hand holds the wrist.
-    if (arm > 0 && has_ && doing == Doing::Guarding) in.arm = mix(in.arm, drawn(sword).lowered, 0.40 * arm);
+    // The sword arm sinks (Combatant::think); at the worst the other hand holds the wrist.
     if (is_hurt(Where::SwordArm) == 3 && has_ && in.left == Wish::Idle && is_hurt(Where::LeftArm) < 2 && (doing == Doing::Guarding || doing == Doing::Parrying)) {
         in.left = Wish::Press;
         in.left_quick = 7;

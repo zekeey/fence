@@ -95,6 +95,7 @@ constexpr double misreads[4] = {0, 0.14, 0.26, 0.38};   // and so much oftener t
 constexpr double dulls[6][4] = {{0, 0.012, 0.028, 0.045}, {0, 0.015, 0.032, 0.050}, {0, 0, 0.006, 0.012}, {0, 0.010, 0.022, 0.036}, {0, 0.012, 0.028, 0.045}, {0, 0.004, 0.012, 0.022}};
 constexpr double dullest = 0.12;                        // but all together never more than this,
 constexpr double burdens[6][4] = {{0, 0.01, 0.03, 0.05}, {0, 0, 0, 0}, {0, 0.01, 0.02, 0.03}, {0, 0.02, 0.05, 0.08}, {0, 0.03, 0.07, 0.11}, {0, 0.02, 0.04, 0.07}};
+inline double much(int level) { return level == 0 ? 0 : level == 1 ? 0.34 : level == 2 ? 0.68 : 1; }     // How much of it is to be seen on him.
 constexpr double slowest = 1.35;                        // and his strokes never take longer than this to raise. So he can always put up a fight.
 constexpr double leaks = 0.55;                     // With his hand on it so much of the blood of a wound still comes.
 constexpr double dries = 14;                       // Blood in the eye is the less by one after so long, s.
@@ -131,6 +132,7 @@ struct Order {
     bool hold = false;             // Kept raised, or kept in the parry, while it is held.
     int press = 0;                 // A number that changes with each new act.
     bool strong = false;           // Drawn farther back and put all he has into.
+    bool winds = false;            // He winds himself back, for whatever comes next: see Combatant::coil.
     int skip = 0;                  // A number that changes with each skip he is to make,
     double skip_x = 0, skip_y = 0; // and the way: to his right, and ahead; none is back.
     int foul = 0;                  // A number that changes with each foul he is to try,
@@ -170,8 +172,15 @@ constexpr double dances = 0.35;          // What an answer costs of the breath a
 constexpr double parrying_costs = 0.07, parried_costs = 0.02;   // What the first stroke parried takes out of the one and the other.
 constexpr double blocked = 0.28, broken = 0.95;
 constexpr double hurt = 0.30, hurt_strong = 0.44;
-constexpr double to_lunge = 0.50;       // A thrust kept back till so much of that is gathered goes out as a lunge.
 constexpr double charge = 0.38;         // Kept drawn back so long, a cut or a lunge has all he can put into it.
+// Winding himself back he is ripe after so long, s. A thrust let go at that very moment, give or take so much, has all of him
+// in it; within `good` of it it is a lunge, with the less in it the farther off; and beyond, over so long, it gets limper
+// and slower till it is hardly a thrust. Any other thing he does is the stronger for it from a little before that on.
+constexpr double ripe = 0.42, exact = 0.025, good = 0.13, limp = 0.30, loads = 0.10;
+constexpr double coils_most = 1.4;      // Longer than this nobody stays wound up,
+constexpr double uncoils = 0.15;        // and let go, it lasts so long yet.
+constexpr double a_lunge = 0.55;        // From so good a moment on it is a lunge.
+constexpr double limp_raise = 1.40, limp_strike = 1.35, limp_force = 0.50;
 constexpr double riposte = 0.80;        // For so long after a parry he can answer quicker.
 constexpr double loaded = 0.40;         // The last of the raising he is drawn back and still: the sign of what is coming.
 constexpr double loaded_over = 0.18;    // Gone over to another, less of it: the way is longer, and the time shorter.
@@ -228,6 +237,11 @@ struct Combatant {
     Cut cut = Cut::Down;
     bool strong = false;
     double charge = 0;             // What he has gathered by keeping it drawn back, 0..1.
+    double coil = -1;              // How long he has been winding himself back, s; -1 if he is not.
+    double snap = 0;               // How well timed out of that his last thrust was, 0..1: 1 is perfect.
+    bool braced = false;           // He was wound up for this parry: it costs the other the more.
+    bool heaves = false;           // And for this foul: there is more behind it.
+    bool loaded() const { return coil >= timing::ripe - timing::loads; }
     V3 mark;                       // Where the stroke under way is going.
     double cut_error = 0;          // Distance from the chosen arc in ring radii when the cut starts.
     bool spent = false;            // This stroke has met something: it is over.
@@ -364,7 +378,15 @@ private:
     int last_sort_ = -1;           // What he struck last, how many times running, and how long ago.
     int again_ = 0;
     double since_ = 9;
-    double heaves_ = 0;            // How far he is in a breath, rad.
+    double coiled_ = 0;            // How far wound up he is to be seen, 0..1,
+    double ails_[where_count] = {};    // and how much of each wound,
+    double masters_ = 1;           // and how little he masters himself just now.
+    double breath_ = 0;            // How far he is in a breath, rad.
+    bool wound_ = false;           // He was told to wind himself back already,
+    bool winds_ = false;           // and has not come to it yet;
+    double uncoils_ = 0;           // and since he was told no longer to, s.
+    void winds(const Order& o, double dt);
+    double timed() const;          // What a thrust let go now would have of him, 0..1.
     double idle_ = 9;              // How long since his last stroke was over, s.
     double exposed_ = 0;           // He comes back from a stroke that met nothing: how much of it he must see through.
     double owed_ = 0;              // Beaten back, and parrying already: so long till he can do anything else, s.
@@ -431,7 +453,8 @@ private:
     Act plan_ = Act::None;         // like this,
     long meant_at_ = 0;            // since then,
     long given_up_ = 0;            // and gives it up if he has not come near enough by then.
-    bool feints_ = false, gathers_ = false;
+    bool feints_ = false;
+    double errs_ = 0;              // So far from the ripe moment he will let his thrust go, s.
     int shown_ = -1, empty_ = 0;   // The stroke he last saw drawn back, and how many running came to nothing.
     bool hurt_him_ = false;
     int warded_ = 0, told_him_ = 0;         // How many of his own strokes were parried, and how many went in.

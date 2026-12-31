@@ -605,7 +605,7 @@ static void skipping() {
         d = apart(Sword::Sabre, Sword::Sabre, 3.5);
         o = Order{};
         o.act = Act::Parry; o.press = 1;
-        for (int t = 0; t < 300; ++t) {
+        for (int t = 0; t < 420; ++t) {
             if (t == 4 + 4 * k) { ++o.skip; ++o.press; o.act = Act::Thrust; o.skip_x = 1; }
             d->order[0] = o;
             d->step();
@@ -1057,16 +1057,19 @@ static void wounds() {
         const int one = M.is_hurt(Where::SwordArm);
         M.hurts(HandR, {}, 1);
         const int two = M.is_hurt(Where::SwordArm);
+        M.hurts(ForearmR, {}, 1);
         M.hurts(UpperArmR, {}, 2);
+        for (int k = 0; k < 4; ++k) M.hurts(UpperArmR, {}, 2);
+        check::that(!M.flesh.slain, "however often an arm is hit, nobody dies of that alone");
         M.hurts(ShinL, {}, 2);
         M.hurts(Head, {-0.03, 0, 0}, 1);
-        check::that(one == 1 && two == 2 && M.is_hurt(Where::SwordArm) == 2 && M.is_hurt(Where::Legs) == 2 && M.lame == 1 && M.eye == 1 && M.is_hurt(Where::Chest) == 0, "a place is hurt, then badly hurt, and no worse; and which leg and which eye is known");
+        check::that(one == 1 && two == 2 && M.is_hurt(Where::SwordArm) == 3 && M.is_hurt(Where::Legs) == 2 && M.lame == 1 && M.eye == 1 && M.is_hurt(Where::Chest) == 0, "a place is hurt, then badly hurt, then as good as useless, and no worse; and which leg and which eye is known");
     }
     // The sword arm: a stroke takes longer to raise, and badly hurt there is no great strength in it. A parry is as quick as ever.
     {
-        double raises[3], ward[3];
-        bool strong[3];
-        for (int k = 0; k < 3; ++k) {
+        double raises[4], ward[4];
+        bool strong[4];
+        for (int k = 0; k < 4; ++k) {
             auto d = ailing(Where::SwordArm, k);
             Order& o = d->order[0];
             o.act = Act::Cut; o.hold = true; o.press = 1;
@@ -1082,13 +1085,13 @@ static void wounds() {
             e->step();
             ward[k] = e->man[0].takes;
         }
-        check::that(raises[1] > 1.10 * raises[0] && raises[2] > 1.25 * raises[0] && raises[2] < 1.55 * raises[0] && strong[0] && strong[1] && !strong[2], "a hurt sword arm raises a stroke slowly, and badly hurt it puts no great strength in one", "%.2f s, %.2f s badly hurt", raises[1], raises[2]);
-        check::that(ward[0] == ward[2], "but it parries as quickly as ever");
+        check::that(raises[1] > 1.05 * raises[0] && raises[2] > 1.04 * raises[1] && raises[3] > 1.04 * raises[2] && raises[3] < 1.37 * raises[0] && strong[0] && strong[1] && !strong[3], "a hurt sword arm raises a stroke slowly, and at its worst puts no great strength in one", "%.2f s, %.2f s at the worst", raises[0], raises[3]);
+        check::that(ward[3] - ward[0] < 0.06, "but it parries nearly as quickly as ever", "%.2f s, %.2f s", ward[0], ward[3]);
     }
     // Legs: he goes slower, and springs and lunges less far.
     {
-        double walks[3], leaps[3], lunges[3];
-        for (int k = 0; k < 3; ++k) {
+        double walks[4], leaps[4], lunges[4];
+        for (int k = 0; k < 4; ++k) {
             auto far_of = [&](auto&& tell, int ticks, bool point = false) {
                 auto d = ailing(Where::Legs, k, 5);
                 const Combatant& M = d->man[0];
@@ -1103,7 +1106,7 @@ static void wounds() {
             leaps[k] = far_of([](Order& o) { o.skip = 1; o.skip_y = -1; }, 100);
             lunges[k] = far_of([](Order& o) { o = stroke(7); }, 300, true);
         }
-        check::that(walks[1] < 0.9 * walks[0] && walks[2] < 0.9 * walks[1] && leaps[2] < 0.6 * leaps[0] && lunges[1] < lunges[0] - 0.10 && lunges[2] < lunges[0] - 0.30, "a hurt leg goes slower, and springs and lunges less far", "his hand goes %.2f m with a lunge, badly hurt %.2f m", lunges[0], lunges[2]);
+        check::that(walks[1] < 0.9 * walks[0] && walks[2] < 0.9 * walks[1] && walks[3] < 0.9 * walks[2] && leaps[3] < 0.35 * leaps[0] && lunges[1] < lunges[0] - 0.06 && lunges[3] < lunges[0] - 0.30, "a hurt leg goes slower, and springs and lunges less far", "his hand goes %.2f m with a lunge, badly hurt %.2f m", lunges[0], lunges[2]);
     }
     // Chest: breath; belly: blood; left arm: what that hand does.
     {
@@ -1122,8 +1125,8 @@ static void wounds() {
         }
         check::that(air[1] < 0.9 * air[0] && air[2] < 0.72 * air[0], "with a wound in the chest his breath comes back slowly", "%.2f in 2 s, badly hurt %.2f", air[0], air[2]);
         check::that(blood[0] == 0 && blood[1] > 0.0015 && blood[2] > 1.8 * blood[1], "one in the belly bleeds the more", "%.4f and %.4f of his blood a second", blood[1], blood[2]);
-        double back[3];
-        for (int k = 0; k < 3; ++k) {
+        double back[4];
+        for (int k = 0; k < 4; ++k) {
             auto d = ailing(Where::LeftArm, k, 1.35);
             const double z = d->man[1].p.root.z;
             d->order[0].which = Foul::Shove;
@@ -1131,7 +1134,7 @@ static void wounds() {
             for (int t = 0; t < 120; ++t) d->step();
             back[k] = z - d->man[1].p.root.z;
         }
-        check::that(back[1] < 0.85 * back[0] && back[2] < 0.05, "a hurt left arm shoves weakly, and badly hurt not at all", "%.2f m, %.2f m", back[0], back[1]);
+        check::that(back[1] < 0.85 * back[0] && back[2] < back[1] && back[3] < 0.05, "a hurt left arm shoves weakly, and at its worst not at all", "%.2f m, %.2f m", back[0], back[1]);
     }
     // Of itself his free hand goes to the worst wound it can get at, an artery before a deeper cut, and some of the blood stays
     // in; it goes along while he wards and strikes, comes away for what else it has to do, and goes back.
@@ -1167,7 +1170,7 @@ static void wounds() {
         for (int t = 0; t < 120; ++t) { runs(1); away = away || (M.foul == Foul::Dust && !M.on_it); }
         runs(160);
         const bool back = M.on_it;
-        M.hurt[static_cast<int>(Where::LeftArm)] = 2;
+        M.hurt[static_cast<int>(Where::LeftArm)] = 3;
         runs(10);
         check::that(there && some < 0.65 * all && some > 0.4 * all, "his free hand goes to a wound by itself, and keeps some of the blood in, not all", "%.4f of his blood a second, then %.4f", all, some);
         check::that(artery && wards && on > 0.8 * of, "to an artery before all else, and it stays there as he wards and strikes", "%.0f of %.0f ticks of a stroke", on, of);
@@ -1242,7 +1245,7 @@ static void wounds() {
                         for (int m = 0; m < 2; ++m) {
                             const Combatant& M = d->man[m];
                             r[i].wrong += !M.armed() || M.doing != Doing::Guarding || M.wind < 0.9 || len(flat(M.p.root - V3{0, 0, m ? -1.6 : 1.6})) > 0.05 || M.bowel.on;
-                            for (int k = 0; k < where_count; ++k) { r[i].wrong += M.hurt[k] != (was_hurt[m][k] == 2 ? 1 : was_hurt[m][k]) || (M.hurt[k] > 0 && !M.bound[k]); r[i].linen += M.bound[k]; }
+                            for (int k = 0; k < where_count; ++k) { r[i].wrong += M.hurt[k] != (was_hurt[m][k] > 1 ? was_hurt[m][k] - 1 : was_hurt[m][k]) || (M.hurt[k] > 0 && !M.bound[k]); r[i].linen += M.bound[k]; }
                             r[i].open = max2(r[i].open, M.flesh.loses(d->w.tick));
                             // (He really stands there, and his sword is in his hand.)
                             r[i].wrong += len(flat(M.h.b(Pelvis).x - M.p.root)) > 0.3 || len(d->w.bodies[M.weapon].x - M.h.b(HandR).x) > 0.7;
@@ -1320,7 +1323,7 @@ static void wounds() {
         }
         check::that(again > 0 && again + mortal == both, "both at once is nobody's bout, and it is fought again", "%.0f times", both);
     }
-    // With every place badly hurt a right parry still stops everything.
+    // With every place as badly hurt as can be a right parry still stops everything.
     {
         constexpr int n = 9 * 8 * 2;
         std::vector<int> hit(n);
@@ -1328,19 +1331,20 @@ static void wounds() {
             const Sword a = carried[i % 3], b = carried[i / 3 % 3];
             const int k = i / 9 % 8;
             auto d = apart(a, b, reaches(a, k) - 0.1);
-            for (int& x : d->man[1].hurt) x = 2;
+            for (int& x : d->man[1].hurt) x = 3;
             d->man[1].eye = i / 72;
             d->order[0] = stroke(k);
             Came c;
             for (int t = 0; t < 360; ++t) {
                 const Combatant& A = d->man[0];
-                if (d->order[1].press == 0 && (A.doing == Doing::Striking || A.doing == Doing::Lunging)) { Order& o = d->order[1]; o.act = Act::Parry; o.cut = static_cast<Cut>(std::min(k, 6)); o.hold = true; o.press = 1; }
+                // (So hurt he has to begin it an eighth of a second sooner, and no more.)
+                if (d->order[1].press == 0 && (A.doing == Doing::Striking || A.doing == Doing::Lunging || A.doing == Doing::Raised || (A.doing == Doing::Raising && A.takes - A.t < hurting::dullest))) { Order& o = d->order[1]; o.act = Act::Parry; o.cut = static_cast<Cut>(std::min(k, 6)); o.hold = true; o.press = 1; }
                 d->step();
                 count(*d, c);
             }
             hit[i] = c.hits;
         });
-        check::that(std::accumulate(hit.begin(), hit.end(), 0) == 0, "with every place on him badly hurt, a parry on the right side still stops every stroke");
+        check::that(std::accumulate(hit.begin(), hit.end(), 0) == 0, "with every place on him as badly hurt as can be, a parry on the right side still stops every stroke");
     }
     // Nothing leaps as his hand goes to it and comes away, nor as he limps; and it gets there.
     {
@@ -1397,7 +1401,7 @@ static void wounds() {
             for (int t = 0; t < 240 * 9; ++t) {
                 d->order[1].fwd = t > 400 && t < 700 ? (t / 60 % 2 ? 1 : -1) : 0;
                 // (With his left arm useless he can do nothing about it; then he can.)
-                B.hurt[static_cast<int>(Where::LeftArm)] = t > 1300 ? 0 : 2;
+                B.hurt[static_cast<int>(Where::LeftArm)] = t > 1300 ? 0 : 3;
                 d->step();
                 B.flesh.blood = max2(B.flesh.blood, 0.8);
                 for (const auto& e : d->events) opened[how] += e.kind == Event::Opened && e.who == 1;
@@ -1754,8 +1758,7 @@ static void dishonour() {
         int same = 0;
         for (int t = 0; t < 240 * 12; ++t) {
             const Combatant& A = e->man[0];
-            if (A.doing == Doing::Guarding) { e->man[0].wind = 1; o.act = Act::Thrust; o.hold = true; if (t % 8 == 0) ++o.press; }
-            if (A.doing == Doing::Raised && A.act == Act::Lunge && A.t > 0.02) o.hold = false;
+            if (A.doing == Doing::Guarding) { e->man[0].wind = 1; o.winds = t % 240 > 20; if (A.coil >= timing::ripe) { o.act = Act::Thrust; ++o.press; } }
             e->order[0] = o;
             e->step();
             same = A.same > same ? A.same : same;

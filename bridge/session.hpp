@@ -209,6 +209,8 @@ class Session {
                           static_cast<int>(m.guard), in_him, m.pressed);
             put(s);
             put(d.order[i].covers(m.cut) ? "\"covered\":true," : "\"covered\":false,");
+            std::snprintf(s, sizeof s, "\"coil\":%.3f,\"snap\":%.3f,\"braced\":%d,\"hasty\":%.2f,\"spurts\":%.5f,\"slain\":%d,", m.coil, m.snap, m.braced ? 1 : 0, m.hasty, m.flesh.spurts(d.w.tick), m.flesh.slain ? 1 : 0);
+            put(s);
             std::snprintf(s, sizeof s, "\"steady\":%.3f,\"no_skip\":%d,\"same\":%d,\"skipped\":%.2f,\"running\":%d,\"opening_at\":%d,\"opening_for\":%.2f,\"opening\":[", m.steady, m.no_skip ? 1 : 0, m.same, min2(m.skipped, 9), m.running ? 1 : 0, m.opening_at, min2(m.opening_for, 9));
             put(s);
             v3(m.opening);
@@ -295,7 +297,10 @@ class Session {
         o.cut = static_cast<Cut>(one_of(8, cut_count));
         o.hold = v[9] != 0;
         o.press = count(10);
-        o.strong = v[11] != 0;
+        o.strong = static_cast<int>(clamp(v[11], 0, 3)) & 1;
+        o.winds = static_cast<int>(clamp(v[11], 0, 3)) & 2;
+        // (All the strength there is comes of the moment: nobody is simply told to lunge.)
+        if (o.act == Act::Lunge) o.act = Act::Thrust;
         o.points = true;
         o.x = part(12, 10); o.y = part(13, 10);
         o.marked = v[14] != 0;

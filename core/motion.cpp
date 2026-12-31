@@ -975,7 +975,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             V3 to[4];
             const double out = style.opens ? smoothstep((reach_ - 0.25) / 0.5) : 0;
             // (Hurt, it is held close and then hangs.)
-            static const V3 hanging[4] = {{0, 0, -0.10}, {0.06, 0, 0.10}, {0.30, 0, 0}, {0, 0, 0}};
+            static const V3 hanging[4] = {{0, 0, -0.10}, {-0.5, 0, 0.10}, {0.30, 0, 0}, {0, 0, 0}};
             for (int k = 0; k < 4; ++k) to[k] = vlerp(vlerp(vlerp(style.idle[k], sighting[k], clamp(in.sights, 0, 1)), style.open[k], out), hanging[k], clamp(1.25 * in.hangs, 0, 1));
             if (in.left != Wish::Idle) send_left();
             else ease_arm(1, to, 14 + 14 * out);

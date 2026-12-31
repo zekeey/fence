@@ -1076,6 +1076,32 @@ func _ready():
 					for k in 40: game.advance(1./60.)
 					print("%-8s %-16s %5.1f ms a frame, of it %.1f the game's own; %d triangles, %d draws, at %s" % [game.DRESSES[d],without,all_,(Time.get_ticks_usec()-t0_)/40000.,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),get_viewport().get_texture().get_size()])
 			game.setup.dress=0
+		"stances":
+			# How he stands with each wound, whole, hurt, badly, and as bad as can be; from before him and from his side: --qa stances FOLDER [WEAPON]
+			alone=true
+			plays=true
+			words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+			game.setup.mine=int(args[3]) if args.size()>3 else 0
+			var sheet_=Image.create(210*8,250*7,false,Image.FORMAT_RGB8)
+			for place_ in 7:
+				for much_ in 4:
+					for v in 2:
+						view=11 if v==0 else 10
+						game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE; game.hud.visible=false
+						game.ask("practice"); game.ask("place 4.5"); game.men[1].visible=false; game.swords[1].visible=false
+						if place_<6: game.ask("hurt %d %d 0" % [place_,much_])
+						elif much_>0:
+							for p in 6: game.ask("hurt %d %d 0" % [p,much_])
+						for k in 90: game.advance(1./60.)
+						game.follow(1.)
+						await get_tree().process_frame
+						await RenderingServer.frame_post_draw
+						var im=get_viewport().get_texture().get_image()
+						var h=im.get_height()
+						im=im.get_region(Rect2i(int(im.get_width()*.5-h*.34),int(h*.12),int(h*.68),int(h*.81)))
+						im.resize(210,250,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
+						sheet_.blit_rect(im,Rect2i(0,0,210,250),Vector2i(210*(much_*2+v),250*place_))
+			sheet_.save_png(folder+"/stances.png")
 		"reels":
 			# The player's cut is parried: the ring that says when he can parry again, before and after: --qa reels FOLDER
 			alone=true
