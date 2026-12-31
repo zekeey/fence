@@ -1010,7 +1010,7 @@ func _ready():
 				for x in l: many+=int(x>3.)
 				print("%-20s middle %.2f  one in twenty %.1f  one in a hundred %.1f  most %.0f; over 3 pixels in %.1f of 100 pictures" % [q,l[l.size()/2],l[int(l.size()*.95)],l[int(l.size()*.99)],l.back(),100.*many/l.size()])
 			print("the ring jumps: ",jumps_.slice(0,24))
-			check(log_["ring"].back()<20. and log_["bar over him"].back()<20.,"the marks on him go with him and do not jump")
+			check(log_["ring"].back()<20. and log_["bar over him"].back()<20. and log_["opening"][int(log_["opening"].size()*.99)]<25.,"the marks on him go with him and do not jump")
 		"shown":
 			# How many pictures a second really come to the screen, the window on top of all others: --qa shown FOLDER [FULL]
 			get_window().always_on_top=true

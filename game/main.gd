@@ -237,6 +237,8 @@ func begin(watch,seed_value=-1):
 	his_pace=Vector3.ZERO
 	astray=Vector2.ZERO
 	astray_ring=0.
+	open_astray=Vector2.ZERO
+	hud.opening=Vector2(-999,-999)
 	skip=0
 	blows_was=0
 	his_blood=[1.,1.]
@@ -382,6 +384,9 @@ func aim():
 	if not drawing: held_at=ring_aim
 	swing=swing_at(held_at)
 
+var open_place=-1
+var open_astray=Vector2.ZERO
+var open_since=1.
 # What is drawn on the two of them, once the camera has moved.
 func place_marks():
 	hud.cursor=cursor
@@ -390,7 +395,15 @@ func place_marks():
 	hud.tip=camera.unproject_position(vec(state.m[0].tip))
 	var near_him=men[1].bone(0).origin.distance_to(men[0].bone(0).origin)
 	var open_at=vec(state.m[1].opening)
-	hud.opening=camera.unproject_position(open_at) if setup.opens and eye_on and near_him<4. and not state.m[1].dead else Vector2(-999,-999)
+	# (Where he is open changes from one place on him to another: the mark slides there, and does not hop.)
+	var seen_open=setup.opens and eye_on and near_him<4. and not state.m[1].dead
+	var open_is=camera.unproject_position(open_at) if seen_open else Vector2(-999,-999)
+	if not seen_open or hud.opening.x<-900.: open_astray=Vector2.ZERO
+	elif int(state.m[1].opening_at)!=open_place:
+		open_astray=hud.opening-open_is
+		open_since=0.
+	open_place=int(state.m[1].opening_at)
+	hud.opening=open_is+open_astray
 	hud.open_ring=maxf(camera.unproject_position(open_at+camera.global_basis.x*.08).distance_to(camera.unproject_position(open_at)),7.) if eye_on else 7.
 
 # The ring round him, after the camera has moved. It is where he is. Only through the final swing it holds still, for whoever
@@ -685,6 +698,8 @@ func advance(dt):
 		hud.coming=-1
 	else:
 		ring_follows(dt)
+		open_since+=dt
+		open_astray*=exp(-dt*20.*minf(open_since/.09,1.))
 		hud.foe=foe
 		hud.ring=foe_ring
 	place_marks()
