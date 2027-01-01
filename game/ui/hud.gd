@@ -261,6 +261,9 @@ func _draw():
 	elif doing in ["raising","raised","striking","lunging"]:
 		var c=get_parent().get_parent().called(0,int(me.cut) if int(me.act)==1 else 6 if int(me.act)==2 else 7)
 		doing=c[0]+("  ·  "+c[1] if c[1]!=c[0] else "")
+		# (Or he would not know why it takes longer.)
+		if me.doing=="raising" and float(me.hasty)>.25: doing+="  ·  slower: too soon after the last"
+		elif me.doing=="raising" and float(me.wind)<.25: doing+="  ·  slower: out of breath"
 	elif doing=="down":
 		doing=""
 	elif doing=="taking up his sword":
@@ -390,7 +393,10 @@ func field(screen,me):
 	if me.armed and foe.x>-900. and not parrying:
 		var s=seen(swing_way)
 		var gold=Color(GOLD,.95 if raised else .40)
-		wedge(c,R,R+(wide*.9 if raised else wide*.35),s,BROAD,gold)
+		# (It fills as he draws back: full, he is ready, and let go he strikes at once.)
+		var far=1. if does=="raised" else clampf(me.through,0.,1.) if does=="raising" else 0.
+		if raised and far<1.: wedge(c,R,R+wide*.9,s,BROAD,Color(GOLD,.28))
+		wedge(c,R,R+(wide*.9*maxf(far,.15) if raised else wide*.35),s,BROAD,gold)
 		arc_target(c,R,s,gold)
 		var way=Vector2.from_angle(deg_to_rad(-s))
 		if raised:

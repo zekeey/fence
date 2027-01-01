@@ -25,6 +25,7 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | Move the mouse | the point of your sword follows the cursor, a little behind it |
 | Hold left | draw back for a swing from wherever round him you point: any way, all the way round |
 | Move round him while you hold | the swing goes round with your hand. Well over to another side it is a feint |
+| Point at his body | the swing comes from where it last did; the gold mark shows where. Only what lies round him, or below his belly, changes it |
 | Let go of left | strike |
 | Q | a quick thrust, exactly where you point |
 | Hold E, let go | a lunge. Three marks: the longer you hold, the more is in it (below) |

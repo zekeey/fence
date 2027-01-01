@@ -591,6 +591,22 @@ func _ready():
 				button(MOUSE_BUTTON_LEFT,true); wait(8); button(MOUSE_BUTTON_LEFT,false); wait(2)
 				if int(game.state.m[0].act)!=1 or game.ways_apart(float(game.state.m[0].way),deg_to_rad(a))>.12 or not doings(70).has("striking"): ways_.append([a,rad_to_deg(float(game.state.m[0].way))])
 			failed+=check(ways_.is_empty(),"a swing comes from just where he points %s" % [ways_])
+			# On his body the cursor says where, not from which way: a hand that is not still does not make another swing of it.
+			var anew_=[]
+			for spot_ in [Vector2(0,0),Vector2(.05,-.35),Vector2(0,-.6),Vector2(-.2,-.1)]:
+				fresh_duel(seed_value)
+				point_at_side(2); wait(6)
+				point_to(game.foe+Vector2(spot_.x,-spot_.y)*game.foe_ring-game.get_viewport().get_visible_rect().size*.5); wait(4)
+				var told_=game.press
+				button(MOUSE_BUTTON_LEFT,true)
+				for k in 50: move(Vector2(3.*sin(k*1.7),3.*cos(k*2.3))); wait(1)
+				if game.press!=told_+1 or game.ways_apart(float(game.state.m[0].way),PI*.27)>.2 or game.state.m[0].doing!="raised": anew_.append([spot_,game.press-told_,rad_to_deg(float(game.state.m[0].way))])
+				button(MOUSE_BUTTON_LEFT,false)
+			failed+=check(anew_.is_empty(),"held with the cursor on his body, one swing stays one swing %s" % [anew_])
+			fresh_duel(seed_value)
+			button(MOUSE_BUTTON_LEFT,true); wait(6)
+			failed+=check(game.ways_apart(float(game.state.m[0].way),PI*.25)<.05,"before the hand has moved a swing comes from the upper right, not from below")
+			button(MOUSE_BUTTON_LEFT,false)
 			# Held, it goes round with his hand, and is not told anew.
 			fresh_duel(seed_value)
 			point_at_side(1); wait(8); button(MOUSE_BUTTON_LEFT,true); wait(40)
@@ -1229,6 +1245,35 @@ func _ready():
 					await shot("%s/chest_%d_%d.png" % [folder,q_,v_])
 				wait(200); view=15; game.follow(1.)
 				await shot("%s/chest_%d_late.png" % [folder,q_])
+		"press":
+			# The left button pressed and held against the computer, by a hand that is not quite still, its cursor here and there on
+			# him and beside him: how long till he is drawn back, from where, and how often he begins anew: --qa press FOLDER WEAPON
+			game.setup.mine=int(args[3]); game.setup.his=2
+			var rng_=RandomNumberGenerator.new(); rng_.seed=5
+			for v in 3:
+				for spot_ in [["untouched",null],["his chest",Vector2(0,0)],["just below",Vector2(.05,-.35)],["his belly",Vector2(0,-.6)],["his shoulder",Vector2(.5,.35)],["on the ring",Vector2(.75,.75)],["far out",Vector2(1.9,.8)]]:
+					var told_=[]; var ways_=[]; var times_=[]
+					for r_ in 12:
+						view=v
+						game.begin(false,10+r_); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE; game.mode="duel"
+						wait(70)
+						if spot_[1]!=null: point_to(game.foe+Vector2(spot_[1].x,-spot_[1].y)*game.foe_ring-game.get_viewport().get_visible_rect().size*.5)
+						wait(2)
+						var k=0
+						while not game.state.m[0].doing=="on guard" and k<200: wait(1); k+=1
+						var press_=game.press
+						button(MOUSE_BUTTON_LEFT,true)
+						var from_=-1.
+						var up_=-1
+						for f in 90:
+							move(Vector2(rng_.randfn(0.,2.),rng_.randfn(0.,2.))); wait(1)
+							var m=game.state.m[0]
+							if m.doing in ["hurt","beaten"]: break
+							if from_<0. and m.doing=="raising": from_=float(m.way)
+							if m.doing=="raised" and up_<0: up_=f+1
+						told_.append(game.press-press_); ways_.append(int(rad_to_deg(from_))); times_.append(up_)
+						button(MOUSE_BUTTON_LEFT,false)
+					print("%-18s %-13s told %s  frames till drawn back %s  from %s" % [game.VIEWS[v],spot_[0],told_,times_,ways_])
 		"stances":
 			# How he stands with each wound, whole, hurt, badly, and as bad as can be; from before him and from his side: --qa stances FOLDER [WEAPON]
 			alone=true

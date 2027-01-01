@@ -579,10 +579,10 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
     }
     // While he keeps his cut drawn back, or his parry, he may take it round with him, as fast as an arm goes: it is seen going.
     // (Farther than so much at once it is another: that he has to be told anew.)
-    if (o.hold && o.press == pressed && o.way >= 0 && cut != Cut::Thrust && o.cut != Cut::Thrust &&
+    if ((o.hold || doing == Doing::Raising) && o.press == pressed && o.way >= 0 && cut != Cut::Thrust && o.cut != Cut::Thrust &&
         ((act == Act::Cut && o.act == Act::Cut && (doing == Doing::Raising || doing == Doing::Raised)) || (doing == Doing::Parrying && o.act == Act::Parry))) {
-        const double to = wrap_angle(o.from() - way), most = (doing == Doing::Parrying ? 5.5 : 2.4) * dt;
-        if (absd(to) < 0.75) { way = turn_whole(way + clamp(to, -most, most)); cut = cut_of(way); }
+        const double to = wrap_angle(o.from() - way), most = (doing == Doing::Parrying ? 5.5 : 3.2) * dt;
+        if (absd(to) < (doing == Doing::Parrying ? 0.75 : 1.10)) { way = turn_whole(way + clamp(to, -most, most)); cut = cut_of(way); }
     }
     const Drawn& d = drawn(sword);
     Wish in;
@@ -735,7 +735,8 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             // Drawn back quickly and far, and held there a moment before it comes.
             // (An answer he does not hold: it goes round and comes.)
             const double held = over_ ? timing::loaded_over : answering ? 0.05 : timing::loaded;
-            const double up = smoothstep(u / (1 - held));
+            // (His arm is under way as soon as he is told.)
+            const double goes = clamp(u / (1 - held), 0, 1), up = over_ || answering ? smoothstep(goes) : 0.5 * smoothstep(goes) + 0.5 * (1 - sqr(1 - goes));
             up_.arm[up_.n - 1] = swing.ready();
             in.arm = up_.n == 2 ? mix(from, swing.ready(), up) : over_ ? up_.at(up) : answering ? up_.at(0.95 * lerp(smoothstep(u), u, 0.55)) : up_.at(clamp(u / (1 - held), 0, 1));
             // (His whole body goes to the side it comes from; and held there he does not stand still, but winds himself up.)

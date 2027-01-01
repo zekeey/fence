@@ -43,7 +43,8 @@ var gave=0               # The tick he last told him something.
 var drawing=false        # The left button is down: he is drawn back for an attack, and lets it go with the button.
 var swing=1              # The side of the other man the attack goes in on: see SIDES. (Never the middle.)
 # A cut may come from any way round him: that is an angle, as misura::way_of has it: 0 from above, PI/2 from the right, PI from below.
-var swing_way=0.         # The way mine is to come from,
+var swing_way=PI*.25     # The way mine is to come from,
+var steered=false        # Whether he has moved his hand yet: where the cursor lies before that says nothing.
 var ward_way=0.          # and the way his comes, as he sees it, that my parry is for.
 var answers=0            # Told to strike while he still parries: his answer goes off as the blades meet. 1: the button was down before, 2: he clicked.
 var left_down=false      # The left button itself, whatever has come of it.
@@ -246,6 +247,8 @@ func begin(watch,seed_value=-1):
 	tip_pace=[Vector3.ZERO,Vector3.ZERO]
 	tip_hard=[Vector3.ZERO,Vector3.ZERO]
 	cursor=Vector2.ZERO
+	steered=false
+	swing_way=PI*.25
 	press=0
 	cancel_actions()
 	last_word={}
@@ -407,8 +410,10 @@ func aim():
 	ring_aim=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
 	side=side_at(ring_aim)
 	if not drawing: held_at=ring_aim
-	swing=swing_at(held_at)
-	if held_at.length()>=.30: swing_way=fposmod(atan2(held_at.x,held_at.y),TAU)
+	# (On his body one aims at a place, and a hair's breadth there would be another way altogether: it stays as it was. It is
+	# what lies round him that says from where.)
+	if steered and not on_body(held_at): swing_way=fposmod(atan2(held_at.x,held_at.y),TAU)
+	swing=swing_at(Vector2(sin(swing_way),cos(swing_way)))
 	if ring_aim.length()>=.50: ward_way=fposmod(atan2(-ring_aim.x,ring_aim.y),TAU)
 
 var open_place=-1
@@ -460,8 +465,12 @@ func ring_follows(dt):
 	# ring round him, or the way a swing comes from would change by itself. On his body it does not: there one has to aim.)
 	var middle_=get_viewport().get_visible_rect().size*.5
 	var lies_=(middle_+cursor).distance_to(foe_was)/maxf(ring_was,1.)
-	if act==4 and hold or lies_>.55 and lies_<1.5:
+	# (And drawn back for a swing, only his hand takes it round.)
+	if not steered and mode!="menu" and not demo: cursor=foe-middle_      # (Till he moves his hand it rests on him.)
+	elif act==4 and hold or drawing or lies_>.55 and lies_<1.5:
 		cursor=foe+(middle_+cursor-foe_was)*foe_ring/ring_was-middle_
+	# (Nor does he slip out from above it as the two come nearer and the eye looks down: it stays at the height of him it was at.)
+	elif lies_<=.55: cursor.y=foe.y+(middle_.y+cursor.y-foe_was.y)*foe_ring/ring_was-middle_.y
 
 func meets(from,way,on,normal):
 	var towards=way.dot(normal)
@@ -496,6 +505,9 @@ func swing_at(d):
 			next=k
 	return next
 
+# Whether that place, in rings from the middle of his chest, is on his body: breast and belly.
+func on_body(d): return Vector2(d.x/.55,(d.y+.20)/.72).length()<1.
+
 # How far one way round is from another.
 func ways_apart(a,b): return absf(wrapf(a-b,-PI,PI))
 
@@ -521,6 +533,7 @@ func draw_back():
 # While the button is down he may take it round with him: a little way, and his arm goes along; far round, and it is another
 # stroke: he shows him one, and the other comes.
 const ANOTHER=.70
+const TURNS=1.05         # For a swing it takes more: nearer than that, his arm only goes along.
 func turn_over(dt):
 	var m=state.m[0]
 	# The blades have met: now his answer, kept back only if the button is still down.
@@ -535,9 +548,9 @@ func turn_over(dt):
 	# (After a skip, too, with the button still down.)
 	if left_down and not drawing and act==0 and m.doing in ["on guard","recovering"]: draw_back()
 	if not drawing or not act in [1,2]: return
-	if m.doing in ["raising","raised"] and ways_apart(swing_way,float(m.way))>ANOTHER:
+	if m.doing in ["raising","raised"] and ways_apart(swing_way,float(m.way))>TURNS:
 		turning+=dt
-		if turning>.045: strike(true)
+		if turning>.07: strike(true)
 	else: turning=0.
 	# (Struck or stopped while he held it, he draws back again as soon as he can.)
 	if m.doing=="on guard" and state.t-gave>36 and m.wind>.15 and int(m.foul)==0: strike(true)
@@ -576,14 +589,13 @@ func _input(e):
 		ward(e.pressed,Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 	if e is InputEventMouseMotion:
 		var d=e.relative*float(setup.sensitivity)
+		steered=steered or d!=Vector2.ZERO
 		var half=get_viewport().get_visible_rect().size*.5-Vector2(12,12)
 		cursor=(cursor+d).clamp(-half,half)
 		if drawing:
 			# (Where he points on him now, if that is still the same side: then he is only following him.)
-			held_at=(held_at+Vector2(d.x,-d.y)/foe_ring).limit_length(1.6)
 			var at=get_viewport().get_visible_rect().size*.5+cursor
-			var now=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
-			if now.length()>=.30: held_at=now
+			held_at=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
 		if act==4 and hold:
 			# A parry goes along to the side he points to.
 			aim()
@@ -605,7 +617,8 @@ func _input(e):
 					meant=mark-men[1].bone(2).origin
 					# (Gone over to another side, or knocked out of it meanwhile, it is told anew: it comes as soon as it can.)
 					if act in [1,2]:
-						if ways_apart(swing_way,float(state.m[0].way))>ANOTHER or not state.m[0].doing in ["raising","raised"]: strike(false)
+						var off_=ways_apart(swing_way,float(state.m[0].way))
+						if off_>TURNS or off_>ANOTHER and state.m[0].doing=="raised" or not state.m[0].doing in ["raising","raised"]: strike(false)
 						hold=false
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			ward(e.pressed,Input.is_physical_key_pressed(KEY_SHIFT))
@@ -704,7 +717,7 @@ func order():
 		press+=1
 	# (Pointed at the middle of him, a cut goes where it usually goes from its side.)
 	var ring=ring_aim
-	if act==1 and ring.length()<.50: ring=Vector2(sin(swing_way),cos(swing_way))*1.05
+	if act==1 and on_body(ring): ring=Vector2(sin(swing_way),cos(swing_way))*1.05
 	if not (setup.exact or act==1 and state.m[0].doing in ["raising","raised","striking"]): ring=Vector2(99,99)
 	var way=swing_way if act==1 else ward_way if act==4 and cut!=6 else -1.
 	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d%s" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong)+2*int(winding()),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0," %.4f %.4f %.4f" % [ring.x,ring.y,way]]
