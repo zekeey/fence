@@ -12,6 +12,11 @@ constexpr double heavy_ = 1.9, turns_ = 0.055;                                  
 constexpr double wound_stiff = 16000, wound_turns = 60;
 constexpr double follows_cut = 0.05, follows_point = 0.11;      // So long he still strikes on into him, s; then he draws it back,
 constexpr double draws = 1.9;          // m/s, as far as his arm goes.
+// A point goes in and comes out on one line, whatever he does on whom it is.
+constexpr double goes_in = 0.070, goes_in_far = 0.035;     // So long it stands in him, s, and after a lunge so much longer;
+constexpr double runs_on = 0.045;                           // (in which the stroke dies away, s;)
+constexpr double drawn_out = 0.24;                          // then the arm takes it back to where it set out from, s,
+constexpr double clears = 0.035;                            // till it is so far out of him, m.
 constexpr double most_held = 0.50;     // By now he has it out, whatever held it.
 double whole(double x) { return static_cast<double>(static_cast<long long>(x * 1e6 + (x < 0 ? -0.5 : 0.5))) * 1e-6; }
 double capped(double x, double m) { return x > m ? m : x < -m ? -m : x; }
@@ -42,11 +47,74 @@ void Combatant::catches(const World& w, const Combatant& him, int seg, const V3&
     if (c.wedged && c.deep < 0.02) { c.v *= 0.10; c.w *= 0.10; }
     c.held = unrotate(F.q, c.x - F.x);
     c.lies = conj(F.q) * W.q;
+    if (!with_the_point) return;
+    c.lies = W.q;
+    c.line = blade;
+    c.from = c.x;
+    c.across = clamp_len(c.v - blade * dot(c.v, blade), 3);
+    c.turns = clamp_len(c.w, 8);
+    c.on_u = progress;      // (Both may have struck at once, and he is hurt already.)
+    c.rate = 1 / runs();
+}
+
+// The point in him. The sword has the right of way: it runs on along its own line, stands, and is drawn back along the same line, and
+// he goes with it or slides off it. Only if the wound goes to the side does the blade turn after it a little.
+ArmPose Combatant::runs_through(const World& w, const Combatant& him, const ArmPose& wants) {
+    Caught& c = caught;
+    const SwordDef& d = sword_def(sword);
+    const Body& F = him.h.b(c.seg);
+    const double dt = w.params.dt;
+    c.t += dt;
+    const double stands_for = goes_in + (act == Act::Lunge ? goes_in_far : 0);
+    constexpr double dies = 0.018;
+    const double left = dies * (1 - dexp(-c.t / dies));
+    // (He goes back himself, and it with him.)
+    const V3 entry = F.point(c.entry);
+    V3 aside{};
+    if (!him.floored() && !him.flesh.out) { const V3 v = entry - c.was; aside = clamp_len(v - c.line * dot(v, c.line), 0.14); }
+    constexpr double k = 30;
+    c.beside_v += ((aside - c.beside) * (k * k) - c.beside_v * (2 * k)) * dt;
+    c.beside += c.beside_v * dt;
+    c.beside = {whole(c.beside.x), whole(c.beside.y), whole(c.beside.z)};
+    c.beside_v = {whole(c.beside_v.x), whole(c.beside_v.y), whole(c.beside_v.z)};
+    c.x = c.from + c.across * left;
+    c.q = qnormalize(from_to(c.line, normalize(c.line * 0.85 + c.beside)) * qexp(c.turns * left) * c.lies);
+    c.hole = c.was + c.beside;
+    const Body& W = w.bodies[weapon];
+    c.depth = dot(W.point(V3{0, d.blade, 0} - d.com) - entry, c.line);
+    c.pull = c.line * (c.back ? -45.0 : 110.0);
+    // The arm goes on as it was drawn, and dies away; then back to where it set out from. (The line is seen to in solid.)
+    ArmPose r = swing.at(min2(1, c.on_u + c.rate * runs_on * (1 - dexp(-c.t / runs_on))));
+    if (c.t >= stands_for) {
+        if (!c.back) {
+            c.back = true;
+            c.turned_at = c.t;
+            c.out = r;
+            if (doing == Doing::Striking || doing == Doing::Lunging)
+                go(Doing::Recovering, (takes - t) + (doing == Doing::Lunging ? timing::recover_lunge * (running ? 1.6 : 1) : timing::recover) * pace());
+        }
+        r = mix(c.out, swing.ready(), smoothstep((c.t - stands_for) / drawn_out));
+    }
+    if (c.back && (c.depth < -clears || c.t > stands_for + drawn_out)) {
+        // (From where the arm really is, and as it goes.)
+        comes_out();
+        if (flow_.on()) r = flow_.step(rest_, dt);
+    }
+    return r;
+}
+
+// Out of him: from there back on guard, and as fast as the arm goes already.
+void Combatant::comes_out() {
+    caught.on = false;
+    caught.pull = {};
+    if (flesh.out || !has_) return;
+    flow_.goes_on(p.told(), max2(takes - t + 0.01, 0.18));      // (Not sooner than he is done with it.)
 }
 
 // One tick of it: where the arm now has to be. `wants`: where the stroke would have it.
 ArmPose Combatant::drags(const World& w, const Combatant& him, const ArmPose& wants) {
     Caught& c = caught;
+    if (c.point) return runs_through(w, him, wants);
     const SwordDef& d = sword_def(sword);
     const Body& F = him.h.b(c.seg);
     const double dt = w.params.dt, h_ = dt / 8;

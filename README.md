@@ -72,6 +72,8 @@ view follows him, unless you switch off "Always face him" in the settings: then 
 | 0.95 s | a strong one, deeper by a third again |
 | 1.60 s | all you have. It goes through a guard that only stands in the way. But he has seen it coming for two seconds: keep it for when he cannot answer |
 
+**A thrust goes straight** to where you point, and in him it stays on its line: it runs in, and comes out the way it went. A thrust slides past the outer half of a sword that only lies in its way; a parry, and the strong half near the hilt, stop it. He goes back off the point and his hand goes to the wound. The second arc of a lunge through the body brings him to his knee, the third throws him down.
+
 **A thrust in the face throws a man down.** One that does not glance, by either of the two: a second is his death, and the fullest lunge kills at once. Thrown down you get up by yourself, in some two and a half seconds: over on an elbow, on hands and knees, a foot under you, bent, standing. W A S D move you all the while, from hands and knees on. With a knee on the floor you can parry, bent you can strike. Hold C to stay low. To strike a man who is on the floor is a foul act.
 
 What you have gathered goes into other things too. While you hold E:
@@ -93,7 +95,7 @@ Nothing passes through a man. The sword stops as deep as the blow carries it, an
 
 ### What beats what
 
-- **Steel is solid.** A sword does not go through the other sword, nor through the other man, nor through you or the floor. Blades that meet slide along each other or push each other aside, and to get to the other side of his you have to go round its point; your arm draws back for that by itself. Only a stroke that hits goes in. So near him that your point would be in him, you hold your guard back.
+- **Steel is solid.** A sword does not go through the other sword, nor through the other man, nor through you or the floor. Blades that meet slide along each other or push each other aside, and to get to the other side of his you have to go round its point; your arm draws back for that by itself. Only a stroke goes in, and it has the right of way: nothing of his body turns it aside, from when you let it go till it is out of him again. So near him that your point would be in him, you hold your guard back.
 - **Steel stops steel, and nothing else does.** A parry counts only if your blade really meets his. Point the right way in time, and your hand takes the sword to where his will be: that takes about a fifth of a second. Press later than that and the blow goes home. A sword that happens to be in the way stops a blow too, but that is no parry and does not give you the turn.
 - **Aim your parry.** A cursor too far inside or outside the arc is no parry even on the correct side. It need not be exact: a third of a right angle to either side still stops the stroke. (Switch off "Parries must be exact" in the menu, and the right side is enough.) A successful parry gives you the turn. He can parry your answer, but he cannot strike or skip until he recovers.
 - **It gets quicker.** The first answer lands 0.8 s after the parry, each one after it a twenty-fifth sooner, down to just under half a second. You need keep no time: an answer

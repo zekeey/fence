@@ -612,6 +612,12 @@ void ArmFlow::thrown(const ArmPose& now, double back, double seconds) {
     left_ = seconds;
 }
 
+void ArmFlow::goes_on(const ArmPose& now, double seconds) {
+    at_ = now;
+    for (int k = 0; k < 15; ++k) v_[k] = k < 12 ? clamp(goes_[k], -25, 25) : clamp(goes_[k], -6, 6);
+    left_ = seconds;
+}
+
 ArmPose ArmFlow::step(const ArmPose& to, double dt) {
     double x[15], goal[15];
     spread(at_, x);

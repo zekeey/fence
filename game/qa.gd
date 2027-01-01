@@ -1292,6 +1292,37 @@ func _ready():
 					im=im.get_region(Rect2i(int(mid.x-h*.446),int(mid.y-h*.5),int(h*.893),int(h))); im.resize(250,280,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
 					all.blit_rect(im,Rect2i(0,0,250,280),Vector2i(250*i,280*cut_))
 			all.save_png("%s/arms.png" % folder)
+		"thrust":
+			# A thrust of his own into the other man, or a full lunge, and what becomes of both: a picture every thirtieth of a second:
+			# --qa thrust FOLDER [VIEW] [MINE] [quick, lunge or cut] [PART, as the bones go: 0 hips, 2 chest, 4 head]
+			alone=true
+			view=int(args[3]) if args.size()>3 else 2
+			game.setup.mine=int(args[4]) if args.size()>4 else 1
+			var how_=args[5] if args.size()>5 else "quick"
+			var part_=int(args[6]) if args.size()>6 else 2
+			fresh_duel(4); game.hud.visible=false
+			game.ask("place %.2f" % (2.15 if how_=="lunge" else 1.72))
+			for k in 20:
+				point_to(game.camera.unproject_position(game.men[1].bone(part_).origin)-game.get_viewport().get_visible_rect().size*.5); wait(1)
+			if how_=="lunge":
+				tap(KEY_E,true)
+				for k in 62: point_to(game.camera.unproject_position(game.men[1].bone(part_).origin)-game.get_viewport().get_visible_rect().size*.5); wait(1)
+				tap(KEY_E,false)
+			else:
+				tap(KEY_Q,true); wait(8); tap(KEY_Q,false)
+			wait(2)
+			var all=Image.create(6*330,5*290,false,Image.FORMAT_RGB8)
+			for i in 30:
+				wait(2)
+				await get_tree().process_frame
+				RenderingServer.force_draw(false)
+				var im=get_viewport().get_texture().get_image()
+				var h=im.get_height()*(.74 if view==2 else .8)
+				var mid=(game.camera.unproject_position(game.men[0].bone(1).origin)+game.camera.unproject_position(game.men[1].bone(1).origin))*.5*im.get_width()/get_viewport().get_visible_rect().size.x
+				if view==1: h=im.get_height(); mid=Vector2(im.get_width()*.5,h*.5)
+				im=im.get_region(Rect2i(int(mid.x-h*.569),int(mid.y-h*.5),int(h*1.138),int(h))); im.resize(330,290,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
+				all.blit_rect(im,Rect2i(0,0,330,290),Vector2i(330*(i%6),290*(i/6)))
+			all.save_png("%s/thrust.png" % folder)
 		"solid":
 			# Two swords that meet, and what becomes of them in the half second after: --qa solid FOLDER [VIEW] [MINE HIS]
 			alone=false

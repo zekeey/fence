@@ -1013,3 +1013,30 @@ The player: "Why do repeated thrusts to the face not kill someone immediately or
 **Balance.** Who hits first still wins about 61 of 100. Of 126 duels between masters 79 had a fall in them, and he who fell first won 34 of those. Who has had the point in his face keeps his sword before it from then on, if he is a computer: without that one trick, skipping aside and thrusting at wherever he was open, beat a master 18 times in 24. Now it is 10.
 
 `--qa down FOLDER [VIEW] [HIS] [lost]` draws it, a picture every tenth of a second; in the tests: `thrown_down`.
+
+### Thrusts that go straight, in and out (`keeps_line` in `core/solid.cpp`, `runs_through` in `core/caught.cpp`)
+
+The player: "it doesn't look like a clean movement, it looks like a jagged mess. The sword should always take priority, if a players certain body parts need to be disabled collision in order for the sword to pass through cleanly and for them to slide off of it, or grab their wound and fall to the ground, then do it"; and: "the thrusts once enter the body, teleport outside of it".
+
+**What was wrong.**
+
+- Even with nobody there a thrust weaved. The arm is drawn in three places and goes through its angles between them: the point went up to 10 cm off the straight line and turned through 200 to 400 degrees on the way.
+- In the man the sword hung between two springs, the arm's and the wound's. The point went 15 cm up and down in him.
+- As soon as the stroke had told, his body was solid to it again, with the blade in the middle of him: it was pushed out at the side in a few ticks. That was the jump out of the body.
+- A sword that only lay there stopped a thrust dead, however lightly they touched.
+
+**What is so now.**
+
+- On its way out the joints are set so that the point goes along the line to its mark: at most 1 cm off it, where no steel is in the way. If something has held him off, the arm first comes round to the line.
+- From when a thrust is drawn back (a cut, from when it is let go) till the blade is out of him again, nothing of the other man is in its way (`in_him`). If it is over and still in him, the sword is drawn back along itself.
+- A point in him has no springs. The stroke runs on and dies away (0.07 s, a lunge 0.105), and the arm takes it back to where it set out from, the blade on its line through the wound. Where it comes out the arm goes on to its guard as fast as it goes already. From one tick to the next the point's speed changes by 3 m/s at the most. Edges still go as they went, held by the wound.
+- He goes back off the point, 30 cm and more, and his hand goes to the wound. By how much was in the lunge: the first arc no more than that; the second, or a second bad wound in the same place, brings him to his knee; the third, through the body, throws him down.
+- A thrust that meets the weak half of a sword nobody wards with pushes it aside. A parry, another stroke and the strong half stop it as before.
+- A thrust that is parried stops in one tick. Before, the arm ran on for some ticks after the body had stopped, and whipped the point round.
+- An arm that was held off follows what it is at as that moves, instead of braking for it.
+- A lunge into the face from a stand throws him down too. It had missed the limit for a steady aim by nothing at all.
+
+**Balance.** Who hits first wins 62 of 100 (360 duels between masters). A right parry begun 0.18 s before the blow stops 94 of 100; it was 89.
+
+`--qa thrust FOLDER [VIEW] [MINE] [quick|lunge] [PART]` draws one, a picture every thirtieth of a second; in the tests: `goes_straight`, `run_through`.
+

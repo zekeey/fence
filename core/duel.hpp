@@ -254,6 +254,14 @@ struct Caught {
     Q q;
     V3 pull;                       // and what it does to him, N.
     double eases = 0;              // Free again: how far his arm is still from what he is at, 1..0.
+    // (Of a point that has gone in, which has a way of its own: the line it goes on, in the world; what was left of its speed across that line, and of its turning;)
+    V3 line, across, turns;
+    V3 from, beside, beside_v;     // where the hand was; how far the wound has gone to the side since, and how fast it goes, as he follows it.
+    double on_u = 0, rate = 0;     // How far through the stroke he was, 0..1, and how fast, 1/s.
+    V3 hole;                       // Where the blade goes through his skin, as the line has it.
+    bool back = false;             // He draws it out,
+    double turned_at = 0;          // since then,
+    ArmPose out;                   // from so.
 };
 
 struct Combatant {
@@ -262,7 +270,15 @@ struct Combatant {
     double barred = 0;             // For how long it has kept him from where he would go, s,
     double drawn_back = 0;         // and how far he has drawn his sword back along itself to get round it, m.
     double leans = 0;              // His blade has been on the other man's body for so long, s.
-    void lets_be() { held_off = false; barred = drawn_back = leans = 0; for (V3& v : held_v) v = {}; }
+    V3 thrusts_along;              // The way his point goes, once it is let go; nothing if it does not.
+    V3 tip_was, tip_goes;          // Where his point was, and how far it went in the last tick.
+    V3 asked[4];                   // Where he would have had it in the last tick,
+    bool asks = false;             // if that is known.
+    V3 off_line[4], off_goes[4];   // How far the arm was from the stroke as that began, and how fast it comes to it;
+    bool led = false;              // it was kept to its line in the last tick.
+    bool in_him = false;           // His stroke, and so his blade, may be in the other man: till it is out nothing of him turns it aside.
+    double in_him_for = 0;         // And for how long it has been since the stroke was over, s.
+    void lets_be() { held_off = false; barred = drawn_back = leans = 0; led = asks = false; for (V3& v : held_v) v = {}; }
     Human h;
     Performer p;
     Flesh flesh;
@@ -353,6 +369,8 @@ struct Combatant {
     // His blade has met that part, and is in it so deep.
     void catches(const World& w, const Combatant& him, int seg, const V3& at, const V3& in, double deep, bool bone, bool with_the_point);
     ArmPose drags(const World& w, const Combatant& him, const ArmPose& wants);
+    ArmPose runs_through(const World& w, const Combatant& him, const ArmPose& wants);
+    void comes_out();
     void dragged(World& w, const Combatant& by);
 
     bool armed() const { return has_; }
@@ -371,6 +389,8 @@ struct Combatant {
     bool floored() const { return rise > 0 && rise < 4; }
     bool lies() const { return rise > 0 && rise < 2; }
     void fells(World& w, const V3& push);
+    // Back off the point that is in him. (Taken to the millimetre a second: what is left of it stays, and the same duel from the other end is to be the same.)
+    void slides(const V3& way, double seconds) { auto r = [](double x) { return static_cast<double>(static_cast<long long>(x * 1e3 + (x < 0 ? -0.5 : 0.5))) * 1e-3; }; slides_ = {r(way.x), 0, r(way.z)}; slides_for_ = slides_all_ = seconds; }
     void sinks_back(const V3& push);      // Struck as he gets up.
     void gets_up(World& w, const Order& o, const Combatant& him);      // One tick of 1 to 3.
     int faced = 0;                 // How many thrusts have gone into his face.
@@ -486,6 +506,8 @@ private:
     void begin(World& w, const Order& o, bool again, const Exchange& ex, const Human& him);
     void settle();
     V3 shoved_;                    // Pushed, he goes that way, m/s, for so long, s.
+    V3 slides_;                    // The same for who is pushed back by a point.
+    double slides_for_ = 0, slides_all_ = 1;
     double shoved_for_ = 0, shoved_all_ = 0.24;
     Foul shows_ = Foul::None;      // What was last done to him, how long ago, s, and how much of it told.
     double shows_t_ = 9, shows_much_ = 0;

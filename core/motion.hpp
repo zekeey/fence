@@ -47,6 +47,8 @@ public:
     void watch(const ArmPose& now, double dt);
     // and thrown back from what it struck it comes away with a part of that, and is where it goes in so long.
     void thrown(const ArmPose& now, double back, double seconds);
+    // Or it goes on as it goes, and is there in so long.
+    void goes_on(const ArmPose& now, double seconds);
 
 private:
     ArmPose at_;

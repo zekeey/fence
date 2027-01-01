@@ -278,7 +278,7 @@ void Combatant::mend() {
     h.vigor = 1;
     wind = 1;
     dust = 1;
-    blind = hobbled = shaken = numb = shoved_for_ = 0;
+    blind = hobbled = shaken = numb = shoved_for_ = slides_for_ = 0;
     shows_t_ = 9;
     for (int k = 0; k < foul_count; ++k) fouled[k] = knows[k] = 0;
     bowel = Bowel{};
@@ -467,7 +467,7 @@ void Combatant::aim(const World& w, const Order& o, const Human& him) {
     p.way_to(h, mark, a, b);
     const bool lunge = act == Act::Lunge;
     // On its way out the point is kept to its line, as a hand does that sees where it goes.
-    if (goes && with_point() && progress > swing.meets * (act == Act::Cut ? 0.55 : 0.40)) {
+    if (goes && act == Act::Cut && with_point() && progress > swing.meets * 0.55) {
         const V3 now = w.bodies[weapon].point(V3{0, sword_def(sword).blade, sword_def(sword).curve} - sword_def(sword).com);
         double x, y;
         p.way_to(h, now, x, y);
@@ -672,6 +672,12 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             in.move = shoved_ * (0.15 + 0.85 * clamp(shoved_for_ / shoved_all_, 0, 1)) + in.move * 0.2;
             in.brisk = 70;
         }
+        // Struck with the point he goes back off it.
+        if (slides_for_ > 0) {
+            slides_for_ = max2(0, slides_for_ - dt);
+            in.move = slides_ * (smoothstep(1.6 * slides_for_ / slides_all_) * smoothstep((slides_all_ - slides_for_) / 0.10)) + in.move * 0.3;
+            in.brisk = max2(in.brisk, 45);
+        }
         stay_in_yard(in.move, p.root, w.params.yard);
     }
     {
@@ -861,7 +867,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             break;
         }
         case Doing::Hurt:
-            in.arm = mix(from, rest, smoothstep(u) * 0.8);
+            in.arm = flow_.on() ? flow_.step(rest, dt) : mix(from, rest, smoothstep(u) * 0.8);
             in.press = -0.7 * (1 - smoothstep(u));
             if (t >= takes) go(Doing::Guarding, 0.16);
             break;
@@ -921,7 +927,8 @@ void Combatant::holds_on(const World& w, const Combatant& him, Wish& in) {
         // (It is work to have it out again.)
         if (!him.flesh.out) wind = max2(min2(wind, 0.15), wind - 0.45 * w.params.dt);
         // (He goes no farther onto him than his blade does.)
-        const V3 on = normalize(flat(him.p.root - p.root));
+        // (As he stood in the last tick: what he does in this one depends on who is asked first.)
+        const V3 on = normalize(flat(him.h.b(Pelvis).x - h.b(Pelvis).x));
         in.move -= on * max2(0, dot(in.move, on));
         in.brisk = 30;
     }
@@ -1342,7 +1349,7 @@ void Duel::meet() {
         if (steel && faced && his == Doing::Parrying && (looks || B.t > timing::parry_sets)) fate[i].what = looks ? 1 : 2;
         else if (steel && live(1 - i)) fate[i].what = met[i].flesh ? 3 : 4;
         // (A sword nobody holds against it gives way, if it is struck on its weak end.)
-        else if (steel && faced && (looks || on < (A.cut == Cut::Thrust ? 1.1 : 0.55)) && (his == Doing::Guarding || his == Doing::Raising || his == Doing::Raised || his == Doing::Recovering)) fate[i].what = 2;
+        else if (steel && faced && (looks || on < 0.55) && (his == Doing::Guarding || his == Doing::Raising || his == Doing::Raised || his == Doing::Recovering)) fate[i].what = 2;
         else if (met[i].flesh) fate[i].what = 3;
     }
     // Two strokes that meet each other stop each other.
@@ -1465,12 +1472,17 @@ void Duel::meet() {
             // A point that goes into his face, and does not only slide along the bone, hurts him badly, and throws him down. A second one
             // is his death; and with all a man's strength behind it the first is (Flesh::blow).
             // (Out of a skip, or one on the heels of another, the point has no aim to speak of: it slides along the bone.)
-            const bool faces_it = thrust && x.seg == Head && !(how & Event::Glancing) && A.steady > 0.45 && A.hasty < 0.35;
+            const bool faces_it = thrust && x.seg == Head && !(how & Event::Glancing) && A.steady > 0.40 && A.hasty < 0.35;
             if (faces_it && !practice && ++B.faced > 1) B.flesh.slain = true;
             B.hurts(x.seg, x.at, A.strong || A.charge > 0.9 || lames || faces_it ? 2 : 1, how & Event::Glancing);
             // (To first blood it is over with that, and nobody falls; nor does he who stands there to be learned on. A cut to the head
             // does it too, with all a man has in it.)
-            const bool falls = !practice && terms == Terms::Death && x.seg == Head && !(how & Event::Glancing) && (faces_it || (!thrust && A.strong));
+            // And all a man has, through the body on the point, throws him down too.
+            const bool trunk = x.seg <= Thorax && x.seg >= Pelvis, sound = !practice && terms == Terms::Death && !(how & Event::Glancing);
+            const bool run_through = sound && thrust && trunk && A.act == Act::Lunge && A.charge > 0.9 && !A.running && A.steady > 0.40 && A.hasty < 0.35;
+            const bool falls = (sound && x.seg == Head && (faces_it || (!thrust && A.strong))) || run_through;
+            // (Half of it, or a second one in the same place, and his knee goes, and his hand to the wound.)
+            const bool kneels = sound && thrust && trunk && !falls && B.rise == 0 && (B.hurt[static_cast<int>(place)] >= 2 || (A.act == Act::Lunge && A.charge > 0.4 && !A.running && A.hasty < 0.35));
             {
                 Wound& y = B.flesh.wounds.back();
                 const bool belly = y.seg == Abdomen || y.seg == Pelvis;
@@ -1482,20 +1494,26 @@ void Duel::meet() {
                 }
             }
             A.spent = true;
-            if (!falls) A.catches(w, B, x.seg, met[i].at, met[i].in, x.depth, x.bone, thrust);      // (He falls off the point.)
+            if (!falls || thrust) A.catches(w, B, x.seg, met[i].at, met[i].in, x.depth, x.bone, thrust);      // (Falling, he falls off the point.)
             // The part it meets goes with the blow: the head is knocked round, a leg gives.
             if (x.seg == Head || x.seg == Neck) B.p.snaps(cross(met[i].at - B.h.b(Neck).x + up * 0.05, normalize(met[i].in)) * ((thrust ? 30 : 62) * (heavy ? 1.3 : 1)));
             if (x.seg >= ThighR) B.p.buckles(heavy ? 1.9 : 1.3);
             if (!B.armed() && A.strikes_unarmed()) ++A.unarmed_hits;
             if (A.strikes_fallen()) ++A.fallen_hits;
             const bool was_open = doing[1 - i] == Doing::Beaten || B.reels();
-            const V3 push = (back * -1 + met[i].in * 0.6) * (heavy ? 3.4 : 2.2);
+            const V3 push = (back * -1 + met[i].in * 0.6) * ((heavy ? 3.4 : 2.2) * (thrust ? 0.45 : 1));      // (The point goes in before it pushes.)
             const bool low = B.floored();
             if (falls && !low) {
                 B.fells(w, back * -(heavy ? 3.6 : 2.9) + up * 0.2);
                 if (!B.flesh.slain) events.push_back({Event::Fell, w.tick, 1 - i, B.middle(), heavy ? 1.5 : 1, {}});
             } else if (low) B.sinks_back(back * -1);
-            else { B.wounded(heavy ? timing::hurt_strong : timing::hurt, push); B.sinks_back(back * -1); }
+            else {
+                B.wounded(heavy ? timing::hurt_strong : timing::hurt, push);
+                B.sinks_back(back * -1);
+                if (kneels) B.rise = 4;
+                // (And he goes back with it, off the point.)
+                if (thrust) B.slides(normalize(flat(met[i].in) * 0.5 - back) * (heavy ? 2.3 : 1.7), heavy ? 0.42 : 0.34);
+            }
             // A strong riposte takes his sword as well.
             if (was_open && A.strong && B.armed() && !B.floored()) B.disarm(w, back * -1.0);
             drawn_blood[i] = true;
@@ -1692,12 +1710,12 @@ void Combatant::digest(Digest& mix) const {
     for (int k = 0; k < foul_count; ++k) { mix(fouled[k]); mix(knows[k]); }
     mix(sharp); mix(answering); mix(guesses); mix(step_to); mix(wrests);
     for (int k = 0; k < where_count; ++k) { mix(hurt[k]); mix(bound[k]); }
-    mix(rich); mix(thrusts); mix(power); mix(way); mix(breath_); mix(coiled_); mix(masters_); for (double a : ails_) mix(a); mix(coil); mix(braced); mix(heaves); mix(wound_); mix(winds_); mix(uncoils_); mix(idle_); mix(flurry); mix(hasty); mix(flesh.slain); mix(caught.on); mix(caught.x); mix(caught.t); mix(caught.depth); mix(caught.eases); mix(eye); mix(lame); mix(presses); mix(on_it); mix(off_it); mix(dries_in);
+    mix(rich); mix(thrusts); mix(power); mix(way); mix(breath_); mix(coiled_); mix(masters_); for (double a : ails_) mix(a); mix(coil); mix(braced); mix(heaves); mix(wound_); mix(winds_); mix(uncoils_); mix(idle_); mix(flurry); mix(hasty); mix(flesh.slain); mix(caught.on); mix(caught.x); mix(caught.t); mix(caught.depth); mix(caught.eases); mix(caught.from); mix(caught.beside); mix(thrusts_along); mix(led); mix(in_him); mix(in_him_for); mix(eye); mix(lame); mix(presses); mix(on_it); mix(off_it); mix(dries_in);
     mix(has_); mix(point_); mix(point_v_); mix(stray_); mix(astray_); mix(told_); mix(told_for_); mix(told_to_ward_); mix(skipped_); mix(skips_to_); mix(skip_for_); mix(skip_press_);
     mix(last_sort_); mix(again_); mix(since_); mix(exposed_); mix(owed_); mix(wards_); mix(run_); mix(beat_); mix(over_);
     for (const Carriage* c : {&carried_, &carried_from_}) { mix(c->reach); mix(c->bow); mix(c->roll); mix(c->sink); }
     mix(beaten_down_); mix(give_); mix(give_v_); mix(cut_error); mix(parry_drift_); mix(finds_); mix(carries_on_); mix(held_off); mix(close); mix(leans); if (held_off) { mix(barred); mix(drawn_back); for (const V3& v : held_v) mix(v); } mix(founds_); if (founds_) for (const V3& a : found_.a) mix(a); mix(ring_); mix(held_);
-    mix(shoved_); mix(shoved_for_); mix(shoved_all_); mix(static_cast<int>(shows_)); mix(shows_t_); mix(shows_much_); mix(himself_); mix(fouls_told_); mix(foul_for_); mix(fouled_ago_); mix(scoops_); mix(takes_up_); mix(at_unarmed_);
+    mix(shoved_); mix(shoved_for_); mix(shoved_all_); mix(slides_); mix(slides_for_); mix(static_cast<int>(shows_)); mix(shows_t_); mix(shows_much_); mix(himself_); mix(fouls_told_); mix(foul_for_); mix(fouled_ago_); mix(scoops_); mix(takes_up_); mix(at_unarmed_);
     mix(h.vigor); mix(h.limp);
     for (double x : h.limb_strength) mix(x);
     mix(flesh.blood); mix(flesh.breath); mix(flesh.still); mix(flesh.out); mix(flesh.dead);

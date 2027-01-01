@@ -371,7 +371,7 @@ void Combatant::fells(World& w, const V3& push) {
     foul = Foul::None;
     spent = true;
     strong = running = answering = guesses = braced = rich = winds_ = false;
-    charge = open_for = owed_ = wrests = shoved_for_ = finds_ = coiled_ = 0;
+    charge = open_for = owed_ = wrests = shoved_for_ = slides_for_ = finds_ = coiled_ = 0;
     coil = -1;
     told_ = 0;
     skip_for_ = foul_for_ = 0;
