@@ -359,7 +359,7 @@ void Combatant::begin(World& w, const Order& o, bool again, const Exchange& ex, 
     // (Out of breath he is slow, and there is little behind it.)
     raise *= 1 + 0.8 * (1 - fresh());
     // (The epee has the least of a warning in it, being all point: it is drawn back a little longer.)
-    if (sword == Sword::Epee) raise *= 1.10;
+    if (sword == Sword::Epee) raise *= 1.085;
     // (Nor is a hurt arm quick.)
     raise *= slowed_by();
     // One stroke on the heels of another, with nothing of the other man's between, is made in haste: it comes later, there

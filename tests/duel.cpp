@@ -1011,6 +1011,37 @@ static std::unique_ptr<Duel> ailing(Where p, int much, double far = 4.2, Sword s
     d->man[0].hurt[static_cast<int>(p)] = much;
     return d;
 }
+// The sword is held as a sword is held: the forearm turns about its own length, the handle lies across the fingers and not along
+// them, the wrist is not bent double, and a rapier strikes with the arm out.
+static void held() {
+    const BodyPlan plan = make_body_plan();
+    auto wrist = [&](double turns, V3& way) {
+        const Q upper = joint_rotation(V3{0.4, 0.2, 0.2}, plan.seg[UpperArmR].j.twist), fore = upper * joint_rotation(V3{1.3, turns, 0}, plan.seg[ForearmR].j.twist);
+        way = rotate(fore, {1, 0, 0});
+        return rotate(upper, plan.anchor_parent(ForearmR)) - rotate(fore, plan.anchor_child(ForearmR)) + rotate(fore, plan.anchor_parent(HandR));
+    };
+    V3 palm[2];
+    const double moved = len(wrist(-0.9, palm[0]) - wrist(0.9, palm[1]));
+    check::that(moved < 1e-6 && dot(palm[0], palm[1]) < -0.2, "the forearm lays the palm up or down without the wrist leaving its place", "%.4f m", moved);
+    double bent = 0, flat_ = 0, arm = 0, off = 0;
+    for (Sword s : carried) {
+        const Drawn& d = drawn(s);
+        off = max2(off, d.worst);
+        for (int c = 0; c < cut_count - 1; ++c) {
+            const Swing w = d.attack(c, d.line[c].a, d.line[c].b);
+            for (int k = 0; k < w.n; ++k) {
+                bent = max2(bent, absd(w.arm[k].a[3].z));
+                if (s != Sword::Epee) flat_ = max2(flat_, sword_def(s).slant + w.arm[k].tip - half_pi);
+            }
+            if (s == Sword::Rapier && c != static_cast<int>(Cut::RightLevel) && c != static_cast<int>(Cut::Rising)) arm = max2(arm, w.at(w.meets).a[2].x);
+        }
+    }
+    check::that(bent < 1.05, "nowhere in a stroke is his wrist bent double", "%.0f degrees at most", bent * 180 / pi);
+    check::that(flat_ < 0.20, "nor does the handle lie along his fingers", "%.0f degrees past them at most", flat_ * 180 / pi);
+    check::that(arm < 1.05, "and the rapier meets him with the arm out", "the elbow bent by %.0f degrees at most", arm * 180 / pi);
+    check::that(off < 0.26, "his arm can do what is drawn for it", "%.2f off at the worst", off);
+}
+
 static void wounds() {
     // Each of the six goes in at a place of its own, whichever weapon, whatever guard he is in.
     {
@@ -2428,6 +2459,7 @@ static void what_kills() {
 int main(int argc, char** argv) {
     const int part = argc > 1 ? argv[1][0] - '0' : 0;
     if (part == 0 || part == 1) {
+        held();
         strokes();
         parries();
         reactions(false);

@@ -113,6 +113,7 @@ func build(shapes,owner_id,colors):
 	bloodied=0.
 	extras={}
 	torn={}
+	grasp=Grasp.new()
 	stains.clear()
 	first=-1
 	for i in shapes.bodies.size():
