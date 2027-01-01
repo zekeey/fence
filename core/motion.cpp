@@ -1149,7 +1149,16 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         // (Where the hand cannot both be there and lie so, it is there, and lies as nearly so as it can.)
         for (int again = 0; again < 3 && arm_reach(plan, {-0.030, -0.028, 0}, want, turn, axis_y, about, now, again ? 8 : 12, &reached, &lay) > 0.015 && in.left == Wish::Press; ++again)
             turn = qslerp(turn, lay, 0.7);
-        for (int k = 0; k < 4; ++k) arm_[1][k] = arm_[1][k] + clamp_len(now[k] - arm_[1][k], in.left_quick * dt);
+        // Keep the shoulder and elbow together as the palm comes down on a wound.
+        const double step = in.left_quick * dt;
+        if (in.left == Wish::Press) {
+            double most = 0;
+            for (int k = 0; k < 4; ++k) most = max2(most, len(now[k] - arm_[1][k]));
+            const double part = most > step ? step / most : 1;
+            for (int k = 0; k < 4; ++k) arm_[1][k] += (now[k] - arm_[1][k]) * part;
+        } else {
+            for (int k = 0; k < 4; ++k) arm_[1][k] += clamp_len(now[k] - arm_[1][k], step);
+        }
     };
     // Neither arm goes through himself, nor the free one through the other.
     auto keeps = [&](int s, double holds, double turns, const V3* blade = nullptr, const V3* as_it_was = nullptr) {
