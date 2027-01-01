@@ -16,7 +16,7 @@ AREA=body tools/physics/land.sh "what was wrong, and..."  the gate, and the only
 
 ## The round
 
-1. `git fetch` if you work in a clone; `git rebase misura-physics`. Read `log/`: what has been tried, and what failed and why.
+1. `git fetch origin`, `git rebase origin/misura-physics`. (That branch on GitHub is the shared one; work on a branch of your own.) Read `log/`: what has been tried, and what failed and why.
 2. Score. Take the number with the most `badness` **of your own area**. If it has just been tried in vain, take another, or a wholly different way.
 3. Find the **cause**. `--where`, then `look.sh`, then print what the code does in that very tick. Do not guess at constants.
 4. Make **one** change, as small as it can be. Taking something away is better than adding something.
@@ -46,7 +46,7 @@ What each lands, the other builds on: you rebase before every round, and the gat
 - The same from both ends, and the same each time: no chance, no clock, nothing that depends on which man is first in the array. `dsin`, `dcos`, `dsqrt` of `math.hpp`, never those of the system.
 - Names used by `bridge/*.hpp` and the tests must go on working: the game's window hangs on them.
 - No window, no sound, never the mouse. The player may be playing on this computer: one heavy thing at a time.
-- Never merge into, or touch, `main`, `misura-contact` or anybody else's branch. Publish nothing unless the player says so.
+- Never merge into, or touch, `main`, `misura-contact` or anybody else's branch. `land.sh` pushes to `misura-physics`; push nothing else unless the player says so.
 
 ## What the player wants, which no number says
 
@@ -77,4 +77,4 @@ What each lands, the other builds on: you rebase before every round, and the gat
 
 ## For the player: into the game
 
-On the game's branch: `git checkout misura-physics -- core`, then `tools/test.sh`, `tools/bridge.sh`, and play it. What the numbers cannot say is yours to say.
+On the game's branch: `git fetch origin`, `git checkout origin/misura-physics -- core`, then `tools/test.sh`, `tools/bridge.sh`, and play it. What the numbers cannot say is yours to say.
