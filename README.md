@@ -25,10 +25,10 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | Move the mouse | the point of your sword follows the cursor, a little behind it |
 | Hold left | draw back for a swing from wherever round him you point: any way, all the way round |
 | Move round him while you hold | the swing goes round with your hand. Well over to another side it is a feint |
-| Point at his body | the swing comes from where it last did; the gold mark shows where. Only what lies round him, or below his belly, changes it |
+| Point at his body | the swing comes from where it last did; the gold dart shows where. Only what lies round him, or below his belly, changes it |
 | Let go of left | strike |
 | Q | a quick thrust, exactly where you point |
-| Hold E, let go | a lunge. Three marks: the longer you hold, the more is in it (below) |
+| Hold E, let go | a lunge. Three arcs: the longer you hold, the more is in it (below) |
 | Hold right, or Shift | parry by aiming at the incoming mark |
 | W A S D | step |
 | Space, with W A S D | skip that way; back, if none is held |
@@ -41,18 +41,29 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | Hold G | take up your sword |
 | V, T, H, Esc | change the view, slow time, the list of keys, pause |
 
-The marks are on the other man and go with him: his blood and breath over his head, and a red mark round him on
-the side his stroke is coming from, which fills as it nears. Hold the right button or Shift and aim at the dot on the red arc. For a thrust,
+Everything that is shown has one place and one meaning.
+
+| | |
+| --- | --- |
+| Red, outside the ring round him | his stroke comes from there. It fills as it nears; full is the moment for a perfect parry. A red circle on his chest is a thrust |
+| Blue, inside the ring | your parry. When it is on the mark the red turns blue as well |
+| The ring itself, blue, then gold | a perfect parry; then your turn to strike, as long as the gold lasts |
+| Gold dart, inside the ring | where your swing comes from. Full: let go |
+| Gold diamond | where he is open |
+| Round your aim | blue: when you can parry again. Gold: your lunge, or how much is in a held swing. A faint aim: you cannot strike now |
+| Over his head | his blood and breath; what you have wounded; while you draw back, what you are going for |
+| Below, in the middle | your blood and breath, your two worst wounds, a brown dot while you have dust. A frame round the bar and a number: an artery is open, and so many seconds are left |
+
+Hold the right button or Shift and aim at the dot in the red mark. For a thrust,
 aim at the centre of his chest. The mark stays still during the final swing. Keep your cursor on it until contact.
 The same aiming rules apply with warnings off. You keep your front to him by yourself, and the
-view follows him, unless you switch off "Always face him" in the menu: then you turn by hand with the arrow keys, and the view goes with you. The blue bar is your blood and
-the thin one your breath.
+view follows him, unless you switch off "Always face him" in the settings: then you turn by hand with the arrow keys, and the view goes with you.
 
 ### The thrust and the lunge
 
 **Q is as quick as your finger.** A quarter of a second after the key it is in him. But it goes in only a hand's breadth, and a man who keeps his sword in the way is hardly troubled by it.
 
-**E gathers a lunge.** Your weight goes on the foot behind, your arm comes in, your chest goes out of his reach: a stroke meant for where you stood may miss. A ring on your aim fills, with three marks on it. Let go of E, and he goes:
+**E gathers a lunge.** Your weight goes on the foot behind, your arm comes in, your chest goes out of his reach: a stroke meant for where you stood may miss. Three arcs round your aim fill, one after the other. Let go of E, and he goes:
 
 | Let go after | |
 | --- | --- |
@@ -87,7 +98,7 @@ Nothing passes through a man. The sword stops as deep as the blow carries it, an
 - **For a perfect parry**, aim close to the dot and parry just before the stroke lands. Your answer comes in two thirds of the time, and he has to guess the side.
   If he made a strong cut or a lunge, he also loses his sword. You can also feint by switching sides as you draw back. This costs an eighth of a second.
   Vary your answers so he cannot anticipate your next move. The computer feints too, but it gives you time: from the moment the mark goes over to the new side, where it lights up, its blow takes two thirds of a second or more to land.
-- When your own stroke has been parried, a ring at your aim fills up; when it turns blue you can parry.
+- When your own stroke has been parried, a blue circle at your aim closes; when it is whole you can parry.
 - **A guard held on the side it comes from stops a plain cut**, but it costs breath. A strong cut, or a lunge
   held to its third mark, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.
 - **Being hit** cuts short whatever you were doing.
@@ -122,10 +133,10 @@ An attack kept drawn back for more than half a second has all your strength in i
 
 ### Wounds
 
-**Only an artery bleeds a man to death.** The heart or the great artery takes seconds, the neck a quarter of a minute, the thigh half a minute, the arm more than a minute; a hand on it slows it. The bar then has a red frame, and it says how long you have.
-Everything else bleeds and stops of itself, at the mark on the bar. Besides that a man dies of a blow with all his enemy has to brain or spine, or of one blow too many in the same vital place. A plain blow to a place still whole does not find the heart or the throat.
+**Only an artery bleeds a man to death.** The heart or the great artery takes seconds, the neck a quarter of a minute, the thigh half a minute, the arm more than a minute; a hand on it slows it. The bar then has a frame, and it says how long you have.
+Everything else bleeds and stops of itself. Besides that a man dies of a blow with all his enemy has to brain or spine, or of one blow too many in the same vital place. A plain blow to a place still whole does not find the heart or the throat.
 
-Each place has three levels, and the little figure shows them: amber, red, and dark red with a white edge. A hit makes a place one worse; one with all your strength, or a sabre's edge on a limb, two. **Struck once more in the head, the chest or the belly when it is dark red, he dies.**
+Each place has three levels, and words say them: hurt, bad, and useless, or "next kills". A hit makes a place one worse; one with all your strength, or a sabre's edge on a limb, two. **Struck once more in the head, the chest or the belly when it says so, he dies.**
 
 | Hurt in | How he stands: hurt, badly, at its worst | What it takes |
 | --- | --- | --- |
@@ -194,7 +205,7 @@ tells (up to a third more). A drum sounds with each blow, fuller as it goes on; 
 
 ### Aim
 
-The dot on the gold arc sets up the usual target for a swing from there. Move the cursor a little
+The gold dart points the way a swing goes from there, and over his head stands what it goes for. Move the cursor a little
 to steer the blade higher, lower or across. A wide swing that still catches him can be a glancing hit.
 The thrust and lunge go directly where you point.
 

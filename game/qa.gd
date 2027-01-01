@@ -1835,7 +1835,7 @@ func learn(i):
 				if l.step==1: tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(20); n+=20
 			1:
 				if m.doing=="on guard":
-					point_at_side([3,5,1][l.step]); wait(4); button(MOUSE_BUTTON_LEFT,true); wait(8); button(MOUSE_BUTTON_LEFT,false); wait(60); n+=72
+					point_at_side([3,1,4][l.step]); wait(4); button(MOUSE_BUTTON_LEFT,true); wait(8); button(MOUSE_BUTTON_LEFT,false); wait(60); n+=72
 			2:
 				if m.doing=="on guard":
 					if l.step>0: wait(40); n+=40

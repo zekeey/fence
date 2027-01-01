@@ -891,3 +891,28 @@ The player let his play be watched, in the view from above. What was seen and me
 - A lunge that pierced the pelvis was told as "Glancing" and 0. A thrust counted as glancing by the slope of the skin where it went in; now by how far it passes from the middle of the part, and then it goes in no deeper than a finger is thick and is called a graze. The number says what a wound would cost also when he has no more to lose at once.
 - The shade of the court was so dark that a blade was lost in it, and damp stone shone white like a mirror. Shade is lighter, and the stone only shines a little.
 - The list of keys goes away with the first thing he does in a fight, and stays away. H has it back.
+
+### Arms that do not go to and fro, and a new display (branch `misura-wounded`; `core/crossed.cpp`, `game/ui/hud.gd`, `game/ui/menu.gd`, `game/art/marks.gdshader`)
+
+The player: "focus on the arms, they tend to glitch about because of the swords needing to somewhat connect. I also want you to remove the UI and redo it all from scratch, making it high fps and lightweight while communicating everything necessary."
+
+**The arms.** Counted in 54 duels between computers: how often an elbow or a hand goes more than 4 cm out and back again within a tenth of a second. It was 44.5 times a minute, and is 22; before blades had to meet it was 19.5, most of it strokes that are stopped. What did it:
+
+- What he had found for one parry was not forgotten with it. Coming on guard his arm went there once more.
+- His hand went to its place quicker than it could stop there, and swung about it.
+- While the other only drew back, every new guess where he would come moved the arm at once. Now it goes over slowly, and quickly only at the end.
+- As soon as the blades had met the arm went back to where the parry is drawn. Now it stays till he does something else.
+- It looked for the other's blade where it would be behind his own back or over his head. Now it meets a part of it that is before him.
+- A computer that spared a man without a sword drew back and stopped again every tenth of a second.
+
+Of 405 parries 402 meet if begun 0.3 s after the stroke is (404 before). Who hits first wins 63 of 100.
+
+**The display** is new from the ground. What it shows is in the README; each colour, shape and place has one meaning. It is five squares, each recorded once, in which one shader draws all marks, and words that are set only when they change. Nothing is drawn anew while he fights. It costs 5 drawings a picture instead of 82, and too little time to measure instead of 0.28 ms.
+
+Gone are the two little figures, the lines on anatomy, the names of strokes and parries in the fight, "He parries", the percentages, the score during a bout (it stands between bouts) and the words for what the marks already say.
+
+The red mark is full 0.14 s before the stroke lands: the moment at which a parry is perfect. The blue on it is judged by the stroke that comes, not by his own parry, so it does not say "covered" when it is not.
+
+**The menu** is new too: one line under the other, the settings on a page of their own, Escape goes back.
+
+`--qa display FOLDER [VIEW] [WEAPON]` draws everything the display can say. `--qa fps` now lets the engine take a whole turn for each picture; before, the display was not drawn anew in it and seemed to cost nothing.

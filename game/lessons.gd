@@ -262,7 +262,7 @@ func hint():
 	var h=-1
 	match at:
 		1:
-			for k in [3,5,1,2,6,4]:
+			for k in [3,1,4,2,6,5]:
 				var way=fposmod(atan2(game.SIDES[k].way.x,game.SIDES[k].way.y),TAU)
 				if sides.all(func(w): return game.ways_apart(w,way)>.9): h=k; break
 		2,7: h=0
@@ -328,6 +328,7 @@ func saw(e):
 				if at==3: well("Perfect: at the last moment" if int(e[0])==8 else "Parried")
 			elif at==5: parried_feint()
 		9:
+			if who==1 and at in [1,8]: say("His sword was there: strike from another side, or draw back longer and strike through it")
 			if who==0 and at in [3,4,6]: say("Your sword stood in the way: that costs breath, and a strong blow breaks it. Hold the right button or Shift")
 		12:
 			if who!=0: return
