@@ -129,6 +129,11 @@ struct Obstacle {
     V3 out{0, 0, -1};
     double arm = 0, hand = 0;
 };
+// A limb of two bones, where the joint between them comes; and a bone hanging so, with its front that way (motion.cpp).
+V3 bent(const V3& a, const V3& b, double l1, double l2, const V3& bend);
+Q hangs(const V3& top, const V3& bottom, const V3& front);
+// A sword in the hand turned up about the fist, if it would go into the floor; and whether it had to be (rise.cpp).
+bool over_floor(const SwordDef& d, const V3& fist_at, Q& q, V3& x);
 struct HandAt { V3 x; Q q; };      // In the chest's frame.
 // The arm moved off all of them (arms.cpp), from `as_it_was` off it a moment ago. (`only_hand`: no more than the hand brought there, and the rest
 // as it was.) `holds` and `turns`: how much it matters that the hand stays where it is, and as it lies.
@@ -192,7 +197,7 @@ public:
     // After `step`, and before World::step: the sword arm has to be so, and not as he was told (solid.cpp).
     void bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword kind);
     // (Not while it is still coming up into his hand.)
-    bool carries_sword() const { return seized_ >= 1; }
+    bool carries_sword() const { return seized_ >= 1 && melds_ >= 1 && !bridled_ && !blade_low_; }
     // At the halt only, turn the whole sword arm clear of the other man.
     // (By so many degrees at the most.)
     bool clear_blade(Human& h, Body& sword, const Human& other, const Body* their_sword, int most = 90);
@@ -216,8 +221,28 @@ public:
     // And as he means it, without what it does to keep off himself (arms.cpp): from this he goes on to the next.
     ArmPose told() const { return {{arm_[0][0] - aside_[0], arm_[0][1] - aside_[1], arm_[0][2] - aside_[2], arm_[0][3] - aside_[3]}, turn_, tip_, roll_}; }
 
+    // ---- On the floor, and up off it: rise.cpp. ----
+    // A whole figure: where the hips are, and how each part lies to the one it hangs on (the hips, in the world).
+    struct Figure { V3 at; Q q[seg_count]; };
+    struct Low {
+        double level = 2;         // 2 propped on his elbow .. 3 on hands and knees.
+        V3 move;                  // Wanted velocity, world, m/s.
+        double face = 0;
+        bool armed = false, grabs = false;
+        Sword kind = Sword::Sabre;
+        V3 grab;                  // What his right hand goes to.
+    };
+    // He has lain where he fell: from here on he is moved as he is drawn again, beginning with how he lies.
+    void lands(World& w, Human& h);
+    void crawls(World& w, Human& h, int weapon, const Low& low);
+    // From how he is now he goes over to how he is drawn, in so long, s.
+    void sets_out(const World& w, const Human& h, int weapon, double takes, bool upright = false);
+    // Off his hands: from the next `step` on he kneels, and stands up.
+    void gets_off(World& w, Human& h, int weapon, Sword kind);
+    // (Carried along with him as he falls.)
+    void lies_at(const V3& at, const V3& goes) { vel = flat(goes); root = flat(at); }
     // (What of it the next tick goes on from, and no body shows.)
-    void digest(Digest& mix) const { for (const V3& v : aside_) mix(v); mix(hand_off_); mix(hand_round_); }
+    void digest(Digest& mix) const { for (const V3& v : aside_) mix(v); mix(hand_off_); mix(hand_round_); mix(melds_); mix(crawl_); }
 
 private:
     struct Foot {
@@ -242,6 +267,18 @@ private:
     double twist_ = 0, twist_v_ = 0, limp_ = 0, nod_ = 0, nod_v_ = 0;
     V3 kick_from_;
     double kick_toes_ = 0;    // The foot's pitch in it: + pointed, - drawn up.
+    Figure was_;              // How he lay when he began to get up, or how he was on his hands (`at`: from where he stands),
+    double melds_ = 1, meld_takes_ = 0.3;      // how far he is from that to how he is drawn, 0..1, and how long it takes, s;
+    bool melds_world_ = false, bridled_ = false;
+    bool blade_low_ = false;  // Just taken up, his sword would go into the floor as his arm has it: it is held over it.
+    bool bridles(const Human& h, std::array<Q, seg_count>& q, std::array<V3, seg_count>& x, bool armed, Q& sword_q, V3& sword_x, double dt, const SwordDef* lifts = nullptr);
+    Q blade_was_;             // how the sword lay in his hand;
+    V3 blade_off_;
+    double crawl_ = 0;        // and how far he is in a pace on all fours, rad;
+    double grabs_ = 0;        // and how far his hand is on its way to something, 0..1,
+    V3 grab_at_;              // which is there.
+    Figure figure(const World& w, const Human& h, int weapon);
+    void melds(const BodyPlan& plan, std::array<Q, seg_count>& q, std::array<V3, seg_count>& x, bool armed, Q& sword_q, V3& sword_x, double dt);
     bool skips_ = false, kicks_ = false;
     int last_ = 1;            // The foot that stepped last.
 };

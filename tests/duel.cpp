@@ -2014,7 +2014,8 @@ static void smooth() {
                 for (int k = 0; k < 3; ++k) {
                     const V3 went = now[k] - was[m][k];
                     // A jump is a tick that goes far beyond the one before it.
-                    if (t > 2 && !M.flesh.out && (k || M.armed())) (k == 0 ? blade : k == 1 ? head : hand_)[i] = max2((k == 0 ? blade : k == 1 ? head : hand_)[i], len(went - v[m][k]));
+                    if (t > 2 && !M.flesh.out && M.rise == 0 && M.numb < 0.78 && (k || (M.armed() && M.p.carries_sword())))      // (Nor as his sword is struck out of his hand, or is coming up into it.)
+                         (k == 0 ? blade : k == 1 ? head : hand_)[i] = max2((k == 0 ? blade : k == 1 ? head : hand_)[i], len(went - v[m][k]));
                     v[m][k] = went;
                     was[m][k] = now[k];
                 }
@@ -2135,6 +2136,7 @@ static void whole_duels() {
             for (int m = 0; m < 2; ++m) {
                 const Combatant& M = d->man[m];
                 if (M.flesh.out) continue;
+                if (M.rise > 0) { down[m][0] = down[m][1] = false; continue; }      // (Thrown down: thrown_down.)
                 lowest[i] = min2(lowest[i], M.h.b(Pelvis).x.y);
                 for (int s = 1; s < seg_count; ++s) gap[i] = max2(gap[i], len(M.h.joint_world(s) - M.h.b(M.h.plan.seg[s].parent).point(M.h.plan.anchor_parent(s))));
                 for (int s = 0; s < 2; ++s) {
@@ -2148,7 +2150,7 @@ static void whole_duels() {
                 }
                 if (M.armed())
                     for (const auto& g : d->w.grips)
-                        if (g.weapon == M.weapon && g.hand == M.h.first_body + HandR && M.t > 0.2)
+                        if (g.weapon == M.weapon && g.hand == M.h.first_body + HandR && M.t > 0.2 && M.p.carries_sword())
                             hold[i] = max2(hold[i], len(M.h.b(HandR).point(g.at_hand) - d->w.bodies[M.weapon].point(g.nominal_at)));
             }
             for (const auto& b : d->w.bodies)
@@ -2614,7 +2616,7 @@ static void solid_blades() {
                             }
                 if (inside) r[i].arms += 1 / 240.0;
                 const Combatant &A = M[m], &B = M[1 - m];
-                if (!A.armed() || A.flesh.out) { in[0][m] = in[1][m] = in[2][m] = false; continue; }
+                if (!A.armed() || A.flesh.out || A.rise > 0 || !A.p.carries_sword()) { in[0][m] = in[1][m] = in[2][m] = false; continue; }
                 const Line x = line(d->w, A);
                 for (int k = 0; k < 3; ++k) {
                     bool deep = false;
@@ -2662,6 +2664,115 @@ static void solid_blades() {
     check::that(restless == 0, "and who stands on guard holds his sword still, however near", "%.0f of 54 do not", restless);
 }
 
+// A point in the face throws a man down, and a second kills him; and how he gets up again (core/rise.cpp).
+static void thrown_down() {
+    int fell = 0, dead_at_once = 0, dead = 0, outright = 0, graced = 0;
+    for (Sword s : carried) {
+        for (int full = 0; full < 2; ++full) {
+            auto d = apart(s, Sword::Sabre, full ? 2.1 + sword_def(s).blade - 0.93 : 1.62 + sword_def(s).blade - 0.93);
+            Order& o = d->order[0];
+            int hits = 0;
+            for (int t = 0; t < 2600 && d->over < 0; ++t) {
+                const Combatant& B = d->man[1];
+                o.marked = true;
+                o.mark = B.h.b(Head).x + V3{0, -0.02, 0};
+                o.winds = full && t < 420;
+                if (full ? t == 418 : t % 1100 == 10) { o.act = full ? Act::Lunge : Act::Thrust; o.cut = Cut::Thrust; ++o.press; }
+                d->man[0].wind = 1;
+                d->step();
+                if (B.rise == 0 && !full && !B.flesh.out) { d->man[0].p.root = {0, 0, 1.6}; d->man[1].p.root = {0, 0, 1.6 - 1.62 - sword_def(s).blade + 0.93}; }
+                for (const auto& e : d->events) {
+                    if (e.kind == Event::Hit && e.who == 1) ++hits;
+                    if (e.kind == Event::Fell && hits == 1 && !full) ++fell;
+                    if (e.kind == Event::Died) { if (full) outright += hits == 1; else if (hits == 1) ++dead_at_once; else dead += hits == 2; }
+                }
+                d->events.clear();
+            }
+        }
+        // To first blood nobody falls.
+        auto d = std::make_unique<Duel>();
+        d->start(s, Sword::Sabre, 1, 5, Terms::FirstBlood);
+        graced += d->man[1].rise == 0;
+    }
+    check::that(fell == 3 && dead_at_once == 0, "a thrust in the face throws a man down, and he lives", "%.0f of 3, %.0f dead", fell, dead_at_once);
+    check::that(dead == 3, "and a second is his death", "%.0f of 3", dead);
+    check::that(outright == 3, "with all a man's strength behind it the first is", "%.0f of 3", outright);
+    // Up through all the stages, in their order, none of it at a jump; and nothing of him in the floor.
+    constexpr int n = 24;
+    struct Ran { bool all = true, crawled = false, kept = true, parried = false; double takes = 0, quick = 0, deep = 0, over = 0; };
+    std::vector<Ran> r(n);
+    side_by_side(n, [&](int i) {
+        auto d = apart(Sword::Epee, carried[i % 3], 2.0);
+        Combatant& B = d->man[1];
+        const double a = i * 0.7;
+        B.fells(d->w, V3{1.6 * dsin(a), 0.5, -2.4 + dcos(a)});
+        int at = 1, t = 0;
+        V3 was[seg_count], stood;
+        for (; t < 240 * 8 && B.rise > 0; ++t) {
+            for (int k = 0; k < seg_count; ++k) was[k] = B.h.b(k).x;
+            const bool lay = B.lies();
+            if (B.rise < 3) stood = B.p.root;
+            d->order[1] = Order{};
+            d->order[1].fwd = -1;
+            d->step();
+            if (B.rise >= 3.6 && B.rise < 4) r[i].crawled = len(B.p.root - stood) > 0.15;
+            const int now = B.rise > 0 ? static_cast<int>(B.rise) : 6;
+            r[i].all = r[i].all && (now == at || now == at + 1);
+            at = now;
+            r[i].kept = r[i].kept && B.armed();
+            if (lay) continue;
+            double low = 9;
+            for (int k = 0; k < seg_count; ++k) {
+                r[i].quick = max2(r[i].quick, len(B.h.b(k).x - was[k]) * 240);
+                if (k >= ClavR && k <= ThumbtipL) continue;
+                for (const auto& c : B.h.b(k).shapes) for (const V3* e : {&c.a, &c.b}) low = min2(low, B.h.b(k).point(*e).y - c.r);
+            }
+            r[i].deep = max2(r[i].deep, -low);
+            r[i].over = max2(r[i].over, low);
+        }
+        r[i].takes = t / 240.0;
+        r[i].all = r[i].all && at == 6;
+    });
+    int all = 0, crawled = 0, kept = 0;
+    double least = 9, most = 0, quick = 0, deep = 0, over = 0;
+    for (const auto& x : r) { all += x.all; crawled += x.crawled; kept += x.kept; least = min2(least, x.takes); most = max2(most, x.takes); quick = max2(quick, x.quick); deep = max2(deep, x.deep); over = max2(over, x.over); }
+    check::that(all == n && least > 1.8 && most < 3.2, "he gets up through all the stages, one after the other", "%.2f to %.2f s", least, most);
+    check::that(crawled == n && kept == n, "crawls as he does so, and keeps his sword", "%.0f and %.0f of 24", crawled, kept);
+    check::that(quick < 30 && deep < 0.10 && over < 0.16, "nothing of him jumps, nor is he in the floor or off it", "%.1f m/s, %.3f m", quick, deep);
+    // Told to, he stays low. And from his knee he can parry, but not strike.
+    {
+        auto d = apart(Sword::Epee, Sword::Sabre, 2.4);
+        Combatant& B = d->man[1];
+        B.fells(d->w, {0, 0.5, -2.4});
+        for (int t = 0; t < 1000; ++t) { d->order[1].crouch = true; d->step(); }
+        const double stays = B.rise;
+        d->order[1].crouch = false;
+        bool struck = false, wards = false;
+        for (int t = 0; t < 600 && !(B.rise >= 4.2); ++t) d->step();
+        d->order[1].act = Act::Cut; d->order[1].cut = Cut::RightDown; ++d->order[1].press;
+        for (int t = 0; t < 20; ++t) { d->step(); struck = struck || B.doing == Doing::Raising; }
+        d->order[1].act = Act::Parry; d->order[1].hold = true; ++d->order[1].press;
+        for (int t = 0; t < 40 && B.rise > 0 && B.rise < 5; ++t) { d->step(); wards = wards || B.doing == Doing::Parrying; }
+        check::that(stays >= 2 && stays < 3 && !struck && wards, "told to stay low he stays; on his knee he can parry and not strike", "stage %.1f", stays);
+    }
+    // Lost, he takes up his sword from the elbow or from his knee, but not on hands and knees.
+    int taken = 0, on_fours = 0;
+    for (int i = 0; i < 12; ++i) {
+        auto d = apart(Sword::Epee, carried[i % 3], 2.4);
+        Combatant& B = d->man[1];
+        B.disarm(d->w, V3{0.5 * dsin(i * 0.9), 0, -0.9 + 0.4 * dcos(i * 0.9)});
+        B.fells(d->w, {0, 0.5, -2.9});
+        for (int t = 0; t < 240 * 8 && !B.armed(); ++t) {
+            d->order[1].act = Act::TakeUp;
+            d->order[1].hold = true;
+            d->step();
+        }
+        taken += B.armed();
+        on_fours += B.armed() && B.rise >= 3 && B.rise < 4;
+    }
+    check::that(taken == 12 && on_fours == 0, "lost, he takes up his sword on the way, but not on hands and knees", "%.0f of 12", taken);
+}
+
 int main(int argc, char** argv) {
     const int part = argc > 1 ? argv[1][0] - '0' : 0;
     if (part == 0 || part == 1) {
@@ -2688,7 +2799,7 @@ int main(int argc, char** argv) {
         never_hangs();
         their_own();
     }
-    if (part == 0 || part == 8) { two_players(); going_back(); solid_blades(); }
+    if (part == 0 || part == 8) { two_players(); going_back(); solid_blades(); thrown_down(); }
     if (part == 0 || part == 5) { like_a_man(); dishonour(); }
     if (part == 0 || part == 6) { wounds(); what_kills(); }
     if (part == 0 || part == 2) no_easy_way(0, 16);

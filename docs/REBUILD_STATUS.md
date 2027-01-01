@@ -982,3 +982,34 @@ The player: "Watch my gameplay until I say stop. Observe collisions and fix them
 - Going over to the view through his own eyes, and out of it, the eye no longer travels through him.
 
 **In the tests** `solid_blades` measures the dressed man, arms too.
+
+### Thrown to the floor, and up again in six stages (`core/rise.cpp`)
+
+The player: "Why do repeated thrusts to the face not kill someone immediately or seriously injure them, or make them fall to the floor?", and how he should get up: ragdolled, finding out where he is, on all fours, off his hands, hunched, standing; moving all the while; taking up his weapon at any stage but the third.
+
+**Why they did so little.** Every thrust to the head was stopped by the skull at 14 mm unless it had all a man's strength behind it. It counted as one of four steps of a wound, like any scratch of a cut, and blood in the eye takes one off every 14 s. So it took four in a row.
+
+**What is so now** (to the death; to first blood the bout is over with it, and the partner of the lessons does not fall):
+
+- A thrust into the face that does not glance hurts him badly and throws him down. (Not one out of a skip, or one on the heels of another: there is no aim in that, and it slides along the bone.) A second one kills him, however long after. One with all a man's strength behind it (the fullest lunge) kills at once, as before.
+- A cut to the head with all his strength throws him down too.
+
+| Stage | How he is | How long | What he can do |
+|---|---|---|---|
+| 1 | as he fell, a limp body | 0.55 to 1 s | nothing; nor is he struck |
+| 2 | over on his side, up on an elbow | 0.60 s | creep; take up a sword in reach |
+| 3 | on hands and knees | 0.42 s | crawl |
+| 4 | a foot under him, hands off the floor | 0.42 s | shuffle, parry, take up his sword |
+| 5 | on both feet, bent | 0.36 s | walk, strike |
+| 6 | standing | | |
+
+- Some 2.4 s in all; longer with a hurt leg or little blood. Crouch or kneel held, he stays at the stage he is at from the second on.
+- His sword stays in his hand as he falls: it is only ever knocked out of it.
+- Struck on his knee or bent he is back on his knee. Lower he does not sink: he rolls away from it, or one could be kept on the floor for ever.
+- The computer crawls away from the other, and keeps off a man who is down till he is on his feet, as long as he has fought fair. To strike a man on the floor counts among the foul acts.
+
+**How.** 1 is the physics of a falling body, with the fist closed. 2 and 3 are postures of their own; what is lowest of him is always on the floor. 4 and 5 are how he kneels and stoops anyway, so all that he does on his feet he can do there. In between he goes through the angles of his joints, and his foot by where it goes, never quicker than a joint can.
+
+**Balance.** Who hits first still wins about 61 of 100. Of 126 duels between masters 79 had a fall in them, and he who fell first won 34 of those. Who has had the point in his face keeps his sword before it from then on, if he is a computer: without that one trick, skipping aside and thrusting at wherever he was open, beat a master 18 times in 24. Now it is 10.
+
+`--qa down FOLDER [VIEW] [HIS] [lost]` draws it, a picture every tenth of a second; in the tests: `thrown_down`.

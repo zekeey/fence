@@ -1244,6 +1244,31 @@ func _ready():
 				far_[seg_].sort()
 				var l_=far_[seg_]
 				print("part %2d  half %5.0f  nine tenths %5.0f  most %5.0f  (%d)" % [seg_,l_[l_.size()/2],l_[l_.size()*9/10],l_[-1],l_.size()])
+		"down":
+			# A man thrown to the floor, and how he gets up: a picture every tenth of a second: --qa down FOLDER [VIEW] [HIS] [lost]
+			# (With a fourth word his sword is beside him, and he takes it up.)
+			alone=true
+			view=int(args[3]) if args.size()>3 else 2
+			game.setup.his=int(args[4]) if args.size()>4 else 1
+			fresh_duel(4); game.hud.visible=false
+			game.ask("practice"); game.ask("place 1.7"); wait(20)
+			var who_=0 if args.size()>5 else 1
+			if who_==0: game.ask("lose"); wait(4)
+			game.ask("fell %d" % who_)
+			if who_==0: tap(KEY_G,true)
+			var all=Image.create(6*330,5*290,false,Image.FORMAT_RGB8)
+			for i in 30:
+				wait(5)
+				await get_tree().process_frame
+				RenderingServer.force_draw(false)
+				var im=get_viewport().get_texture().get_image()
+				var mid=game.camera.unproject_position(game.men[who_].bone(1).origin)*im.get_width()/get_viewport().get_visible_rect().size.x
+				var h=im.get_height()*(.62 if view==2 else .66)
+				# (Through his own eyes: all that he sees.)
+				if view==1: h=im.get_height(); mid=Vector2(im.get_width()*.5,h*.5)
+				im=im.get_region(Rect2i(int(mid.x-h*.569),int(mid.y-h*.5),int(h*1.138),int(h))); im.resize(330,290,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
+				all.blit_rect(im,Rect2i(0,0,330,290),Vector2i(330*(i%6),290*(i/6)))
+			all.save_png("%s/down.png" % folder)
 		"arms":
 			# His arms and his sword in each of the strokes, his free hand at a wound: --qa arms FOLDER [VIEW] [HIS] [WOUND, 0 head .. 3 thigh]
 			# One row for each stroke, from before he draws back to after it.

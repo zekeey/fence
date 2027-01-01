@@ -173,7 +173,7 @@ void Duel::solid(const ArmPose (&was)[2]) {
     double fastest = 0;
     for (int i = 0; i < 2; ++i) {
         Combatant& M = man[i];
-        if (!M.armed() || !M.p.on || M.flesh.out || !M.p.carries_sword()) { M.lets_be(); continue; }
+        if (!M.armed() || !M.p.on || M.floored() || M.flesh.out || !M.p.carries_sword()) { M.lets_be(); continue; }
         const Body& T = M.h.b(Thorax);
         if (len(T.v) * dt > 0.25) { M.lets_be(); continue; }       // (Put somewhere else.)
         Fighter& F = f[i];

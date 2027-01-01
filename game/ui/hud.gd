@@ -479,7 +479,7 @@ func at_the_aim(me,dt,seen):
 	aim.visible=seen>.004
 	if not aim.visible: return
 	var does=str(me.doing)
-	var cannot=does in ["recovering","beaten","hurt","down"] or float(me.lodged)>.01 or float(me.wind)<.10 and float(me.open)<=0.
+	var cannot=does in ["recovering","beaten","hurt","down","on the floor"] or float(me.lodged)>.01 or float(me.wind)<.10 and float(me.open)<=0.
 	var dim=1.-.6*fades("cannot",cannot,dt,.06,.06)
 	aim.position=size_was*.5+cursor
 	aim.put(&"show",seen)
@@ -568,6 +568,7 @@ func the_line(me,him,dt,fighting):
 	var s=""
 	if fighting:
 		if not me.armed: s="Taking it up" if str(me.doing)=="taking up his sword" else "" if str(me.doing)=="down" else "Hold G: take up your sword"
+		elif float(me.rise)>0. and float(me.rise)<4.: s="Down: move to crawl, hold C to stay low"
 		elif float(me.open)>0. and int(me.wrests)==1 and him.armed: s="F: take his sword"
 		elif note_for>0.: s=note_text
 		elif str(me.refused) in REFUSED and (float(state.t)-float(me.refused_at))/240.<.8: s=REFUSED[str(me.refused)]

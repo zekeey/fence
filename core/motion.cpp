@@ -3,6 +3,20 @@
 #include <thread>
 
 namespace misura {
+// A limb of two bones from `a` to `b`, bending toward `bend`: where the joint between them comes.
+V3 bent(const V3& a, const V3& b, double l1, double l2, const V3& bend) {
+    const V3 to = b - a;
+    const double D = clamp(len(to), absd(l1 - l2) + 1e-4, l1 + l2 - 1e-4);
+    const V3 d = normalize(to, -up), side = normalize(bend - d * dot(bend, d), {0, 0, -1});
+    const double x = (l1 * l1 + D * D - l2 * l2) / (2 * D);
+    return a + d * x + side * dsqrt(max2(0, l1 * l1 - x * x));
+}
+// A bone hanging from `top` to `bottom`, its front toward `front`.
+Q hangs(const V3& top, const V3& bottom, const V3& front) {
+    const V3 y = normalize(top - bottom), x = normalize(cross(front, y), {1, 0, 0});
+    return from_axes(x, y, cross(x, y));
+}
+
 namespace {
 
 // How much it matters, in going round himself, that his sword hand stays where it is.
@@ -25,20 +39,6 @@ double ease(double from, double to, double per_second, double dt) { return from 
 void spring(double& x, double& v, double to, double stiff, double dt) {
     v += ((to - x) * stiff - 2 * v) * stiff * dt;
     x += v * dt;
-}
-
-// A limb of two bones from `a` to `b`, bending toward `bend`: where the joint between them comes.
-V3 bent(const V3& a, const V3& b, double l1, double l2, const V3& bend) {
-    const V3 to = b - a;
-    const double D = clamp(len(to), absd(l1 - l2) + 1e-4, l1 + l2 - 1e-4);
-    const V3 d = normalize(to, -up), side = normalize(bend - d * dot(bend, d), {0, 0, -1});
-    const double x = (l1 * l1 + D * D - l2 * l2) / (2 * D);
-    return a + d * x + side * dsqrt(max2(0, l1 * l1 - x * x));
-}
-// A bone hanging from `top` to `bottom`, its front toward `front`.
-Q hangs(const V3& top, const V3& bottom, const V3& front) {
-    const V3 y = normalize(top - bottom), x = normalize(cross(front, y), {1, 0, 0});
-    return from_axes(x, y, cross(x, y));
 }
 
 // The arm, and in two hands both, as they can best take a drawn place, near a posture they come from. `edged`: how much it
@@ -781,6 +781,7 @@ void Performer::seize(const World& w, int weapon) {
     loose_x_ = w.bodies[weapon].x;
     loose_q_ = w.bodies[weapon].q;
     seized_ = 0;
+    blade_low_ = true;
     lay_known_ = false;
 }
 
@@ -1212,7 +1213,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         sword_q = qnormalize(q[HandR] * lies);
         sword_x = x[HandR] + rotate(q[HandR], hold[0]->at_hand) - rotate(sword_q, hold[0]->nominal_at);
         if (seized_ < 1) {
-            seized_ = min2(1, seized_ + dt / 0.20);
+            seized_ = min2(1, seized_ + dt / (kneel_ > 0.2 ? 0.36 : 0.20));     // (Low as he is, his hand has to be up first, or the point would be in the floor.)
             const double k = smoothstep(seized_);
             sword_x = vlerp(loose_x_, sword_x, k);
             // (How it lay in the hand is settled once: it comes round one way only.)
@@ -1286,6 +1287,10 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     arms_known_ = true;
 
     // ---- And there he is carried. ----------------------------------------------
+    // (A sword that is only just coming up into his hand goes its own way there.)
+    if (melds_ < 1) melds(plan, q, x, armed && seized_ >= 1, sword_q, sword_x, dt);
+    if (bridled_) bridled_ = bridles(h, q, x, armed && seized_ >= 1, sword_q, sword_x, dt, &sword_def(in.kind)) || melds_ < 1 || seized_ < 1;
+    else if (blade_low_) blade_low_ = seized_ < 1 || (armed && over_floor(sword_def(in.kind), x[HandR] + rotate(q[HandR], hold[0]->at_hand), sword_q, sword_x));
     auto carry = [&](Body& b, const V3& to, const Q& as) {
         b.led = true;
         if (fresh_) { b.x = to; b.q = as; }  // Placed there, not flung.

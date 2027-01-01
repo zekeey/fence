@@ -218,8 +218,8 @@ class Session {
             v3(m.opening);
             close(']');
             // What he is at with his other hand, and what has been done to him.
-            std::snprintf(s, sizeof s, ",\"foul\":%d,\"dust\":%d,\"blind\":%.3f,\"hobbled\":%.2f,\"wrests\":%d,\"wards\":%.3f,\"unarmed_hits\":%d,\"fouled\":[",
-                          static_cast<int>(m.foul), m.dust, m.blind, m.hobbled, m.wrests > 0 ? 1 : 0, m.wards_part(), m.unarmed_hits);
+            std::snprintf(s, sizeof s, ",\"foul\":%d,\"dust\":%d,\"blind\":%.3f,\"hobbled\":%.2f,\"wrests\":%d,\"wards\":%.3f,\"unarmed_hits\":%d,\"fallen_hits\":%d,\"rise\":%.2f,\"fouled\":[",
+                          static_cast<int>(m.foul), m.dust, m.blind, m.hobbled, m.wrests > 0 ? 1 : 0, m.wards_part(), m.unarmed_hits, m.fallen_hits, m.rise);
             put(s);
             for (int k : m.fouled) num(k, 0);
             close(']');
@@ -413,6 +413,14 @@ public:
                 y.depth = deep;
                 y.opens = open;
                 if (artery) { y.parts |= 1u << static_cast<int>(Part::Femoral); y.pours = max2(y.pours, 0.018); }
+                return state();
+            }
+            // (He is thrown down, or the player.)
+            if (w == "fell") {
+                int who = 1;
+                std::sscanf(line, "%*s %d", &who);
+                Combatant &M = duel->man[who ? 1 : 0], &O = duel->man[who ? 0 : 1];
+                M.fells(duel->w, normalize(flat(M.p.root - O.p.root), {0, 0, 1}) * 2.9 + up * 0.5);
                 return state();
             }
             if (w == "kill") { duel->man[1].flesh.dead = true; return state(); }

@@ -38,7 +38,7 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | R | a handful of dust in his eyes. Kneel (B) to take up another |
 | Z X | lean |
 | C, B | crouch, kneel |
-| Hold G | take up your sword |
+| Hold G | take up your sword, from the floor too, but not while you are on hands and knees |
 | V, T, H, Esc | change the view, slow time, the list of keys, pause |
 
 Everything that is shown has one place and one meaning.
@@ -71,6 +71,8 @@ view follows him, unless you switch off "Always face him" in the settings: then 
 | 0.40 s | a lunge, twice as deep as the quick thrust |
 | 0.95 s | a strong one, deeper by a third again |
 | 1.60 s | all you have. It goes through a guard that only stands in the way. But he has seen it coming for two seconds: keep it for when he cannot answer |
+
+**A thrust in the face throws a man down.** One that does not glance, by either of the two: a second is his death, and the fullest lunge kills at once. Thrown down you get up by yourself, in some two and a half seconds: over on an elbow, on hands and knees, a foot under you, bent, standing. W A S D move you all the while, from hands and knees on. With a knee on the floor you can parry, bent you can strike. Hold C to stay low. To strike a man who is on the floor is a foul act.
 
 What you have gathered goes into other things too. While you hold E:
 

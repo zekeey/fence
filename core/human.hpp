@@ -26,6 +26,7 @@ public:
     std::array<double, seg_count> limb_strength{}; // What injury leaves, 0..1; set by the damage model.
     double vigor = 1;                              // Whole-body strength: blood, breath, exhaustion.
     bool limp = false;                             // Muscles off (death, or released in practice).
+    bool clings = false;                           // But his fist is closed on his sword all the same.
 
     static Human spawn(World& w, const BodyPlan& plan, V3 at, double yaw, int id);
 

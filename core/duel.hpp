@@ -143,7 +143,7 @@ struct Order {
 };
 
 // What he is doing with his sword.
-enum class Doing { Guarding, Raising, Raised, Striking, Recovering, Parrying, Lunging, Beaten, Hurt, TakingUp, Unarmed, Down, Skipping };
+enum class Doing { Guarding, Raising, Raised, Striking, Recovering, Parrying, Lunging, Beaten, Hurt, TakingUp, Unarmed, Down, Skipping, Floored };
 const char* doing_name(Doing d);
 
 // Why he did not do what he was told, for the player to see.
@@ -233,7 +233,7 @@ struct Sight {
     double due = 9;                // How soon a stroke of his would land, s.
     double open_for = 0;
     bool answering = false, answer_comes = false;   // His answer is on its way, or he has not kept it back too long.
-    bool armed = true, just_disarmed = false;
+    bool armed = true, just_disarmed = false, floored = false;
     Cut cut = Cut::Down;           // What he strikes with, and from where.
     double way = 0;
     Comes comes;
@@ -363,6 +363,18 @@ struct Combatant {
     double close = 0;              // How much he holds his guard back for that, m.
     bool wards_now() const { return doing == Doing::Parrying || (doing == Doing::Guarding && finds_ > 0); }
     bool on_feet() const { return !flesh.out; }
+    // ---- Thrown to the floor, and how he gets up again (rise.cpp). ----
+    //   1 he lies as he fell; 2 he finds out where he is, on an elbow; 3 on hands and knees; 4 a foot under him, his hands off the
+    //   floor; 5 on both feet, bent; and at 6 he stands. 0: he has not been down.
+    // From 3 on he goes where he is told meanwhile; from 4 on he can parry, and from 5 on strike.
+    double rise = 0;
+    bool floored() const { return rise > 0 && rise < 4; }
+    bool lies() const { return rise > 0 && rise < 2; }
+    void fells(World& w, const V3& push);
+    void sinks_back(const V3& push);      // Struck as he gets up.
+    void gets_up(World& w, const Order& o, const Combatant& him);      // One tick of 1 to 3.
+    int faced = 0;                 // How many thrusts have gone into his face.
+    int fallen_hits = 0;           // How often he has struck a man who was on the floor.
     // How far through the stroke he is, 0..1; -1 if in none.
     double through() const { return doing == Doing::Striking || doing == Doing::Lunging ? progress : -1; }
     // Whether he is in the part of it that tells.
@@ -404,9 +416,10 @@ struct Combatant {
     // How it is seen on him: thrown open by a shove, bent over a kick, his hand before his eyes for dust; so much of it, 0..1.
     void shows(Foul f, double much) { shows_ = f; shows_t_ = 0; shows_much_ = much; himself_ = false; }
     bool strikes_unarmed() const { return at_unarmed_; }
+    bool strikes_fallen() const { return at_fallen_; }
     void misses_foul();
     void puts_down();                               // He was drawn back for a stroke: no more.
-    int fouls() const { int n = unarmed_hits; for (int k : fouled) n += k; return n; }
+    int fouls() const { int n = unarmed_hits + fallen_hits; for (int k : fouled) n += k; return n; }
     // What a foul comes to, as things stand; and whether he could.
     Foul foul_for(const World& w, const Combatant& him, const Sight& was, Foul f, const V3& at) const;
     bool may_foul(Foul f) const;
@@ -481,7 +494,10 @@ private:
     double foul_for_ = 0, fouled_ago_ = 9;
     double scoops_ = 0;            // How long he has been down on his knee, s.
     bool takes_up_ = false;        // Free again, he takes up the parry he is still told to hold.
-    bool at_unarmed_ = false;      // The other had no sword when this stroke was let go.
+    bool at_unarmed_ = false;      // The other had no sword when this stroke was let go,
+    bool at_fallen_ = false;       // or was on the floor.
+    void rises(const Order& o, double dt);
+    double lain_ = 0;              // How long he has lain there, s.
     void press_wound(World& w, struct Wish& in);
     void try_foul(World& w, const Order& o, const Combatant& him, const Sight& was);
     void body_for_foul(const World& w, const Combatant& him, const Sight& was, struct Wish& in);

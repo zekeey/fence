@@ -1067,6 +1067,7 @@ func happen(e):
 			if who==1: hud.note("He has lost his sword",1.2)
 		4:
 			sound.tone(3,.8)
+			if who==1: hud.note("He is down",1.)
 		5:
 			if int(state.terms)==0: hud.title("You are senseless" if who==0 else "He is senseless")
 		6:
@@ -1153,6 +1154,7 @@ func conduct_of(who):
 		var n=int(m.fouled[k])
 		if n>0: did.append(FOULS[k] if n==1 else "%s x%d" % [FOULS[k],n])
 	if int(m.unarmed_hits)>0: did.append("struck an unarmed man")
+	if int(m.fallen_hits)>0: did.append("struck a man on the floor")
 	return ", ".join(did)
 
 func weapon_of(i):
@@ -1169,6 +1171,7 @@ func called(who,which):
 
 # ---- The camera: it follows him, but holds still when he turns, cuts or leans. ----
 var view_was=0
+var down_=0.
 func follow(dt):
 	var a=men[0].bone(0).origin
 	var b=men[1].bone(0).origin
@@ -1237,7 +1240,12 @@ func follow(dt):
 			1:
 				var head=men[0].bone(4).origin
 				want=head+ahead*.06+Vector3.UP*.05
-				at=want+ahead*2.-Vector3.UP*.42
+				# (Thrown down, the eye is a little over him and before him, or it would look into his own collar.)
+				var rise=float(state.m[0].rise)
+				down_=move_toward(down_,1. if rise>0. and rise<3.7 else 0.,dt/.22)
+				want+=(Vector3.UP*.36+ahead*.20)*smoothstep(0.,1.,down_)
+				if down_>0.: want.y=maxf(want.y,.52*smoothstep(0.,1.,down_))
+				at=want+ahead*2.-Vector3.UP*lerpf(.42,.10,down_)
 				quick=1.-exp(-dt*14.)
 			2:
 				var across=(b-a)

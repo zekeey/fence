@@ -60,7 +60,7 @@ double Combatant::wary(Foul f) const {
 }
 
 bool Combatant::may_foul(Foul f) const {
-    if (f == Foul::None || foul != Foul::None || flesh.out || (owed_ > 0 && open_for <= 0)) return false;
+    if (f == Foul::None || foul != Foul::None || flesh.out || rise > 0 || (owed_ > 0 && open_for <= 0)) return false;
     const bool free = doing == Doing::Guarding || doing == Doing::Unarmed || (doing == Doing::Recovering && t > max2(0.5, exposed_) * takes) ||
                       (doing == Doing::Parrying && (t > timing::parry_least || open_for > 0));
     if (f == Foul::Hilt) return has_ && free;
@@ -382,6 +382,15 @@ void Mind::answer_in_kind(const World& w, const Combatant& me, const Combatant& 
         want_ = 2.2;
         until_ = tick + 60;
         next_ = tick + 4 + 90 * level;      // (Against a helpless man he would be so much the sooner. He only waits.)
+        return;
+    }
+    // Nor one who is on the floor, or has a knee on it still.
+    if (him.rise > 0 && him.rise < 5 && him.fouls() == 0) {
+        means_ = false;
+        if (order.act == Act::Cut || order.act == Act::Thrust || order.act == Act::Lunge) { order.act = Act::None; order.hold = false; }
+        want_ = 2.3;
+        until_ = tick + 30;
+        next_ = tick + 50 + 40 * (2 - level);
         return;
     }
     if (him.fouls() == 0 || level == 0 || tick < foul_at_ || me.wind < 0.35) return;
