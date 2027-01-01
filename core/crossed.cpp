@@ -225,6 +225,12 @@ ArmPose Combatant::wards(const Comes& c, const Combatant& him, bool right, doubl
         x = {clamp(x.x, min2(j.lo.x, g.x), max2(j.hi.x, g.x)), clamp(x.y, min2(j.lo.y, g.y), max2(j.hi.y, g.y)), clamp(x.z, min2(j.lo.z, g.z), max2(j.hi.z, g.z))};
         r.a[k] = whole(x);
     }
+    // (Nor does his chest turn at a jerk, with the arm on it: it gets under way and stops as a joint does, and as quick as he is.)
+    {
+        constexpr double soon = 2 * starts;
+        const double off = to.turn - was.turn, now = flow_.goes(4).x, most = min2(16, dsqrt(1.1 * soon * absd(off)));
+        r.turn = was.turn + (now + clamp(clamp(off * (0.50 / dt), -most, most) - now, -soon * dt, soon * dt)) * dt;
+    }
     r.tip = was.tip + clamp(to.tip - was.tip, -10 * dt, 10 * dt);
     r.roll = was.roll + clamp(to.roll - was.roll, -10 * dt, 10 * dt);
     return r;
