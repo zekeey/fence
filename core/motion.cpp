@@ -5,6 +5,8 @@
 namespace misura {
 namespace {
 
+// How much it matters, in going round himself, that his sword hand stays where it is.
+constexpr double sword_holds = 6;
 // How far the fingers can roll a handle and still have it, rad.
 constexpr double fist_rolls = 0.42;
 const V3 closed_hand[4] = {{0, 0, -1.25}, {0, 0, -1.35}, {0.3, 0, -0.6}, {0, 0, -0.6}};
@@ -680,7 +682,7 @@ void Performer::place(World& w, Human& h, V3 at, double facing, Sword kind) {
         foot_[s].at = root + rotate(yaw_q(yaw), style.foot[s]);
         foot_[s].turned = yaw + style.turned[s];
     }
-    for (int i = 0; i < seg_count; ++i) h.b(i).led = true;
+    for (int i = 0; i < seg_count; ++i) { h.b(i).led = true; h.b(i).own = false; }
     (void)w;
 }
 
@@ -739,6 +741,24 @@ void Performer::bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword 
     x[Thorax] = T.x + T.v * dt;
     q[Thorax] = qnormalize(qexp(T.w * dt) * T.q);
     for (int k = 0; k < 4; ++k) arm_[0][k] = arm.a[k];
+    {
+        // (And not pushed into himself.)
+        Obstacle what[16];
+        int n = 0;
+        const Q in_chest = conj(q[Thorax]);
+        for (int i : {Pelvis, Abdomen, Thorax, Neck, Head}) {
+            const Body& b = h.b(i);
+            const V3 at = b.x + b.v * dt;
+            const Q lies = qnormalize(qexp(b.w * dt) * b.q);
+            const double spare = i <= Thorax ? 0.004 : 0;
+            for (const auto& c : h.plan.seg[i].shapes)
+                if (n < 16) what[n++] = {rotate(in_chest, at + rotate(lies, c.a) - x[Thorax]), rotate(in_chest, at + rotate(lies, c.b) - x[Thorax]), c.r, V3{0, 0, -1}, spare, spare};
+        }
+        keeps_off(h.plan, arm_[0], what, n, 4, 0.3);
+        double most = 0;
+        for (int k = 0; k < 4; ++k) most = max2(most, len(arm_[0][k] - arm.a[k]));
+        if (most > 0.04) for (int k = 0; k < 4; ++k) arm_[0][k] = arm.a[k] + (arm_[0][k] - arm.a[k]) * (0.04 / most);
+    }
     auto carry = [&](Body& b, const V3& to, const Q& as) {
         b.v = (to - b.x) / dt;
         b.w = qlog(as * conj(b.q)) / dt;
@@ -746,7 +766,7 @@ void Performer::bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword 
     const int seg[8] = {ClavR, UpperArmR, ForearmR, HandR, FingersR, FingertipsR, ThumbR, ThumbtipR};
     for (int k = 0; k < 8; ++k) {
         const int i = seg[k], on = h.plan.seg[i].parent;
-        q[i] = q[on] * joint_rotation(k < 4 ? arm.a[k] : closed_hand[k - 4], h.plan.seg[i].j.twist);
+        q[i] = q[on] * joint_rotation(k < 4 ? arm_[0][k] : closed_hand[k - 4], h.plan.seg[i].j.twist);
         x[i] = x[on] + rotate(q[on], h.plan.anchor_parent(i)) - rotate(q[i], h.plan.anchor_child(i));
         carry(h.b(i), x[i], qnormalize(q[i]));
     }
@@ -768,6 +788,7 @@ void Performer::let_go(World& w, Human& h, int weapon) {
     on = false;
     w.forget_contacts(h.first_body, seg_count);
     for (int i = 0; i < seg_count; ++i) h.b(i).led = false;
+    for (int i : {ForearmR, HandR, ForearmL, HandL}) h.b(i).own = true;
     // The muscles take up from where he is.
     for (int i = 1; i < seg_count; ++i) h.j(i).drive.target = conj(h.b(h.plan.seg[i].parent).q) * h.b(i).q;
     if (weapon >= 0) {
@@ -1110,11 +1131,79 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             turn = qslerp(turn, lay, 0.7);
         for (int k = 0; k < 4; ++k) arm_[1][k] = arm_[1][k] + clamp_len(now[k] - arm_[1][k], in.left_quick * dt);
     };
+    // Neither arm goes through himself, nor the free one through the other.
+    auto keeps = [&](int s, double holds, double turns, const V3* blade = nullptr, const V3* as_it_was = nullptr) {
+        Obstacle what[16];
+        int n = 0;
+        auto is = [&](int i, double arm, double hand, const V3& out) {
+            for (const auto& c : plan.seg[i].shapes) {
+                if (n >= 16) return;
+                auto there = [&](const V3& p) { const V3 v = rotate(in_chest, x[i] + rotate(q[i], p) - x[Thorax]); return s ? mirror(v) : v; };
+                what[n++] = {there(c.a), there(c.b), c.r, out, arm, hand};
+            }
+        };
+        const V3 before{0, 0, -1};
+        const bool held_to = s && in.left == Wish::Press;
+        const double palm = held_to ? 0.016 : 0.004;
+        for (int i : {Pelvis, Abdomen, Thorax}) is(i, held_to ? 0.012 : 0.004, palm, before);
+        for (int i : {Neck, Head}) is(i, 0, palm, before);
+        // (Low strokes go close by his knee as he steps out, and are not to be turned aside for it.)
+        if (s || !in.armed) for (int i : {ThighR, ThighL}) is(i, 0, palm, V3{0, 1, -1} * 0.7);
+        if (s) for (int i : {UpperArmR, ForearmR, HandR}) is(i, 0, 0, before);
+        // (Nor through his own blade.)
+        if (s && blade && n < 16) {
+            auto there = [&](const V3& p) { return mirror(rotate(in_chest, p - x[Thorax])); };
+            what[n++] = {there(blade[0]), there(blade[1]), 0.010, before, 0, 0};
+        }
+        const V3 began[4] = {arm_[s][0], arm_[s][1], arm_[s][2], arm_[s][3]};
+        keeps_off(plan, arm_[s], what, n, holds, turns, as_it_was);
+        if (held_to && arms_known_) {
+            // (What his body has kept him off he comes at round it.)
+            const V3 goal = mirror(rotate(in_chest, in.left_to - x[Thorax])), palm_at{-0.030, -0.028, 0}, none[4] = {};
+            const HandAt now = hand_at(plan, arm_[s]);
+            const V3 off = goal - now.x - rotate(now.q, palm_at);
+            const double near_ = 1 - smoothstep((len(off) - 0.12) / 0.10);
+            if (near_ > 0) {
+                const HandAt there{now.x + clamp_len(off * near_, 0.02), now.q};
+                keeps_off(plan, arm_[s], what, n, 0.4, 0.002, none, &there);
+            }
+        }
+        // (However far in the way he is, it comes out of it as an arm goes.)
+        if (!as_it_was && arms_known_)
+            for (int k = 0; k < 4; ++k) arm_[s][k] = began[k] + clamp_len(arm_[s][k] - began[k], 12 * dt);
+    };
     const bool armed = in.armed && hold[0];
     Q sword_q;
     V3 sword_x;
     if (armed) {
-        for (int k = 0; k < 4; ++k) arm_[0][k] = in.arm.a[k];
+        {
+            // (What he is told may already be how he got out of the way: then there is nothing to go on from.)
+            double told = 0, off = 0;
+            V3 was[4];
+            for (int k = 0; k < 4; ++k) {
+                told += len2(arm_[0][k] - in.arm.a[k]);
+                off += len2(arm_[0][k] - in.arm.a[k] - aside_[k]);
+            }
+            for (int k = 0; k < 4; ++k) { was[k] = arms_known_ && off < told ? aside_[k] : V3{}; arm_[0][k] = in.arm.a[k]; }
+            keeps(0, sword_holds, 0.08 * sword_holds, nullptr, was);
+            // (No quicker than an arm goes, and as quickly as what he is told does.)
+            double most = 0, may = 12 * dt;
+            for (int k = 0; k < 4; ++k) { aside_[k] = arm_[0][k] - in.arm.a[k]; most = max2(most, len(aside_[k] - was[k])); may = max2(may, 12 * dt + len(in.arm.a[k] - told_[k])); told_[k] = in.arm.a[k]; }
+            const double goes = arms_known_ && most > may ? may / most : 1;
+            // (His hand, too, goes only so much farther from its place, or back to it.)
+            const HandAt told_at = hand_at(plan, in.arm.a), kept = hand_at(plan, arm_[0]);
+            const V3 off_to = kept.x - told_at.x, round_to = qlog(kept.q * conj(told_at.q));
+            if (!arms_known_) { hand_off_ = off_to; hand_round_ = round_to; }
+            const double part = min2(goes, 1.0 / max2(1, max2(len(off_to - hand_off_) / (0.6 * dt), len(round_to - hand_round_) / (4 * dt))));
+            hand_off_ += (off_to - hand_off_) * part;
+            hand_round_ += (round_to - hand_round_) * part;
+            if (part < 1) {
+                for (int k = 0; k < 4; ++k) { aside_[k] = was[k] + (aside_[k] - was[k]) * goes; arm_[0][k] = in.arm.a[k]; }
+                const HandAt there{told_at.x + hand_off_, qexp(hand_round_) * told_at.q};
+                keeps_off(plan, arm_[0], nullptr, 0, sword_holds, 0.08 * sword_holds, aside_, &there);
+                for (int k = 0; k < 4; ++k) aside_[k] = arm_[0][k] - in.arm.a[k];
+            }
+        }
         tip_ = in.arm.tip;
         roll_ = in.arm.roll;
         const Q lies = in.arm.in_hand(in.kind);
@@ -1166,6 +1255,9 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             for (int k = 0; k < 4; ++k) to[k] = vlerp(vlerp(vlerp(style.idle[k], sighting[k], clamp(in.sights, 0, 1)), style.open[k], out), hanging[k], clamp(1.25 * in.hangs, 0, 1));
             if (in.left != Wish::Idle) send_left();
             else ease_arm(1, to, 14 + 14 * out);
+            const SwordDef& def = sword_def(in.kind);
+            const V3 blade[2] = {sword_x + rotate(sword_q, V3{} - def.com), sword_x + rotate(sword_q, V3{0, def.blade, def.curve} - def.com)};
+            keeps(1, in.left != Wish::Idle ? 0.3 : 0, 0, blade);
             pose_arm(1, fingers(in.left == Wish::Fist ? closed_hand : in.left != Wish::Idle ? bare_arm + 4 : style.idle + 4));
         }
     } else {
@@ -1184,6 +1276,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
                 for (int k = 0; k < 4; ++k) { const V3 x = was[k] + clamp_len((arm_[0][k] - was[k]) * 0.22, 11 * dt); arm_[0][k] = {whole(x.x * 100) * 0.01, whole(x.y * 100) * 0.01, whole(x.z * 100) * 0.01}; }   // (Not all of it at once: near the floor it would shake.)
             } else if (s == 1 && in.left != Wish::Idle) send_left();
             else ease_arm(s, bare_arm);
+            keeps(s, (s == 0 && in.stoop > 0) || (s == 1 && in.left != Wish::Idle) ? 0.3 : 0, 0);
             pose_arm(s, s == 0 ? bare_arm + 4 : fingers(in.left == Wish::Fist ? closed_hand : bare_arm + 4));
         }
     }

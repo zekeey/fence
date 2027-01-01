@@ -191,7 +191,7 @@ void Combatant::enter(World& w, int id, V3 at, double yaw, Sword s) {
 void Combatant::go(Doing d, double seconds) {
     if (d != Doing::Raised || doing != Doing::Raising) carries_on_ = d == Doing::Raising && doing == Doing::Parrying;
     if (carries_on_) for (int k = 0; k < 4; ++k) lets_[k] = clamp_len(flow_.goes(k), 5);
-    from = p.now();
+    from = p.told();
     doing = d;
     // (What he had found in the last parry is over with it: or his arm would go there once more as he comes on guard.)
     if (d != Doing::Parrying) finds_ = 0, founds_ = false;
@@ -210,7 +210,7 @@ void Combatant::stop(double seconds, const V3& push) {
     open_for = 0;
     answering = guesses = false;
     beaten_down_ = false;
-    flow_.thrown(p.now(), sword == Sword::Sabre ? 0.30 : sword == Sword::Epee ? 0.38 : 0.26, min2(0.62 * seconds, 0.50));
+    flow_.thrown(p.told(), sword == Sword::Sabre ? 0.30 : sword == Sword::Epee ? 0.38 : 0.26, min2(0.62 * seconds, 0.50));
     spent = true;
     if (!told_to_ward_) told_ = 0;
     p.jolt(push);
@@ -544,7 +544,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
     numb = max2(0, numb - dt);
     give_v_ += (-give_ * 420 - give_v_ * 30) * dt;
     give_ = clamp(give_ + give_v_ * dt, 0, 0.35);
-    flow_.watch(p.now(), dt);
+    flow_.watch(p.told(), dt);
     open_for = max2(0, open_for - dt);
     shaken = max2(0, shaken - dt);
     owed_ = max2(0, owed_ - dt);
@@ -716,7 +716,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             return;
         }
         in.armed = true;
-        in.arm = p.now();
+        in.arm = p.told();
         bears(in, dt);
         p.step(w, h, weapon, in);
         return;
@@ -871,7 +871,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
         default: {
             // On guard: from one to another as he chooses, never still quite.
             doing = Doing::Guarding;
-            const ArmPose now = p.now();
+            const ArmPose now = p.told();
             const double k = 1 - dexp(-30 / pace() * dt);
             in.arm = flow_.on() ? flow_.step(rest, dt) : mix(now, rest, k);
             // (Held on the side it comes from, his sword is not only there: it goes to meet it.)
@@ -914,7 +914,7 @@ void Combatant::holds_on(const World& w, const Combatant& him, Wish& in) {
     else if (caught.eases > 0) {
         // (Out again, he takes it back to what he is at.)
         caught.eases = max2(0, caught.eases - w.params.dt / 0.16);
-        in.arm = mix(in.arm, p.now(), 0.94 * smoothstep(caught.eases));
+        in.arm = mix(in.arm, p.told(), 0.94 * smoothstep(caught.eases));
     }
 }
 
@@ -1475,7 +1475,7 @@ void Duel::halt(bool first, bool second) {
 // into the other man. Break off instead, even in the middle of a lunge.
 void Combatant::withdraw(World& w, const Combatant& him) {
     const double dt = w.params.dt;
-    flow_.watch(p.now(), dt);
+    flow_.watch(p.told(), dt);
     doing = armed() ? Doing::Guarding : Doing::Unarmed;
     act = Act::None;
     foul = Foul::None;
@@ -1497,7 +1497,7 @@ void Combatant::withdraw(World& w, const Combatant& him) {
     const double gap = len(back);
     // Clear the other man's hands before bringing the point across to rest.
     const double lower = 7 * smoothstep((gap - 1.5) / 0.6);
-    in.arm = mix(p.now(), drawn(sword).lowered, 1 - dexp(-lower * dt));
+    in.arm = mix(p.told(), drawn(sword).lowered, 1 - dexp(-lower * dt));
     in.move = normalize(back, rotate(yaw_q(p.yaw), axis_z)) * clamp((2.4 - gap) * 3, 0, 1.55);
     in.brisk = 55;
     // (It is still in him: first he draws it out.)
@@ -1637,7 +1637,7 @@ uint64_t Duel::hash() const {
 }
 
 void Combatant::digest(Digest& mix) const {
-    mix(p.root); mix(p.vel); mix(p.yaw); mix(p.steps); mix(faces);
+    mix(p.root); mix(p.vel); mix(p.yaw); mix(p.steps); p.digest(mix); mix(faces);
     mix(static_cast<int>(sword)); mix(static_cast<int>(doing)); mix(t); mix(takes); mix(static_cast<int>(act)); mix(static_cast<int>(cut)); mix(strong); mix(charge); mix(mark); mix(spent);
     mix(static_cast<int>(guard)); mix(pressed); mix(open_for); mix(numb); mix(shaken); mix(steady); mix(lands); mix(progress); mix(same); mix(running); mix(skipped); mix(skips);
     mix(opening_at); mix(opening_for); mix(tempo); mix(turns_in); mix(wind);

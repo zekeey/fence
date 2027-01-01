@@ -32,7 +32,7 @@ Comes Combatant::comes(const Combatant& him) const {
     const SwordDef& d = sword_def(sword);
     const double runs_ = goes ? run_ : runs(), from = goes ? progress : 0, first = doing == Doing::Raising ? takes - t : 0;
     const Body& T = h.b(Thorax);
-    const double turned = p.now().turn;
+    const double turned = p.told().turn;
     static constexpr int parts[9] = {Head, Thorax, Abdomen, Pelvis, UpperArmR, UpperArmL, ThighR, ThighL, ForearmL};
     // His arm as it will be, and his chest: turned with it, and gone on as he goes now.
     auto will_be = [&](double u, double in, V3& a, V3& b) {
@@ -209,7 +209,7 @@ ArmPose Combatant::wards(const Comes& c, const Combatant& him, bool right, doubl
         }
     }
     // (However quick, a hand gets under way and stops as a hand does.)
-    const ArmPose was = p.now();
+    const ArmPose was = p.told();
     ArmPose r = to;
     for (int k = 0; k < 4; ++k) {
         const V3 now = flow_.goes(k);

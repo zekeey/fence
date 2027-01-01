@@ -41,6 +41,7 @@ struct Body {
     // it alone. What a blade meets on its way is looked for only when it is asked
     // (World::sweeps), and noted for the rules of the duel to judge.
     bool led = false;
+    bool own = false;         // An arm of one who falls: his own body stops it as well as another's.
 
     V3 point(const V3& local) const { return x + rotate(q, local); }
     V3 velocity_at(const V3& world) const { return v + cross(w, world - x); }
@@ -271,6 +272,7 @@ private:
     std::vector<Near> near_, near_was_;
     std::vector<Near> crossed_;          // The same for two led swords (carry).
     bool may_touch(int a, int b) const;
+    bool on_himself(const Body& a, const Body& b) const;
     bool of_that_arm(const Grip& g, const Body& flesh) const;
     void find_near();
     void carry();                        // The led ones, and what the sweeps find.

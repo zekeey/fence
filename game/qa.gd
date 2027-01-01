@@ -1219,6 +1219,29 @@ func _ready():
 				await shot("%s/moment_%d.png" % [folder,n_])
 				tap(KEY_E,false)
 				n_+=1
+		"arms":
+			# His arms and his sword in each of the strokes, his free hand at a wound: --qa arms FOLDER [VIEW] [HIS] [WOUND, 0 head .. 3 thigh]
+			# One row for each stroke, from before he draws back to after it.
+			alone=true
+			view=int(args[3]) if args.size()>3 else 0
+			game.setup.his=int(args[4]) if args.size()>4 else 1
+			var all=Image.create(8*250,7*280,false,Image.FORMAT_RGB8)
+			for cut_ in 7:
+				fresh_duel(4); game.hud.visible=false
+				game.ask("practice"); game.ask("place 1.9")
+				game.ask("slash %d .2 .05 0 0 0" % (int(args[5]) if args.size()>5 else 0))
+				wait(50)
+				game.ask("he %d %d 0" % [2 if cut_==6 else 1,cut_])
+				for i in 8:
+					wait(8)
+					await get_tree().process_frame
+					RenderingServer.force_draw(false)
+					var im=get_viewport().get_texture().get_image()
+					var mid=game.camera.unproject_position(game.men[1].bone(2).origin)*im.get_width()/get_viewport().get_visible_rect().size.x
+					var h=im.get_height()*.62
+					im=im.get_region(Rect2i(int(mid.x-h*.446),int(mid.y-h*.5),int(h*.893),int(h))); im.resize(250,280,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
+					all.blit_rect(im,Rect2i(0,0,250,280),Vector2i(250*i,280*cut_))
+			all.save_png("%s/arms.png" % folder)
 		"solid":
 			# Two swords that meet, and what becomes of them in the half second after: --qa solid FOLDER [VIEW] [MINE HIS]
 			alone=false

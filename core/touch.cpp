@@ -91,13 +91,21 @@ bool World::of_that_arm(const Grip& g, const Body& flesh) const {
     return H.owner == flesh.owner && (flesh.seg == H.seg || flesh.seg == H.seg - 1);
 }
 
+// His arm, and that of him which it can lie on: all but the arm it is part of, and his feet.
+bool World::on_himself(const Body& a, const Body& b) const {
+    if (a.owner != b.owner || a.steel || b.steel || (!a.own && !b.own)) return false;
+    if (a.own && b.own) return (a.seg <= ThumbtipR) != (b.seg <= ThumbtipR);
+    const int s = a.own ? b.seg : a.seg;
+    return s <= Head || s == ThighR || s == ThighL || s == ShinR || s == ShinL;
+}
+
 bool World::may_touch(int i, int j) const {
     const Body &a = bodies[i], &b = bodies[j];
     if (a.inv_mass <= 0 && b.inv_mass <= 0) return false;
     if (a.shapes.empty() || b.shapes.empty()) return false;
     // Fingers are too slight to stop anything: the hand meets it.
     if (digit(a.seg) || digit(b.seg)) return false;
-    if (!a.steel && !b.steel) return a.owner != b.owner;
+    if (!a.steel && !b.steel) return a.owner != b.owner || on_himself(a, b);
     if (a.steel && b.steel) return true;
     // A blade meets any body, his own too, but not the arm it is held in,
     // which always lies against it.
@@ -254,7 +262,7 @@ void World::find_near() {
         if (bodies[i].led) continue;     // (What is led is no hindrance to the others, nor they to it.)
         for (int j = i + 1; j < n; ++j) {
             const Body &a = bodies[i], &b = bodies[j];
-            if (b.led || (!a.steel && !b.steel && a.owner == b.owner)) continue;
+            if (b.led || (!a.steel && !b.steel && a.owner == b.owner && !on_himself(a, b))) continue;
             V3 d = b.x - a.x;
             double room = 0.05 + (len(a.v - b.v) + len(a.w) + len(b.w)) * params.dt * 1.5;
             // The longest half-extent about each centre of mass.

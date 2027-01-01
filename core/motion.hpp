@@ -121,6 +121,20 @@ constexpr double thrust_wide = 0.75, thrust_low = -0.95, thrust_high = 0.97;
 constexpr double aim_wide = 0.30, aim_high = 0.36;      // How far an attack can be sent beside or above where it is drawn, rad.
 constexpr double blade_strikes = 0.74;                  // The part of the blade a cut is meant to strike with.
 
+// Something an arm must not be in: a line with a thickness, in the chest's frame (mirrored, for the left arm), and the way out of
+// it from its very middle. So much of the forearm, and of the hand, may sink in it, m.
+struct Obstacle {
+    V3 a, b;
+    double r = 0;
+    V3 out{0, 0, -1};
+    double arm = 0, hand = 0;
+};
+struct HandAt { V3 x; Q q; };      // In the chest's frame.
+// The arm moved off all of them (arms.cpp), from `as_it_was` off it a moment ago. (`only_hand`: no more than the hand brought there, and the rest
+// as it was.) `holds` and `turns`: how much it matters that the hand stays where it is, and as it lies.
+void keeps_off(const BodyPlan& plan, V3 (&arm)[4], const Obstacle* what, int n, double holds, double turns, const V3* as_it_was = nullptr, const HandAt* only_hand = nullptr);
+HandAt hand_at(const BodyPlan& plan, const V3 (&arm)[4]);
+
 // What he is to look like he is doing.
 struct Wish {
     V3 move;                  // Wanted velocity over the floor, world, m/s.
@@ -199,6 +213,11 @@ public:
     void let_go(World& w, Human& h, int weapon);
     // The sword arm as it is now.
     ArmPose now() const { return {{arm_[0][0], arm_[0][1], arm_[0][2], arm_[0][3]}, turn_, tip_, roll_}; }
+    // And as he means it, without what it does to keep off himself (arms.cpp): from this he goes on to the next.
+    ArmPose told() const { return {{arm_[0][0] - aside_[0], arm_[0][1] - aside_[1], arm_[0][2] - aside_[2], arm_[0][3] - aside_[3]}, turn_, tip_, roll_}; }
+
+    // (What of it the next tick goes on from, and no body shows.)
+    void digest(Digest& mix) const { for (const V3& v : aside_) mix(v); mix(hand_off_); mix(hand_round_); }
 
 private:
     struct Foot {
@@ -207,6 +226,7 @@ private:
         bool air = false;
     } foot_[2];
     V3 arm_[2][4], fingers_[4];
+    V3 aside_[4], told_[4], hand_off_, hand_round_;             // How far the sword arm is off what it was told, so as not to go through himself.
     bool arms_known_ = false, fresh_ = true, both_hands_ = true;
     V3 sway_, sway_v;
     V3 snap_, snap_v_;        // His head, knocked out of its way, and coming back, rad.

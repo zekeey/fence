@@ -386,7 +386,7 @@ func tick(dt,real):
 	at_the_aim(me,dt,fades("aim",fighting,real,.10,.15))
 	bar_of(0,mine,my_bar,me,dt)
 	my_state(me)
-	if over_him.x>-900.:
+	if over_him.x>-900. and not him.dead:
 		his.visible=true
 		his.position=Vector2(clampf(over_him.x,130.,size_was.x-130.),maxf(over_him.y-14.*u,44.*u))
 		bar_of(1,his,his_bar,him,dt)
@@ -545,7 +545,8 @@ func my_state(me):
 
 var his_key=""
 func his_state(him,fighting):
-	var k=goes_for if raised and fighting else new_wound if new_wound_for>0. else -1
+	# (Of a dead man there is nothing more to say: the title says it.)
+	var k=-1 if him.dead else goes_for if raised and fighting else new_wound if new_wound_for>0. else -1
 	var worse=int(him.hurt[k]) if k>=0 else 0
 	var key_=k*4+worse
 	if str(key_)!=his_key:

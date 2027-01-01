@@ -105,7 +105,7 @@ ArmPose Combatant::drags(const World& w, const Combatant& him, const ArmPose& wa
     if (!c.on) { c.eases = 1; c.pull = {}; }
     ArmPose r = p.reaches(h, wants, sword, c.x, c.q);
     // (An arm has weight: each joint comes up to speed and stops in its own time, but for the blow itself, which stops it short.)
-    const ArmPose was = p.now();
+    const ArmPose was = p.told();
     const bool first = c.t < 1.5 * dt;
     const double gives = c.t < 0.03 ? 4.0 : 1.2;
     for (int k = 0; k < 4; ++k) {

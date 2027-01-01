@@ -942,3 +942,26 @@ The player: "Make the swords actually have collisions. They can't pass through e
 **In the tests** there is now a count of how often a blade is where it cannot be (`solid_blades`); with the step left out it fails. Some other limits moved, and say why where they stand: a parry made only as the stroke is let go may fail in 7 of 100; a wrong parry may turn a blow aside because the sword happens to be there; some 17 of 100 swings meet an arm or a sword on the way to the place they go for.
 
 `--qa solid FOLDER [VIEW] [MINE HIS]` draws the half second after blades have met.
+
+### An arm goes round the body it hangs on (`core/arms.cpp`, `keeps_off`)
+
+The player, watched at it: "See, it looks really glitchy and bugged out."
+
+**What was wrong.** Blades had been made solid, arms had not. Every posture is drawn for a man who stands straight. Bowed over a wound, turned, or with his hand on himself, the same angles took his forearm through his own belly. In 54 duels between computers a forearm or hand of the sword arm was more than 2 cm in his own trunk for 2.9 s of every minute, 15 cm at the worst; the free one for 28 s. The arms of a man who fell went through him too.
+
+**What is so now.** Before an arm is carried to where it is to be, it is moved off what it would be in: trunk, neck and head, and for the free arm also the thighs, the other arm and the blade. It is the least movement of its joints that will do. The hand that holds the sword stays where it was as nearly as it can, so that what gives is the elbow, and the strokes and parries are where they were.
+
+- It goes on from how it got out of the way a tick ago, and no quicker than an arm goes, so it slides round and does not jump.
+- What he means to do next starts from the posture he was told (`Performer::told`), not from that which he has to take (`now`). Otherwise the two pull at each other, and the parry suffers.
+- The hand that goes to a wound comes round him to it, and lies on the skin.
+- Of a man who falls, forearms and hands are stopped by his own body (`Body::own`).
+
+**Now** it is about 0.8 s of a minute for the sword arm and 0.7 for the free one.
+
+**Not done:** the sword arm may still go through his own thigh in a low cut out of a deep step. Turned aside for that, the cut itself went wrong by up to 37 degrees.
+
+**In the tests** `solid_blades` counts that time as well. The test of the fourteenth turn of an exchange had the two men run up against each other, at 0.68 m, where no stroke can land; it keeps them now at the distance such exchanges really have. Four limits went by a little, and say why where they stand or are within what chance does.
+
+The display says nothing more about a man who is dead.
+
+`--qa arms FOLDER [VIEW] [HIS] [WOUND]` draws each of his strokes with his free hand at a wound.
