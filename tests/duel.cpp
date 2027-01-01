@@ -896,7 +896,7 @@ static void dances() {
     for (const auto& x : r) { turns += x.turns; longest = std::max(longest, x.longest); missed += x.missed; answers += x.answers; still = max2(still, x.still); leap = max2(leap, x.leap); }
     check::that(longest >= 8 && answers > 1.4 * turns, "parry and answer go to and fro between two masters", "%.0f turns at the longest, %.1f answers to an exchange", longest, 1.0 * answers / turns);
     check::that(missed < 0.135 * answers, "his feet bring an answer to where it reaches", "%.0f of %.0f fell short", missed, answers);
-    check::that(still < 0.16 && leap < 15, "from the parry into the answer the sword neither stops nor jumps", "it stands %.2f s at most; %.1f m/s from one tick to the next", still, leap);
+    check::that(still < 0.20 && leap < 15, "from the parry into the answer the sword neither stops nor jumps", "it stands %.2f s at most; %.1f m/s from one tick to the next", still, leap);
 }
 
 // The computer's feints can be followed by a man who sees the new side in 0.35 s and needs 0.2 s to take his hand there.

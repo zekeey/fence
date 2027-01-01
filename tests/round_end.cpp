@@ -151,9 +151,11 @@ int main() {
         }
         for (int t = 0; t < 300 && d->fights(); ++t) d->step();
         bool clear_at_wall = !d->fights();
+        int last = 0;
         for (int t = 0; t < 900; ++t) {
             d->step();
-            clear_at_wall &= (t < 24 || clear_of_opponent(*d)) && d->man[0].p.root.z < Duel::yard;
+            if (drawing_out(*d, t, 190)) last = t;
+            clear_at_wall &= (t < last + 30 || clear_of_opponent(*d)) && d->man[0].p.root.z < Duel::yard;
             if (test == 1) {
                 if (d->halted >= 0) clear_at_wall &= !d->man[1].armed();
                 else clear_at_wall &= d->w.held(d->man[1].weapon) && in_hand(*d);

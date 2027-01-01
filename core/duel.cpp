@@ -226,7 +226,7 @@ void Combatant::gather_again() {
 
 void Combatant::wounded(double seconds, const V3& push) {
     // (Fright gives him some of his breath back: he who is struck is not the less dangerous for it. But not one who has only flailed.)
-    if (flurry < 2 && hasty <= 0) wind = max2(wind, min2(0.7, wind + 0.40));
+    if (flurry < 2 && hasty <= 0) wind = max2(wind, min2(0.85, wind + 0.50));
     go(Doing::Hurt, seconds);
     spent = true;
     if (!told_to_ward_) told_ = 0;
@@ -872,6 +872,8 @@ void Combatant::holds_on(const World& w, const Combatant& him, Wish& in) {
     if (!has_ || flesh.out) { caught = Caught{}; return; }
     if (caught.on) {
         in.arm = drags(w, him, in.arm);
+        // (It is work to have it out again.)
+        if (!him.flesh.out) wind = max2(min2(wind, 0.15), wind - 0.45 * w.params.dt);
         // (He goes no farther onto him than his blade does.)
         const V3 on = normalize(flat(him.p.root - p.root));
         in.move -= on * max2(0, dot(in.move, on));
@@ -962,6 +964,13 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
     if (me.doing == Doing::Beaten && was_ != Doing::Beaten && me.takes > timing::blocked + 1e-9) ++warded_;
     if (him.doing == Doing::Hurt && !hurt_him_) ++told_him_;
     hurt_him_ = him.doing == Doing::Hurt;
+    // (His sword was in the other man: when he has it out again he stands off, and looks what he has done.)
+    if (me.caught.on && !means_) {
+        static constexpr int looks[3] = {150, 85, 45};
+        next_ = std::max(next_, tick + looks[level]);
+        want_ = lunges_at + 0.15;
+        until_ = std::max(until_, tick + looks[level]);
+    }
     was_ = me.doing;
     const bool busy = me.doing != Doing::Guarding && me.doing != Doing::Recovering;
     // What comes from the side of an eye with blood in it he sees late and badly.
@@ -1365,7 +1374,7 @@ void Duel::meet() {
             const School& art = school(A.sword);
             const Technique* q = A.technique();
             // (The edge opens fewer arteries than the point does. It cuts the deeper for it, and lames a limb sooner.)
-            const double bites = A.sword == Sword::Sabre ? 1.15 : A.sword == Sword::Rapier ? 1.22 : 1;
+            const double bites = A.sword == Sword::Sabre ? 1.15 : A.sword == Sword::Rapier && q && !q->point ? 1.22 : 1;
             const double force = bites * (1 - 0.40 * A.hasty) * (q ? q->force * (!A.strong ? 1 : q->point ? 1.5 : 2.1) : A.act == Act::Lunge ? art.lunge_depth * (1 + 0.80 * A.charge) : art.thrust_depth * (A.answering ? 1 : timing::quick_force));
             // (A plain blow to a place still whole does not find the heart or the throat: for that it takes all a man has, or a second.)
             const bool spared = !(A.strong || A.charge > 0.9) && B.hurt[static_cast<int>(where_of(met[i].seg))] == 0;

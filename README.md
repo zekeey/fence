@@ -23,15 +23,15 @@ later, from Steam or in Applications). It is signed for this Mac only.
 | | |
 | --- | --- |
 | Move the mouse | the point of your sword follows the cursor, a little behind it |
-| Press left | draw back for an attack on the side of him you point to |
-| Turn to another side while you hold | a feint: he sees one attack, and it comes from the other side |
+| Hold left | draw back for a swing from wherever round him you point: any way, all the way round |
+| Move round him while you hold | the swing goes round with your hand. Well over to another side it is a feint |
 | Let go of left | strike |
-| Hold Q | draw back, out of his reach, wound up for whatever comes next (below) |
-| E | thrust, exactly where you point. How much is in it lies in the moment (below) |
+| Q | a quick thrust, exactly where you point |
+| Hold E, let go | a lunge. Three marks: the longer you hold, the more is in it (below) |
 | Hold right, or Shift | parry by aiming at the incoming mark |
 | W A S D | step |
 | Space, with W A S D | skip that way; back, if none is held |
-| W and Space, then E | a running lunge |
+| W and Space, then Q | a running lunge |
 | F | shove him; pointed at his face, your hilt goes in it; below his belt, a kick; at his fallen sword, away with it |
 | F, straight after a perfect parry | tear the sword from his hand |
 | R | a handful of dust in his eyes. Kneel (B) to take up another |
@@ -47,35 +47,39 @@ The same aiming rules apply with warnings off. You keep your front to him by you
 view follows him, unless you switch off "Always face him" in the menu: then you turn by hand with the arrow keys, and the view goes with you. The blue bar is your blood and
 the thin one your breath.
 
-### Drawing back, and the thrust
+### The thrust and the lunge
 
-**Q winds you up.** Your weight goes on the foot behind, your arm comes in, your chest goes out of his reach: a stroke meant for where you stood may miss. After 0.42 s you are ripe, and whatever you do next has more in it:
+**Q is as quick as your finger.** A quarter of a second after the key it is in him. But it goes in only a hand's breadth, and a man who keeps his sword in the way is hardly troubled by it.
 
-| Q, then | |
+**E gathers a lunge.** Your weight goes on the foot behind, your arm comes in, your chest goes out of his reach: a stroke meant for where you stood may miss. A ring on your aim fills, with three marks on it. Let go of E, and he goes:
+
+| Let go after | |
+| --- | --- |
+| less than 0.40 s | nothing: you think better of it |
+| 0.40 s | a lunge, twice as deep as the quick thrust |
+| 0.95 s | a strong one, deeper by a third again |
+| 1.60 s | all you have. It goes through a guard that only stands in the way. But he has seen it coming for two seconds: keep it for when he cannot answer |
+
+What you have gathered goes into other things too. While you hold E:
+
+| | |
 | --- | --- |
 | left button | a cut with all your strength, without the long raise it otherwise takes |
-| E | a lunge, if the moment is right |
 | parry | it beats his blade away: an eighth of his breath is gone, and it costs you none |
 | F | he feels it a quarter more |
 | Space | a fifth farther |
 
-It costs breath, and nobody stays wound up longer than 1.4 s.
+It costs breath, and nobody stays wound up longer than 2.8 s.
 
-**E lives by its moment.** A ring closes on your aim as you wind yourself up. Press E as it gets there:
+### A blade that goes in stays in
 
-| How near | |
-| --- | --- |
-| within 0.025 s | perfect: a lunge with all you have, the deepest and the quickest there is. It breaks a guard that only stands in the way |
-| within 0.13 s | a good lunge, with the less in it the farther off |
-| beyond, or without Q | limper and slower the farther off, down to a poke of half the depth |
-
-After a parry you are wound up well enough already: E is then a good thrust at once. So is E in a skip forward.
+Nothing passes through a man. The sword stops as deep as the blow carries it, and from then on it is held: by the wound, and by your arm. His head goes round with it, his leg gives under it, you are drawn along with him as he staggers; then your arm has it out again, by itself. Bone holds it longer than flesh. It takes a quarter to half a second, and till it is out you can do nothing else with that sword. In a man who falls it may stay longer.
 
 **Nothing comes for nothing.** A stroke that meets nothing leaves you half as long again in coming back from it. Another on its heels is made in haste: up to three fifths slower, with less in it, and nearly twice as dear; the next one more so. A parry of yours, or a second's rest, ends that. Only by parry and answer do strokes follow each other quickly.
 
 ### What beats what
 
-- **Aim your parry.** A cursor too far inside or outside the arc lets the stroke through even on the correct side. (Switch off "Parries must be exact" in the menu, and the right side is enough.) A successful parry gives you the turn. He can parry your answer, but he cannot strike or skip until he recovers.
+- **Aim your parry.** A cursor too far inside or outside the arc lets the stroke through even on the correct side. It need not be exact: a third of a right angle to either side still stops the stroke. (Switch off "Parries must be exact" in the menu, and the right side is enough.) A successful parry gives you the turn. He can parry your answer, but he cannot strike or skip until he recovers.
 - **It gets quicker.** The first answer lands three quarters of a second after the parry, each one after it a twentieth sooner, down to 0.4 s. You need keep no time: an answer
   told early lands with the beat, one told late lands later, and too late the turn is lost.
 - **For a perfect parry**, aim close to the dot and parry just before the stroke lands. Your answer comes in two thirds of the time, and he has to guess the side.
@@ -83,21 +87,21 @@ After a parry you are wound up well enough already: E is then a good thrust at o
   Vary your answers so he cannot anticipate your next move. The computer feints too, but it gives you time: from the moment the mark goes over to the new side, where it lights up, its blow takes two thirds of a second or more to land.
 - When your own stroke has been parried, a ring at your aim fills up; when it turns blue you can parry.
 - **A well-aimed guard stops a plain stroke**, but it costs breath. A strong cut, or a lunge
-  let go at the perfect moment, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.
+  held to its third mark, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.
 - **Being hit** cuts short whatever you were doing.
 - **Where you point is where it goes in**: the heart, the lungs, the belly and the vessels each bleed as they should.
 
 ### Three weapons
 
-Each has its own guard, stance, lunge and parries, and six attacks that no other has, one for each side of him.
+Each has its own guard, stance, lunge and parries, and its own attacks. Six are drawn from the books, one for each side of him; a swing from anywhere between two of them is made out of both.
 The start menu lists them with the book and page each is from. In short:
 
 | Point at | Sabre | Épée (point only) | Rapier |
 | --- | --- | --- | --- |
-| above | **Molinello di testa**: wheeling cut to the head | **Coupé**: the cut-over | **Imbroccata**: overhand thrust (point) |
+| above | **Molinello di testa**: wheeling cut to the head | **Coupé**: the cut-over | **Fendente**: straight cut down |
 | upper right | **Coupé di figura**: slanting hammer cut | **Liement de quarte, au flanc**: bind over his hand to the flank | **Stramazzone**: wheel cut from the wrist |
-| right | **Traversone**: level sweep to the belly | **Battement de quarte et coup droit**: beat and straight thrust | **Inquartata**: thrust, slipping the body aside (point) |
-| below | **Montante interno**: rising cut from below | **Dégagement en ligne basse**: under the hand to the thigh | **Ferire sotto la spada**: ducking thrust under his sword (point) |
+| right | **Traversone**: level sweep to the belly | **Battement de quarte et coup droit**: beat and straight thrust | **Mandritto tondo**: level cut from the right |
+| below | **Montante interno**: rising cut from below | **Dégagement en ligne basse**: under the hand to the thigh | **Ridoppio**: rising cut |
 | left | **Molinello di fianco a sinistra**: backhand cut to the flank | **Dégagement dans la ligne du dehors**: disengage to the outside | **Rovescio tondo**: level backhand |
 | upper left | **Cut 2**: slanting backhand | **Froissement et coup droit, main en tierce**: grinding glide over the arm | **Riverso**: falling backhand |
 
@@ -181,14 +185,14 @@ The computer fights fair until you do not: struck out of your hand, your sword i
 ### Blow upon blow
 
 There is nothing to keep time with. The rhythm is what the two of you make of it: parry, answer, he parries that and answers, and an **exchange**
-has begun. Click left (or press E for a thrust) while you parry, before or after the blades meet, and your answer goes off as they do, in one swing with the parry; keep the button down and it waits till you let go. Your feet go with it: the one who answers comes in, the other gives way. An answer costs a third of the breath of another stroke,
+has begun. Click left (or press Q for a thrust) while you parry, before or after the blades meet, and your answer goes off as they do, in one swing with the parry; keep the button down and it waits till you let go. Your feet go with it: the one who answers comes in, the other gives way. An answer costs a third of the breath of another stroke,
 and the parries in between nothing, so that it ends with a mistake and not with an empty chest. The longer it goes on the more a hit
 tells (up to a third more). A drum sounds with each blow, fuller as it goes on; it follows you and never the other way about. When nothing has met for 1.7 s it is over.
 
 ### Aim
 
-The dot on the gold arc sets up the usual target for each directional attack. Move the cursor within that
-side to steer the blade higher, lower or across. A wide swing that still catches him can be a glancing hit.
+The dot on the gold arc sets up the usual target for a swing from there. Move the cursor a little
+to steer the blade higher, lower or across. A wide swing that still catches him can be a glancing hit.
 The thrust and lunge go directly where you point.
 
 The gold diamond on him is where he is open just now: the place farthest from his sword. A hit there is
@@ -205,7 +209,7 @@ About a metre in a little over a quarter of a second.
 | Any skip | out of the way at once | a sixth of your breath, and no breath back for 0.7 s; a second within 1.2 s costs twice that and goes less far. In the air you can neither strike nor parry, a hit then is worth 1.4 times as much, and you land with your aim wide open |
 | Back | any stroke falls short | you are out of your own reach too |
 | Aside | downward and slanting cuts miss; a thrust or lunge does too, unless his aim keeps up with you | a level cut often still finds you |
-| Forward, then E | a lunge that reaches about a metre farther, and quicker | if it is parried you are open for a third longer; if it meets nothing you can neither parry nor skip for most of a second |
+| Forward, then Q | a lunge that reaches about a metre farther, and quicker | if it is parried you are open for a third longer; if it meets nothing you can neither parry nor skip for most of a second |
 
 A stroke at nothing takes half as long again to come back from as one that lands.
 

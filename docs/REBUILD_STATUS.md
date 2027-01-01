@@ -821,3 +821,19 @@ The player: "Are you sure the rapier swings from all angles look right? They loo
 **What is different.** The forearm turns about its own length. The arm is solved so that the handle lies across the hand, and a wrist bent double or a forearm wrung to its stop costs. Each finger of the sword hand has bones of its own and closes on the handle until it touches; the thumb lies along it; nothing goes through the guard. The rapier's six attacks are drawn anew: the arm is out when it strikes (the elbow bent by at most 52 degrees, but for the slip aside and the duck), over the same distances and in the same time. All three weapons gain by it, for the arm is the same. In the other costume the four fingers are one piece, so only the thumb is laid on.
 
 `--qa grip FOLDER WEAPON WHICH DRESS` draws the hand from near by. `held()` in `tests/duel.cpp` keeps it so. In two rules tests the limit was moved: an answer may fall short in 13.5 of 100 (it is 12.8 before and after, and the limit was 12), and a duel may take five minutes, not three.
+
+### Swings from anywhere, three strengths of lunge, and a blade that stays where it struck (branch `misura-wounded`; `core/caught.cpp`, `work_out` in `core/motion.cpp`)
+
+The player: "When they strike a player, I wanted physics collision, so a blade in their head, would feel like a blade in their head." And: "there is no pull out button. It should just be physics simulated. I want to do away with the 6 specific angles [...] let it be free direction, with the lunge in the middle being the q and e. Let the thrust be as quick as the q is pressed, but the e can be pressed at 3 specific intervals, the longer you wait, the stronger it is, but also, much slower, and rarely used."
+
+**Any way round.** A cut is an angle now, not one of six. The drawn attacks stand at 24 ways round him, 15 degrees apart; what lies between is blended. Those between two of the book's are made out of both, but not from below round to the left: there the one is struck with the knuckles up and the other down, and half way between is nothing a hand can do (the point jumped 1.5 m in a tick). There the cut from the left is slanted instead. A parry stops what comes within 0.60 rad of it. The rapier's three overhand and ducking thrusts became cuts, since every swing is one now.
+
+**Q and E.** From the key to the hit the quick thrust takes 0.25 s and goes 7 cm deep; the lunge at its three marks 14, 19 and 23 cm. The computer's own quick thrust is shown 0.46 s, or nobody could answer it; so is a player's on the heels of a foul act.
+
+**The blade in him.** When it goes in, the sword becomes a body of its own between two springs: the arm, no stronger than 300 N, and the wound, which keeps it where it is, lets it no deeper than it has cut, and rubs. The arm follows to where the sword is. It takes 0.25 to 0.5 s, and comes out without a key. Each joint of the arm has a limit to how quickly it changes its pace; before that the point went by up to 70 m/s from one tick to the next, now by 5 to 20.
+
+**Balance.** 360 duels between equals at each level: who hits first wins 64, 61 and 60 of 100 (apprentice, rival, master; the wish is 60). Half of them are over in 36, 47 and 51 s. Of 100 the sabre wins 49, the epee 55, the rapier 46. 36 players with one trick each against a master, 24 duels each: skipping aside and thrusting wins 10, no other more than 7. It costs breath to pull a blade out, and the computer stands off a moment after a hit.
+
+`--qa stuck FOLDER WEAPON VIEW` draws a blow from the moment it lands; `--qa sheet FOLDER WEAPON 1210` a swing from 210 degrees round.
+
+**Limits moved in the tests.** A sword may stand still 0.20 s on the way into an answer, not 0.16; and the blades are looked at for being clear of a man only after they have been drawn out.

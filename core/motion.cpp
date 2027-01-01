@@ -644,7 +644,14 @@ ArmPose Performer::reaches(const Human& h, const ArmPose& like, Sword kind, cons
     ArmPose r = now();
     r.turn = like.turn;
     const Q chest = conj(h.b(Thorax).q), lies = r.in_hand(kind);
-    arm_reach(h.plan, {-0.030, -0.028, 0}, rotate(chest, hand - h.b(Thorax).x), chest * blade * conj(lies), rotate(lies, axis_y), 0.04, r.a, 10);
+    // (To the hundredth of a millimetre, for the search makes much of little: the same man at the other end of the court, where the
+    // last digits are others, is to come to the same place.)
+    auto whole = [](double x) { return static_cast<double>(static_cast<long long>(x * 1e5 + (x < 0 ? -0.5 : 0.5))) * 1e-5; };
+    const V3 to = rotate(chest, hand - h.b(Thorax).x);
+    Q q = chest * blade * conj(lies);
+    if (q.w < 0) q = {-q.w, -q.x, -q.y, -q.z};
+    q = qnormalize(Q{whole(q.w), whole(q.x), whole(q.y), whole(q.z)});
+    arm_reach(h.plan, {-0.030, -0.028, 0}, {whole(to.x), whole(to.y), whole(to.z)}, q, rotate(lies, axis_y), 0.04, r.a, 10);
     // (No joint of his flies round for it.)
     const ArmPose was = now();
     for (int k = 0; k < 4; ++k) r.a[k] = was.a[k] + clamp_len(r.a[k] - was.a[k], 11.0 / 240);

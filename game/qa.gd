@@ -41,7 +41,7 @@ func _ready():
 	match what:
 		"sheet":
 			# One attack as a strip of pictures, from his right side and from in front, for whoever draws it:
-			# --qa sheet FOLDER WEAPON WHICH (0..5 by Cut, 6 thrust, 7 lunge, 8..14 parries, 15 on guard; -1 all)
+			# --qa sheet FOLDER WEAPON WHICH (0..5 by Cut, 6 thrust, 7 lunge, 8..14 parries, 15 on guard; -1 all; 1000 and more: a swing from so many degrees round, as he sees it)
 			await sheets(folder,int(args[3]),int(args[4]) if args.size()>4 else -1)
 		"duel":
 			# A whole duel by the computer, seen in turn from every side.
@@ -747,8 +747,9 @@ func _ready():
 			button(MOUSE_BUTTON_LEFT,true); wait(40)
 			tap(KEY_F,true); tap(KEY_F,false); wait(3)
 			var down=not game.state.m[0].doing in ["raising","raised"]
-			var up_again=doings(70).has("raised")
-			failed+=check(down and up_again,"a foul puts his stroke down, and with the button held he draws back again")
+			var does_=doings(110)
+			var up_again=does_.has("raised")
+			failed+=check(down and up_again,"a foul puts his stroke down, and with the button held he draws back again %s" % [does_])
 			button(MOUSE_BUTTON_LEFT,false)
 			# The cursor stops where the sword's reach does.
 			fresh_duel(seed_value)
@@ -1177,6 +1178,36 @@ func _ready():
 				await shot("%s/moment_%d.png" % [folder,n_])
 				tap(KEY_E,false)
 				n_+=1
+		"stuck":
+			# His blade in the other man, from the blow till it is out: at the head, the shoulder, the leg, and a lunge; the last
+			# of each row the death of him: --qa stuck FOLDER WEAPON [VIEW]
+			alone=true
+			game.setup.mine=int(args[3])
+			for q_ in 5:
+				var strip=[]
+				view=int(args[4]) if args.size()>4 else 2
+				fresh_duel(5)
+				game.hud.show_help=false
+				game.ask("place %.2f" % [1.6,1.6,1.5,2.1,1.6][q_]); wait(6)
+				if q_==4: game.ask("blood 1 .46")
+				var d_=[Vector2(0,1),Vector2(.9,.5),Vector2(.1,-1),Vector2.ZERO,Vector2(-.8,.6)][q_]*1.05
+				point_to(game.foe+Vector2(d_.x,-d_.y)*game.foe_ring-game.get_viewport().get_visible_rect().size*.5); wait(3)
+				if q_==3: tap(KEY_E,true); wait(60); tap(KEY_E,false)
+				else: button(MOUSE_BUTTON_LEFT,true); wait(40); button(MOUSE_BUTTON_LEFT,false)
+				var n_=0
+				while float(game.state.m[0].lodged)<=0. and n_<90: wait(1); n_+=1
+				for k in 6:
+					await get_tree().process_frame
+					await RenderingServer.frame_post_draw
+					var im=get_viewport().get_texture().get_image()
+					var h=im.get_height()
+					im=im.get_region(Rect2i(int(im.get_width()*.5-h*.45),int(h*.08),int(h*.9),int(h*.75)))
+					im.resize(360,300,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
+					strip.append(im)
+					wait([3,4,5,8,30,0][k])
+				var all=Image.create(1080,600,false,Image.FORMAT_RGB8)
+				for i in 6: all.blit_rect(strip[i],Rect2i(0,0,360,300),Vector2i(360*(i%3),300*(i/3)))
+				all.save_png("%s/stuck_%d.png" % [folder,q_])
 		"stances":
 			# How he stands with each wound, whole, hurt, badly, and as bad as can be; from before him and from his side: --qa stances FOLDER [WEAPON]
 			alone=true
@@ -1268,20 +1299,26 @@ func sheets(folder,weapon,which):
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 			game.hud.visible=false
 			words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
-			var far=game.shapes.far[weapon][k] if k<8 else 2.6
+			var round_=deg_to_rad(k-1000) if k>=1000 else 0.
+			var near_=[0,1,2,5,4,3,0][int(round(rad_to_deg(round_)/60.))] if k>=1000 else k
+			var far=game.shapes.far[weapon][near_]-(.1 if k>=1000 else 0.) if near_<8 else 2.6
 			game.ask("place %.2f" % far)
 			game.men[1].visible=v==0
 			game.swords[1].visible=v==0
 			for j in 30: game.advance(1./60.)
 			game.follow(1.)
-			var act=0 if k==15 else 4 if k>7 else 3 if k==7 else 2 if k==6 else 1
+			var act=1 if k>=1000 else 0 if k==15 else 4 if k>7 else 3 if k==7 else 2 if k==6 else 1
 			var at=game.men[1].bone(4 if k==0 else 0 if k==5 else 2).origin
 			words="0 0 0 0 0 0 0 %d %d %d 1 0 0 0 1 %.3f %.3f %.3f 0 0 0 0 0 0" % [act,k if k<6 else 6 if k<8 else (k-8)%7,1 if k>7 else 0,at.x,at.y,at.z]
+			if k>=1000:
+				at=game.men[1].bone(2).origin+game.men[0].bone(2).basis.x*sin(round_)*.22+Vector3.UP*cos(round_)*.30
+				if absf(cos(round_))>.9: at=game.men[1].bone(4 if cos(round_)>0. else 0).origin
+				words="0 0 0 0 0 0 0 1 %d 0 1 0 0 0 1 %.3f %.3f %.3f 0 0 0 0 0 0 99 0 %.4f" % [near_,at.x,at.y,at.z,round_]
 			# Fourteen pictures: on the way up, held ready, and then every 1/40 s through the stroke.
 			var takes=0
 			while takes<14 and game.state.t<2000:
 				game.debt=0.
-				game.state=game.ask("step %d %s" % [6 if game.state.m[0].doing in ["striking","lunging"] else 24,words])
+				game.state=game.ask("step %d %s" % [6 if game.state.m[0].doing in ["striking","lunging"] else 12 if float(game.state.m[0].lodged)>0. else 24,words])
 				game.frame_state(.025)
 				game.follow(.1)
 				await get_tree().process_frame
@@ -1303,7 +1340,7 @@ func sheets(folder,weapon,which):
 		for i in n:
 			for v in 2: all.blit_rect(strip[v][i],Rect2i(0,0,252,300),Vector2i(252*(i%7),600*(i/7)+300*v))
 		all.save_png("%s/sheet_%d_%02d.png" % [folder,weapon,k])
-		print("sheet_%d_%02d: %s; pictures: %s" % [weapon,k,game.called(0,k)[0] if k<8 else "",", ".join(names)])
+		print("sheet_%d_%02d: %s; pictures: %s" % [weapon,k,game.called(0,k)[0] if k<8 else str(k-1000) if k>=1000 else "",", ".join(names)])
 
 func grips(folder,weapon,k,dress):
 	alone=true

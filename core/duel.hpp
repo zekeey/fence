@@ -82,9 +82,9 @@ Where goes_for(Sword s, Cut c);
 Where place_near(const Human& h, const V3& at, const V3& from);
 namespace hurting {
 // Whole, hurt, badly hurt, and so badly that it is hardly of use to him: four of each.
-constexpr double raises[4] = {1, 1.03, 1.08, 1.18};     // Sword arm: a stroke takes so many times as long to raise,
+constexpr double raises[4] = {1, 1.06, 1.13, 1.22};     // Sword arm: a stroke takes so many times as long to raise,
 constexpr double gathers[4] = {1, 1, 0.7, 0};           // and so much of his strength can be gathered in it.
-constexpr double steps[4] = {1, 0.90, 0.76, 0.54};      // Legs: his pace,
+constexpr double steps[4] = {1, 0.86, 0.70, 0.52};      // Legs: his pace,
 constexpr double springs[4] = {1, 0.76, 0.48, 0.15};    // and how far a lunge or a skip takes him.
 constexpr double breathes[4] = {1, 0.88, 0.76, 0.62};   // Chest: how fast breath comes back.
 constexpr double pours[4] = {0, 0.0022, 0.0048, 0.0060};    // Belly: what such a hit bleeds over the rest, a share of all his blood a second.
