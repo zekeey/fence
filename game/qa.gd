@@ -1219,6 +1219,29 @@ func _ready():
 				await shot("%s/moment_%d.png" % [folder,n_])
 				tap(KEY_E,false)
 				n_+=1
+		"solid":
+			# Two swords that meet, and what becomes of them in the half second after: --qa solid FOLDER [VIEW] [MINE HIS]
+			alone=false
+			view=int(args[3]) if args.size()>3 else 2
+			if args.size()>5: game.setup.mine=int(args[4]); game.setup.his=int(args[5])
+			game.begin(true,21); game.menu.close(); game.hud.visible=false
+			for n_ in 5:
+				var blows_=int(game.state.exchange[0])
+				for k in 1500:
+					wait(1)
+					if int(game.state.exchange[0])>blows_ or game.state.over>=0: break
+					blows_=int(game.state.exchange[0])
+				var all=Image.create(6*330,3*290,false,Image.FORMAT_RGB8)
+				for i in 18:
+					await get_tree().process_frame
+					RenderingServer.force_draw(false)
+					var im=get_viewport().get_texture().get_image()
+					var h=im.get_height()
+					im=im.get_region(Rect2i(int(im.get_width()*.5-h*.42),int(h*.14),int(h*.84),int(h*.74))); im.resize(330,290,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
+					all.blit_rect(im,Rect2i(0,0,330,290),Vector2i(330*(i%6),290*(i/6)))
+					wait(2)
+				all.save_png("%s/solid_%d.png" % [folder,n_])
+				wait(60)
 		"display":
 			# All that the display can say, each once: --qa display FOLDER [VIEW] [WEAPON]
 			alone=true

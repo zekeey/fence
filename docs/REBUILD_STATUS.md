@@ -916,3 +916,29 @@ The red mark is full 0.14 s before the stroke lands: the moment at which a parry
 **The menu** is new too: one line under the other, the settings on a page of their own, Escape goes back.
 
 `--qa display FOLDER [VIEW] [WEAPON]` draws everything the display can say. `--qa fps` now lets the engine take a whole turn for each picture; before, the display was not drawn anew in it and seemed to cost nothing.
+
+### Steel is solid (branch `misura-wounded`; `core/solid.cpp`, `Duel::solid`)
+
+The player: "Make the swords actually have collisions. They can't pass through each other or the enemy or themselves."
+
+**What was wrong.** The arms go as the movements are drawn, and nothing asked what was in their way. In 54 duels between computers a blade went through the other 34 times a minute, was more than a centimetre in the other man without having struck him 47 times, in its own master 5 times and in the floor 7 times.
+
+**What is so now.** After both have decided what they do, and before anything moves, the way of both swords in that tick is gone through in steps of at most 18 mm. Where a blade would come into the other sword, into either body or into the floor, the joints of the arm give way, just so far that it does not: the contact is solved in the angles of girdle, shoulder, elbow and wrist, so the sword never leaves the hand. Two swords share it by how firm each is held: who strikes or answers sweeps the other's along, who was thrown back hardly holds against it. On which side of each other they are is kept, till one has gone round the other's point.
+
+- Who is barred for longer than 0.03 s draws his sword back along itself as it lies, at most 34 cm, and so comes round.
+- Close to the other man he holds his guard back (`Combatant::close`), and the parry he looks for is not in the other's trunk (`Combatant::crosses`).
+- Free again, an arm goes back to what it is at as an arm does, not at a jump; and no push flings it.
+- A stroke that can still land goes into the other man, and into nothing else. In him, the wound holds it (`core/caught.cpp`).
+- He who wards on the right side has his parry also if his blade is on the other's from the first moment of the stroke, or lies on the arm behind it. A parry younger than 0.03 s is none yet.
+
+**Now** it is 1.7, 5, 1 and 1.2 times a minute. What is left of the first are blades that slip off each other at the last centimetre of the point; of the second, mostly strokes in the last moments before they tell, 1 to 2 cm deep.
+
+**What it costs the parry.** The other man is in the way of your sword now, the nearer the more. Begun 0.18 s before the blow lands, a right parry stops 92 of 100 from the full reach of the stroke, 90 from 10 and 20 cm nearer and 85 from 30; before it was 95 everywhere, for the blade went through him. Begun 0.10 s before, which is a perfect parry, it is 78 to 67 instead of 87. In duels between computers, where half of all blows fall at 1.77 m or more, 19 of some 1180 right parries in time do not stop the blow.
+
+**Found in review, and mended.** An arm that touched something after the halt could jerk to and fro till the next bout. Two men who stood on guard near each other waved their swords for ever. A sword caught under the other's could not be raised for half a second. Freed, it whipped round at up to 80 m/s. And the forearm that turns about its own length, made for the men who are moved as they are drawn, had broken the tests of the older body that stands by its muscles: that one has its own joints again (`make_body_plan`).
+
+**Balance.** Who hits first wins 59 of 100. A duel lasts as long as before. One tick takes 0.046 ms instead of 0.037.
+
+**In the tests** there is now a count of how often a blade is where it cannot be (`solid_blades`); with the step left out it fails. Some other limits moved, and say why where they stand: a parry made only as the stroke is let go may fail in 7 of 100; a wrong parry may turn a blow aside because the sword happens to be there; some 17 of 100 swings meet an arm or a sword on the way to the place they go for.
+
+`--qa solid FOLDER [VIEW] [MINE HIS]` draws the half second after blades have met.

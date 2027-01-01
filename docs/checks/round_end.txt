@@ -1,4 +1,4 @@
-PASS  blades come clear against a kneel, lean, crouch or counterattack  (291 scores, 0 errors)
+PASS  blades come clear against a kneel, lean, crouch or counterattack  (283 scores, 0 errors)
 PASS  the scoring thrust still counts, with all nine weapon pairs  (36 of 36)
 PASS  neither blade enters the opponent after the touch  (36 clear bouts, 0 contact ticks)
 PASS  both hilts stay in the hands throughout withdrawal and reset

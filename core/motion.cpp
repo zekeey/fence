@@ -168,7 +168,7 @@ SwordPose on_its_way(const Technique& t, int k, int meets, int n, double& u, Car
 }
 
 Drawn work_out(Sword kind) {
-    const BodyPlan plan = make_body_plan();
+    const BodyPlan plan = make_body_plan(1.0, true);
     const School& sc = school(kind);
     const Style& st = sc.style;
     const SwordDef& def = sword_def(kind);
@@ -524,7 +524,7 @@ static void lies_at(const BodyPlan& plan, Sword kind, const ArmPose& p, V3& hand
 }
 
 Swing Drawn::over(Sword s, const ArmPose& from, const ArmPose& to) const {
-    static const BodyPlan plan = make_body_plan();
+    static const BodyPlan plan = make_body_plan(1.0, true);
     // His head and his trunk, from the middle of his chest.
     const V3 head = plan.seg[Head].com - plan.seg[Thorax].com, hips = plan.seg[Pelvis].com - plan.seg[Thorax].com;
     auto way = [&](const ArmPose* past) {
@@ -573,7 +573,7 @@ Swing Drawn::over(Sword s, const ArmPose& from, const ArmPose& to) const {
 }
 
 void ArmFlow::begin(Sword s, const ArmPose& now, const ArmPose& to, double least, double due) {
-    static const BodyPlan plan = make_body_plan();
+    static const BodyPlan plan = make_body_plan(1.0, true);
     // (Still on its way it keeps its speed.)
     // (And so does an arm that was going somewhere else.)
     if (left_ <= 0) for (int k = 0; k < 15; ++k) v_[k] = known_ && k < 12 ? clamp(goes_[k], -14, 14) : 0;
@@ -729,6 +729,32 @@ bool Performer::clear_blade(Human& h, Body& sword, const Human& other, const Bod
         }
     }
     return false;
+}
+
+void Performer::bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword kind) {
+    const double dt = w.params.dt;
+    const Body& T = h.b(Thorax);
+    std::array<Q, seg_count> q;
+    std::array<V3, seg_count> x;
+    x[Thorax] = T.x + T.v * dt;
+    q[Thorax] = qnormalize(qexp(T.w * dt) * T.q);
+    for (int k = 0; k < 4; ++k) arm_[0][k] = arm.a[k];
+    auto carry = [&](Body& b, const V3& to, const Q& as) {
+        b.v = (to - b.x) / dt;
+        b.w = qlog(as * conj(b.q)) / dt;
+    };
+    const int seg[8] = {ClavR, UpperArmR, ForearmR, HandR, FingersR, FingertipsR, ThumbR, ThumbtipR};
+    for (int k = 0; k < 8; ++k) {
+        const int i = seg[k], on = h.plan.seg[i].parent;
+        q[i] = q[on] * joint_rotation(k < 4 ? arm.a[k] : closed_hand[k - 4], h.plan.seg[i].j.twist);
+        x[i] = x[on] + rotate(q[on], h.plan.anchor_parent(i)) - rotate(q[i], h.plan.anchor_child(i));
+        carry(h.b(i), x[i], qnormalize(q[i]));
+    }
+    for (const auto& g : w.grips) {
+        if (g.weapon != weapon || g.hand != h.first_body + HandR) continue;
+        const Q lies = qnormalize(q[HandR] * arm.in_hand(kind));
+        carry(w.bodies[weapon], x[HandR] + rotate(q[HandR], g.at_hand) - rotate(lies, g.nominal_at), lies);
+    }
 }
 
 void Performer::seize(const World& w, int weapon) {
@@ -1103,6 +1129,10 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             // (How it lay in the hand is settled once: it comes round one way only.)
             if (!lay_known_) { lay_ = conj(sword_q) * loose_q_; lay_known_ = true; }
             sword_q = qnormalize(sword_q * qslerp(lay_, Q{}, k));
+            // (Off the floor it comes, and not through it.)
+            const SwordDef& def = sword_def(in.kind);
+            const double low = min2((sword_x + rotate(sword_q, V3{0, def.blade, def.curve} - def.com)).y, (sword_x + rotate(sword_q, V3{0, -def.grip_len, 0} - def.com)).y);
+            if (low < 0.008) sword_x.y += 0.008 - low;
         }
         bool both = hold[1] != nullptr;
         if (both) {

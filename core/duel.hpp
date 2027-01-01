@@ -160,6 +160,7 @@ constexpr double recover = 0.30, recover_strong = 1.4, recover_lunge = 0.40;
 constexpr double missed = 1.5;           // A stroke that has met nothing takes so much longer to come back from.
 constexpr double exposed = 0.5, exposed_running = 0.9;   // Of that, the part in which he can neither parry nor skip.
 constexpr double parry = 0.09, parry_least = 0.22, parry_after = 0.14;
+constexpr double parry_sets = 0.03;     // Before this it is no parry yet, s.
 constexpr double perfect = 0.14;        // A parry no older than this when the stroke lands.
 // After a parry the turn goes to him who parried: he answers, and the other parries that and answers, and so on till one of
 // them is wrong, or late, or lets his turn go by. From parry to parry it takes a beat, each a little shorter than the last;
@@ -221,6 +222,7 @@ struct Comes {
     bool on = false;
     V3 a, b, way;
     double at = 1, in = 9;
+    V3 body[2];                    // And his trunk then, from the hips to the head: no place for a sword that wards.
 };
 
 // What a man goes by as he looks at the other: how he stood as the tick began. Both are looked at before either
@@ -255,6 +257,12 @@ struct Caught {
 };
 
 struct Combatant {
+    bool held_off = false;         // Something was in the way of his sword, and his arm is not yet back at what he is at;
+    V3 held_v[4];                  // and how fast each joint goes meanwhile, rad/s (solid.cpp).
+    double barred = 0;             // For how long it has kept him from where he would go, s,
+    double drawn_back = 0;         // and how far he has drawn his sword back along itself to get round it, m.
+    double leans = 0;              // His blade has been on the other man's body for so long, s.
+    void lets_be() { held_off = false; barred = drawn_back = leans = 0; for (V3& v : held_v) v = {}; }
     Human h;
     Performer p;
     Flesh flesh;
@@ -348,6 +356,12 @@ struct Combatant {
     void dragged(World& w, const Combatant& by);
 
     bool armed() const { return has_; }
+    V3 flow_goes(int joint) const { return flow_.goes(joint); }      // How fast that joint of his arm went, rad/s.
+    // So far that pose would have his sword in the other man, m; and the same pose with the sword drawn back along itself so far.
+    double reaches_into(const ArmPose& a, const Combatant& him) const;
+    ArmPose back_from(const ArmPose& a, double much) const;
+    double close = 0;              // How much he holds his guard back for that, m.
+    bool wards_now() const { return doing == Doing::Parrying || (doing == Doing::Guarding && finds_ > 0); }
     bool on_feet() const { return !flesh.out; }
     // How far through the stroke he is, 0..1; -1 if in none.
     double through() const { return doing == Doing::Striking || doing == Doing::Lunging ? progress : -1; }
@@ -438,7 +452,7 @@ private:
     ArmPose found_;                // His arm as he found it last,
     bool founds_ = false;          // if he did.
     ArmPose crosses(const Comes& c, const ArmPose& like, const ArmPose& near) const;
-    ArmPose wards(const Comes& c, bool right, double dt);
+    ArmPose wards(const Comes& c, const Combatant& him, bool right, double dt);
     void holds_on(const World& w, const Combatant& him, struct Wish& in);
     double idle_ = 9;              // How long since his last stroke was over, s.
     double exposed_ = 0;           // He comes back from a stroke that met nothing: how much of it he must see through.
@@ -481,6 +495,8 @@ private:
 
 // How far apart their two blades are, m.
 // `on`: where on B's blade they are nearest, 0 at the cross, 1 at the point.
+// His blade lies on the other's sword arm, and that runs onto it.
+bool bars_arm(const World& w, const Combatant& his, const Combatant& other);
 double blades_apart(const World& w, const Combatant& A, const Combatant& B, double* on = nullptr);
 
 // The computer's judgement: what to order, from what it can see.
@@ -609,6 +625,7 @@ private:
     void settle() { for (auto& m : man) m.h.world = &w; }     // (They stand in this one's world, not in the one they were copied from.)
     bool waits();                  // Held still, or not yet at the next tick of a slow part.
     void dwell(size_t from);       // Whether anything has happened, from that event on, to dwell upon.
+    void solid(const ArmPose (&was)[2]);      // Their arms give where a blade would go through something (solid.cpp).
     void meet();                   // What the strokes under way have met.
     void fouls();                  // What the fouls under way come to.
     void openings();               // Where each is open to the other.

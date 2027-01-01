@@ -91,9 +91,10 @@ Nothing passes through a man. The sword stops as deep as the blow carries it, an
 
 ### What beats what
 
+- **Steel is solid.** A sword does not go through the other sword, nor through the other man, nor through you or the floor. Blades that meet slide along each other or push each other aside, and to get to the other side of his you have to go round its point; your arm draws back for that by itself. Only a stroke that hits goes in. So near him that your point would be in him, you hold your guard back.
 - **Steel stops steel, and nothing else does.** A parry counts only if your blade really meets his. Point the right way in time, and your hand takes the sword to where his will be: that takes about a fifth of a second. Press later than that and the blow goes home. A sword that happens to be in the way stops a blow too, but that is no parry and does not give you the turn.
 - **Aim your parry.** A cursor too far inside or outside the arc is no parry even on the correct side. It need not be exact: a third of a right angle to either side still stops the stroke. (Switch off "Parries must be exact" in the menu, and the right side is enough.) A successful parry gives you the turn. He can parry your answer, but he cannot strike or skip until he recovers.
-- **It gets quicker.** The first answer lands three quarters of a second after the parry, each one after it a twentieth sooner, down to 0.4 s. You need keep no time: an answer
+- **It gets quicker.** The first answer lands 0.8 s after the parry, each one after it a twenty-fifth sooner, down to just under half a second. You need keep no time: an answer
   told early lands with the beat, one told late lands later, and too late the turn is lost.
 - **For a perfect parry**, aim close to the dot and parry just before the stroke lands. Your answer comes in two thirds of the time, and he has to guess the side.
   If he made a strong cut or a lunge, he also loses his sword. You can also feint by switching sides as you draw back. This costs an eighth of a second.
@@ -147,7 +148,7 @@ Each place has three levels, and words say them: hurt, bad, and useless, or "nex
 | Belly | a little bent; bent over; nearly doubled up | he is slower in all he does |
 | Legs | he limps; he keeps his weight off it; he goes down on a knee wherever he stops | slower steps, shorter skips and lunges |
 
-Several wounds show together, the worst the most. All of them make a parry come a little later, but never more than 0.12 s; and a stroke slower to raise, but never by more than 35 in 100. A right parry in time always works, and a hit does its full harm however hurt he is who made it. The computer suffers the same.
+Several wounds show together, the worst the most. All of them make a parry come a little later, but never more than 0.12 s; and a stroke slower to raise, but never by more than 35 in 100. A right parry in time nearly always works, a little less surely the nearer he is, for he is in the way of your sword himself; and a hit does its full harm however hurt he is who made it. The computer suffers the same.
 
 Each attack goes for a place of its own, whose name lights up as you draw back:
 

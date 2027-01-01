@@ -175,6 +175,10 @@ public:
     void place(World& w, Human& h, V3 at, double facing, Sword kind);
     // One tick, before World::step.
     void step(World& w, Human& h, int weapon, const Wish& wish);
+    // After `step`, and before World::step: the sword arm has to be so, and not as he was told (solid.cpp).
+    void bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword kind);
+    // (Not while it is still coming up into his hand.)
+    bool carries_sword() const { return seized_ >= 1; }
     // At the halt only, turn the whole sword arm clear of the other man.
     // (By so many degrees at the most.)
     bool clear_blade(Human& h, Body& sword, const Human& other, const Body* their_sword, int most = 90);

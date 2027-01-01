@@ -155,7 +155,8 @@ int main() {
         for (int t = 0; t < 900; ++t) {
             d->step();
             if (drawing_out(*d, t, 190)) last = t;
-            clear_at_wall &= (t < last + 30 || clear_of_opponent(*d)) && d->man[0].p.root.z < Duel::yard;
+            // (A sword a hand's breadth in him takes a quarter of a second more to be drawn out of him.)
+            clear_at_wall &= (t < last + 75 || clear_of_opponent(*d)) && d->man[0].p.root.z < Duel::yard;
             if (test == 1) {
                 if (d->halted >= 0) clear_at_wall &= !d->man[1].armed();
                 else clear_at_wall &= d->w.held(d->man[1].weapon) && in_hand(*d);

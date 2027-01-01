@@ -1,10 +1,9 @@
 #include "duel.hpp"
 
 namespace misura {
-namespace {
-
 // How much of a blow on his guard, or of effort, there is in each.
 double weight(Sword s) { return s == Sword::Sabre ? 0.95 : s == Sword::Epee ? 0.75 : 1.05; }
+namespace {
 constexpr double touching = 0.020, found = 0.040;       // Two blades so near each other have met, m; and if the one was looking for the other.
 
 // The places a man can be open at: where on him, in the reference pose, and how much each is worth going for.
@@ -182,7 +181,7 @@ double Combatant::pace() const {
 
 void Combatant::enter(World& w, int id, V3 at, double yaw, Sword s) {
     sword = s;
-    h = Human::spawn(w, make_body_plan(), at, yaw, id);
+    h = Human::spawn(w, make_body_plan(1.0, true), at, yaw, id);
     faces = yaw;
     weapon = give_sword(w, h, s);
     from = rest_ = drawn(s).point_at(0, 0);
@@ -733,8 +732,13 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
         point_ += point_v_ * dt;
         guard = guard_at(point_.x, point_.y);
         if (doing == Doing::Guarding) {
+            // (Not while something holds it elsewhere, or he holds it back himself: the two would chase each other.)
             const V3 really = p.tip(w, weapon, sword);
-            astray_ = clamp_len(astray_ + V3{point_.x - really.x, point_.y - really.y, 0} * (6 * dt), 0.75);
+            const double minds = held_off ? 0 : 1 - smoothstep(close / 0.04);
+            astray_ = clamp_len(astray_ + V3{point_.x - really.x, point_.y - really.y, 0} * (6 * dt * minds), 0.75);
+            if (minds < 1) astray_ = astray_ * dexp(-3 * (1 - minds) * dt);
+            auto whole = [](double x) { return static_cast<double>(static_cast<long long>(x * 1e5 + (x < 0 ? -0.5 : 0.5))) * 1e-5; };
+            astray_ = {whole(astray_.x), whole(astray_.y), whole(astray_.z)};
         }
         // (A head that swims lets the point wander; a hurt arm lets it sink, however he would have it.)
         const double swims = ails_[static_cast<int>(Where::Brow)], sinks = ails_[static_cast<int>(Where::SwordArm)];
@@ -742,6 +746,9 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
         if (sinks > 0) astray_ = astray_ * dexp(-3 * dt);
         rest_ = mix(d.point_at(point_.x + astray_.x + 0.16 * swims * dsin(0.8 * breath_), point_.y + astray_.y + 0.12 * swims * dsin(1.1 * breath_ + 1)), d.lowered, 0.42 * sinks);
         if (coiled_ > 0) rest_ = mix(rest_, d.thrust(0, 0, true).ready(), 0.9 * coiled_);
+        // (Close to the other man he holds it back: his point is before him, and not in him.)
+        close += clamp((min2(0.60, reaches_into(rest_, him)) - close) * 10, -0.7, 1.8) * dt;
+        if (close > 0.003) rest_ = back_from(rest_, close);
     }
     const ArmPose& rest = rest_;
     if (doing == Doing::Striking || doing == Doing::Lunging) progress = clamp(t / run_, 0, 1);
@@ -823,7 +830,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
                 parry_drift_ = lerp(parry_drift_, drift, min2(1, dt * 20));
             }
             // (He looks for the blade only if he wards what comes: the other way he is where he thought it would be.)
-            in.arm = wards(was.comes, ways_covered(cut, way, was.cut, was.way) && o.covers(was.cut, was.way), dt);
+            in.arm = wards(was.comes, him, ways_covered(cut, way, was.cut, was.way) && o.covers(was.cut, was.way), dt);
             in.press = 0.15;
             if (o.hold && o.act == Act::Parry && owed_ <= 0) wind -= 0.06 * dt;
             if (t > timing::parry_least && (!(o.act == Act::Parry && o.hold) || (wind < 0.03 && owed_ <= 0))) {
@@ -871,7 +878,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             // (From a side, that is. A point he has to see coming, and parry.)
             const bool meets = was.comes.on && was.cut != Cut::Thrust && guard_covers(guard, was.cut) && o.covers(was.cut, was.way);
             if (flow_.on()) finds_ = 0, founds_ = false;
-            else if (meets || finds_ > 1e-4) in.arm = wards(was.comes, meets, dt);
+            else if (meets || finds_ > 1e-4) in.arm = wards(was.comes, him, meets, dt);
         }
     }
     if (coiled_ > 0) {
@@ -1247,7 +1254,12 @@ void Duel::start(Sword a, Sword b, int level, uint64_t seed, Terms t, Against wh
 
 void Duel::meet() {
     struct { bool flesh = false, steel = false; int seg = 0; V3 at, in, along; double speed = 0; } met[2];
-    const bool tells[2] = {man[0].tells(), man[1].tells()}, swings[2] = {man[0].swings(), man[1].swings()};
+    // (He who wards it on the right side may have his blade on it from the first: then it goes no farther.)
+    auto sets_out = [&](int i) {
+        const Combatant &A = man[i], &B = man[1 - i];
+        return A.swings() || (!A.spent && A.armed() && A.through() >= 0 && A.through() < A.swing.meets && B.armed() && B.doing == Doing::Parrying && B.t > timing::parry_sets && parry_covers(B, A) && order[1 - i].covers(A.cut, A.way));
+    };
+    const bool tells[2] = {man[0].tells(), man[1].tells()}, swings[2] = {sets_out(0), sets_out(1)};
     auto live = [&](int i) { return tells[i]; };
     for (const auto& e : w.touches)
         for (int i = 0; i < 2; ++i) {
@@ -1278,10 +1290,11 @@ void Duel::meet() {
         const Combatant &A = man[i], &B = man[1 - i];
         // (Two blades that pass within a finger's breadth have met: so much they bend, and the arms behind them give. A hand that
         // goes after the other's blade finds it at two.)
-        const bool looks = order[1 - i].covers(A.cut, A.way) && (man[1 - i].doing == Doing::Parrying ? parry_covers(B, A) : man[1 - i].doing == Doing::Guarding && A.cut != Cut::Thrust && guard_covers(B.guard, A.cut));
+        const bool looks = order[1 - i].covers(A.cut, A.way) && (man[1 - i].doing == Doing::Parrying ? parry_covers(B, A) && B.t > timing::parry_sets : man[1 - i].doing == Doing::Guarding && A.cut != Cut::Thrust && guard_covers(B.guard, A.cut));
         double on = 0;
         const double far = B.armed() ? blades_apart(w, A, B, &on) : 9;
-        if (!met[i].steel && far < (looks ? found : touching)) {
+        // (And if it is not the blade he finds but the arm behind it, that arm comes no farther either.)
+        if (!met[i].steel && (far < (looks ? found : touching) || (looks && bars_arm(w, B, A)))) {
             met[i].steel = true;
             if (!met[i].flesh) met[i].at = (w.bodies[A.weapon].x + w.bodies[B.weapon].x) * 0.5;
         }
@@ -1292,7 +1305,8 @@ void Duel::meet() {
         const bool steel = met[i].steel && B.armed();
         // Only steel stops steel. Where his sword is not, the blow goes home, whatever he meant; and where it is it stops what
         // runs onto it, if he meant it or not. But it has to be the right parry to give him his turn.
-        if (steel && faced && his == Doing::Parrying) fate[i].what = looks ? 1 : 2;
+        // (A parry that has only just been thought of holds no more than his sword did before.)
+        if (steel && faced && his == Doing::Parrying && (looks || B.t > timing::parry_sets)) fate[i].what = looks ? 1 : 2;
         else if (steel && live(1 - i)) fate[i].what = met[i].flesh ? 3 : 4;
         // (A sword nobody holds against it gives way, if it is struck on its weak end.)
         else if (steel && faced && (looks || on < (A.cut == Cut::Thrust ? 1.1 : 0.55)) && (his == Doing::Guarding || his == Doing::Raising || his == Doing::Raised || his == Doing::Recovering)) fate[i].what = 2;
@@ -1461,6 +1475,7 @@ void Duel::halt(bool first, bool second) {
 // into the other man. Break off instead, even in the middle of a lunge.
 void Combatant::withdraw(World& w, const Combatant& him) {
     const double dt = w.params.dt;
+    flow_.watch(p.now(), dt);
     doing = armed() ? Doing::Guarding : Doing::Unarmed;
     act = Act::None;
     foul = Foul::None;
@@ -1634,7 +1649,7 @@ void Combatant::digest(Digest& mix) const {
     mix(has_); mix(point_); mix(point_v_); mix(stray_); mix(astray_); mix(told_); mix(told_for_); mix(told_to_ward_); mix(skipped_); mix(skips_to_); mix(skip_for_); mix(skip_press_);
     mix(last_sort_); mix(again_); mix(since_); mix(exposed_); mix(owed_); mix(wards_); mix(run_); mix(beat_); mix(over_);
     for (const Carriage* c : {&carried_, &carried_from_}) { mix(c->reach); mix(c->bow); mix(c->roll); mix(c->sink); }
-    mix(beaten_down_); mix(give_); mix(give_v_); mix(cut_error); mix(parry_drift_); mix(finds_); mix(carries_on_); mix(founds_); if (founds_) for (const V3& a : found_.a) mix(a); mix(ring_); mix(held_);
+    mix(beaten_down_); mix(give_); mix(give_v_); mix(cut_error); mix(parry_drift_); mix(finds_); mix(carries_on_); mix(held_off); mix(close); mix(leans); if (held_off) { mix(barred); mix(drawn_back); for (const V3& v : held_v) mix(v); } mix(founds_); if (founds_) for (const V3& a : found_.a) mix(a); mix(ring_); mix(held_);
     mix(shoved_); mix(shoved_for_); mix(shoved_all_); mix(static_cast<int>(shows_)); mix(shows_t_); mix(shows_much_); mix(himself_); mix(fouls_told_); mix(foul_for_); mix(fouled_ago_); mix(scoops_); mix(takes_up_); mix(at_unarmed_);
     mix(h.vigor); mix(h.limp);
     for (double x : h.limb_strength) mix(x);
@@ -1694,6 +1709,7 @@ void Duel::step() {
         // (Past help, he does not linger.)
         if (halted >= 0 && over < 0) man[i].flesh.blood -= ebbs_[i];
     }
+    const ArmPose was[2] = {man[0].p.now(), man[1].p.now()};
     Sight sight[2] = {man[0].seen(), man[1].seen()};
     for (int i = 0; i < 2; ++i) {
         const Combatant &A = man[i], &B = man[1 - i];
@@ -1716,6 +1732,7 @@ void Duel::step() {
     exchange.step(w.tick);
     if (fights()) fouls();
     openings();
+    solid(was);
     // Only a stroke under way can meet the other man. The two swords are always watched, to know on which side of each
     // other they are.
     if (man[0].armed() && man[1].armed()) w.sweeps.push_back({man[0].weapon, man[1].weapon, 1});
