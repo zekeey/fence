@@ -103,7 +103,7 @@ ArmPose Combatant::crosses(const Comes& c, const ArmPose& like, const ArmPose& n
     // (Where it would come to him behind his back, or over his head, he does not wait for it there: he meets another part of the
     // same blade, before him, where an arm can be.)
     const V3 before_him = T.x + rotate(T.q, V3{0.06, 0.10, -0.46}), lies_so = c.b - c.a;
-    const double far = len(vlerp(c.a, c.b, c.at) - before_him), nearer = clamp(dot(before_him - c.a, lies_so) / max2(len2(lies_so), 1e-9), 0.32, 0.92);
+    const double far = len(vlerp(c.a, c.b, c.at) - before_him), nearer = clamp(dot(before_him - c.a, lies_so) / max2(len2(lies_so), 1e-9), 0.06, 0.92);
     const double at = lerp(c.at, nearer, smoothstep((far - 0.45) / 0.20));
     const V3 to = whole(unrotate(T.q, vlerp(c.a, c.b, at) - T.x)), his = whole(unrotate(T.q, normalize(c.b - c.a)));
     ArmPose r = near;
@@ -130,7 +130,7 @@ ArmPose Combatant::crosses(const Comes& c, const ArmPose& like, const ArmPose& n
         e[0] = off.x; e[1] = off.y; e[2] = off.z;
         e[3] = absd(alike) > 0.72 ? -0.25 * (alike > 0 ? alike - 0.72 : alike + 0.72) : 0;
         // (And it points before him, not back over his shoulder. Forward is -z.)
-        e[4] = y.z > -0.15 ? -0.22 * (y.z + 0.15) : 0;
+        e[4] = y.z > -0.15 ? -0.11 * (y.z + 0.15) : 0;
     };
     for (int again = 0; again < 7; ++again) {
         V3 x, y;
