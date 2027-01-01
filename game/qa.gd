@@ -30,6 +30,7 @@ func shot(name):
 	# (By force: a window that is covered by another is not drawn by itself.)
 	RenderingServer.force_draw(false)
 	var im=get_viewport().get_texture().get_image()
+	if im==null: return      # (Without a window there is no picture.)
 	im.convert(Image.FORMAT_RGB8)
 	im.save_png(name)
 
@@ -1269,6 +1270,25 @@ func _ready():
 				im=im.get_region(Rect2i(int(mid.x-h*.569),int(mid.y-h*.5),int(h*1.138),int(h))); im.resize(330,290,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
 				all.blit_rect(im,Rect2i(0,0,330,290),Vector2i(330*(i%6),290*(i/6)))
 			all.save_png("%s/down.png" % folder)
+		"drops":
+			# How much blood there is: what one blow throws, and what an open artery does in ten seconds: --qa drops FOLDER (needs no window)
+			alone=true
+			fresh_duel(4)
+			var b=game.blood
+			var count=func(): return b.air_next
+			var from_=b.air_next
+			b.burst(Vector3(0,1.3,0),Vector3(0,0,1),Vector3(3,0,2),.8,true,1)
+			print("a blow: %d drops" % (b.air_next-from_))
+			for artery in [true,false]:
+				var all=0
+				var ml_=0.
+				for k in 600:
+					var was_=b.air_next
+					b.bleed(777,Vector3(0,1.3,0),Vector3(0,0,1),.02 if artery else .003,1./60.,artery,false,.35+1.5*exp(-20.*pow(fmod(k/60.*1.4,1.)-.2,2.)),k/60.,1)
+					all+=posmod(b.air_next-was_,b.MOST)
+				for when in b.lands: for d in b.lands[when]: ml_+=d[3]
+				b.lands.clear()
+				print("%s, 10 s: %d drops, %.0f ml on the floor" % ["an artery" if artery else "a cut",all,ml_])
 		"fours":
 			# On hands and knees he is turned half about, a limb of his hurt: --qa fours FOLDER [VIEW] [LIMB, 0 right arm 1 left arm 2 right leg 3 left leg] [0..3]
 			alone=true

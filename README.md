@@ -147,6 +147,18 @@ An attack kept drawn back for more than half a second has all your strength in i
 
 ### Wounds
 
+**Each hit brings him lower.** All that is done to a man adds up, and how he stands shows how far he is. His bar over his head, and yours below, is what is left.
+
+| | How he stands | What it does |
+| --- | --- | --- |
+| Hurt | nearly as before | nothing yet |
+| Bent | bent over it, his guard sinking | slower on his feet; pain drives his sword as hard as ever |
+| Reeling | nearly doubled up | he staggers, his knee may go, his parries come later |
+| Kneeling | his knee goes again and again | there is little left behind a stroke |
+| Down | his legs are gone for good | he crawls, struggles up on an elbow, falls back, and in some eight seconds it is over. A hit ends it at once, and is a foul act |
+
+The first hit tells the least, and each after it the more. Three or four good ones decide a duel; lunges held to the third mark and strong cuts count nearly double, hits on an arm or a leg two thirds, a graze less than half, a quick thrust a good half. Lost blood wears a man down in the same way. A kick or the hilt leaves bruises: they add to it, but pass.
+
 **Only an artery bleeds a man to death.** The heart or the great artery takes seconds, the neck a quarter of a minute, the thigh half a minute, the arm more than a minute; a hand on it slows it. The bar then has a frame, and it says how long you have.
 Everything else bleeds and stops of itself. Besides that a man dies of a blow with all his enemy has to brain or spine, or of one blow too many in the same vital place. A plain blow to a place still whole does not find the heart or the throat.
 
@@ -187,7 +199,7 @@ back. With the hand on it a wound loses a little more than half of what it would
 left arm holds nothing; neither can he get at a shin, his back, or that arm itself. In a duel to the death nothing is bound. Only blood in the eye dries, in a quarter of a minute.
 
 A wound is a real opening: cloth, skin, fat, muscle and bone show in it. A cut that hurts belly or chest badly lays it open, and one sees the organs; bowel slips out of an open belly, and goes back
-when a hand is held to it. The blood is a film's blood: it bursts from a blow the way the blade went, an open artery throws it in jets with the beat of the heart, through the fingers too if a hand is on it, and a dead man's worst wound
+when a hand is held to it. The blood bursts from a blow the way the blade went, an open artery throws it in jets with the beat of the heart, through the fingers too if a hand is on it, and a dead man's worst wound
 goes on for a few heartbeats, weaker each time. It spatters both of you, flies off a wet blade that is swung, marks the stone, and where there is enough of it stands in pools and runs along the joints and the carving. None of it changes the fight, and "Blood" in the menu turns all of it off.
 
 ### To the death, or to first blood

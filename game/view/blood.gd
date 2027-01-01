@@ -11,6 +11,11 @@ const MOST=3000          # In the air at once,
 const BURST=1800         # marks on the floor from blows, and
 const RUN=4000           # from what bleeds on: then the oldest of each go, so that an open artery does not wipe out the rest.
 const FLOOR=.0035
+# How much of it there is to be seen: everything that flies, falls or runs goes by these, and by nothing else.
+const BLOW=.34           # Of what a blow throws,
+const JET=.30            # of what an open artery throws, and how far: the root of it,
+const WELLS=.40          # of what runs out of a wound and drips,
+const POOLS=.34          # and of what all that leaves on the floor.
 var now=0.               # s, as the fight goes: it stands still when the fight does.
 var air
 var air_next=0
@@ -146,9 +151,9 @@ func burst(at:Vector3,out:Vector3,way:Vector3,strength:float,thrust:bool,of:int)
 	across=across.limit_length(9.)/9.
 	var other=1-of
 	# Cords of it, each a throw of its own: what left first is fastest, and the rest hangs on behind.
-	for c in int(11+17*hard):
+	for c in int(ceil((11+17*hard)*BLOW)):
 		var aim=(out*rng.randf_range(.35,1.)+across*rng.randf_range(.3,1.7)+Vector3.UP*rng.randf_range(.05,.75)+any()*(.20 if thrust else .28)).normalized()
-		var fast=rng.randf_range(1.9,6.2)*(.65+.45*hard)
+		var fast=rng.randf_range(1.6,4.6)*(.65+.45*hard)
 		var n=rng.randi_range(5,11)
 		var thick=rng.randf_range(.0036,.0092)*(.8+.35*hard)
 		var bend=any()*.05
@@ -156,15 +161,15 @@ func burst(at:Vector3,out:Vector3,way:Vector3,strength:float,thrust:bool,of:int)
 			var share=1.-k*.068
 			throw(at+any()*.006,(aim+bend*float(k)/n)*fast*share,thick*(1.-.45*k/n),-.068/share,.10,0.,other if k%4==0 and c%2==0 else -1)
 	# Loose drops, many of them small, and some that go far.
-	for k in int(160*hard):
+	for k in int(160*hard*BLOW):
 		var aim=out*rng.randf_range(.1,1.)+across*rng.randf_range(0.,1.5)+Vector3.UP*rng.randf_range(-.1,.7)+any()*.42
 		throw(at+any()*.012,aim*rng.randf_range(.7,4.)*(.7+.3*hard),rng.randf_range(.0014,.0024+.0036*rng.randf()),0.,.03,0.,other if k%8==0 else -1)
-	for k in int(12+15*hard):
+	for k in int((12+15*hard)*BLOW*.8):
 		mist(at+any()*.02,(out*.9+across*1.2+Vector3.UP*.15+any()*.35)*rng.randf_range(.6,3.4),rng.randf_range(.040,.095)*(.8+.35*hard),rng.randf_range(.25,.65))
 	runs=1
 	# And on himself, round the place.
 	var near=nearest(of,at)
-	men[of].stains.spot(near,men[of].bone(near),at,.070+.05*hard,.16+.16*hard)
+	men[of].stains.spot(near,men[of].bone(near),at,.055+.04*hard,.12+.12*hard)
 
 func nearest(who,at):
 	var best=0
@@ -186,16 +191,16 @@ func bleed(key,at:Vector3,out:Vector3,rate:float,dt:float,artery:bool,pressed:bo
 	var from=w[0]
 	w[0]=at
 	# (What it owes the floor is given to what falls next.)
-	w[1]=minf(w[1]+rate*dt*(2600.*force_left if artery else 1700.),30.)
+	w[1]=minf(w[1]+rate*dt*POOLS*(2600.*force_left if artery else 1700.),30.)
 	var fresh=1.-smoothstep(.15,1.3,age)
-	var push=clampf(rate*58.,.45,1.25)*(.30+.70*beat)*force_left if artery else clampf(rate*70.,.18,.75)*fresh
+	var push=clampf(rate*58.,.45,1.25)*sqrt(JET)*(.30+.70*beat)*force_left if artery else clampf(rate*70.,.18,.75)*fresh
 	if artery or push>.10 and not pressed:
 		# The jet. It sways as he does, and never comes twice quite the same way.
 		w[3]+=dt*(5.+3.*sin(w[3]*.37))
 		var side=out.cross(Vector3.UP)
 		side=side.normalized() if side.length()>.1 else Vector3.RIGHT
 		var aim=(out*(1. if out.y>-.3 else .6)+Vector3.UP*(.62 if artery else .25)+side*.22*sin(w[3])+Vector3.UP*.13*sin(w[3]*1.7)).normalized()
-		var n=maxi(1,roundi(dt*(150. if artery else 110.)))
+		var n=maxi(1,roundi(dt*(95. if artery else 60.)))
 		var step=dt/n
 		for k in n:
 			var late=step*k
@@ -212,13 +217,13 @@ func bleed(key,at:Vector3,out:Vector3,rate:float,dt:float,artery:bool,pressed:bo
 			w[1]-=ml
 			throw(from.lerp(at,float(k)/n)+out*(.03 if pressed else .006),to*(.6+4.3*force)*rng.randf_range(.94,1.06)+any()*.07+pace*.6,thick*rng.randf_range(.8,1.2),step*(4.6 if pressed else 1.5),ml,late,1-of if k==0 else -1)
 		# What tears off it at its root.
-		var loose=push*dt*(420. if artery else 240.)*(.5 if pressed else 1.)
+		var loose=push*dt*JET*(420. if artery else 240.)*(.5 if pressed else 1.)
 		for k in int(loose)+(1 if rng.randf()<fposmod(loose,1.) else 0):
 			throw(at+out*(.03 if pressed else .008),(aim+any()*(.5 if pressed else .24))*(.4+4.2*push)*rng.randf_range(.35,1.1)*(.6 if pressed else 1.)+pace*.6,rng.randf_range(.0014,.0024+.0034*rng.randf()),0.,.02,dt*rng.randf())
-		if rng.randf()<dt*push*42.: mist(at+aim*.05,(aim+any()*.18)*rng.randf_range(1.,4.)*push*(.5 if pressed else 1.)+pace*.5,rng.randf_range(.035,.075),rng.randf_range(.25,.6))
+		if rng.randf()<dt*push*42.*JET: mist(at+aim*.05,(aim+any()*.18)*rng.randf_range(1.,4.)*push*(.5 if pressed else 1.)+pace*.5,rng.randf_range(.035,.075),rng.randf_range(.25,.6))
 	if pressed or not artery:
 		# It wells out, and drips from him: round the edge of the hand, if there is one on it.
-		w[2]+=dt*clampf(rate*(900. if pressed else 620.),.8,26.)
+		w[2]+=dt*WELLS*clampf(rate*(900. if pressed else 620.),.8,26.)
 		while w[2]>1.:
 			w[2]-=1.
 			var aside=out.cross(Vector3.UP).normalized() if absf(out.y)<.95 else Vector3.RIGHT
@@ -228,7 +233,7 @@ func bleed(key,at:Vector3,out:Vector3,rate:float,dt:float,artery:bool,pressed:bo
 
 # Off a wet blade that is swung, along the way its point goes.
 func flung(at:Vector3,pace:Vector3,dt:float):
-	var n=clampf(pace.length()-4.,0.,10.)*dt*11.
+	var n=clampf(pace.length()-4.,0.,10.)*dt*11.*BLOW
 	for k in int(n)+(1 if rng.randf()<fposmod(n,1.) else 0):
 		throw(at-pace*dt*rng.randf(),pace*rng.randf_range(.22,.5)+any()*.25,rng.randf_range(.0014,.0034),0.,.02,dt*rng.randf())
 

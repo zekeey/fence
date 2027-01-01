@@ -238,6 +238,7 @@ public:
         Sword kind = Sword::Sabre;
         V3 grab;                  // What his right hand goes to.
         Limbs limbs;
+        double writhes = 0, at = 0;      // He cannot lie still: how much, 0..1, and how far he is in it, rad.
     };
     // He has lain where he fell: from here on he is moved as he is drawn again, beginning with how he lies.
     void lands(World& w, Human& h);

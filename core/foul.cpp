@@ -325,6 +325,7 @@ void Duel::fouls() {
                 B.wind = max2(0, B.wind - 0.24 * much);
                 B.shaken = max2(B.shaken, 1.2 * much);
                 B.hobbled = 0.9 * much;
+                B.trauma.takes({0.08 * much, Means::Blunt});
                 B.steady = min2(B.steady, 0.1);
                 B.charge = 0;
                 break;
@@ -343,6 +344,7 @@ void Duel::fouls() {
                     const double still = B.doing == Doing::Beaten ? B.takes - B.t : 0;
                     B.wounded(0.16 + 0.24 * much, n * 3.0);
                     B.reels_for(still);
+                    B.trauma.takes({0.11 * much, Means::Blunt});
                 }
                 exchange.blow(w.tick);
                 break;

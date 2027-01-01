@@ -111,15 +111,15 @@ V3 on_him(const Human& h, const V3& at, Sword s, double way, const V3& from) {
 double Combatant::dulled() const {
     double s = 0;
     for (int k = 0; k < where_count; ++k) s += hurting::dulls[k][hurt[k]];
-    return min2(s, hurting::dullest);
+    return min2(s + trauma.toll().late, hurting::dullest);
 }
 double Combatant::slowed_by() const {
     double s = hurting::raises[is_hurt(Where::SwordArm)];
     for (int k = 0; k < where_count; ++k) s += hurting::burdens[k][hurt[k]];
-    return min2(s, hurting::slowest);
+    return min2(s + trauma.toll().slow, hurting::slowest);
 }
 
-Limbs Combatant::limbs() const {
+Limbs Combatant::limbs(double least_worn) const {
     Limbs l;
     int leg[2] = {leg_hurt[0], leg_hurt[1]};
     // (What is known of his legs together only is the lame one's.)
@@ -127,6 +127,9 @@ Limbs Combatant::limbs() const {
     if (more > 0) leg[lame] += more;
     const int hurt_[limb_count] = {is_hurt(Where::SwordArm), is_hurt(Where::LeftArm), leg[0], leg[1]};
     for (int k = 0; k < limb_count; ++k) l.s[k] = hurting::bears[hurt_[k] > 3 ? 3 : hurt_[k]] * (cords[k] ? hurting::cut_cord : 1);
+    // (And however whole they are, a man who is nearly done is not held up by them.)
+    const double bears = max2(trauma.toll().bears, least_worn);
+    for (int k = 0; k < limb_count; ++k) l.s[k] *= k >= LegR ? bears : 0.5 + 0.5 * bears;
     return l;
 }
 
@@ -155,6 +158,7 @@ void Combatant::dress() {
         if (hurt[k] > 1) --hurt[k];
     }
     for (int& l : leg_hurt) if (l > 1) --l;
+    trauma.eased(0.45);
     for (auto& q : flesh.wounds) { q.opens = false; q.leaks = 1; q.pours *= hurting::dressed; q.bleeds *= hurting::dressed; }
     if (!flesh.wounds.empty()) flesh.blood = min2(1, flesh.blood + hurting::restores);
     bowel = Bowel{};
@@ -259,6 +263,13 @@ void Combatant::bears(Wish& in, double dt) {
         in.bow += 0.10 * head * dsin(t * 0.9 + 1) * k;
         in.nod += 0.55 * head * (0.7 + 0.3 * dsin(t)) * k;
     }
+    // And the whole of it: the worse he is, the lower he stands. (What one wound has bent already is not bent once more.)
+    const Toll& toll = trauma.toll();
+    in.bow += k * max2(0, toll.bow - (0.80 * belly + 0.44 * chest + 0.12 * head));
+    in.crouch = max2(in.crouch, k * toll.crouch);
+    in.nod += k * max2(0, toll.nod - (0.22 * chest + 0.10 * belly));
+    in.roll += k * toll.sways * dsin(breath_ * 0.43);
+    in.bow += k * 0.6 * toll.sways * dsin(breath_ * 0.31 + 1);
     // The leg: a limp, a leg dragged; and when it hardly carries him he goes down on a knee wherever he stands still.
     const int leg = is_hurt(Where::Legs);
     in.limp = leg == 0 ? 0 : leg == 1 ? 0.45 : leg == 2 ? 0.85 : 1;

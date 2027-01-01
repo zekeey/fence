@@ -46,11 +46,11 @@ void Footing::step(const V3& change, const V3& right, const bool (&air)[2], cons
     if (now > lerp(0.20, 0.145, min2(1, 2 * hurt)) && hurt > 0.2 && rests_ <= 0) gives_ = true;
 }
 
-bool Footing::gives() {
+bool Footing::gives(double rests) {
     if (!gives_) return false;
     stands();
     ++gave;
-    rests_ = 4;
+    rests_ = rests;
     return true;
 }
 

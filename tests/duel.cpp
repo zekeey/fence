@@ -2918,6 +2918,84 @@ static void out_of_his_hand() {
     check::that(lost[1] + lost[2] + lost[3] == 0 && parried[1] > 0.7 * n && parried[2] > 0.5 * n && parried[3] > 0.5 * n, "a perfect one not so late does not, nor one aimed a little beside, nor from a man who kept something back", "%.0f of %.0f", lost[1] + lost[2] + lost[3], parried[1] + parried[2] + parried[3]);
 }
 
+// Each hit leaves him the worse, and he stands the worse for it; till his legs go, and he struggles on the floor, and it is over.
+static void wears_down() {
+    // By itself, with no sword in it.
+    {
+        int hits = 0;
+        Trauma t;
+        Stage was = Stage::Whole;
+        bool worse = true;
+        double bow = 0, stands = 1;
+        for (; hits < 20 && !t.down(); ++hits) {
+            t.takes({0.28, Means::Edge});
+            for (int k = 0; k < 480; ++k) t.live(0, 1 / 240.0);
+            worse = worse && t.stage() > was && t.toll().bow > bow && t.toll().bears < stands;
+            was = t.stage(); bow = t.toll().bow; stands = t.toll().bears;
+        }
+        check::that(worse && hits >= 3 && hits <= 5, "each plain hit brings him a stage lower, and the fourth or so down", "%.0f", hits);
+        Trauma b;
+        for (int k = 0; k < 40; ++k) b.takes({0.11, Means::Blunt});
+        b.live(0, 1 / 240.0);
+        const bool low = b.stage() == Stage::Kneeling && !b.down();
+        for (int k = 0; k < 240 * 30; ++k) b.live(0, 1 / 240.0);
+        check::that(low && b.harm() < 0.3, "bruises alone bring him to his knees and no lower, and he gets over them", "%.2f after half a minute", b.harm());
+    }
+    // And on him: how high his head is as he stands on guard, and how low his point.
+    double head[5], point[5];
+    const double harm[5] = {0, 0.20, 0.42, 0.66, 0.90};
+    side_by_side(5, [&](int i) {
+        auto d = apart(Sword::Epee, Sword::Sabre, 4);
+        Combatant& B = d->man[1];
+        if (i) B.trauma.takes({harm[i] / Trauma::fresh, Means::Edge});
+        d->order[1].points = true;
+        for (int t = 0; t < 500; ++t) {
+            d->step();
+            if (t < 260) continue;
+            head[i] += (t == 260 ? -head[i] : 0) + B.h.b(Head).x.y / 240;
+            point[i] += (t == 260 ? -point[i] : 0) + B.p.tip(d->w, B.weapon, B.sword).y / 240;
+        }
+    });
+    bool lower = true;
+    for (int i = 1; i < 5; ++i) lower = lower && head[i] < head[i - 1] - 0.01 && point[i] < point[i - 1] + 0.01;
+    check::that(lower && head[4] < head[0] - 0.22, "he stands lower with each of them, and his sword sinks", "his head %.2f m up when whole, %.2f when he is nearly done", head[0], head[4]);
+    // Down he crawls, comes no farther than his hands and knees, and it is soon over; or at once, if he is struck there.
+    {
+        auto d = apart(Sword::Epee, Sword::Sabre, 4);
+        d->minded[0] = false;
+        Combatant& B = d->man[1];
+        B.trauma.takes({1.1 / Trauma::fresh, Means::Edge});
+        double most = 0, crawled = 0;
+        V3 from = B.p.root;
+        int t = 0, told = 0;
+        for (; t < 240 * 20 && d->over < 0; ++t) {
+            d->order[1].fwd = -1;
+            d->step();
+            for (const auto& e : d->events) told += e.kind == Event::Collapse && e.who == 1;
+            d->events.clear();
+            if (t > 20) most = max2(most, B.rise);
+            if (!B.flesh.out) crawled = len(B.p.root - from);
+        }
+        check::that(told == 1 && most < 4 && most > 3 && crawled > 0.5 && d->winner == 0, "his legs gone he crawls, and is never up again", "%.1f m; stage %.1f at the most", crawled, most);
+        check::that(t > 240 * 5 && t < 240 * 10, "and it is over in a few moments", "%.1f s", t / 240.0);
+    }
+    // How many it takes in a duel.
+    constexpr int n = 45;
+    std::vector<int> took(n, -1);
+    side_by_side(n, [&](int i) {
+        auto d = std::make_unique<Duel>();
+        d->start(carried[i % 3], carried[i / 3 % 3], 2, 700 + i);
+        d->minded[0] = true;
+        int hits[2] = {0, 0};
+        for (int t = 0; t < 240 * 200 && d->over < 0; ++t) { d->step(); for (const auto& e : d->events) if (e.kind == Event::Hit) ++hits[e.who]; d->events.clear(); }
+        if (d->over >= 0 && d->winner >= 0) took[i] = hits[1 - d->winner];
+    });
+    std::vector<int> all;
+    for (int x : took) if (x >= 0) all.push_back(x);
+    std::sort(all.begin(), all.end());
+    check::that(all.size() >= 40 && all[all.size() / 2] >= 3 && all[all.size() / 2] <= 4 && all[all.size() * 9 / 10] <= 6, "three or four hits decide a duel", "half of them within %.0f, nine tenths within %.0f", all[all.size() / 2], all[all.size() * 9 / 10]);
+}
+
 // What bears him is his own arms and legs: hurt, they get him up later, turn him slower, and let him go over.
 static void hurts_limb(Combatant& M, int limb, int much, unsigned cords = 0) {
     if (limb >= LegR) { M.leg_hurt[limb - LegR] = much; M.lame = limb - LegR; }
@@ -3036,7 +3114,7 @@ int main(int argc, char** argv) {
         never_hangs();
         their_own();
     }
-    if (part == 0 || part == 8) { two_players(); going_back(); goes_straight(); run_through(); solid_blades(); thrown_down(); his_limbs(); out_of_his_hand(); }
+    if (part == 0 || part == 8) { two_players(); going_back(); goes_straight(); run_through(); solid_blades(); thrown_down(); his_limbs(); out_of_his_hand(); wears_down(); }
     if (part == 0 || part == 5) { like_a_man(); dishonour(); }
     if (part == 0 || part == 6) { wounds(); what_kills(); }
     if (part == 0 || part == 2) no_easy_way(0, 16);

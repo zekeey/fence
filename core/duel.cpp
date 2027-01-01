@@ -285,6 +285,8 @@ void Combatant::mend() {
     for (int k = 0; k < where_count; ++k) { hurt[k] = 0; bound[k] = false; }
     leg_hurt[0] = leg_hurt[1] = 0;
     for (unsigned& c : cords) c = 0;
+    trauma = Trauma{};
+    collapsed = false;
     presses = -1;
     unarmed_hits = fallen_hits = faced = 0;
 }
@@ -619,7 +621,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
     faces = wrap_angle(faces + clamp(o.turn, -1, 1) * (at_it ? 1.2 : 3.4) * limbs_.turns(o.turn) * dt);
     in.limbs = limbs_;
     in.face = faces;
-    double speed = hurting::steps[is_hurt(Where::Legs)] * (0.85 + 0.15 * h.vigor);
+    double speed = hurting::steps[is_hurt(Where::Legs)] * (0.85 + 0.15 * h.vigor) * trauma.toll().pace;
     if (doing == Doing::Parrying) speed *= 0.6;
     else if (doing == Doing::Raising || doing == Doing::Raised) speed *= 0.92;
     else if (at_it) speed *= doing == Doing::Lunging ? 0 : 0.45;
@@ -689,7 +691,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
     }
     // And now and then a hurt leg gives under him altogether.
     const bool stands = doing == Doing::Guarding || doing == Doing::Recovering || doing == Doing::Parrying || doing == Doing::Hurt || doing == Doing::Beaten || doing == Doing::Unarmed;
-    if (stands && (rise == 0 || rise >= 5) && p.footing.gives()) { rise = 4; p.buckles(1.5); }
+    if (stands && (rise == 0 || rise >= 5) && p.footing.gives(trauma.toll().bears < 0.55 ? 1.6 : 4)) { rise = 4; p.buckles(1.5); }
     {
         // How steady he is: he loses it at once and has it again by and by.
         double be = doing == Doing::Skipping || shoved_for_ > 0 ? 0 : blind > 0 || hobbled > 0.5 ? 0.25 : doing == Doing::Hurt || doing == Doing::Beaten ? 0.3 : 1 - 0.55 * min2(1, len(p.vel) / Performer::top_speed);
@@ -771,7 +773,7 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             astray_ = {whole(astray_.x), whole(astray_.y), whole(astray_.z)};
         }
         // (A head that swims lets the point wander; a hurt arm lets it sink, however he would have it.)
-        const double swims = ails_[static_cast<int>(Where::Brow)], sinks = ails_[static_cast<int>(Where::SwordArm)];
+        const double swims = ails_[static_cast<int>(Where::Brow)], sinks = max2(ails_[static_cast<int>(Where::SwordArm)], trauma.toll().droop * masters_);
         coiled_ += clamp((coil >= 0 && doing != Doing::Parrying ? smoothstep(coil / timing::ripe) : 0) - coiled_, -dt / 0.18, dt / 0.18);
         if (sinks > 0) astray_ = astray_ * dexp(-3 * dt);
         rest_ = mix(d.point_at(point_.x + astray_.x + 0.16 * swims * dsin(0.8 * breath_), point_.y + astray_.y + 0.12 * swims * dsin(1.1 * breath_ + 1)), d.lowered, 0.42 * sinks);
@@ -1305,6 +1307,21 @@ void Duel::start(Sword a, Sword b, int level, uint64_t seed, Terms t, Against wh
     }
 }
 
+// What a hit with a sword is to the whole of him, for Trauma: three or four good ones bring a man down, two of the hardest, and of
+// mere scratches a good many.
+static Harm harm_of(const Combatant& A, const Wound& x, int how, double worth) {
+    const bool thrust = A.with_point();
+    double much = A.act == Act::Lunge ? 0.27 + 0.27 * A.charge : A.strong ? 0.44 : !thrust ? 0.28 : A.act == Act::Cut || A.answering ? 0.25 : 0.165;      // (The quick thrust is shallow.)
+    switch (where_of(x.seg)) {
+        case Where::Brow: much *= 1.25; break;
+        case Where::SwordArm: case Where::LeftArm: case Where::Legs: much *= x.cords ? 0.85 : 0.65; break;
+        default: break;
+    }
+    if (how & Event::Glancing) much *= 0.40;
+    much *= 1 - 0.45 * A.hasty;
+    return {much * clamp(0.55 + 0.45 * worth, 0.6, 1.5), thrust ? Means::Point : Means::Edge};
+}
+
 // As a stick is twisted out of a hand: the force is what he himself put into the stroke, the lever is where the blades cross, and what
 // holds is his grip.
 bool Duel::wrenched(const Combatant& A, const Combatant& B, const Order& b) const {
@@ -1486,13 +1503,15 @@ void Duel::meet() {
             // (The edge opens fewer arteries than the point does. It cuts the deeper for it, and lames a limb sooner.)
             const double bites = A.sword == Sword::Sabre ? 1.15 : A.sword == Sword::Rapier && q && !q->point ? 1.22 : 1;
             // (What only glances goes in no deeper than a finger is thick.)
-            const double force = (how & Event::Glancing ? thrust ? 0.28 : 0.45 : 1) * bites * (1 - 0.40 * A.hasty) * (q ? q->force * (!A.strong ? 1 : q->point ? 1.5 : 2.1) : A.act == Act::Lunge ? art.lunge_depth * (1 + 0.80 * A.charge) : art.thrust_depth * (A.answering ? 1 : timing::quick_force));
+            const double force = A.trauma.toll().force * (how & Event::Glancing ? thrust ? 0.28 : 0.45 : 1) * bites * (1 - 0.40 * A.hasty) * (q ? q->force * (!A.strong ? 1 : q->point ? 1.5 : 2.1) : A.act == Act::Lunge ? art.lunge_depth * (1 + 0.80 * A.charge) : art.thrust_depth * (A.answering ? 1 : timing::quick_force));
             // (A plain blow to a place still whole does not find the heart or the throat: for that it takes all a man has, or a second.)
             const bool spared = !(A.strong || A.charge > 0.9) && B.hurt[static_cast<int>(where_of(met[i].seg))] == 0;
             // (Fighting for first blood nobody drives it home.)
             const Wound& x = B.flesh.blow(w, B.h, met[i].seg, met[i].at, met[i].in, met[i].along, thrust, force * (terms == Terms::FirstBlood ? 0.72 : 1), !practice && (A.strong || A.charge > 0.9), met[i].speed, A.weapon, worth, spared);
             events.push_back({Event::Hit, w.tick, 1 - i, met[i].at, worth, x, how});
             const Where place = where_of(x.seg);
+            B.trauma.takes(harm_of(A, x, how, worth));
+            if (B.trauma.down() && !practice) B.flesh.slain = true;      // (He lay there, and could do no more.)
             const bool limb = place == Where::SwordArm || place == Where::LeftArm || place == Where::Legs, lames = limb && A.sword == Sword::Sabre && !thrust && !(how & Event::Glancing);
             if (practice) { for (int& k : B.hurt) k = k > 2 ? 2 : k; for (int& k : B.leg_hurt) k = k > 2 ? 2 : k; }     // (Nobody dies of it.)
             // A point that goes into his face, and does not only slide along the bone, hurts him badly, and throws him down. A second one
@@ -1644,6 +1663,7 @@ void Combatant::again(World& w, V3 at, double yaw) {
     for (int k = 0; k < where_count; ++k) { n.hurt[k] = hurt[k]; n.bound[k] = bound[k]; }
     n.leg_hurt[0] = leg_hurt[0]; n.leg_hurt[1] = leg_hurt[1];
     for (int k = 0; k < limb_count; ++k) n.cords[k] = cords[k];
+    n.trauma = trauma; n.collapsed = collapsed;
     n.eye = eye; n.lame = lame; n.dries_in = dries_in;
     for (int k = 0; k < foul_count; ++k) { n.fouled[k] = fouled[k]; n.knows[k] = knows[k]; }
     n.unarmed_hits = unarmed_hits; n.fallen_hits = fallen_hits; n.faced = faced;
@@ -1739,6 +1759,7 @@ void Combatant::digest(Digest& mix) const {
     mix(sharp); mix(answering); mix(guesses); mix(step_to); mix(wrests);
     for (int k = 0; k < where_count; ++k) { mix(hurt[k]); mix(bound[k]); }
     for (int k : leg_hurt) mix(k);
+    trauma.digest(mix); mix(collapsed);
     for (unsigned k : cords) mix(static_cast<int>(k));
     mix(rich); mix(thrusts); mix(power); mix(way); mix(breath_); mix(coiled_); mix(masters_); for (double a : ails_) mix(a); mix(coil); mix(braced); mix(heaves); mix(wound_); mix(winds_); mix(uncoils_); mix(idle_); mix(flurry); mix(hasty); mix(flesh.slain); mix(caught.on); mix(caught.x); mix(caught.t); mix(caught.depth); mix(caught.eases); mix(caught.from); mix(caught.beside); mix(thrusts_along); mix(led); mix(in_him); mix(in_him_for); mix(eye); mix(lame); mix(presses); mix(on_it); mix(off_it); mix(dries_in);
     mix(has_); mix(point_); mix(point_v_); mix(stray_); mix(astray_); mix(told_); mix(told_for_); mix(told_to_ward_); mix(skipped_); mix(skips_to_); mix(skip_for_); mix(skip_press_);
@@ -1845,6 +1866,17 @@ void Duel::step() {
     for (int i = 0; i < 2; ++i) {
         Combatant& M = man[i];
         const bool was_dead = M.flesh.dead;
+        // All of it together wears him down, and in the end his legs go from under him; then it is a matter of moments.
+        M.trauma.most = practice ? 0.30 : terms == Terms::FirstBlood ? 0.74 : 9;
+        if (fights() && !M.flesh.out) {
+            M.trauma.live(1 - M.flesh.blood, w.params.dt);
+            if (M.trauma.down() && !M.collapsed) {
+                M.collapsed = true;
+                if (!M.floored()) M.fells(w, normalize(flat(M.p.root - man[1 - i].p.root), {0, 0, 1}) * 0.9);
+                events.push_back({Event::Collapse, w.tick, i, M.middle(), M.trauma.harm(), {}});
+            }
+            if (M.trauma.spent()) M.flesh.slain = true;
+        }
         M.after(w);
         M.bowel.step(w, M.h, !M.flesh.out && M.on_it && where_of(M.flesh.wounds[M.presses].seg) == Where::Belly);   // (A dead hand holds nothing.)
         if (M.flesh.dead && !was_dead) events.push_back({Event::Died, w.tick, i, M.h.b(Thorax).x, 0, {}});

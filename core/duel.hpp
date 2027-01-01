@@ -42,6 +42,7 @@
 #include "bowel.hpp"
 #include "flesh.hpp"
 #include "motion.hpp"
+#include "trauma.hpp"
 
 namespace misura {
 
@@ -289,6 +290,8 @@ struct Combatant {
     Human h;
     Performer p;
     Flesh flesh;
+    Trauma trauma;                 // What all of it together has made of him, and what that leaves him (trauma.hpp).
+    bool collapsed = false;        // His legs have gone, and he will not be up again.
     Bowel bowel;                   // What hangs out of him, if his belly is open.
     int weapon = -1;
     Sword sword = Sword::Sabre;
@@ -358,7 +361,7 @@ struct Combatant {
     bool bound[where_count] = {};
     int leg_hurt[2] = {0, 0};      // Of his legs each by itself, the right, the left,
     unsigned cords[limb_count] = {};      // and which Cords of each limb are cut (Limb).
-    Limbs limbs() const;           // What each of them is still good for, and so what he stands on.
+    Limbs limbs(double least_worn = 0) const;      // What each of them is still good for, and so what he stands on.
     int eye = 0, lame = 0;
     int presses = -1;              // The wound (Flesh::wounds) his free hand is at or on its way to, or -1,
     bool on_it = false;            // and whether it is there;
@@ -598,7 +601,7 @@ private:
 
 // Things that happened, for the eye and the ear.
 struct Event {
-    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died, Parried, Perfect, Blocked, Broken, Skip, Foul, FirstBlood, Opened, Bout } kind;
+    enum Kind { Clash, Hit, Dropped, TookUp, Fell, Out, Died, Parried, Perfect, Blocked, Broken, Skip, Foul, FirstBlood, Opened, Bout, Collapse } kind;
     long tick;
     int who;                       // Whose sword, or who it befell; who parried or blocked.
     V3 at;

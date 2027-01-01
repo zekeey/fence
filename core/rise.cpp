@@ -236,6 +236,15 @@ void Performer::crawls(World& w, Human& h, int weapon, const Low& low) {
     const double up_ = clamp(low.level - 2, 0, 1);
     // (Over on his side first; then on his elbow; and from there up on his hands.)
     Posture p = up_ < 0.30 ? aside : up_ < 0.62 ? mix(aside, propped, smoothstep((up_ - 0.30) / 0.32)) : mix(propped, all_fours, smoothstep((up_ - 0.62) / 0.38));
+    if (low.writhes > 0) {
+        // His knees come up and go out again, one after the other, and he curls about himself.
+        const double a = dsin(low.at), b = dsin(low.at * 0.73 + 1.1), much = low.writhes * (1 - 0.7 * up_);
+        p.leg[0][0].x += 34 * much * a; p.leg[0][1].x -= 30 * much * max2(0, a);
+        p.leg[1][0].x += 30 * much * b; p.leg[1][1].x -= 26 * much * max2(0, b);
+        p.belly.x -= 9 * much * (0.5 + 0.5 * a); p.chest.x -= 8 * much * (0.5 + 0.5 * b);
+        p.neck.x -= 10 * much * b; p.roll += 9 * much * b;
+        p.arm[1][1].x += 16 * much * b; p.arm[1][2].x += 12 * much * a;
+    }
     Limbs limbs = low.limbs;
     if (low.armed) limbs.s[ArmR] *= 0.90;       // (On his knuckles.)
     double useless[limb_count];
@@ -511,8 +520,13 @@ void Combatant::sinks_back(const V3& push) {
 void Combatant::rises(const Order& o, double dt) {
     const int at = static_cast<int>(rise);
     if (at < 2 || at > 5) return;
+    // (One who is done for comes no farther than his hands and knees; and before long not so far.)
+    if (trauma.down()) {
+        if (!trauma.may_crawl()) { rise = max2(2.45, rise - dt / 0.9); return; }
+        if (rise > 3.90) return;
+    }
     // (He stays down if he is told to; and what is hurt makes it slower.)
-    if (o.crouch || o.kneel) return;
+    if ((o.crouch || o.kneel) && !trauma.down()) return;
     // It is his arms that push him up off the floor, the better leg that is put under him, the one before him that lifts him, and both
     // that straighten him.
     const Limbs l = limbs();
@@ -547,11 +561,18 @@ void Combatant::gets_up(World& w, const Order& o, const Combatant& him) {
     faces = wrap_angle(p.yaw + clamp(wrap_angle(faces - p.yaw) + clamp(o.turn, -1, 1) * 3.4 * dt, -0.6, 0.6));
     Performer::Low low;
     low.level = clamp(rise, 2, 3);
+// (He tries, and falls back on his side, and tries again, and it is the less each time.)
+    if (trauma.down()) {
+        const double since = max2(0, trauma.down_for() - Trauma::crawls), ebbs = dexp(-0.13 * since);
+        if (!trauma.may_crawl() && rise < 2.62) low.level = 2.06 + 0.66 * ebbs * sqr(dsin(1.45 * since));
+        low.writhes = ebbs * clamp(trauma.down_for() - 0.8, 0, 1) * (trauma.may_crawl() ? 0.35 : 1);
+        low.at = trauma.down_for() * 3.1;
+    }
     low.face = faces;
     low.armed = has_;
     low.kind = sword;
-    low.limbs = limbs();
-    const double speed = 1.0 * (rise < 3 ? 0.35 * smoothstep(rise - 2) : 1);
+    low.limbs = limbs(0.66);      // (On the floor they have the less to bear.)
+    const double speed = 1.0 * (rise < 3 ? 0.35 * smoothstep(rise - 2) : 1) * (trauma.down() ? 0.55 : 1);
     const double both = max2(1, dsqrt(sqr(clamp(o.fwd, -1, 1)) + sqr(clamp(o.side, -1, 1))));
     low.move = rotate(yaw_q(faces), V3{clamp(o.side, -1, 1), 0, -clamp(o.fwd, -1, 1)}) * (speed / both);
     if (!has_ && o.act == Act::TakeUp && o.hold && numb <= 0) {

@@ -28,8 +28,8 @@ public:
     V3 shifts() const { return e_ * (0.45 * shows_); }
     V3 staggers() const { return staggers_; }  // And how fast it carries him that way, m/s.
     double unsteady() const { return unsteady_; }      // 0 .. 1.
-    // His leg gives under him, and his knee goes to the floor. (Once; then he has a while to find his feet.)
-    bool gives();
+    // His leg gives under him, and his knee goes to the floor. (Once; then he has so long to find his feet, s.)
+    bool gives(double rests = 4);
     int gave = 0;                              // How often so far.
     void stands() { e_ = v_ = staggers_ = {}; unsteady_ = 0; gives_ = false; }
     template <class D> void digest(D& mix) const { mix(e_); mix(v_); mix(staggers_); mix(rests_); }

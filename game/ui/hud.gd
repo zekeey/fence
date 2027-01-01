@@ -509,7 +509,8 @@ func at_the_aim(me,dt,seen):
 var meter_was=Vector4.ZERO
 
 # ---- How they are. ----
-func left_of(m): return clampf((float(m.blood)-.45)/.55,0.,1.)
+# (Of the whole of him, whatever has done it: see core/trauma.hpp.)
+func left_of(m): return 0. if m.dead else clampf(1.-float(m.harm),0.,1.)
 var blood_was=[-1.,-1.]  # What the bar still shows of what has just been lost,
 var blood_since=[9.,9.]  # and since when.
 var blood_now=[-1.,-1.]
@@ -579,7 +580,8 @@ func age_hits(dt):
 func the_line(me,him,dt,fighting):
 	var s=""
 	if fighting:
-		if not me.armed: s="Taking it up" if str(me.doing)=="taking up his sword" else "" if str(me.doing)=="down" else "Hold G: take up your sword"
+		if not me.armed and int(me.stage)<5: s="Taking it up" if str(me.doing)=="taking up his sword" else "" if str(me.doing)=="down" else "Hold G: take up your sword"
+		elif int(me.stage)==5: s="Move to crawl: you will not get up again"
 		elif float(me.rise)>0. and float(me.rise)<4.: s="Down: move to crawl, hold C to stay low"
 		elif float(me.open)>0. and int(me.wrests)==1 and him.armed: s="F: take his sword"
 		elif note_for>0.: s=note_text

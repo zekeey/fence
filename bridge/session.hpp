@@ -234,7 +234,7 @@ class Session {
             put(",\"cords\":[");
             for (unsigned k : m.cords) num(static_cast<int>(k), 0);
             close(']');
-            std::snprintf(s, sizeof s, ",\"unsteady\":%.2f,\"gave\":%d", m.p.footing.unsteady(), m.p.footing.gave);
+            std::snprintf(s, sizeof s, ",\"unsteady\":%.2f,\"gave\":%d,\"harm\":%.3f,\"stage\":%d,\"spent\":%d", m.p.footing.unsteady(), m.p.footing.gave, m.trauma.harm(), static_cast<int>(m.trauma.stage()), m.trauma.spent() ? 1 : 0);
             put(s);
             put(",\"bound\":[");
             for (bool k : m.bound) num(k ? 1 : 0, 0);

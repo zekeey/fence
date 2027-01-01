@@ -1087,3 +1087,27 @@ Who hits first wins 64 of 100 now (540 duels between masters; some 61 before): a
 
 In the tests: `out_of_his_hand`.
 
+### Each hit brings him lower, till his legs go (`core/trauma.hpp`, `core/trauma.cpp`)
+
+The player: "They are fighting almost too much. Like it's too much blood and they're far too resilient. Each hit should progressively injure them, putting them into progressively worse stances, until total collapse, or struggling on the floor. We will introduce hand to hand combat as well as grappling, to a degree, at some point. Keep everything modular."
+
+**Before**: he who lost had taken 6 hits (half of all duels), fought 41 s after his first wound, and in two of three duels bled to death. **Now** 4 hits, 29 s, of which 8 on the floor; one in seven bleeds to death, for lost blood wears him down before.
+
+**The module.** `Trauma` knows of no sword, duel, body or wound, and includes nothing but `math.hpp`.
+
+| In | Out |
+|---|---|
+| `takes({much, means})`: harm of whatever kind, by an edge, a point, something blunt or a hold | `toll()`: what he has left (pace, force, how well his limbs bear him, how late) and how he carries himself (bent, in his knees, head, guard, swaying) |
+| `live(bled, dt)`: time, and the blood he has lost | `stage()`, `down()`, `may_crawl()`, `spent()` |
+
+- Where harm comes from is the business of who deals it: `harm_of` in `core/duel.cpp` for swords, `core/foul.cpp` for a kick (0.08) and the hilt (0.11). **A fist or a hold needs one line of the same kind, and nothing here.** Bruises (`Blunt`, `Hold`) heal by 0.02 a second, and alone bring a man to his knees but no lower.
+- What the toll does is asked for where it is done: `limbs()` (and so footing, rising and turning), speed, `slowed_by`, `dulled`, the force of a hit, `bears()` for how he stands, `gets_up` for the struggle on the floor.
+
+**Balance.** A whole man shrugs off a good part of the first hit, and the later ones tell the more; and till he reels his sword is as quick and as strong as before. Without both, who hit first won 68 of 100; with them 62 (540 duels between masters). The quick thrust counts little: with the harm of another it beat a master 14 times in 24, now 6.
+
+**Blood** goes by four numbers at the head of `game/view/blood.gd` and nothing else: a blow throws 123 drops where it threw 343, an open artery a third of what it did, and a third as much is left on the floor.
+
+**Without a window.** `--qa` no longer takes the mouse. What needs no picture runs with `--headless`: `hands`, `lessons`, and `drops`, which counts the blood.
+
+In the tests: `wears_down`.
+

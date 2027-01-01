@@ -65,7 +65,7 @@ var foul=0               # How many fouls he has been told to try, and which the
 var foul_kind=0
 var leaves=false         # What he was drawing back for before the skip is given up when it comes.
 var blows_was=0          # The blows of the exchange so far, to hear each new one.
-var his_blood=[1.,1.]    # What each had left, to tell what a hit has cost.
+var his_harm=[0.,0.]     # How much harm each had taken, to tell what a hit has cost.
 var clock=0.
 # The camera's own heading: it does not turn when he does.
 var view_yaw=0.
@@ -265,7 +265,7 @@ func begin(watch,seed_value=-1):
 	hud.opening=Vector2(-999,-999)
 	skip=0
 	blows_was=0
-	his_blood=[1.,1.]
+	his_harm=[0.,0.]
 	ended=0.
 	debt=0.
 	slow=false
@@ -280,7 +280,7 @@ func begin(watch,seed_value=-1):
 	follow(1.)
 	if not watch and int(state.terms)==1: hud.title("To first blood","the best of six")
 	if not watch:
-		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+		take_mouse()
 
 # Nothing is held any more: no parry, no cut kept raised.
 func let_go():
@@ -300,6 +300,10 @@ func cancel_actions():
 	leaping=0.
 	leaves=false
 
+# (A check never takes the pointer from whoever sits at the machine.)
+func take_mouse():
+	if qa==null: Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+
 func show_menu():
 	mode="menu"
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -318,7 +322,7 @@ func resume():
 	mode="duel"
 	menu.close()
 	let_go()
-	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	take_mouse()
 
 var quitting=false
 func quit_game():
@@ -856,7 +860,7 @@ var last=[0.,0.]
 func last_of(i,dt):
 	var m=state.m[i]
 	last[i]+=dt
-	if last[i]>4.5: return
+	if last[i]>3.: return
 	var worst=-1
 	var most=-1.
 	for k in m.wounds.size():
@@ -867,7 +871,7 @@ func last_of(i,dt):
 	if worst<0: return
 	var w=m.wounds[worst]
 	var beats=fmod(last[i]*(1.9-.13*last[i]),1.)
-	blood.bleed(i*100+99,vec(w,7),-vec(w,10),.030*exp(-last[i]*.34),dt,true,false,.35+1.5*exp(-20.*(beats-.2)*(beats-.2)),last[i],i,.55*exp(-last[i]*.62))
+	blood.bleed(i*100+99,vec(w,7),-vec(w,10),.016*exp(-last[i]*.5),dt,true,false,.35+1.5*exp(-20.*(beats-.2)*(beats-.2)),last[i],i,.55*exp(-last[i]*.62))
 
 func vec(a,k=0):
 	return Vector3(a[k],a[k+1],a[k+2])
@@ -911,7 +915,7 @@ func frame_state(dt):
 		men[i].bloody_hand(dt if pressed>=0 else 0.,gore)
 		men[i].organs.update(open,m,dt,gore)
 		men[i].bandages(m,gore)
-		men[i].pale(m.blood)
+		men[i].pale(minf(m.blood,1.-.40*float(m.harm)))
 		for seg in [23,24,27,28,0,2]:
 			var k=(men[i].first+seg)*7
 			contacts.append(Vector4(state.b[k],state.b[k+1],state.b[k+2],.06 if seg>20 else .14))
@@ -920,7 +924,7 @@ func frame_state(dt):
 		# (As it comes out, what it held back comes after it.)
 		if was_in[i]>.02 and m.lodged<=0. and dt>0. and gore>0. and state.m[1-i].wounds.size():
 			var w=state.m[1-i].wounds[-1]
-			blood.burst(vec(w,7),-vec(w,10),(vec(m.tip)-vec(w,7)).normalized()*4.,clampf(was_in[i]*7.,.25,.8),true,1-i)
+			blood.burst(vec(w,7),-vec(w,10),(vec(m.tip)-vec(w,7)).normalized()*4.,clampf(was_in[i]*5.,.25,.5),true,1-i)
 			sound.spurt(.5)
 		was_in[i]=maxf(m.lodged,was_in[i]) if m.lodged>0. else 0.
 		if dt>0.:
@@ -980,11 +984,11 @@ func frame_state(dt):
 		for k in SIDES.size():
 			if SIDES[k].parry==(int(his.cut) if int(his.act)==1 else 6): hud.coming=k
 		hud.coming_way=float(his.way)
-	for i in 2: his_blood[i]=maxf(his_blood[i],state.m[i].blood) if state.t<2 else his_blood[i]
+	for i in 2: his_harm[i]=minf(his_harm[i],float(state.m[i].harm))
 	for e in state.e:
 		happen(e)
 		lessons.saw(e)
-	for i in 2: his_blood[i]=state.m[i].blood
+	for i in 2: his_harm[i]=float(state.m[i].harm)
 	state.e=[]
 
 # How much he has gathered, and how strong the lunge was that came of it.
@@ -1043,8 +1047,8 @@ func happen(e):
 			last_word[key_now]=state.t
 			# What it cost him there and then, and what made it so.
 			# (He may have none left that a wound could take at once: then it still says what it was.)
-			var cost=maxf(his_blood[who]-state.m[who].blood,float(e[3]))/.55*100.
-			his_blood[who]=state.m[who].blood
+			var cost=clampf(float(state.m[who].harm)-his_harm[who],.01,1.)*100.
+			his_harm[who]=float(state.m[who].harm)
 			var how=int(e[12])
 			if mine:
 				var praise=[]
@@ -1067,7 +1071,7 @@ func happen(e):
 					blood.burst(at,out,tip_hard[1-who],hard,kind==2,who)
 					sound.spurt(hard)
 					# Run through, it comes out behind him as well.
-					if kind==2 and e[6]>.18: blood.burst(at-out*minf(e[6],.26),-out,Vector3.ZERO,hard*.7,true,who)
+					if kind==2 and e[6]>.22: blood.burst(at-out*minf(e[6],.26),-out,Vector3.ZERO,hard*.45,true,who)
 				swords[1-who].stain(clampf(.12+e[6]*2.,.1,.5),state.t)
 		2:
 			if who==1: hud.note("He has lost his sword",1.2)
@@ -1077,7 +1081,11 @@ func happen(e):
 		5:
 			if int(state.terms)==0: hud.title("You are senseless" if who==0 else "He is senseless")
 		6:
-			hud.title("You are dead" if who==0 else "He is dead","struck once too often" if int(state.m[who].slain)==1 else "")
+			hud.title("You are dead" if who==0 else "He is dead","" if int(state.m[who].stage)==5 else "struck once too often" if int(state.m[who].slain)==1 else "")
+		16:
+			# His legs have gone for good: from here on he only struggles.
+			sound.tone(3,1.)
+			hud.title("Your legs are gone" if who==0 else "He cannot get up","crawl, as long as you can" if who==0 else "")
 		7,8:
 			hud.word("Parried" if who==0 else "He parries",hud.INK)
 			if who==0: hud.met(int(e[0])==8)
