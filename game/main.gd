@@ -790,7 +790,7 @@ var last=[0.,0.]
 func last_of(i,dt):
 	var m=state.m[i]
 	last[i]+=dt
-	if last[i]>7.: return
+	if last[i]>4.5: return
 	var worst=-1
 	var most=-1.
 	for k in m.wounds.size():
@@ -801,7 +801,7 @@ func last_of(i,dt):
 	if worst<0: return
 	var w=m.wounds[worst]
 	var beats=fmod(last[i]*(1.9-.13*last[i]),1.)
-	blood.bleed(i*100+99,vec(w,7),-vec(w,10),.030*exp(-last[i]*.34),dt,true,false,.35+1.5*exp(-20.*(beats-.2)*(beats-.2)),last[i],i)
+	blood.bleed(i*100+99,vec(w,7),-vec(w,10),.030*exp(-last[i]*.34),dt,true,false,.35+1.5*exp(-20.*(beats-.2)*(beats-.2)),last[i],i,.55*exp(-last[i]*.62))
 
 func vec(a,k=0):
 	return Vector3(a[k],a[k+1],a[k+2])

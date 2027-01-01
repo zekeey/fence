@@ -176,8 +176,8 @@ func nearest(who,at):
 
 # A wound that bleeds, over so long. `rate`: the share of his blood it loses in a second; `beat`: how hard the heart drives
 # it just now, about 1; `age`: how long he has had it, s. An artery throws it in a jet, as far as he is tall; any other
-# wound spurts a moment when it is fresh, and then runs down and drips.
-func bleed(key,at:Vector3,out:Vector3,rate:float,dt:float,artery:bool,pressed:bool,beat:float,age:float,of:int):
+# wound spurts a moment when it is fresh, and then runs down and drips. `force_left`: how much of its force an artery still has.
+func bleed(key,at:Vector3,out:Vector3,rate:float,dt:float,artery:bool,pressed:bool,beat:float,age:float,of:int,force_left:float=.85):
 	rate=maxf(rate,.012) if artery else rate
 	if not was.has(key): was[key]=[at,0.,0.,rng.randf()*TAU]
 	var w=was[key]
@@ -186,9 +186,9 @@ func bleed(key,at:Vector3,out:Vector3,rate:float,dt:float,artery:bool,pressed:bo
 	var from=w[0]
 	w[0]=at
 	# (What it owes the floor is given to what falls next.)
-	w[1]=minf(w[1]+rate*dt*(2600. if artery else 1700.),30.)
+	w[1]=minf(w[1]+rate*dt*(2600.*force_left if artery else 1700.),30.)
 	var fresh=1.-smoothstep(.15,1.3,age)
-	var push=clampf(rate*58.,.45,1.25)*(.30+.70*beat) if artery else clampf(rate*70.,.18,.75)*fresh
+	var push=clampf(rate*58.,.45,1.25)*(.30+.70*beat)*force_left if artery else clampf(rate*70.,.18,.75)*fresh
 	if artery or push>.10 and not pressed:
 		# The jet. It sways as he does, and never comes twice quite the same way.
 		w[3]+=dt*(5.+3.*sin(w[3]*.37))
@@ -201,7 +201,7 @@ func bleed(key,at:Vector3,out:Vector3,rate:float,dt:float,artery:bool,pressed:bo
 			var late=step*k
 			var to=aim
 			var force=push
-			var thick=.0056+.0072*push
+			var thick=minf(.0056,.0022+.016*push)+.0072*push
 			if pressed:
 				# With a hand on it, it comes out between the fingers: thin, and to every side of it.
 				var a=w[3]*.4+TAU*.38*float((air_next+k)%3-1)
