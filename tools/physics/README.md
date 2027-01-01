@@ -11,18 +11,32 @@ tools/physics/score.sh --against build/a                ... beside what it was
 tools/physics/score.sh --where | grep "^shake" | head   each fault: which duel, which tick, who, doing what
 tools/physics/look.sh --seed 1 --duel 4 --tick 2065     that moment as a picture, build/look.png. Look at it
 tools/test.sh body steel                                some of the tests (all of them take some minutes)
-tools/physics/land.sh "what was wrong, and what I did"  the gate, and the only way onto misura-physics
+AREA=body tools/physics/land.sh "what was wrong, and..."  the gate, and the only way onto misura-physics
 ```
 
 ## The round
 
 1. `git fetch` if you work in a clone; `git rebase misura-physics`. Read `log/`: what has been tried, and what failed and why.
-2. Score. Take the number with the most `badness` that nobody is at (say in your log which you take). If somebody has just failed at it, take another, or a wholly different way.
+2. Score. Take the number with the most `badness` **of your own area**. If it has just been tried in vain, take another, or a wholly different way.
 3. Find the **cause**. `--where`, then `look.sh`, then print what the code does in that very tick. Do not guess at constants.
 4. Make **one** change, as small as it can be. Taking something away is better than adding something.
 5. Score against what it was. Worse or the same: put it back, and write one line in your log of what you tried and why it failed. That line is worth as much as a success.
 6. Better: a line in your log, then `land.sh`. It judges on three seeds nobody has seen, runs every test, and lands it or says why not.
 7. Again. There is no number of rounds. Stop when the score is under 0.5 on three seeds you have not used, or when the player says so. Stuck on one number is not the end: go to the next, and come back with another idea.
+
+## Two areas, one picture
+
+`tools/physics/areas.txt` says who has which files and which numbers. The gate refuses a file of the other area.
+
+| Area | Answers for |
+|---|---|
+| **body** | how he moves: shaking hands, arms in his own trunk, feet, falling, getting up, hands on the floor |
+| **steel** | what swords do: blades through blades, bodies and floor, knocks, thrusts going in and coming out |
+| shared (`duel`, `physics`, `solve`, `hurt`, ...) | both may, seldom: the smallest change that will do, in a landing of its own |
+
+Your number may have its cause in the other's files. Then write a line in your log that begins `FOR steel:` or `FOR body:`, with the seed, the duel, the tick and the cause; they read it at the start of each round. So do not mend it on your side with a patch.
+
+What each lands, the other builds on: you rebase before every round, and the gate measures your change on top of theirs, so what is good alone and bad together does not get in.
 
 ## The rules
 

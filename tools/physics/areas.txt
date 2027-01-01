@@ -1,0 +1,4 @@
+# Who works on what, so that nobody does the same thing twice. area | files in core/ | the numbers it answers for
+body   | arms motion rise footing control wholebody human anatomy school school_sabre school_epee school_rapier | limb_shakes arms_in_body hands_slide rising_jolt in_the_floor feet_slide limbs_apart
+steel  | solid touch caught crossed meets weapon | blade_through_blade blade_in_other blade_in_himself blade_in_floor point_jumps limb_jumps thrust_off_line thrust_jolt_in_him
+shared | duel physics solve math hurt trauma flesh bowel foul | the bands, which both must keep

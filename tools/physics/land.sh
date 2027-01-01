@@ -1,10 +1,11 @@
 #!/bin/bash
 # The gate. Whatever is to go on the shared branch goes through here:
 #
-#   tools/physics/land.sh "What was wrong, and what was done about it"
+#   AREA=steel tools/physics/land.sh "What was wrong, and what was done about it"
 #
 # It takes what is in core/ and log/ (committed or not), holds it against the shared branch on three seeds nobody has seen, runs every
 # test, and only if it is better, and nothing is worse, commits it and puts it on misura-physics. Otherwise it says why, and changes nothing.
+# AREA is yours (areas.txt): files of another area are refused; the shared ones pass.
 # Two of these never run at once: the second waits. REMOTE=origin if you work in a clone of your own.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -12,6 +13,8 @@ shared=misura-physics
 from=${REMOTE:-.}
 msg=${1:-}
 no() { echo "NOT LANDED: $*"; exit 1; }
+area=${AREA:-}
+[ "$area" = body ] || [ "$area" = steel ] || no "say which area is yours: AREA=body or AREA=steel (tools/physics/areas.txt)"
 [ -n "$msg" ] || no "say what you did: tools/physics/land.sh \"...\""
 if [ -z "${HAS_LOCK:-}" ]; then
   lock="$(git rev-parse --git-common-dir)/misura-physics.lock"
@@ -27,6 +30,12 @@ rules=$(git log --grep='^Rules:' -1 --format=%H "$base")
 git add -A
 other=$(git diff --cached --name-only "$rules" | grep -v '^core/\|^log/' || true)
 [ -z "$other" ] || no "only core/ and log/ may change. Put these back as they were: $other"
+theirs=$([ "$area" = body ] && echo steel || echo body)
+names=$(grep "^$theirs" tools/physics/areas.txt | cut -d'|' -f2)
+for f in $(git diff --cached --name-only "$base" -- core); do
+  stem=$(basename "$f"); stem=${stem%.*}
+  case " $names " in *" $stem "*) no "$f belongs to $theirs. Tell them in your log what you found (a line beginning FOR $theirs:), and leave it" ;; esac
+done
 git diff --cached --quiet "$base" -- core && no "core/ is as it was"
 
 n=$(git rev-list --count "$base")
