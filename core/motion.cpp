@@ -1143,12 +1143,15 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             if (s == 0 && stoop_ > 0.02 && in.stoop > 0) {
                 V3 want = rotate(in_chest, in.grab - x[Thorax]);
                 want = vlerp(rotate(in_chest, x[UpperArmR] - x[Thorax]) * 0 + V3{0.2, -0.35, -0.3}, want, smoothstep(stoop_ * 1.05));
+                // (To the tenth of a millimetre: a hand that searches makes much of little, see `reaches`.)
+                auto whole = [](double x) { return static_cast<double>(static_cast<long long>(x * 1e4 + (x < 0 ? -0.5 : 0.5))) * 1e-4; };
+                want = {whole(want.x), whole(want.y), whole(want.z)};
                 // (The fingers hang from the hand: they are what points at it.)
                 const Q down = from_to(-axis_y, normalize(want));
                 V3 was[4];
                 for (int k = 0; k < 4; ++k) was[k] = arm_[0][k];
                 arm_reach(plan, {-0.030, -0.028, 0}, want, down, axis_y, 0, arm_[0], 12);
-                for (int k = 0; k < 4; ++k) arm_[0][k] = was[k] + clamp_len((arm_[0][k] - was[k]) * 0.22, 11 * dt);   // (Not all of it at once: near the floor it would shake.)
+                for (int k = 0; k < 4; ++k) { const V3 x = was[k] + clamp_len((arm_[0][k] - was[k]) * 0.22, 11 * dt); arm_[0][k] = {whole(x.x * 100) * 0.01, whole(x.y * 100) * 0.01, whole(x.z * 100) * 0.01}; }   // (Not all of it at once: near the floor it would shake.)
             } else if (s == 1 && in.left != Wish::Idle) send_left();
             else ease_arm(s, bare_arm);
             pose_arm(s, s == 0 ? bare_arm + 4 : fingers(in.left == Wish::Fist ? closed_hand : bare_arm + 4));

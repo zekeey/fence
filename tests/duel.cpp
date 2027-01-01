@@ -2216,9 +2216,8 @@ static void two_players() {
         lasted[k] = static_cast<int>(all[0].size());
     });
     const int same = std::accumulate(alike.begin(), alike.end(), 0);
-    // (Where a sword comes to lie that was knocked from a hand, the last digit of everything decides.)
     // (The sine of half a turn is not quite 0 to a computer. Now and then that grows till one of them has his sword again a tick later.)
-    check::that(same * 10 >= n * 7, "with their places changed the same duel comes of it, blow for blow", "%.0f of 32, of %.0f events", same, std::accumulate(lasted.begin(), lasted.end(), 0));
+    check::that(same * 10 >= n * 8, "with their places changed the same duel comes of it, blow for blow", "%.0f of 32, of %.0f events", same, std::accumulate(lasted.begin(), lasted.end(), 0));
     // Told the same in the same tick, they strike each other in the same tick.
     int both = 0;
     for (int k = 0; k < 8; ++k) {
