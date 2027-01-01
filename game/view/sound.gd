@@ -51,8 +51,9 @@ func _ready():
 	voices.play()
 	make()
 
-func _exit_tree():
+func stop():
 	voices.stop()
+	for channel in channels: channel.stop()
 
 func tone(i,gain,pitch=1.):
 	if volume>.001 and gain>.01:
@@ -89,6 +90,10 @@ func hit(point:bool,strength:float):
 	var full=clampf(strength,0.,1.3)
 	say("stab" if point else "chop",.26+.44*full,near(1.08-.10*full))
 	say("weight",.42*smoothstep(.15,1.,full)*(.7 if point else 1.),near(1.))
+
+# Blood that comes under pressure: a short wet hiss. strength: 0 .. 1.5.
+func spurt(strength:float):
+	say("spurt",.05+.13*clampf(strength,0.,1.5),near(1.08-.12*strength,.08))
 
 # A foot on the stones: 0 set down .. 1 stamped.
 func foot(strength:float):
@@ -164,6 +169,7 @@ func make():
 	keep("weight",thump(.34,120.,46.,22.,12.,.22,.06,26.,.004))
 	keep("tap",thump(.10,260.,150.,60.,60.,2.4,.55,85.,.0008))
 	keep("stamp",thump(.26,150.,62.,40.,20.,2.2,.34,42.,.0015))
+	keep("spurt",spray(.62))
 	var heart=thump(.36,104.,64.,20.,16.,.25,.05,30.,.008)
 	var second=thump(.20,122.,78.,20.,26.,.2,.05,30.,.008)
 	var after=int(.135*RATE)
@@ -245,6 +251,25 @@ func thump(secs:float,high:float,low:float,falls:float,dies:float,rough:float,du
 		soft=lerpf(soft,rng.randf_range(-1.,1.),dull)
 		# (Pressed a little flat, which gives the low ones overtones a small loudspeaker can play.)
 		out[i]=(tanh(1.9*sin(turn)*exp(-dies*t))+rough*soft*exp(-rough_dies*t))*minf(1.,t/comes)
+	return out
+
+# Water under pressure against cloth: a hiss that sinks and breaks up into drops.
+func spray(secs:float) -> PackedFloat32Array:
+	var rng=RandomNumberGenerator.new()
+	rng.seed=31
+	var n:int=int(secs*RATE)
+	var out=PackedFloat32Array()
+	out.resize(n)
+	var low:float=0.
+	var mid:float=0.
+	var flutter:float=0.
+	for i in n:
+		var t:float=float(i)/RATE
+		var k:float=2.*sin(PI*(900.+2600.*exp(-5.*t))/RATE)
+		low+=k*mid
+		mid+=k*(rng.randf_range(-1.,1.)-low-.9*mid)
+		if i%160==0: flutter=rng.randf()
+		out[i]=mid*minf(1.,t/.012)*exp(-5.5*t)*lerpf(1.,flutter*1.6,clampf(t*3.,0.,.85))
 	return out
 
 # One low string under a slow bow.

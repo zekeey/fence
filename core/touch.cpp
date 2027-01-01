@@ -65,6 +65,20 @@ V3 palm_of(const Grip& g, const Body& H, const V3& along) {
 
 }  // namespace
 
+bool blade_near(const Body& weapon, const V3& at, const Q& rotation, const Body& body, double margin) {
+    for (const Capsule& c : weapon.shapes) {
+        if (c.half_a <= 0) continue;
+        const V3 a = at + rotate(rotation, c.a), b = at + rotate(rotation, c.b);
+        for (const Capsule& part : body.shapes) {
+            const V3 p = body.point(part.a), q = body.point(part.b);
+            double s, t;
+            closest(a, b, p, q, s, t);
+            if (len2(vlerp(a, b, s) - vlerp(p, q, t)) < sqr(c.r + max2(c.half_a, c.half_b) + part.r + margin)) return true;
+        }
+    }
+    return false;
+}
+
 bool World::held(int weapon) const {
     for (const auto& g : grips)
         if (g.on && g.weapon == weapon) return true;
@@ -83,7 +97,7 @@ bool World::may_touch(int i, int j) const {
     if (a.shapes.empty() || b.shapes.empty()) return false;
     // Fingers are too slight to stop anything: the hand meets it.
     if (digit(a.seg) || digit(b.seg)) return false;
-    if (!a.steel && !b.steel) return a.owner != b.owner && !a.led && !b.led;
+    if (!a.steel && !b.steel) return a.owner != b.owner;
     if (a.steel && b.steel) return true;
     // A blade meets any body, his own too, but not the arm it is held in,
     // which always lies against it.
@@ -233,12 +247,14 @@ void World::find_near() {
     near_.clear();
     int n = static_cast<int>(bodies.size());
     bool any = false;
-    for (int i = 0; i < n && !any; ++i) any = bodies[i].steel || bodies[i].owner != bodies[0].owner;
+    for (int i = 0; i < n && !any; ++i) any = !bodies[i].led && (bodies[i].steel || bodies[i].owner != bodies[0].owner);
     if (!any) return;
     size_t k = 0;
     for (int i = 0; i < n; ++i) {
+        if (bodies[i].led) continue;     // (What is led is no hindrance to the others, nor they to it.)
         for (int j = i + 1; j < n; ++j) {
             const Body &a = bodies[i], &b = bodies[j];
+            if (b.led || (!a.steel && !b.steel && a.owner == b.owner)) continue;
             V3 d = b.x - a.x;
             double room = 0.05 + (len(a.v - b.v) + len(a.w) + len(b.w)) * params.dt * 1.5;
             // The longest half-extent about each centre of mass.
@@ -285,69 +301,147 @@ void World::find_near() {
     }
 }
 
+World::Meeting World::nearest(const Near& q) const {
+    const Body &A = bodies[q.a], &B = bodies[q.b];
+    const Capsule &ca = A.shapes[q.sa], &cb = B.shapes[q.sb];
+    V3 a0 = A.point(ca.a), a1 = A.point(ca.b), b0 = B.point(cb.a), b1 = B.point(cb.b);
+    double s, t;
+    closest(a0, a1, b0, b1, s, t);
+    V3 pa = vlerp(a0, a1, s), pb = vlerp(b0, b1, t), d = pb - pa;
+    double l = len(d);
+    // A blade against something round: the nearest point of the strip it
+    // is, not of its middle line, so a touch on the flat pushes squarely
+    // off the flat. (Two blades crossing meet by their outlines instead.)
+    V3 offa{}, offb{};
+    bool crossed = s > 0 && s < 1 && t > 0 && t < 1;
+    bool strip = (ca.half_a > 0) != (cb.half_a > 0) && !(A.steel && B.steel && crossed);
+    if (strip) {
+        const Body& S = ca.half_a > 0 ? A : B;
+        const Capsule& cs = ca.half_a > 0 ? ca : cb;
+        V3& off = ca.half_a > 0 ? offa : offb;
+        V3 wide = rotate(S.q, cs.wide);
+        for (int k = 0; k < 3; ++k) {
+            V3 to = ca.half_a > 0 ? pb - (pa + offa) : pa - (pb + offb);
+            double half = lerp(cs.half_a, cs.half_b, ca.half_a > 0 ? s : t);
+            off = wide * clamp(dot(off + to, wide), -half, half);
+            closest(a0 + offa, a1 + offa, b0 + offb, b1 + offb, s, t);
+            pa = vlerp(a0, a1, s);
+            pb = vlerp(b0, b1, t);
+        }
+        d = pb + offb - pa - offa;
+        l = len(d);
+    }
+    V3 n = l > 1e-7 ? d / l : (q.gap < 1 ? q.side : up);
+    // Thin things can pass right through one another within a substep.
+    // They have if, close as they were, each is now on the other's far
+    // side; then the old side still counts.
+    bool inner = s > 0 && s < 1 && t > 0 && t < 1;
+    if (A.steel && B.steel && q.gap < 0.05 && inner && dot(n, q.side) < -0.2) {
+        n = -n;
+        l = -l;
+    }
+    V3 ra, rb;
+    double gap;
+    if (strip) {
+        ra = offa + n * ca.r;
+        rb = offb - n * cb.r;
+        gap = l - ca.r - cb.r;
+    } else {
+        gap = l - reach(ca, A.q, s, n, ra) - reach(cb, B.q, t, -n, rb);
+    }
+    return {s, t, pa, pb, ra, rb, n, gap};
+}
+
+namespace {
+// The farthest any part of a body is from its centre of mass.
+double extent(const Body& q) {
+    double m = 0;
+    for (const auto& c : q.shapes) m = max2(m, max2(len(c.a), len(c.b)) + max2(c.r, max2(c.half_a, c.half_b)));
+    return m;
+}
+// Two shapes farther apart than this cannot have come to each other: more than a blade is broad, and for
+// two swords also more than they may be apart and yet have crossed (nearest).
+constexpr double clear_of = 0.03, clear_of_steel = 0.09;
+}  // namespace
+
+// The led ones go where they are told, straight and at one speed. Where a blade strikes, its way is looked
+// along, so that nothing it passes through in a tick is missed.
+void World::carry() {
+    for (auto& b : bodies)
+        if (b.led) { b.x_prev = b.x; b.q_prev = b.q; }
+    auto go = [&](Body& b, double u) {
+        b.x = b.x_prev + b.v * (params.dt * u);
+        b.q = qnormalize(qexp(b.w * (params.dt * u)) * b.q_prev);
+    };
+    std::vector<Near> close, swords;     // What may meet in this tick; and every two pieces of two swords.
+    std::vector<int> moved;
+    auto moves = [&](int i) { for (int k : moved) if (k == i) return; moved.push_back(i); };
+    for (const auto& e : sweeps)
+        for (int k = e.first; k < e.first + e.count; ++k) {
+            const Body &W = bodies[e.blade], &O = bodies[k];
+            if (k == e.blade || !W.led || !O.led || !may_touch(e.blade, k)) continue;
+            const double size_w = extent(W), size_o = extent(O), far = (len(W.v - O.v) + len(W.w) * size_w + len(O.w) * size_o) * params.dt;
+            const double room = size_w + size_o + far + clear_of_steel;
+            if (len2(W.x - O.x) > room * room) continue;
+            const int i = e.blade < k ? e.blade : k, j = e.blade < k ? k : e.blade;
+            const bool steel = O.steel;
+            for (int sa = 0; sa < static_cast<int>(bodies[i].shapes.size()); ++sa)
+                for (int sb = 0; sb < static_cast<int>(bodies[j].shapes.size()); ++sb) {
+                    Near q{i, j, sa, sb, {}, 1};
+                    // Which side a blade has come from: of two swords that have crossed it is remembered for as long
+                    // as they are near each other, and till they part they count as touching. Else it is as they
+                    // lay when the tick began.
+                    bool known = false;
+                    if (steel)
+                        for (const auto& x : crossed_)
+                            if (x.a == i && x.b == j && x.sa == sa && x.sb == sb) { q = x; known = true; break; }
+                    // (Too far apart to matter, it is enough to know how near they can have come since.)
+                    const double least = far + (steel ? clear_of_steel : clear_of);
+                    if (!known || (q.gap <= least && len2(q.side) == 0)) {
+                        const Meeting m = nearest(q);
+                        q.side = m.n;
+                        q.gap = m.gap;
+                    }
+                    if (q.gap > least) {
+                        if (steel) { q.gap -= far; q.side = {}; swords.push_back(q); }
+                        continue;
+                    }
+                    moves(i);
+                    moves(j);
+                    close.push_back(q);
+                }
+        }
+    std::vector<char> noted(close.size(), 0);
+    if (!close.empty())
+        for (int look = 1; look <= params.looks; ++look) {
+            for (int i : moved) go(bodies[i], static_cast<double>(look) / params.looks);
+            for (size_t k = 0; k < close.size(); ++k) {
+                Near& q = close[k];
+                const Meeting m = nearest(q);
+                q.side = m.n;
+                q.gap = m.gap;
+                if (m.gap > 0.001 || noted[k]) continue;
+                noted[k] = 1;
+                const V3 at = (m.pa + m.ra + m.pb + m.rb) * 0.5;
+                touches.push_back({q.a, q.b, q.sa, q.sb, at, m.n, m.s, m.t, 0, {}, bodies[q.b].velocity_at(at) - bodies[q.a].velocity_at(at)});
+            }
+        }
+    for (auto& b : bodies)
+        if (b.led) go(b, 1);
+    for (const auto& q : close)
+        if (bodies[q.a].steel && bodies[q.b].steel) swords.push_back(q);
+    crossed_.swap(swords);
+}
+
 void World::find_touches(double h) {
     touch_.clear();
     for (auto& q : near_) {
         const Body &A = bodies[q.a], &B = bodies[q.b];
         const Capsule &ca = A.shapes[q.sa], &cb = B.shapes[q.sb];
-        V3 a0 = A.point(ca.a), a1 = A.point(ca.b), b0 = B.point(cb.a), b1 = B.point(cb.b);
-        double s, t;
-        closest(a0, a1, b0, b1, s, t);
-        V3 pa = vlerp(a0, a1, s), pb = vlerp(b0, b1, t), d = pb - pa;
-        double l = len(d);
-        // A blade against something round: the nearest point of the strip it
-        // is, not of its middle line, so a touch on the flat pushes squarely
-        // off the flat. (Two blades crossing meet by their outlines instead.)
-        V3 offa{}, offb{};
-        bool crossed = s > 0 && s < 1 && t > 0 && t < 1;
-        bool strip = (ca.half_a > 0) != (cb.half_a > 0) && !(A.steel && B.steel && crossed);
-        if (strip) {
-            const Body& S = ca.half_a > 0 ? A : B;
-            const Capsule& cs = ca.half_a > 0 ? ca : cb;
-            V3& off = ca.half_a > 0 ? offa : offb;
-            V3 wide = rotate(S.q, cs.wide);
-            for (int k = 0; k < 3; ++k) {
-                V3 to = ca.half_a > 0 ? pb - (pa + offa) : pa - (pb + offb);
-                double half = lerp(cs.half_a, cs.half_b, ca.half_a > 0 ? s : t);
-                off = wide * clamp(dot(off + to, wide), -half, half);
-                closest(a0 + offa, a1 + offa, b0 + offb, b1 + offb, s, t);
-                pa = vlerp(a0, a1, s);
-                pb = vlerp(b0, b1, t);
-            }
-            d = pb + offb - pa - offa;
-            l = len(d);
-        }
-        V3 n = l > 1e-7 ? d / l : (q.gap < 1 ? q.side : up);
-        // Thin things can pass right through one another within a substep.
-        // They have if, close as they were, each is now on the other's far
-        // side; then the old side still counts.
-        bool inner = s > 0 && s < 1 && t > 0 && t < 1;
-        if (A.steel && B.steel && q.gap < 0.05 && inner && dot(n, q.side) < -0.2) {
-            n = -n;
-            l = -l;
-        }
-        V3 ra, rb;
-        double gap;
-        if (strip) {
-            ra = offa + n * ca.r;
-            rb = offb - n * cb.r;
-            gap = l - ca.r - cb.r;
-        } else {
-            gap = l - reach(ca, A.q, s, n, ra) - reach(cb, B.q, t, -n, rb);
-        }
+        const auto [s, t, pa, pb, ra, rb, n, gap] = nearest(q);
         q.side = n;
         q.gap = gap;
         if (gap > 0.001) continue;
-        if (A.led || B.led) {
-            // Noted, once a tick, and let be.
-            bool noted = false;
-            for (const auto& x : touches) noted = noted || (x.a == q.a && x.b == q.b && x.sa == q.sa && x.sb == q.sb);
-            if (!noted) {
-                const V3 at = (pa + ra + pb + rb) * 0.5;
-                touches.push_back({q.a, q.b, q.sa, q.sb, at, n, s, t, 0, {}, B.velocity_at(at) - A.velocity_at(at)});
-            }
-            continue;
-        }
         if (A.steel != B.steel && (A.steel ? ca : cb).half_a > 0) {
             // A blade already in him does not touch his skin; and a point that
             // comes fast enough goes in there and then, before it is stopped.

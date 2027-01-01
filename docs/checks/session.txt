@@ -1,0 +1,7 @@
+PASS  two players: neither is the computer, nor slowed as it is
+PASS  with orders for one of them alone it does not go on
+PASS  each does what he is told, and the second as well as the first  (0.35 m and 0.35 m)
+PASS  however many ticks each screen takes at a time, they have the same duel, held still where the other is  (338 ticks of 480)
+PASS  orders no hand could give are made sound
+PASS  against the computer all is as it was
+all passed

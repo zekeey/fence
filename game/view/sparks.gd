@@ -1,4 +1,5 @@
 extends Node3D
+const Style=preload("res://art/style.gd")
 # What flies when steel meets steel: a few short sparks, and a blink of light.
 const MOST=96
 var sparks=[]            # [where, how fast, how long it still has, how long it had, how thick]
@@ -11,19 +12,14 @@ var middle=Vector3.ZERO  # and where.
 var rng=RandomNumberGenerator.new()
 
 func _ready():
+	Style.declare(self,"effect","sparks")
 	rng.seed=52
 	for i in MOST:
 		sparks.append([Vector3.ZERO,Vector3.ZERO,0.,1.,0.])
 	var n=MeshInstance3D.new()
 	n.mesh=lines
 	n.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var m=StandardMaterial3D.new()
-	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
-	m.vertex_color_use_as_albedo=true
-	m.cull_mode=BaseMaterial3D.CULL_DISABLED
-	n.material_override=m
+	n.material_override=Style.made("spark")
 	add_child(n)
 	# (Always there, if dark: a light that came and went would halt the picture the first time.)
 	light=OmniLight3D.new()

@@ -37,8 +37,9 @@ struct Body {
     double friction = 0.8;
     bool steel = false;       // A weapon, rather than flesh.
     // Moved by an authored movement (motion.hpp), exactly as it is told: `v` and
-    // `w` are given anew each tick, and nothing it meets turns it aside. What it
-    // meets is noted (World::touches), for the rules of the duel to judge.
+    // `w` are given anew each tick, and nothing turns it aside: the solver leaves
+    // it alone. What a blade meets on its way is looked for only when it is asked
+    // (World::sweeps), and noted for the rules of the duel to judge.
     bool led = false;
 
     V3 point(const V3& local) const { return x + rotate(q, local); }
@@ -86,6 +87,9 @@ struct Joint {
         double push = 0;       // and the angular impulse it gave.
     } stop[2];
 };
+
+// Conservative clearance of a blade (including its width) from a body.
+bool blade_near(const Body& weapon, const V3& at, const Q& rotation, const Body& body, double margin);
 
 struct Contact {
     int body;
@@ -190,6 +194,15 @@ struct Help {
     double haste = 10;        // How fast it closes the gap that is left, 1/s.
 };
 
+// A blade that strikes in the coming tick, and what it may meet: so many bodies
+// from `first` on. All of them are led. The way they go in the tick is gone
+// through in short steps, and what the blade comes to is put into
+// World::touches, without a push for either. Asked for anew each tick.
+struct Sweep {
+    int blade = -1;
+    int first = 0, count = 0;
+};
+
 // A blade that has gone into a body, point first. It runs along its own line
 // through the place where it went in: the flesh drags on it along that line
 // and holds it across it, neither harder than flesh can. Levered beyond that
@@ -207,6 +220,7 @@ struct Lodged {
 struct WorldParams {
     double dt = 1.0 / 240;
     int substeps = 8;
+    int looks = 8;           // Into so many parts the way of a tick is cut for a Sweep.
     int iterations = 2;      // Joint and limit passes per substep.
     V3 gravity{0, -9.81, 0};
     double static_friction = 0.85;
@@ -225,6 +239,7 @@ public:
     std::vector<Joint> joints;
     std::vector<Grip> grips;
     std::vector<Help> helps;             // For the coming tick only.
+    std::vector<Sweep> sweeps;           // For the coming tick only.
     std::vector<TouchEvent> touches;     // Over the last tick.
     std::vector<Lodged> lodged;          // Blades in bodies.
     long tick = 0;
@@ -232,7 +247,10 @@ public:
     int add_body(const Body& b) { bodies.push_back(b); return static_cast<int>(bodies.size()) - 1; }
     int add_joint(const Joint& j) { joints.push_back(j); return static_cast<int>(joints.size()) - 1; }
 
-    void step();                         // Advance one tick.
+    // Advance one tick. Led bodies go where they are told, which costs next to nothing;
+    // the solver runs only if there are others (loose()), and only for those.
+    void step();
+    bool loose() const;                  // Whether anything here moves by itself.
     V3 joint_angles(int j) const;        // Child relative to parent, (x, twist, z).
     Q joint_relative(int j) const;
     bool held(int weapon) const;         // By any hand.
@@ -246,10 +264,17 @@ private:
     // Pairs near enough to meet this tick, and for blades the side on which
     // each lay, so that crossing in one substep is not missed.
     struct Near { int a, b, sa, sb; V3 side; double gap = 1; };
+    // The nearest places of two shapes: s and t along their centre lines, pa and pb there, ra and rb from
+    // there to the skin of each, n from a to b, and what is between them.
+    struct Meeting { double s, t; V3 pa, pb, ra, rb, n; double gap; };
+    Meeting nearest(const Near& q) const;
     std::vector<Near> near_, near_was_;
+    std::vector<Near> crossed_;          // The same for two led swords (carry).
     bool may_touch(int a, int b) const;
     bool of_that_arm(const Grip& g, const Body& flesh) const;
     void find_near();
+    void carry();                        // The led ones, and what the sweeps find.
+    void solve();                        // The others.
     bool reached_for(const Grip& g) const;
     void find_touches(double h);
     void solve_touches(double h);

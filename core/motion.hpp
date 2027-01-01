@@ -42,6 +42,7 @@ public:
     ArmPose step(const ArmPose& to, double dt);
     bool on() const { return left_ > 0; }
     void stop() { left_ = 0; }
+    V3 goes(int joint) const { return {goes_[3 * joint], goes_[3 * joint + 1], goes_[3 * joint + 2]}; }
     // It is always told where the arm is, and so knows how fast it goes;
     void watch(const ArmPose& now, double dt);
     // and thrown back from what it struck it comes away with a part of that, and is where it goes in so long.
@@ -85,12 +86,20 @@ struct Drawn {
         ArmPose wind;
         double a = 0, b = 0;          // The way it goes as it is drawn, as the two angles of a thrust.
         double meets = 0.5;
-    } line[cut_count - 1];
+    } line[ways_round];
+    static int at_way(Cut c) { return static_cast<int>(way_of(c) / (2 * pi) * ways_round + 0.5) % ways_round; }
     // `a` and `b`: the way to the place it is meant for.
-    Swing attack(int c, double a, double b) const;
+    Swing attack(double way, double a, double b) const;
+    Swing attack(Cut c, double a, double b) const { return attack(way_of(c), a, b); }
     ArmPose parry[cut_count];
+    ArmPose wards[ways_round];        // The parry against a cut from each way round.
+    ArmPose ward(double way) const;
+    ArmPose lowered;                  // At the halt, hand by the hip and point out to the side.
     ArmPose low;                      // His sword beaten down,
     ArmPose hilt;                     // and his hilt thrust in the other man's face.
+    // Drawn back already, and over to be drawn back for another: the shortest way for his arm that does not take the
+    // blade through himself, straight or past some other place it knows. (`when` runs from 0 to 1.)
+    Swing over(Sword s, const ArmPose& from, const ArmPose& to) const;
     // The point held at any place on a plane before him, and a thrust drawn back and
     // sent out any way: worked out on a grid, and run between.
     static constexpr int wide = 9, high = 9, ways = 7;
@@ -137,9 +146,13 @@ struct Wish {
     V3 left_to, left_in, left_along;     // (Laid on himself: the way into him, and the way the fingers go, if it is not as the arm comes.)
     double left_quick = 20;   // How fast its joints may turn for it, rad/s.
     double twist = 0;
+    double hangs = 0;         // That arm is hurt, and hangs, so much, 0..1.
+    double sights = 0;        // Drawn back for a thrust, his free hand goes out before him along the line of it, 0..1.
     // The foot that is behind comes through to a place (its heel's) and goes back: how far through that he is, 0..1, or -1.
     double kick = -1;
     V3 kick_to;
+    double kick_high = 0;     // 0 along the floor .. 1 into his body, with the knee drawn right up and the sole foremost.
+    double nod = 0;           // His head thrown forward (+) or back (-) off the level it keeps, rad.
     // A leg is hurt, so badly (0..1), and which: 0 the right, 1 the left.
     double limp = 0;
     int lame = 0;
@@ -162,6 +175,21 @@ public:
     void place(World& w, Human& h, V3 at, double facing, Sword kind);
     // One tick, before World::step.
     void step(World& w, Human& h, int weapon, const Wish& wish);
+    // After `step`, and before World::step: the sword arm has to be so, and not as he was told (solid.cpp).
+    void bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword kind);
+    // (Not while it is still coming up into his hand.)
+    bool carries_sword() const { return seized_ >= 1; }
+    // At the halt only, turn the whole sword arm clear of the other man.
+    // (By so many degrees at the most.)
+    bool clear_blade(Human& h, Body& sword, const Human& other, const Body* their_sword, int most = 90);
+    // Where the sword would be, in the world, with the arm so and the rest of him as he is: the hand on it, and how it lies.
+    void holds(const Human& h, const ArmPose& arm, Sword kind, V3& hand, Q& blade) const;
+    // The arm, from how it is now, that has the sword there.
+    ArmPose reaches(const Human& h, const ArmPose& like, Sword kind, const V3& hand, const Q& blade) const;
+    // His head is knocked round, rad/s, world.
+    void snaps(const V3& turn) { snap_v_ += turn; }
+    // A leg gives under him, m/s.
+    void buckles(double much) { dip_v_ += much; }
     // A blow has met him, or his blade: his trunk gives that way. m/s, about.
     void jolt(const V3& push) { sway_v += push; }
     bool planted(int side) const { return !foot_[side].air; }
@@ -181,6 +209,8 @@ private:
     V3 arm_[2][4], fingers_[4];
     bool arms_known_ = false, fresh_ = true, both_hands_ = true;
     V3 sway_, sway_v;
+    V3 snap_, snap_v_;        // His head, knocked out of its way, and coming back, rad.
+    double dip_ = 0, dip_v_ = 0;      // How far he has gone down on a leg that gave, m.
     V3 pace_;                 // His speed, smoothed: what his trunk leans by.
     double crouch_ = 0, lean_ = 0, kneel_ = 0, reach_ = 0, reach_v_ = 0, press_ = 0, press_v_ = 0, turn_ = 0, sink_ = 0, hop_ = 0, stoop_ = 0, stoop_v_ = 0;
     V3 loose_x_;              // Where a sword just seized lay, and how far it has come from there, 0..1.
@@ -189,7 +219,7 @@ private:
     double seized_ = 1;
     double tip_ = 0, roll_ = 0;
     double bow_ = 0, bow_v_ = 0, side_ = 0, side_v_ = 0, low_ = 0, low_v_ = 0;
-    double twist_ = 0, twist_v_ = 0, limp_ = 0;
+    double twist_ = 0, twist_v_ = 0, limp_ = 0, nod_ = 0, nod_v_ = 0;
     V3 kick_from_;
     double kick_toes_ = 0;    // The foot's pitch in it: + pointed, - drawn up.
     bool skips_ = false, kicks_ = false;

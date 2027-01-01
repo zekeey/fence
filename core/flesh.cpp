@@ -19,25 +19,25 @@ struct Organ {
 };
 const Organ organs[] = {
     {Head, Part::Brain, {0, 1.715, 0.01}, {0, 1.715, -0.03}, 0.060, 0.03, false},
-    {Neck, Part::Carotid, {0.028, 1.50, -0.012}, {0.028, 1.60, -0.012}, 0.005, 0.055, true},
+    {Neck, Part::Carotid, {0.028, 1.50, -0.012}, {0.028, 1.60, -0.012}, 0.005, 0.066, true},
     {Neck, Part::Windpipe, {0, 1.50, -0.025}, {0, 1.60, -0.025}, 0.011, 0.002, false},
     {Neck, Part::Spine, {0, 1.50, 0.030}, {0, 1.60, 0.030}, 0.008, 0.001, false},
-    {Thorax, Part::Heart, {-0.02, 1.36, -0.045}, {-0.04, 1.33, -0.05}, 0.038, 0.08, false},
-    {Thorax, Part::Aorta, {0, 1.26, 0.045}, {0, 1.42, 0.02}, 0.011, 0.12, false},
+    {Thorax, Part::Heart, {-0.02, 1.36, -0.045}, {-0.04, 1.33, -0.05}, 0.038, 0.14, false},
+    {Thorax, Part::Aorta, {0, 1.26, 0.045}, {0, 1.42, 0.02}, 0.011, 0.17, false},
     {Thorax, Part::Lung, {0.085, 1.29, 0}, {0.075, 1.42, 0}, 0.052, 0.010, true},
     {Thorax, Part::Spine, {0, 1.25, 0.080}, {0, 1.49, 0.080}, 0.010, 0.001, false},
-    {ClavR, Part::Subclavian, {0.05, 1.455, -0.015}, {0.17, 1.45, 0}, 0.005, 0.035, true},
-    {Abdomen, Part::Aorta, {0, 1.03, 0.05}, {0, 1.24, 0.05}, 0.010, 0.11, false},
+    {ClavR, Part::Subclavian, {0.05, 1.455, -0.015}, {0.17, 1.45, 0}, 0.005, 0.045, true},
+    {Abdomen, Part::Aorta, {0, 1.03, 0.05}, {0, 1.24, 0.05}, 0.010, 0.15, false},
     {Abdomen, Part::Liver, {0.08, 1.18, -0.01}, {0.01, 1.20, -0.03}, 0.045, 0.014, false},
     {Abdomen, Part::Stomach, {-0.04, 1.18, -0.03}, {-0.08, 1.15, -0.02}, 0.035, 0.006, false},
     {Abdomen, Part::Bowel, {-0.07, 1.08, -0.045}, {0.07, 1.08, -0.045}, 0.045, 0.007, false},
     {Abdomen, Part::Spine, {0, 1.03, 0.080}, {0, 1.24, 0.080}, 0.009, 0.001, false},
     {Pelvis, Part::Bowel, {-0.06, 0.99, -0.03}, {0.06, 0.99, -0.03}, 0.040, 0.007, false},
-    {Pelvis, Part::Femoral, {0.03, 1.00, 0.0}, {0.085, 0.90, -0.05}, 0.005, 0.04, true},
-    {UpperArmR, Part::Brachial, {0.158, 1.41, 0.005}, {0.165, 1.13, -0.01}, 0.003, 0.018, true},
-    {ForearmR, Part::Radial, {0.175, 1.12, -0.012}, {0.180, 0.87, -0.022}, 0.0022, 0.007, true},
-    {ThighR, Part::Femoral, {0.075, 0.88, -0.045}, {0.070, 0.55, 0.030}, 0.005, 0.035, true},
-    {ShinR, Part::Tibial, {0.085, 0.50, 0.025}, {0.080, 0.10, 0.030}, 0.0025, 0.007, true},
+    {Pelvis, Part::Femoral, {0.03, 1.00, 0.0}, {0.085, 0.90, -0.05}, 0.005, 0.032, true},
+    {UpperArmR, Part::Brachial, {0.158, 1.41, 0.005}, {0.165, 1.13, -0.01}, 0.003, 0.014, true},
+    {ForearmR, Part::Radial, {0.175, 1.12, -0.012}, {0.180, 0.87, -0.022}, 0.0022, 0.006, true},
+    {ThighR, Part::Femoral, {0.075, 0.88, -0.045}, {0.070, 0.55, 0.030}, 0.005, 0.028, true},
+    {ShinR, Part::Tibial, {0.085, 0.50, 0.025}, {0.080, 0.10, 0.030}, 0.0025, 0.006, true},
 };
 
 // The bone in the middle of a part, by its thickness: the skull and the ribs
@@ -98,6 +98,16 @@ double edge_depth(double energy, double radius, double bone, bool* reached_bone)
     return depth;
 }
 
+namespace {
+constexpr unsigned arteries = 1u << static_cast<int>(Part::Heart) | 1u << static_cast<int>(Part::Aorta) | 1u << static_cast<int>(Part::Carotid) | 1u << static_cast<int>(Part::Subclavian) |
+                              1u << static_cast<int>(Part::Brachial) | 1u << static_cast<int>(Part::Radial) | 1u << static_cast<int>(Part::Femoral) | 1u << static_cast<int>(Part::Tibial);
+}  // namespace
+
+double Flesh::spurts(long) const {
+    double s = 0;
+    for (const auto& w : wounds) if (w.parts & arteries) s += w.pours * w.leaks;
+    return dead ? 0 : s;
+}
 double Flesh::loses(long tick) const {
     double s = 0;
     for (const auto& w : wounds) s += (w.pours + w.bleeds * dexp(-static_cast<double>(tick - w.tick) / (240 * 35))) * w.leaks;  // Flesh closes; vessels do not.
@@ -106,11 +116,12 @@ double Flesh::loses(long tick) const {
 }
 
 // What a wound crosses on its way down, and what that costs him.
-void Flesh::reach(Wound& now, const Human& h, double radius) {
+void Flesh::reach(Wound& now, const Human& h, double radius, bool spared) {
     const int seg = now.seg;
     // What lies on the way.
     const SegmentDef& S = h.plan.seg[seg];
     for (const auto& o : organs) {
+        if (spared && (o.part == Part::Heart || o.part == Part::Aorta || o.part == Part::Carotid)) continue;
         const bool mirrored = o.paired;
         for (int side = 0; side < (mirrored ? 2 : 1); ++side) {
             const int where = side ? other_side(o.seg) : o.seg;
@@ -277,7 +288,7 @@ int Flesh::struck(World& w, Human& h) {
     return changed;
 }
 
-const Wound& Flesh::blow(World& w, Human& h, int seg, const V3& at, const V3& in, const V3& along, bool thrust, double force, bool deadly, double speed, int by, double worth) {
+const Wound& Flesh::blow(World& w, Human& h, int seg, const V3& at, const V3& in, const V3& along, bool thrust, double force, bool deadly, double speed, int by, double worth, bool spared) {
     const Body& F = h.b(seg);
     const Capsule* f = &F.shapes[0];
     double near = 1e9;
@@ -305,14 +316,19 @@ const Wound& Flesh::blow(World& w, Human& h, int seg, const V3& at, const V3& in
         const double under = min2(now.depth, f->r);
         now.length = 2 * dsqrt(max2(0, 2 * f->r * under - under * under)) + length;
     }
-    reach(now, h, f->r);
+    reach(now, h, f->r, spared);
     if (!deadly) now.parts &= ~(1u << static_cast<int>(Part::Brain) | 1u << static_cast<int>(Part::Spine));
     now.bleeds *= 0.5;
     now.pours *= 0.5;
     // What it costs him at once: more in the trunk than in a limb, most in the head.
     const bool head = seg == Head || seg == Neck, trunk = seg == Pelvis || seg == Abdomen || seg == Thorax;
     const double hard = thrust ? now.depth / 0.10 : now.depth / 0.027;
-    blood = max2(0, blood - (head ? 0.064 : trunk ? 0.045 : 0.030) * clamp(0.55 + 0.45 * hard, 0.6, 1.9) * worth);
+    const double shed = (head ? 0.052 : trunk ? 0.036 : 0.024) * clamp(0.55 + 0.45 * hard, 0.6, 1.9) * worth;
+    if (blood > keeps) blood = max2(keeps, blood - shed);
+    now.shed = shed;
+    // (A skull stops what has not all a man's strength behind it: that is a cut to the bone, or a point that slides along it.
+    // What goes through it kills him, in `live`.)
+    if (seg == Head && !(now.parts >> static_cast<int>(Part::Brain) & 1)) { now.depth = min2(now.depth, thrust ? 0.014 : 0.0105); now.bone = true; }
     // A hurt limb is slower; it is not lost to him.
     for (double& x : left) x = max2(x, 0.35);
     int place = -1;
@@ -322,7 +338,10 @@ const Wound& Flesh::blow(World& w, Human& h, int seg, const V3& at, const V3& in
 
 void Flesh::live(Human& h, long tick, double dt) {
     if (dead) return;
-    blood = max2(0, blood - loses(tick) * dt);
+    // What spurts goes on till he is dead of it; the rest comes to an end of itself.
+    const double spurt = spurts(tick) * dt, seeps = loses(tick) * dt - spurt;
+    if (blood > keeps) blood = max2(keeps, blood - seeps);
+    blood = max2(0, blood - spurt);
     unsigned all = 0;
     int lungs = 0;
     bool neck = false;
@@ -337,9 +356,10 @@ void Flesh::live(Human& h, long tick, double dt) {
     // Strength ebbs, over a second or two; it does not vanish at a stroke.
     for (int i = 1; i < seg_count; ++i) h.limb_strength[i] = move_to(h.limb_strength[i], left[i], 0.8 * dt);
     h.vigor = clamp((blood - 0.45) / 0.35, 0.25, 1) * (0.5 + 0.5 * breath);
+    if (slain) { dead = out = true; cause = cause ? cause : all; }
     if (has(Part::Brain)) { dead = out = true; cause = 1u << static_cast<int>(Part::Brain); }
     if (neck) out = true;             // He knows no more (the cord cut in the neck, he does not breathe),
-    if (blood < 0.45 || neck) { dead = out = true; cause = cause ? cause : all; }  // and dies.
+    if (blood < faints || neck) { dead = out = true; cause = cause ? cause : all; }  // and dies.
     // (Senseless, he does not come to again: a few seconds, and it is over.)
     still = out ? still + dt : 0;
     if (still > 4 && !dead) { dead = true; cause = cause ? cause : all; }

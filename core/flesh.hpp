@@ -27,6 +27,7 @@ struct Wound {
     int seg = -1;
     V3 at, in, along;          // Where on the segment, the way it went in, and the way the cut lies; segment's frame.
     double depth = 0;          // m.
+    double shed = 0;           // What it cost him at once, as a share of all his blood: of what he had to lose, or not.
     double length = 0;         // Of the cut, m.
     double bleeds = 0;         // Share of all his blood a second, when fresh, from the flesh,
     double pours = 0;          // and from vessels and organs, which do not close.
@@ -48,10 +49,14 @@ struct Flesh {
     std::vector<Wound> wounds;
     double still = 0;              // How long he has been senseless, s.
     bool out = false, dead = false;
+    bool slain = false;            // Struck once too often in a vital place.
     unsigned cause = 0;        // The Parts that killed him, 0 for loss of blood.
 
     Flesh() { for (double& x : left) x = 1; }
-    double loses(long tick) const;   // Share of his blood a second, now.
+    double loses(long tick) const;   // Share of his blood a second, now,
+    double spurts(long tick) const;  // and so much of it from arteries and from the heart.
+    // Cuts bleed, and stop: from them alone nobody dies, and nobody is down to less than this. An artery does not stop.
+    static constexpr double keeps = 0.74, faints = 0.45;
     // After World::step: what every weapon did to him this tick. Returns how
     // many times a wound was added or deepened (Wound::grew says which).
     int struck(World& w, Human& h);
@@ -59,8 +64,9 @@ struct Flesh {
     // a thrust so deep (m), to the part `seg`, at that place, that way (world).
     // `worth` is how well it was struck: it multiplies what it costs him at once.
     // Only a `deadly` one, with all a man has behind it, can kill outright.
+    // `spared`, it passes by the heart, the great artery and that of the neck.
     // He loses some blood at once, and more by what it opens. The wound it made.
-    const Wound& blow(World& w, Human& h, int seg, const V3& at, const V3& in, const V3& along, bool thrust, double force, bool deadly, double speed, int by, double worth = 1);
+    const Wound& blow(World& w, Human& h, int seg, const V3& at, const V3& in, const V3& along, bool thrust, double force, bool deadly, double speed, int by, double worth = 1, bool spared = false);
     // The course of it: blood, breath, strength, and in the end his life.
     void live(Human& h, long tick, double dt);
 
@@ -69,7 +75,7 @@ private:
     std::vector<Met> met_;     // Blows still in contact: one blow is one wound.
     struct Thrust { int weapon, seg; long since; int wound; double depth; };
     std::vector<Thrust> thrusts_;
-    void reach(Wound& now, const Human& h, double radius);
+    void reach(Wound& now, const Human& h, double radius, bool spared = false);
     void add(const Wound& now, int& place, long tick);
 };
 

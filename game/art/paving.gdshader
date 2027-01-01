@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://art/style.gdshaderinc"
 varying vec3 place;
 // Pairs of solved endpoints (world position and radius). Keep the short
 // contact shadow in the shade of the arcade as well as in full sun.
@@ -143,8 +144,6 @@ void fragment(){
 	float damp=0.;
 	float thick=0.;
 	float old=0.;
-	float on_top_shown=0.;
-	float on_top_thick=0.;
 	float deep=0.;
 	if(gore>0. && boundary<HALF){
 		// A cubic B-spline over the 4 by 4 nearest cells: rounded edges
@@ -159,7 +158,7 @@ void fragment(){
 		vec2 wd=f3/6.;
 		float wx[4]=float[4](wa.x,wb.x,wc.x,wd.x);
 		float wy[4]=float[4](wa.y,wb.y,wc.y,wd.y);
-		float sum=0.,level=0.,first=0.,aged=0.,lying=0.;
+		float sum=0.,level=0.,first=0.,aged=0.,lying=0.,stands=0.;
 		for(int v=0;v<4;v++){
 			for(int u=0;u<4;u++){
 				vec4 c=cell_at(i0+ivec2(u-1,v-1));
@@ -168,38 +167,35 @@ void fragment(){
 				sum+=wk*on;
 				level+=wk*on*c.x;
 				lying+=wk*c.z;
+				stands+=wk*c.y;
 				if(on>0. && c.w>=0.){first+=wk*c.w;aged+=wk;}
 			}
 		}
 		if(boundary>=5.3) here=relief(p,.25);
 		// Blood that has just landed on a channel lies across it at the
 		// level of the stone, then sinks in.
-		// A liquid edge, not a glow: the layer shows fully where it is more
-		// than a few hundredths of a millimetre, with a wandering edge.
-		float wander_top=noise(p*26.)-.5+.4*(noise(p*64.)-.5);
-		float on_top=smoothstep(.045,.06,lying+wander_top*.05);
-		on_top_shown=on_top;
-		on_top_thick=on_top*mix(.75,1.,smoothstep(.06,.4,lying));
-		if(on_top>0. && sum<=.001){
-			old=0.;
-			blood_colour=vec3(.38,.016,.012);
-		}
+		float open_stone=1.-cut;
+		float wander=noise(p*26.)-.5+.55*(noise(p*64.)-.5)+.3*(noise(p*150.)-.5);
 		if(sum>.001){
 			level/=sum;
-			float open_stone=1.-cut;
-			float wander=(noise(p*26.)-.5+.4*(noise(p*64.)-.5))*open_stone;
 			float above=level-here;
-			liquid=smoothstep(.0,.08,above+wander*.10)*smoothstep(.10,.26,sum+wander*.15);
-			deep=smoothstep(1.5,4.,above);
-			thick=smoothstep(.06,.5,above);
-			// Where blood has run and gone, the stone stays a little darker.
-			damp=smoothstep(.15,.6,sum);
+			// In a channel it stands to a level, between clean walls. On open stone it is a pool with a wandering edge,
+			// where there is enough of it to be one.
+			float ribbon=smoothstep(.0,.08,above)*smoothstep(.10,.26,sum);
+			float pool=smoothstep(.085,.105,stands+wander*.085);
+			liquid=mix(ribbon,pool,open_stone);
+			deep=mix(smoothstep(1.5,4.,above),smoothstep(.10,.9,stands),open_stone);
+			thick=mix(smoothstep(.06,.5,above),smoothstep(.07,.16,stands+wander*.05),open_stone);
+			// Where it has run and gone, the stone is red from it, unevenly.
+			damp=smoothstep(.045,.080,stands+wander*.075)*(.55+.6*noise(p*41.));
 			float age=aged>0.?now-first/aged:0.;
-			old=smoothstep(25.,160.,age);
-			// Thick fresh blood is red; very deep, in a channel, a little darker.
-			blood_colour=mix(mix(vec3(.38,.016,.012),vec3(.24,.008,.006),deep),vec3(.12,.02,.014),old);
+			old=smoothstep(40.,220.,age);
 		}
-		blood_colour=mix(blood_colour,vec3(.38,.016,.012),on_top*on_top_thick);
+		float on_top=smoothstep(.060,.085,lying+wander*.07);
+		liquid=max(liquid,on_top);
+		thick=max(thick,on_top*smoothstep(.06,.25,lying));
+		// Bright where it is thin over the stone, dark and like glass where it stands deep.
+		blood_colour=mix(mix(vec3(.27,.007,.006),vec3(.13,.003,.004),deep),vec3(.085,.010,.008),old);
 	}
 	float fres=pow(1.-max(0.,dot(VIEW,NORMAL)),4.);
  float shadow=0.;
@@ -207,18 +203,17 @@ void fragment(){
   shadow=max(shadow,ground_shadow(p,contacts[i],contacts[i+1]));
  }
 	vec3 colour=base*(1.-wet*.34)+wet*vec3(.16,.19,.22)*fres;
-	colour=mix(colour,colour*vec3(.70,.42,.38),damp*.45*gore);
-	liquid=max(liquid,on_top_shown);
-	thick=max(thick,on_top_thick);
+	colour=mix(colour,colour*mix(vec3(.62,.13,.10),vec3(.50,.24,.19),old),clamp(damp,0.,1.)*.50*gore);
 	// A thin layer is a dark stain the stone shows through; it turns into
 	// red blood as it thickens.
-	vec3 thin=colour*mix(vec3(.50,.13,.10),vec3(.40,.16,.12),old);
+	vec3 thin=mix(colour*vec3(.60,.07,.05),blood_colour,.45);
 	colour=mix(colour,mix(thin,blood_colour,thick),liquid);
 	ALBEDO=colour*(1.-shadow);
 	normal=normalize(mix(normal,vec3(0.,1.,0.),liquid));
 	NORMAL=normalize((VIEW_MATRIX*vec4(normal,0.)).xyz);
 	// Specks and thin films are coloured but not yet glossy.
 	float gloss=smoothstep(.45,.9,liquid)*mix(.35,1.,thick);
-	ROUGHNESS=mix(mix(.89,.26,wet)*(.95+.05*grit)+cut*.05,.07,gloss);
- SPECULAR=mix((.24+.46*wet)*(1.-shadow),.65*(1.-shadow*.6),gloss);
+	ROUGHNESS=mix(mix(.89,.52,wet)*(.95+.05*grit)+cut*.05,.07,gloss);
+ // (Damp stone shines a little. It is no mirror of the sky.)
+ SPECULAR=mix((.14+.10*wet)*(1.-shadow),.65*(1.-shadow*.6),gloss);
 }

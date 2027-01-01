@@ -1,7 +1,7 @@
 # Misura: brief for a design document
 
-> **Out of date in part.** This describes commit `049891f`. Since then the R and Q attack keys are gone (the thrust and the lunge are on the left button, pointed at the
-> opponent's middle), and Q, E, R and F are foul acts: tear the sword away after a perfect parry (Q), shove or hilt, dust, kick. Wounds now take something from a man by where they are (see the README). The beat of section 5 is gone too:
+> **Out of date in part.** This describes commit `049891f`. Since then the left button swings from any way round him, Q is a quick thrust, E held is a lunge with three
+> marks, a blade that goes in is held there till it is pulled out, and the foul acts are on F (shove, hilt or kick by where you aim; the sword torn away after a perfect parry) and R (dust). Wounds now take something from a man by where they are (see the README). The beat of section 5 is gone too:
 > nobody keeps time, and blow upon blow makes an exchange that quickens both. The [README](../README.md) has the current rules.
 
 This is for an agent who has not seen the project. It describes the game as it is built today, what the player has asked for, and what is still open. Your job is to turn it into a design document that a programming agent can build from. [Section 9](#9-what-to-hand-back) says what that document should contain.
@@ -147,7 +147,7 @@ Times are drawing back plus the swing. Distance is centre to centre, where the a
 | Right | *Inquartata*, thrust while slipping aside | 0.47 + 0.19 s | 1.65 m |
 | Below | *Ferire sotto la spada*, ducking thrust | 0.54 + 0.20 s | 1.90 m |
 | Left | *Rovescio tondo*, level backhand; the hardest cut in the game | 0.58 + 0.21 s | 1.50 m |
-| Upper left | *Mezzo mandritto, riverso*, beat, then backhand | 0.56 + 0.19 s | 1.70 m |
+| Upper left | *Riverso*, falling backhand | 0.56 + 0.19 s | 1.70 m |
 
 The books give the names, targets and body mechanics. Which side triggers which attack, and all timings, are game decisions and can change.
 

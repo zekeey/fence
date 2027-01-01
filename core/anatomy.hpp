@@ -90,7 +90,9 @@ struct BodyPlan {
 };
 
 // The standard fighter. Scale changes height and mass together.
-BodyPlan make_body_plan(double scale = 1.0);
+// `drawn`: for one who is moved as he is drawn (motion.hpp). His forearm turns about its own length, and shoulder and wrist go a
+// little farther; the muscles of the other (control.cpp) were taught on the joints as they are without it.
+BodyPlan make_body_plan(double scale = 1.0, bool drawn = false);
 
 const char* seg_name(int i);
 
