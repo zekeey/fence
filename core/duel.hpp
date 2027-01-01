@@ -82,19 +82,19 @@ Where goes_for(Sword s, Cut c);
 Where place_near(const Human& h, const V3& at, const V3& from);
 namespace hurting {
 // Whole, hurt, badly hurt, and so badly that it is hardly of use to him: four of each.
-constexpr double raises[4] = {1, 1.06, 1.13, 1.22};     // Sword arm: a stroke takes so many times as long to raise,
+constexpr double raises[4] = {1, 1.03, 1.08, 1.18};     // Sword arm: a stroke takes so many times as long to raise,
 constexpr double gathers[4] = {1, 1, 0.7, 0};           // and so much of his strength can be gathered in it.
-constexpr double steps[4] = {1, 0.86, 0.70, 0.52};      // Legs: his pace,
+constexpr double steps[4] = {1, 0.90, 0.76, 0.54};      // Legs: his pace,
 constexpr double springs[4] = {1, 0.76, 0.48, 0.15};    // and how far a lunge or a skip takes him.
 constexpr double breathes[4] = {1, 0.88, 0.76, 0.62};   // Chest: how fast breath comes back.
 constexpr double pours[4] = {0, 0.0022, 0.0048, 0.0060};    // Belly: what such a hit bleeds over the rest, a share of all his blood a second.
 constexpr double feeble[4] = {1, 0.65, 0.35, 0};        // and what is left of a shove or a throw.
-constexpr double sees_late[4] = {0, 0.05, 0.09, 0.13};  // Brow: so much later the computer sees what comes from that side, s,
-constexpr double misreads[4] = {0, 0.14, 0.26, 0.38};   // and so much oftener takes it for something else. (The player's eye is darkened.)
+constexpr double sees_late[4] = {0, 0.03, 0.06, 0.11};  // Brow: so much later the computer sees what comes from that side, s,
+constexpr double misreads[4] = {0, 0.09, 0.18, 0.32};   // and so much oftener takes it for something else. (The player's eye is darkened.)
 // Whatever is hurt, all of him is the slower for it: his parry comes up so much later, s, by the place (as in Where),
-constexpr double dulls[6][4] = {{0, 0.012, 0.028, 0.045}, {0, 0.015, 0.032, 0.050}, {0, 0, 0.006, 0.012}, {0, 0.010, 0.022, 0.036}, {0, 0.012, 0.028, 0.045}, {0, 0.004, 0.012, 0.022}};
+constexpr double dulls[6][4] = {{0, 0.006, 0.016, 0.040}, {0, 0.007, 0.018, 0.044}, {0, 0, 0.004, 0.012}, {0, 0.005, 0.012, 0.032}, {0, 0.006, 0.016, 0.040}, {0, 0.002, 0.007, 0.020}};
 constexpr double dullest = 0.12;                        // but all together never more than this,
-constexpr double burdens[6][4] = {{0, 0.01, 0.03, 0.05}, {0, 0, 0, 0}, {0, 0.01, 0.02, 0.03}, {0, 0.02, 0.05, 0.08}, {0, 0.03, 0.07, 0.11}, {0, 0.02, 0.04, 0.07}};
+constexpr double burdens[6][4] = {{0, 0, 0.02, 0.05}, {0, 0, 0, 0}, {0, 0, 0.01, 0.03}, {0, 0.01, 0.03, 0.08}, {0, 0.01, 0.04, 0.11}, {0, 0.01, 0.02, 0.07}};
 inline double much(int level) { return level == 0 ? 0 : level == 1 ? 0.34 : level == 2 ? 0.68 : 1; }     // How much of it is to be seen on him.
 constexpr double slowest = 1.35;                        // and his strokes never take longer than this to raise. So he can always put up a fight.
 constexpr double leaks = 0.55;                     // With his hand on it so much of the blood of a wound still comes.
@@ -125,10 +125,13 @@ struct Order {
     // A scripted order or a computer fighter gives the technique directly.
     bool cursor = false;
     V3 ring;
-    V3 offset(Cut line, bool defending) const;
-    bool covers(Cut incoming) const;
+    // How far the cursor is from where it would be for a stroke from that way, or for the parry of it.
+    V3 offset(Cut line, double way, bool defending) const;
+    bool covers(Cut incoming, double way) const;
     Act act = Act::None;           // Begun when it is given: see `press`.
-    Cut cut = Cut::Down;           // Which cut to make, or to parry.
+    Cut cut = Cut::Down;           // Which cut to make, or to parry,
+    double way = -1;               // and from just which way (way_of), or below 0: as that one of the six is drawn.
+    double from() const { return way < 0 ? way_of(cut) : turn_whole(way); }
     bool hold = false;             // Kept raised, or kept in the parry, while it is held.
     int press = 0;                 // A number that changes with each new act.
     bool strong = false;           // Drawn farther back and put all he has into.
@@ -173,14 +176,16 @@ constexpr double parrying_costs = 0.07, parried_costs = 0.02;   // What the firs
 constexpr double blocked = 0.28, broken = 0.95;
 constexpr double hurt = 0.30, hurt_strong = 0.44;
 constexpr double charge = 0.38;         // Kept drawn back so long, a cut or a lunge has all he can put into it.
-// Winding himself back he is ripe after so long, s. A thrust let go at that very moment, give or take so much, has all of him
-// in it; within `good` of it it is a lunge, with the less in it the farther off; and beyond, over so long, it gets limper
-// and slower till it is hardly a thrust. Any other thing he does is the stronger for it from a little before that on.
-constexpr double ripe = 0.42, exact = 0.025, good = 0.13, limp = 0.30, loads = 0.10;
-constexpr double coils_most = 1.4;      // Longer than this nobody stays wound up,
+// Winding himself back he gathers a lunge: after so long it is one, after longer a strong one, and last it has all of him in it,
+// and goes through a guard. The more there is in it the slower it sets out, and all that time he is seen at it. Any other thing
+// he does is the stronger for it, too, from a little before the first of these on.
+constexpr double ripe = 0.40, second = 0.95, third = 1.60, loads = 0.06;
+constexpr double sets_off[4] = {0.20, 0.20, 0.25, 0.31};     // Let go, a lunge of that strength takes so long to set out, s,
+constexpr double heaves_by[4] = {0, 0, 0.45, 1};             // and has so much of all he could put into it.
+constexpr double quick = 0.19, quick_strike = 0.24, quick_force = 0.66;     // The thrust that waits for nothing.
+constexpr double shown_quick = 0.46;    // (From the computer it is seen coming for so long.)
+constexpr double coils_most = 2.8;      // Longer than this nobody stays wound up,
 constexpr double uncoils = 0.15;        // and let go, it lasts so long yet.
-constexpr double a_lunge = 0.55;        // From so good a moment on it is a lunge.
-constexpr double limp_raise = 1.40, limp_strike = 1.35, limp_force = 0.50;
 constexpr double riposte = 0.80;        // For so long after a parry he can answer quicker.
 constexpr double loaded = 0.40;         // The last of the raising he is drawn back and still: the sign of what is coming.
 constexpr double loaded_over = 0.18;    // Gone over to another, less of it: the way is longer, and the time shorter.
@@ -220,6 +225,22 @@ struct Sight {
     bool armed = true, just_disarmed = false;
 };
 
+// His blade in the other man, from the moment it has met him till it is out again: see caught.cpp.
+struct Caught {
+    bool on = false, point = false, met = false;
+    int seg = 0;
+    V3 was;                        // The wound, a tick ago, world.
+    V3 joint[4];                   // How fast each joint of the arm that holds it goes, rad/s.
+    V3 entry, in, held;            // Where it went in, the way, and where the hand was: in the frame of the part it is in.
+    Q lies;                        // And how the sword lay to it.
+    double deep = 0, depth = 0;    // How far it has gone in, and is now, m.
+    double grip = 0, t = 0;        // What holds it, N; for how long it has been there, s.
+    V3 x, v, w;                    // The sword, from the hand on it: where it is, how it goes,
+    Q q;
+    V3 pull;                       // and what it does to him, N.
+    double eases = 0;              // Free again: how far his arm is still from what he is at, 1..0.
+};
+
 struct Combatant {
     Human h;
     Performer p;
@@ -234,13 +255,14 @@ struct Combatant {
     ArmPose from, via;             // His arm when it began, and on the way back.
     Swing swing;
     Act act = Act::None;
-    Cut cut = Cut::Down;
+    Cut cut = Cut::Down;           // The nearest of the six to the way it comes from,
+    double way = 0;                // and that way, as he who strikes it sees it (way_of); in a parry, that which he wards.
     bool strong = false;
     double charge = 0;             // What he has gathered by keeping it drawn back, 0..1.
     double coil = -1;              // How long he has been winding himself back, s; -1 if he is not.
-    double snap = 0;               // How well timed out of that his last thrust was, 0..1: 1 is perfect.
-    int thrusts = 0;               // How many he has begun, and how far off the ripe moment the last was let go, s:
-    double off_ripe = -9;          // -9 if he had not wound himself up at all, 9 if he had stayed so too long.
+    int gathered() const { return coil >= timing::third ? 3 : coil >= timing::second ? 2 : coil >= timing::ripe ? 1 : 0; }
+    int power = 0;                 // How strong his last lunge was, 1..3; 0 for a quick thrust.
+    int thrusts = 0;               // How many he has begun.
     bool rich = false;             // He was wound up for what he is at; gone over to another side it still counts.
     bool braced = false;           // He was wound up for this parry: it costs the other the more.
     bool heaves = false;           // And for this foul: there is more behind it.
@@ -306,8 +328,11 @@ struct Combatant {
     double slowed_by() const;      // and how many times as long his strokes take, for all his wounds together.
     void bears(Wish& in, double dt);      // How he stands with them.
     int is_hurt(Where p) const { return hurt[static_cast<int>(p)]; }
-    bool in_him = false;           // His point is in the other man.
-    double in_deep = 0;
+    Caught caught;
+    // His blade has met that part, and is in it so deep.
+    void catches(const World& w, const Combatant& him, int seg, const V3& at, const V3& in, double deep, bool bone, bool with_the_point);
+    ArmPose drags(const World& w, const Combatant& him, const ArmPose& wants);
+    void dragged(World& w, const Combatant& by);
 
     bool armed() const { return has_; }
     bool on_feet() const { return !flesh.out; }
@@ -322,7 +347,7 @@ struct Combatant {
     // How long from now the stroke would take to land, let go now; on guard, a thrust told now, s.
     double would_land() const;
     // The attack he is at, or none if it is a thrust, a lunge or nothing.
-    const Technique* technique() const { return act == Act::Cut ? &school(sword).line[static_cast<int>(cut)] : nullptr; }
+    const Technique* technique() const { return act == Act::Cut ? &stroke_from(sword, way) : nullptr; }
     bool with_point() const { return act != Act::Cut || technique()->point; }
     V3 middle() const { return p.root + up; }
     void enter(World& w, int id, V3 at, double yaw, Sword s);
@@ -389,7 +414,8 @@ private:
     bool winds_ = false;           // and has not come to it yet;
     double uncoils_ = 0;           // and since he was told no longer to, s.
     void winds(const Order& o, long tick, double dt);
-    double timed() const;          // What a thrust let go now would have of him, 0..1.
+    ArmPose warding() const;
+    void holds_on(const World& w, const Combatant& him, struct Wish& in);
     double idle_ = 9;              // How long since his last stroke was over, s.
     double exposed_ = 0;           // He comes back from a stroke that met nothing: how much of it he must see through.
     double owed_ = 0;              // Beaten back, and parrying already: so long till he can do anything else, s.
@@ -443,9 +469,10 @@ private:
     long foul_at_ = 0;             // Not before this,
     bool spares_ = false;          // He is letting him take up his sword,
     int spared_ = 0;               // and how often he has.
-    struct Seen { V3 at, v; Doing doing; Cut cut; Act act; Guard guard; bool strong, armed; int pressed; double t, takes; } seen_[96];
+    struct Seen { V3 at, v; Doing doing; Cut cut; double way; Act act; Guard guard; bool strong, armed; int pressed; double t, takes; } seen_[96];
     long parry_at_ = -1;           // When the parry he has decided on is made.
     Cut parry_ = Cut::Down;
+    int told_ = 0;                 // The last order he was given a way for.
     long next_ = 0;                // When he next makes up his mind.
     long parry_till_ = 0;
     int answered_ = 0;             // The attack of his he has already answered,
@@ -458,7 +485,7 @@ private:
     long given_up_ = 0;            // and gives it up if he has not come near enough by then.
     bool feints_ = false;
     long winds_at_ = 0;            // When he began to wind himself back.
-    double errs_ = 0;              // So far from the ripe moment he will let his thrust go, s.
+    double waits_ = 0;             // So long he means to gather his lunge, s.
     int shown_ = -1, empty_ = 0;   // The stroke he last saw drawn back, and how many running came to nothing.
     bool hurt_him_ = false;
     int warded_ = 0, told_him_ = 0;         // How many of his own strokes were parried, and how many went in.
@@ -564,13 +591,14 @@ private:
 };
 
 // Does a parry against `p` stop the stroke `c`? And does standing in guard `g`?
-bool parry_covers(Cut p, Cut c);
+bool parry_covers(const Combatant& he, const Combatant& the_other);
 // Where on him now one of the places is that he can be open at.
 V3 place_on(const Human& h, int which);
 bool guard_covers(Guard g, Cut c);
 // Where on him that attack goes, pointed there or past him by a man who stands at `from`: in the place it goes for, as near
 // to where it is pointed as can well be struck.
 V3 on_him(const Human& h, const V3& at, Sword s, Cut c, const V3& from);
+V3 on_him(const Human& h, const V3& at, Sword s, double way, const V3& from);     // (From any way: between what it is for the two beside.)
 // The guard he is in with his point there, and the place that stands for each guard.
 Guard guard_at(double x, double y);
 V3 place_of(Guard g);

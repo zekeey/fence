@@ -29,7 +29,7 @@ static Event::Kind defend(double error, bool passive = false, bool late = false,
         const Combatant& attacker = d->man[0];
         const bool released = attacker.doing == Doing::Striking;
         const double radius = move && !released ? 1.05 : 1.05 + error;
-        b.ring = V3{-0.76, 0.65, 0} * radius;
+        b.ring = V3{-0.7071, 0.7071, 0} * radius;
         if (!passive && (!late || (released && attacker.should() - attacker.t <= 0.09))) {
             b.act = Act::Parry;
             b.press = 1;
@@ -58,7 +58,7 @@ int main() {
             a.cut = static_cast<Cut>(k);
             a.press = 1;
             a.hold = a.cursor = a.marked = true;
-            a.ring = -a.offset(a.cut, false);
+            a.ring = -a.offset(a.cut, way_of(a.cut), false);
             a.mark = d->man[1].h.b(Thorax).x + a.ring * 0.40;
             for (int t = 0; t < 148; ++t) d->step();
             const V3 centre = d->man[0].mark;
@@ -99,7 +99,7 @@ int main() {
             a.cut = static_cast<Cut>(k);
             a.press = 1;
             a.cursor = a.marked = true;
-            a.ring = -a.offset(a.cut, false);
+            a.ring = -a.offset(a.cut, way_of(a.cut), false);
             a.mark = d->man[1].h.b(Thorax).x + a.ring * 0.40;
             // (Not with his sword in the way.)
             d->order[1].guard = k == 5 ? Guard::High : Guard::Low;

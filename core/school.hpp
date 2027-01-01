@@ -44,6 +44,15 @@ struct Technique {
     bool stamps;               // The front foot comes down hard as it lands.
 };
 
+// A cut can come in from any way round him, told as an angle as the attacker sees it: 0 from above, a quarter turn from his
+// right, half a turn from below. The six that are drawn lie among them; between two of them it is made out of both.
+constexpr int ways_round = 24;
+double way_of(Cut c);                 // (A thrust has none: 0.)
+Cut cut_of(double way);               // The nearest of the six.
+double turn_whole(double way);        // Brought between 0 and a whole turn.
+double ways_apart(double a, double b);    // How far one is from the other, 0 to half a turn, rad.
+void among(double way, Cut& a, Cut& b, double& t);   // Between which two of the six it lies, and how far on from the one to the other.
+
 struct Style {
     // His stance: right and back of where he stands, and the feet's turn, + to the left; [0] is the right foot, ahead.
     V3 foot[2];
@@ -79,6 +88,8 @@ struct School {
     double slow;                       // How long he takes over anything; 1 is plain.
 };
 const School& school(Sword s);
+// What an attack from that way is like: its times, its distance, its force (the nearest of ways_round).
+const Technique& stroke_from(Sword s, double way);
 const School& sabre_school();
 const School& epee_school();
 const School& rapier_school();

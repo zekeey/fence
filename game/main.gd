@@ -42,6 +42,9 @@ var strong=false
 var gave=0               # The tick he last told him something.
 var drawing=false        # The left button is down: he is drawn back for an attack, and lets it go with the button.
 var swing=1              # The side of the other man the attack goes in on: see SIDES. (Never the middle.)
+# A cut may come from any way round him: that is an angle, as misura::way_of has it: 0 from above, PI/2 from the right, PI from below.
+var swing_way=0.         # The way mine is to come from,
+var ward_way=0.          # and the way his comes, as he sees it, that my parry is for.
 var answers=0            # Told to strike while he still parries: his answer goes off as the blades meet. 1: the button was down before, 2: he clicked.
 var left_down=false      # The left button itself, whatever has come of it.
 var held_at=Vector2.UP   # Where he points from the middle of the other man, in rings; while he is drawn back only his hand moves it.
@@ -237,6 +240,7 @@ func begin(watch,seed_value=-1):
 	closer=0.
 	blood.clear()
 	last=[0.,0.]
+	was_in=[0.,0.]
 	bound_at=-1
 	tip_was=[Vector3.ZERO,Vector3.ZERO]
 	tip_pace=[Vector3.ZERO,Vector3.ZERO]
@@ -287,6 +291,7 @@ func let_go():
 func cancel_actions():
 	let_go()
 	winds=false
+	gathers=false
 	coil_was=-1.
 	hud.moment=["",0.,0.]
 	left_down=false
@@ -341,6 +346,7 @@ func give(what,which=0,keep_up=false,hard=false):
 	# (What he asks for now is not given up for a skip told before.)
 	leaves=false
 	press+=1
+	gathers=false        # (What he had gathered goes into this.)
 	gave=state.t
 	turning=0.
 	act=what
@@ -394,13 +400,16 @@ func aim():
 		# The cursor goes no farther than the sword can, or it would have to come all the way back.
 		var seen=camera.unproject_position(chest+ahead*deep+right*point.x+Vector3.UP*point.y)-screen*.5
 		var over=cursor-seen
-		if over.length()>26. and not camera.is_position_behind(chest+ahead*deep):
+		# (But all round the other man it goes where the hand goes: there it says where a swing comes from.)
+		if over.length()>26. and at.distance_to(foe)>foe_ring*1.45 and not camera.is_position_behind(chest+ahead*deep):
 			cursor=seen+over.limit_length(26.)
 	at=screen*.5+cursor
 	ring_aim=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
 	side=side_at(ring_aim)
 	if not drawing: held_at=ring_aim
 	swing=swing_at(held_at)
+	if held_at.length()>=.30: swing_way=fposmod(atan2(held_at.x,held_at.y),TAU)
+	if ring_aim.length()>=.50: ward_way=fposmod(atan2(-ring_aim.x,ring_aim.y),TAU)
 
 var open_place=-1
 var open_astray=Vector2.ZERO
@@ -447,9 +456,11 @@ func ring_follows(dt):
 	var ring_was=foe_ring
 	foe=is_at+astray
 	foe_ring=is_big+astray_ring
-	# (A parry that is held goes with him as he moves: only the hand takes it off its mark.)
-	if act==4 and hold:
-		var middle_=get_viewport().get_visible_rect().size*.5
+	# (A parry that is held goes with him as he moves: only the hand takes it off its mark. So does a cursor that lies on the
+	# ring round him, or the way a swing comes from would change by itself. On his body it does not: there one has to aim.)
+	var middle_=get_viewport().get_visible_rect().size*.5
+	var lies_=(middle_+cursor).distance_to(foe_was)/maxf(ring_was,1.)
+	if act==4 and hold or lies_>.55 and lies_<1.5:
 		cursor=foe+(middle_+cursor-foe_was)*foe_ring/ring_was-middle_
 
 func meets(from,way,on,normal):
@@ -485,10 +496,17 @@ func swing_at(d):
 			next=k
 	return next
 
-# He is told to make the attack from that side.
-func strike_from(k,keep_up):
-	drawn_side=k
-	give(1,SIDES[k].cut,keep_up)
+# How far one way round is from another.
+func ways_apart(a,b): return absf(wrapf(a-b,-PI,PI))
+
+# He is told to make the attack from there.
+func strike(keep_up):
+	drawn_side=swing
+	give(1,SIDES[swing].cut,keep_up)
+
+# And to parry what comes from there: a cut, or in the middle of him a thrust.
+func parry_there():
+	give(4,SIDES[side].parry,true)
 
 # While he parries and the stroke is still on its way, the parry goes before anything else.
 func comes_on():
@@ -498,10 +516,11 @@ func draw_back():
 	answers=0
 	aim()
 	drawing=true
-	strike_from(swing,true)
+	strike(true)
 
-# While the button is down he may go over to another side: he shows him one, and it comes on the other.
-# (A moment on the way past a side is not yet that side.)
+# While the button is down he may take it round with him: a little way, and his arm goes along; far round, and it is another
+# stroke: he shows him one, and the other comes.
+const ANOTHER=.70
 func turn_over(dt):
 	var m=state.m[0]
 	# The blades have met: now his answer, kept back only if the button is still down.
@@ -512,16 +531,16 @@ func turn_over(dt):
 		draw_back()
 		if not left_down:
 			drawing=false
-			strike_from(swing,false)
+			strike(false)
 	# (After a skip, too, with the button still down.)
 	if left_down and not drawing and act==0 and m.doing in ["on guard","recovering"]: draw_back()
 	if not drawing or not act in [1,2]: return
-	if swing!=drawn_side:
+	if m.doing in ["raising","raised"] and ways_apart(swing_way,float(m.way))>ANOTHER:
 		turning+=dt
-		if turning>.045: strike_from(swing,true)
+		if turning>.045: strike(true)
 	else: turning=0.
 	# (Struck or stopped while he held it, he draws back again as soon as he can.)
-	if m.doing=="on guard" and state.t-gave>36 and m.wind>.15 and int(m.foul)==0: strike_from(swing,true)
+	if m.doing=="on guard" and state.t-gave>36 and m.wind>.15 and int(m.foul)==0: strike(true)
 
 func _input(e):
 	if mode=="menu" or mode=="paused" or mode=="over" and ended>1.2:
@@ -544,14 +563,15 @@ func _input(e):
 			KEY_H: hud.show_help=not hud.show_help
 			KEY_V: setup.view=(int(setup.view)+1)%VIEWS.size(); keep(); hud.say(VIEWS[setup.view],Color(1,1,1,.8))
 			KEY_T: slow=not slow; hud.say("Slow" if slow else "Full speed",Color(1,1,1,.8))
-			KEY_Q: if not demo: winds=true
-			KEY_E: if not demo: thrust()
+			KEY_Q: if not demo: thrust()
+			KEY_E: if not demo: winds=true; gathers=true
 			KEY_R: if not demo: foul_play(3)
 			KEY_F: if not demo: without_honour()
 			KEY_SPACE: if not demo: leap()
 			KEY_G: if not demo and state.m[0].armed: hud.say("Your sword is in your hand",Color(1,1,1,.8))
 	if demo:
 		return
+	if e is InputEventKey and e.physical_keycode==KEY_E and not e.pressed: lunge()
 	if e is InputEventKey and e.physical_keycode==KEY_SHIFT and not e.echo:
 		ward(e.pressed,Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 	if e is InputEventMouseMotion:
@@ -563,14 +583,13 @@ func _input(e):
 			held_at=(held_at+Vector2(d.x,-d.y)/foe_ring).limit_length(1.6)
 			var at=get_viewport().get_visible_rect().size*.5+cursor
 			var now=Vector2(at.x-foe.x,foe.y-at.y)/foe_ring
-			if swing_at(now)==swing: held_at=now
-			elif swing_at(held_at)!=swing: held_at=now
+			if now.length()>=.30: held_at=now
 		if act==4 and hold:
 			# A parry goes along to the side he points to.
 			aim()
 			# (Without exact parries, one that is right as the stroke comes stays so.)
-			var right=not setup.exact and state.m[1].doing in ["striking","lunging"] and cut==(int(state.m[1].cut) if int(state.m[1].act)==1 else 6)
-			if SIDES[side].parry!=cut and not right: give(4,SIDES[side].parry,true)
+			var right=not setup.exact and state.m[1].doing in ["striking","lunging"] and state.m[0].covered and (cut==6)==(int(state.m[1].act)!=1)
+			if not right and ((side==0)!=(cut==6) or side>0 and ways_apart(ward_way,float(state.m[0].way))>ANOTHER): parry_there()
 	elif e is InputEventMouseButton:
 		if e.button_index==MOUSE_BUTTON_LEFT:
 			if e.pressed:
@@ -586,7 +605,7 @@ func _input(e):
 					meant=mark-men[1].bone(2).origin
 					# (Gone over to another side, or knocked out of it meanwhile, it is told anew: it comes as soon as it can.)
 					if act in [1,2]:
-						if swing!=drawn_side or not state.m[0].doing in ["raising","raised"]: strike_from(swing,false)
+						if ways_apart(swing_way,float(state.m[0].way))>ANOTHER or not state.m[0].doing in ["raising","raised"]: strike(false)
 						hold=false
 		elif e.button_index==MOUSE_BUTTON_RIGHT:
 			ward(e.pressed,Input.is_physical_key_pressed(KEY_SHIFT))
@@ -599,7 +618,7 @@ func ward(down,other):
 		drawing=false
 		answers=int(left_down)
 		aim()
-		give(4,SIDES[side].parry,true)
+		parry_there()
 	elif act==4:
 		# (Tapped, it is still made: the parry lasts its shortest time.)
 		hold=false
@@ -621,8 +640,23 @@ func spring_off():
 	skip+=1
 	skip_way=way_pressed()
 
-# E: the thrust, where he points. How much there is in it lies in the moment: see Combatant::timed. (While he parries it is his
-# answer, as the blades meet.)
+# E held: he gathers himself for a lunge; let go, it goes. There are three marks to let it go at, each later and stronger than
+# the last (timing::ripe, second, third). Before the first there is nothing in it, and nothing comes of it.
+const MARKS=[.40,.95,1.60]
+var gathers=false        # The key is down for it.
+func lunge():
+	if not gathers: return
+	gathers=false
+	if state.m[0].coil<MARKS[0]:
+		if state.m[0].armed and state.m[0].coil>=0.: hud.moment=["Hold E to the first mark",0.,1.2]
+		return
+	answers=0
+	drawing=false
+	aim()
+	meant=mark-men[1].bone(2).origin
+	give(3,SIDES[0].cut)
+
+# Q: the thrust, where he points, as quick as the key. (While he parries it is his answer, as the blades meet.)
 func thrust():
 	if comes_on():
 		answers=3
@@ -670,13 +704,15 @@ func order():
 		press+=1
 	# (Pointed at the middle of him, a cut goes where it usually goes from its side.)
 	var ring=ring_aim
-	if act==1 and ring.length()<.50: ring=SIDES[maxi(drawn_side,1)].way.normalized()*1.05
-	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d%s" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong)+2*int(winding()),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0," %.4f %.4f" % [ring.x,ring.y] if setup.exact or act==1 and state.m[0].doing in ["raising","raised","striking"] else ""]
+	if act==1 and ring.length()<.50: ring=Vector2(sin(swing_way),cos(swing_way))*1.05
+	if not (setup.exact or act==1 and state.m[0].doing in ["raising","raised","striking"]): ring=Vector2(99,99)
+	var way=swing_way if act==1 else ward_way if act==4 and cut!=6 else -1.
+	return "%.2f %.2f %.3f %.2f %d %d 0 %d %d %d %d %d %.3f %.3f 1 %.3f %.3f %.3f %d %.1f %.1f %d %d %d%s" % [fwd,across,clampf(turn,-1.,1.),lean,int(key(KEY_C)),int(key(KEY_B)),act,cut,int(hold),press,int(strong)+2*int(winding()),point.x,point.y,mark.x,mark.y,mark.z,skip,skip_way.x,skip_way.y,foul,foul_kind,0," %.4f %.4f %.4f" % [ring.x,ring.y,way]]
 
-# Q: he winds himself back, for whatever comes next. (Touched and let go between two frames, it is told all the same.)
+# E held, he winds himself back, for the lunge or whatever else comes next. (Touched and let go between two frames, it is told all the same.)
 var winds=false
 func winding():
-	var told=winds or Input.is_physical_key_pressed(KEY_Q)
+	var told=winds or Input.is_physical_key_pressed(KEY_E)
 	winds=false
 	return told and not taking_up()
 
@@ -780,6 +816,7 @@ func his_near():
 	return 0.
 
 # How the points of the swords go, m/s.
+var was_in=[0.,0.]       # How deep each one's blade has been in the other, while it is.
 var tip_pace=[Vector3.ZERO,Vector3.ZERO]
 var tip_hard=[Vector3.ZERO,Vector3.ZERO]      # (and how they went a moment ago: a blow is stopped by what it hits)
 var tip_was=[Vector3.ZERO,Vector3.ZERO]
@@ -849,8 +886,14 @@ func frame_state(dt):
 		for seg in [23,24,27,28,0,2]:
 			var k=(men[i].first+seg)*7
 			contacts.append(Vector4(state.b[k],state.b[k+1],state.b[k+2],.06 if seg>20 else .14))
-		if m.lodged>.02:
+		if m.lodged>.0:
 			swords[i].stain(m.lodged+.02,state.t)
+		# (As it comes out, what it held back comes after it.)
+		if was_in[i]>.02 and m.lodged<=0. and dt>0. and gore>0. and state.m[1-i].wounds.size():
+			var w=state.m[1-i].wounds[-1]
+			blood.burst(vec(w,7),-vec(w,10),(vec(m.tip)-vec(w,7)).normalized()*4.,clampf(was_in[i]*7.,.25,.8),true,1-i)
+			sound.spurt(.5)
+		was_in[i]=maxf(m.lodged,was_in[i]) if m.lodged>0. else 0.
 		if dt>0.:
 			tip_pace[i]=((tip-tip_was[i])/dt).limit_length(30.) if tip_was[i]!=Vector3.ZERO else Vector3.ZERO
 			tip_was[i]=tip
@@ -893,6 +936,9 @@ func frame_state(dt):
 	hud.parried=0
 	for k in SIDES.size():
 		if SIDES[k].parry==int(state.m[0].cut): hud.parried=k
+	hud.parried_way=float(state.m[0].way)
+	# (Drawn back, it is where his arm has come to that counts.)
+	hud.swing_way=float(state.m[0].way) if drawing and state.m[0].doing in ["raising","raised"] else swing_way
 	hud.raised=drawing and act in [1,2]
 	tell_moment()
 	hud.swing=swing
@@ -905,6 +951,7 @@ func frame_state(dt):
 	if (setup.warns or lessons.on) and not demo and his.doing in ["raising","raised","striking","lunging"] and men[1].bone(0).origin.distance_to(men[0].bone(0).origin)<3.2:
 		for k in SIDES.size():
 			if SIDES[k].parry==(int(his.cut) if int(his.act)==1 else 6): hud.coming=k
+		hud.coming_way=float(his.way)
 	for i in 2: his_blood[i]=maxf(his_blood[i],state.m[i].blood) if state.t<2 else his_blood[i]
 	for e in state.e:
 		happen(e)
@@ -912,24 +959,21 @@ func frame_state(dt):
 	for i in 2: his_blood[i]=state.m[i].blood
 	state.e=[]
 
-# How well his thrust was timed, as it sets out.
+# How much he has gathered, and how strong the lunge was that came of it.
 var thrust_was=0
 var coil_was=-1.
 func tell_moment():
 	var m=state.m[0]
 	hud.coil=float(m.coil) if m.armed else -1.
-	if m.coil>=.4 and coil_was<.4 and coil_was>=0. and not demo: sound.tone(6,.10,2.)
-	# (Wound up for too long he has let it go, with the key still down.)
-	if coil_was>1.3 and m.coil<0. and int(m.thrusts)==thrust_was and m.doing=="on guard" and Input.is_physical_key_pressed(KEY_Q): hud.moment=["Q again",0.,1.]
+	for k in 3:
+		if m.coil>=MARKS[k] and coil_was<MARKS[k] and coil_was>=0. and not demo: sound.tone(6,.10+.08*k,1.6+.35*k)
+	# (Gathered for too long he has let it go, with the key still down.)
+	if coil_was>2.6 and m.coil<0. and int(m.thrusts)==thrust_was and m.doing=="on guard" and gathers: hud.moment=["Too long: E again",0.,1.]
 	coil_was=float(m.coil)
 	if int(m.thrusts)<thrust_was: thrust_was=0
 	if int(m.thrusts)==thrust_was: return
 	thrust_was=int(m.thrusts)
-	# (An answer, or one out of a skip, has no moment to keep.)
-	if (int(m.running)==1 or int(m.answering)==1) and float(m.snap)<.56: return
-	var off=float(m.off_ripe)
-	hud.moment=["Perfect" if m.snap>=1. else "Good" if m.snap>=.56 else "No wind-up" if off<-5. else "Too soon" if off<0. else "Too late",float(m.snap),1.]
-	if m.snap>=1. and not demo: sound.tone(6,.5,1.5)
+	if int(m.power)>1 and int(m.running)==0: hud.moment=[["","","Strong lunge","With all you have"][int(m.power)],.6 if int(m.power)==2 else 1.,1.]
 
 # What goes on between them is heard: a drum with every blow that follows blow, louder and fuller the
 # longer it lasts, and nothing when it stops.

@@ -61,7 +61,7 @@ Where goes_for(Sword s, Cut c) {
         // From above, from the right and the left downward, level from the right and the left, from below; the thrust.
         {Brow, LeftArm, SwordArm, Belly, Belly, Legs, Chest},
         {Brow, Chest, SwordArm, Belly, Belly, Legs, Chest},          // (The bind goes to the flank, high.)
-        {Chest, LeftArm, SwordArm, Belly, SwordArm, Belly, Chest}};  // (The overhand thrust comes down on the breast, the level backhand on the arm that is held out; the ducking thrust goes in under it.)
+        {Brow, LeftArm, SwordArm, Belly, SwordArm, Legs, Chest}};   // (The level backhand goes to the arm that is held out.)
     return t[s == Sword::Epee ? 1 : s == Sword::Rapier ? 2 : 0][static_cast<int>(c)];
 }
 
@@ -99,6 +99,13 @@ V3 on_him(const Human& h, const V3& at, Sword s, Cut c, const V3& from) {
             return along_it(vlerp(a, b, 0.10), vlerp(a, b, 0.60), at, sight) - right * (side * 0.02);
         }
     }
+}
+
+V3 on_him(const Human& h, const V3& at, Sword s, double way, const V3& from) {
+    Cut a, b;
+    double t;
+    among(way, a, b, t);
+    return t < 1e-9 ? on_him(h, at, s, a, from) : vlerp(on_him(h, at, s, a, from), on_him(h, at, s, b, from), t);
 }
 
 double Combatant::dulled() const {

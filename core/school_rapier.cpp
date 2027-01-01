@@ -23,18 +23,14 @@ const School& rapier_school() {
          true, {{0, 0, 0}, {-1.05, 0, 0.45}, {0.10, 0, 0}, {0, 0, 0}},
         },
         {
-            // The hand goes up over the head with the point in the air; it falls into line, and then hand, shoulder
-            // and right foot go together, down on the breast. (In the book the hand is in prima and stays high, the point
-            // hanging at his eyes from the first. This arm does not reach that without the elbow being thrown over, and the
-            // point so near its line does not show where it comes from.)
-            {"Imbroccata", "Overhand thrust", "Angelo Viggiani, Lo Schermo, 1575, third part; Ridolfo Capo Ferro, Gran Simulacro, 1610, The Use, 31 and 73", true, 5,
-             {{0, {{0.13, 0.45, -0.28}, {0.01, 0.97, -0.22}, {0.10, -0.22, -0.97}, 0.40}, 0, -0.10, 0, -0.03},
-              {0.24, {{0.14, 0.17, -0.55}, {-0.04, 0.02, -1.00}, {0.25, -0.88, -0.48}, 0.52}, 0.00, 0.00, 0, 0.00},
-              {0.42, {{0.135, 0.20, -0.64}, {-0.05, -0.10, -0.99}, {0.30, -0.95, 0.05}, 0.64}, 0.08, 0.05, 0, -0.01},
-              {0.6, {{0.13, 0.22, -0.69}, {-0.06, -0.16, -0.98}, {0.30, -0.95, 0.00}, 0.76}, 0.30, 0.09, -0.01, -0.02},
-              {0.77, {{0.12, 0.21, -0.73}, {-0.06, -0.21, -0.97}, {0.30, -0.95, 0.04}, 0.85}, 0.56, 0.14, -0.02, 0.00},
-              {1, {{0.12, 0.18, -0.71}, {-0.06, -0.20, -0.97}, {0.30, -0.94, 0.06}, 0.84}, 0.60, 0.14, -0.02, 0.02}},
-             false, {}, 3, 0.50, 0.32, 0.36, 1.85, 0.32, 0.133, true},
+            // The hand over his head, the blade tipped back; it falls straight down on the crown, drawn through a little.
+            {"Fendente", "Straight cut down", "The cut of Angelo Viggiani, Lo Schermo, 1575; drawn for the game", false, 5,
+             {{0, {{0.14, 0.46, -0.24}, {0.02, 0.92, 0.38}, {0.00, 0.38, -0.92}, 0.40}, 0, -0.12, 0, 0.02},
+              {0.36, {{0.13, 0.36, -0.46}, {-0.02, 0.96, -0.26}, {0.00, -0.26, -0.96}, 0.54}, 0.12, 0.00, 0, 0.03},
+              {0.60, {{0.12, 0.20, -0.68}, {-0.02, 0.42, -0.90}, {0.00, -0.90, -0.42}, 0.62}, 0.26, 0.08, 0, 0.03},
+              {0.70, {{0.11, 0.08, -0.68}, {-0.02, -0.04, -1.00}, {0.00, -1.00, 0.04}, 0.64}, 0.30, 0.12, 0, 0.05},
+              {1, {{0.10, -0.04, -0.62}, {-0.03, -0.28, -0.95}, {0.00, -0.95, 0.28}, 0.60}, 0.28, 0.10, 0, 0.05}},
+             false, {}, 2, 0.50, 0.29, 0.30, 1.72, 0.06, 68, true},
 
             // The hand before his right shoulder, the blade up and back past it: the wrist turns the sword like a wheel,
             // over the forearm, and the end of the blade falls, is drawn through, and stops in front of him.
@@ -57,16 +53,14 @@ const School& rapier_school() {
               {1, {{0.39, -0.17, -0.46}, {0.70, -0.46, -0.55}, {0.45, -0.50, 0.74}, -0.16}, 0.02, -0.10, -0.02, 0.04}},
              false, {}, 2, 0.54, 0.31, 0.30, 1.70, 0.08, 78, true},
 
-            // The hand wide on his sword side, the point goes under his hilt to the inside, and the body slips off the line to the right,
-            // away from behind the sword, the hand turning palm up. (In the book the left foot goes across
-            // behind the right as well. The feet here do not cross: the trunk does it, over a short step.)
-            {"Inquartata", "Thrust, slipping the body aside", "Nicoletto Giganti, Scola overo Teatro, 1606, 43 and 44; Ridolfo Capo Ferro, Gran Simulacro, 1610, The Use, 47", true, 5,
-             {{0, {{0.46, -0.06, -0.33}, {0.74, 0.08, -0.67}, {0.05, -1.00, 0.05}, 0.10}, 0.06, 0.02, 0.06, 0.02},
-              {0.37, {{0.28, -0.07, -0.49}, {0.20, -0.06, -0.98}, {-0.36, -0.91, 0.08}, 0.44}, 0.16, -0.24, 0.27, 0.05},
-              {0.61, {{0.02, 0.04, -0.66}, {-0.04, 0.00, -1.03}, {-0.89, -0.45, -0.02}, 0.87}, 0.22, -0.16, 0.68, 0.03},
-              {0.76, {{-0.08, 0.18, -0.71}, {-0.10, 0.06, -0.98}, {-0.86, -0.49, -0.09}, 1.10}, 0.38, 0.05, 0.7, 0.04},
-              {1, {{-0.05, 0.13, -0.66}, {-0.03, 0.03, -1.00}, {-0.80, -0.60, -0.07}, 1.0}, 0.36, -0.07, 0.52, 0.05}},
-             false, {}, 2, 0.46, 0.30, 0.32, 1.65, 0.12, 0.111, false},
+            // The arm out wide on his sword side and the blade level behind it; flung round with the shoulder.
+            {"Mandritto tondo", "Level cut from the right", "The cut of Angelo Viggiani, Lo Schermo, 1575; drawn for the game", false, 5,
+             {{0, {{0.48, 0.10, -0.18}, {0.88, 0.06, 0.42}, {0.42, 0.00, -0.90}, -0.10}, 0, -0.04, 0.06, 0.03},
+              {0.36, {{0.38, 0.10, -0.46}, {0.94, 0.10, -0.24}, {-0.24, 0.00, -0.96}, 0.25}, 0.10, 0.02, 0.03, 0.05},
+              {0.60, {{0.17, 0.06, -0.68}, {0.20, 0.10, -0.97}, {-0.97, 0.00, -0.20}, 0.60}, 0.18, 0.08, 0, 0.06},
+              {0.72, {{0.03, 0.04, -0.66}, {-0.42, 0.06, -0.90}, {-0.90, 0.00, 0.42}, 0.78}, 0.20, 0.08, -0.03, 0.06},
+              {1, {{-0.09, 0.03, -0.54}, {-0.80, 0.04, -0.58}, {-0.58, 0.00, 0.80}, 0.92}, 0.16, 0.06, -0.05, 0.05}},
+             false, {}, 2, 0.54, 0.33, 0.38, 1.60, 0.06, 82, false},
 
             // Both arms gathered at the left shoulder and his back half turned; then hips, shoulders and
             // arm come round one after the other, over feet that stay where they are.
@@ -78,16 +72,14 @@ const School& rapier_school() {
               {1, {{0.49, 0.01, -0.40}, {0.95, 0.0, -0.30}, {0.20, -0.75, 0.63}, -0.44}, 0.05, -0.07, -0.04, 0.04}},
              false, {}, 2, 0.56, 0.35, 0.40, 1.50, 0, 100, false},
 
-            // He crouches, the point low, and folds down under the line of his own arm, the other's blade going over his back, and the
-            // point goes in beneath it, the hilt before his face. This is the shorter way of it, on the right foot.
-            // (The edge is turned from seconda some way toward prima, where the arm so high can hold it.)
-            {"Ferire sotto la spada", "Ducking thrust under his sword", "Salvator Fabris, Scienza d'arme, 1606, book 1, part 1, 25; Ridolfo Capo Ferro, Gran Simulacro, 1610, The Use, 42 and plate 14", true, 5,
-             {{0, {{0.12, -0.23, -0.36}, {-0.14, -0.16, -0.97}, {0.80, -0.55, 0.10}, 0.45}, 0.05, 0.26, 0.00, 0.20},
-              {0.3, {{0.18, 0.10, -0.46}, {-0.13, 0.34, -0.93}, {0.86, -0.42, -0.2}, 0.45}, 0.32, 0.48, 0.04, 0.26},
-              {0.58, {{0.15, 0.24, -0.52}, {-0.14, 0.34, -0.85}, {0.5, -0.3, -0.75}, 0.55}, 0.74, 0.69, -0.02, 0.36},
-              {0.78, {{0.14, 0.40, -0.55}, {-0.10, 0.45, -0.72}, {0.35, -0.35, -0.85}, 0.56}, 0.90, 0.63, 0.02, 0.34},
-              {1, {{0.12, 0.27, -0.56}, {-0.11, 0.34, -0.8}, {0.35, -0.35, -0.85}, 0.56}, 0.76, 0.45, 0.02, 0.25}},
-             false, {}, 2, 0.52, 0.34, 0.42, 1.90, 0.18, 0.145, true},
+            // He crouches with the point low before him, and comes up with it, edge and legs together, to the height of his chin.
+            {"Ridoppio", "Rising cut", "The cut of Angelo Viggiani, Lo Schermo, 1575; drawn for the game", false, 5,
+             {{0, {{0.12, -0.24, -0.34}, {-0.14, -0.62, -0.76}, {-0.85, 0.42, -0.17}, 0.45}, 0, 0.14, 0, 0.16},
+              {0.34, {{0.14, -0.14, -0.53}, {0.10, -0.66, -0.74}, {-0.86, 0.25, -0.43}, 0.50}, 0.14, 0.10, 0.05, 0.12},
+              {0.60, {{0.08, 0.10, -0.69}, {0.18, -0.06, -0.98}, {-0.77, 0.60, -0.20}, 0.70}, 0.34, 0.10, 0, 0.07},
+              {0.72, {{0.06, 0.22, -0.66}, {-0.05, 0.24, -0.97}, {-0.70, 0.68, 0.20}, 0.80}, 0.36, 0.05, -0.03, 0.03},
+              {1, {{0.04, 0.30, -0.60}, {-0.18, 0.40, -0.90}, {-0.66, 0.66, 0.35}, 0.85}, 0.34, 0.00, -0.05, 0.01}},
+             false, {}, 2, 0.54, 0.32, 0.36, 1.80, 0.08, 64, true},
         },
         "Stoccata", "Thrust", "Ridolfo Capo Ferro, Gran Simulacro, 1610, The Use, 31",
         "Botta lunga", "Long thrust", "Ridolfo Capo Ferro, Gran Simulacro, 1610, The Use, 13 and plate 5; Nicoletto Giganti, Scola overo Teatro, 1606, 9 to 11",

@@ -71,6 +71,7 @@ class Session {
             else if (duel->w.tick >= partner.ward_at) {
                 o.act = Act::Parry;
                 o.cut = A.act == Act::Cut ? A.cut : Cut::Thrust;
+                o.way = A.act == Act::Cut ? A.way : -1;
                 o.hold = true;
                 ++o.press;
                 partner.warding = true;
@@ -85,6 +86,7 @@ class Session {
             partner.side = (partner.side + 1) % 4;
             o.act = Act::Cut;
             o.cut = std::array{Cut::RightLevel, Cut::LeftDown, Cut::LeftLevel, Cut::RightDown}[partner.side];
+            o.way = -1;
             o.hold = false;
             o.which = Foul::None;
             ++o.press;
@@ -200,7 +202,7 @@ class Session {
         for (int i = 0; i < 2; ++i) {
             const Combatant& m = d.man[i];
             const Body& W = d.w.bodies[m.weapon];
-            const double in_him = m.in_him ? m.in_deep : 0;
+            const double in_him = m.caught.on ? max2(m.caught.depth, 0.001) : 0;
             std::snprintf(s, sizeof s,
                           "{\"blood\":%.4f,\"loses\":%.5f,\"breath\":%.3f,\"wind\":%.3f,\"vigor\":%.3f,\"doing\":\"%s\",\"open\":%.2f,\"strong\":%d,\"charge\":%.2f,\"through\":%.2f,\"steps\":%d,\"cut\":%d,\"act\":%d,\"refused\":\"%s\",\"refused_at\":%ld,"
                           "\"armed\":%d,\"feet\":%d,\"out\":%d,\"dead\":%d,\"faces\":%.4f,\"yaw\":%.4f,\"guard\":%d,\"lodged\":%.3f,\"press\":%d,",
@@ -208,8 +210,8 @@ class Session {
                           static_cast<int>(m.act), refused_name(m.refused), m.refused_at, m.armed() ? 1 : 0, m.on_feet() ? 1 : 0, m.flesh.out ? 1 : 0, m.flesh.dead ? 1 : 0, m.faces, m.p.yaw,
                           static_cast<int>(m.guard), in_him, m.pressed);
             put(s);
-            put(d.order[i].covers(m.cut) ? "\"covered\":true," : "\"covered\":false,");
-            std::snprintf(s, sizeof s, "\"coil\":%.3f,\"snap\":%.3f,\"braced\":%d,\"hasty\":%.2f,\"spurts\":%.5f,\"slain\":%d,\"answering\":%d,\"thrusts\":%d,\"off_ripe\":%.3f,", m.coil, m.snap, m.braced ? 1 : 0, m.hasty, m.flesh.spurts(d.w.tick), m.flesh.slain ? 1 : 0, m.answering ? 1 : 0, m.thrusts, m.off_ripe);
+            put(d.order[i].covers(m.cut, m.way) ? "\"covered\":true," : "\"covered\":false,");
+            std::snprintf(s, sizeof s, "\"coil\":%.3f,\"way\":%.4f,\"braced\":%d,\"hasty\":%.2f,\"spurts\":%.5f,\"slain\":%d,\"answering\":%d,\"thrusts\":%d,\"power\":%d,", m.coil, m.way, m.braced ? 1 : 0, m.hasty, m.flesh.spurts(d.w.tick), m.flesh.slain ? 1 : 0, m.answering ? 1 : 0, m.thrusts, m.power);
             put(s);
             std::snprintf(s, sizeof s, "\"steady\":%.3f,\"no_skip\":%d,\"same\":%d,\"skipped\":%.2f,\"running\":%d,\"opening_at\":%d,\"opening_for\":%.2f,\"opening\":[", m.steady, m.no_skip ? 1 : 0, m.same, min2(m.skipped, 9), m.running ? 1 : 0, m.opening_at, min2(m.opening_for, 9));
             put(s);
@@ -277,9 +279,11 @@ class Session {
     // One man's orders: twenty-four numbers. They may come from another machine: whatever is no number, or no order a hand
     // could give, is made one.
     // (`ring`: with where his cursor is on the ring round the other man, too.)
-    static bool order_from(const char*& p, Order& o, bool ring) {
-        double v[26] = {};
-        for (int k = 0; k < (ring ? 26 : 24); ++k) {
+    // And with the way a cut is to come from, or to be parried (misura::way_of): then the ring may be 99, for none.
+    static bool order_from(const char*& p, Order& o, int many) {
+        double v[27] = {};
+        v[26] = -1;
+        for (int k = 0; k < many; ++k) {
             char* end;
             const double x = std::strtod(p, &end);
             if (end == p) return false;
@@ -299,8 +303,6 @@ class Session {
         o.press = count(10);
         o.strong = static_cast<int>(clamp(v[11], 0, 3)) & 1;
         o.winds = static_cast<int>(clamp(v[11], 0, 3)) & 2;
-        // (All the strength there is comes of the moment: nobody is simply told to lunge.)
-        if (o.act == Act::Lunge) o.act = Act::Thrust;
         o.points = true;
         o.x = part(12, 10); o.y = part(13, 10);
         o.marked = v[14] != 0;
@@ -308,7 +310,8 @@ class Session {
         o.skip = count(18); o.skip_x = part(19, 1); o.skip_y = part(20, 1);
         o.foul = count(21);
         o.which = static_cast<Foul>(one_of(22, foul_count));
-        o.cursor = ring;
+        o.cursor = many >= 26 && v[24] < 90;
+        o.way = many == 27 && v[26] >= 0 && v[26] < 7 ? v[26] : -1;
         o.ring = {part(24, 10), part(25, 10), 0};
         return true;
     }
@@ -430,6 +433,7 @@ public:
                 o.act = act == 1 ? Act::Cut : act == 2 ? Act::Thrust : act == 3 ? Act::Lunge : Act::None;
                 o.cut = static_cast<Cut>(cut < 0 || cut >= cut_count ? 0 : cut);
                 o.strong = strong;
+                o.way = -1;
                 o.hold = false;
                 o.which = Foul::None;
                 ++o.press;
@@ -448,8 +452,8 @@ public:
             const bool told = end != p;
             p = end;
             const int men = two ? 2 : 1;
-            const bool ring = numbers(p) == 26 * men;
-            if (!told || (!ring && numbers(p) != 24 * men) || !order_from(p, o[0], ring) || (two && !order_from(p, o[1], ring))) return two ? "{\"error\":\"both wants forty-nine numbers\"}" : "{\"error\":\"step wants twenty-five numbers\"}";
+            const int given = numbers(p), many = given == 27 * men ? 27 : given == 26 * men ? 26 : 24;
+            if (!told || given != many * men || !order_from(p, o[0], many) || (two && !order_from(p, o[1], many))) return two ? "{\"error\":\"both wants forty-nine numbers\"}" : "{\"error\":\"step wants twenty-five numbers\"}";
             for (long i = 0; i < n && i < 240; ++i) {
                 for (int k = 0; k <= (two ? 1 : 0); ++k)
                     if (!duel->minded[k]) duel->order[k] = o[k];

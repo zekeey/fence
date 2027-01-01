@@ -566,59 +566,60 @@ func _ready():
 			var kept=game.state.m[0].doing=="raised" and game.state.m[0].charge>.9
 			button(MOUSE_BUTTON_LEFT,false); wait(3)
 			failed+=check(kept and game.state.m[0].doing=="striking" and int(game.state.m[0].strong)==1,"a cut waited for is a strong one")
-			# Q draws him back; E thrusts, and what is in it goes by the moment. (A frame is a sixtieth: he is ripe after 25.)
-			var full_=[]
-			var good_=[]
-			var curve_=[]
-			for n in [-1,2,8,14,18,20,22,24,25,26,28,30,32,36,44,60]:
+			# Q thrusts at once; E held gathers a lunge, by three marks; before the first nothing comes of it.
+			var powers_=[]
+			for n in [-1,10,30,62,100]:
 				fresh_duel(seed_value)
-				point_at_side(0); wait(6)
-				if n>=0: tap(KEY_Q,true); wait(n)
-				strike_with_point(); tap(KEY_Q,false)
+				game.ask("place 2.3"); point_at_side(0); wait(6)
+				if n<0: strike_with_point()
+				else: lunge(n)
 				var seen=doings(70)
-				var m=game.state.m[0]
-				curve_.append("%d:%.2f" % [n,m.snap])
-				if m.snap>=1.: full_.append(n)
-				if m.snap>=.55 and seen.has("lunging"): good_.append(n)
-				elif not seen.has("striking"): failed+=check(false,"E %d frames after Q does nothing: %s" % [n,seen])
-			failed+=check(full_.size()>=1 and full_.size()<=3 and 25 in full_ and good_.has(20) and good_.has(32) and not good_.has(14) and not good_.has(44) and not good_.has(-1),"the thrust lives by its moment: %s" % [curve_])
+				powers_.append([n,int(game.state.m[0].power),"lunging" if seen.has("lunging") else "striking" if seen.has("striking") else "nothing"])
+			failed+=check(powers_[0][2]=="striking" and powers_[1][2]=="nothing" and powers_[2].slice(1)==[1,"lunging"] and powers_[3].slice(1)==[2,"lunging"] and powers_[4].slice(1)==[3,"lunging"],"Q thrusts, E lunges by three marks: %s" % [powers_])
+			fresh_duel(seed_value); point_at_side(0); wait(6)
+			var q_=0
+			strike_with_point()
+			while not game.state.m[0].doing=="striking" and q_<60: wait(1); q_+=1
+			failed+=check(q_<=14,"from Q till the thrust is on its way: %d frames" % q_)
+			# Any way round him, and not only six.
+			var ways_=[]
+			for a in [20.,65.,110.,135.,160.,205.,235.,250.,290.,335.]:
+				fresh_duel(seed_value)
+				game.ask("place 1.6"); wait(40)
+				var d_=Vector2(sin(deg_to_rad(a)),cos(deg_to_rad(a)))*1.05
+				point_to(game.foe+Vector2(d_.x,-d_.y)*game.foe_ring-game.get_viewport().get_visible_rect().size*.5); wait(8)
+				button(MOUSE_BUTTON_LEFT,true); wait(8); button(MOUSE_BUTTON_LEFT,false); wait(2)
+				if int(game.state.m[0].act)!=1 or game.ways_apart(float(game.state.m[0].way),deg_to_rad(a))>.12 or not doings(70).has("striking"): ways_.append([a,rad_to_deg(float(game.state.m[0].way))])
+			failed+=check(ways_.is_empty(),"a swing comes from just where he points %s" % [ways_])
+			# Held, it goes round with his hand, and is not told anew.
+			fresh_duel(seed_value)
+			point_at_side(1); wait(8); button(MOUSE_BUTTON_LEFT,true); wait(40)
+			var told_=game.press
+			for a in range(4,76,3):
+				var d_=Vector2(sin(deg_to_rad(a)),cos(deg_to_rad(a)))*1.05
+				point_to(game.foe+Vector2(d_.x,-d_.y)*game.foe_ring-game.get_viewport().get_visible_rect().size*.5); wait(2)
+			wait(12)
+			failed+=check(game.press==told_ and game.ways_apart(float(game.state.m[0].way),deg_to_rad(73))<.15 and game.state.m[0].doing=="raised","held, the swing goes round with the hand")
+			button(MOUSE_BUTTON_LEFT,false)
 			# Whatever else he does out of it has more in it, too.
 			fresh_duel(seed_value)
 			point_at_side(3); wait(6)
-			tap(KEY_Q,true); wait(26); click_now(); tap(KEY_Q,false); wait(3)
-			failed+=check(int(game.state.m[0].strong)==1 and int(game.state.m[0].cut)==game.SIDES[3].cut,"Q and then the left button: a cut with all he has")
+			tap(KEY_E,true); wait(26); click_now(); tap(KEY_E,false); wait(3)
+			failed+=check(int(game.state.m[0].strong)==1 and int(game.state.m[0].cut)==game.SIDES[3].cut,"E and then the left button: a cut with all he has")
 			fresh_duel(seed_value)
 			point_at_side(3); wait(6)
-			tap(KEY_Q,true); wait(26); button(MOUSE_BUTTON_RIGHT,true); wait(3)
-			failed+=check(int(game.state.m[0].braced)==1 and game.state.m[0].doing=="parrying","Q and then the parry: he is braced for it")
-			button(MOUSE_BUTTON_RIGHT,false); tap(KEY_Q,false)
+			tap(KEY_E,true); wait(26); button(MOUSE_BUTTON_RIGHT,true); wait(3)
+			failed+=check(int(game.state.m[0].braced)==1 and game.state.m[0].doing=="parrying","E and then the parry: he is braced for it")
+			button(MOUSE_BUTTON_RIGHT,false); tap(KEY_E,false)
 			# Held for ever it comes to an end of itself, and he can do everything after it.
 			fresh_duel(seed_value)
 			var from_=game.men[0].bone(4).origin.distance_to(game.men[1].bone(4).origin)
-			tap(KEY_Q,true); wait(24)
+			tap(KEY_E,true); wait(24)
 			var back_=game.men[0].bone(4).origin.distance_to(game.men[1].bone(4).origin)-from_
-			wait(200)
+			wait(260)
 			var ends=game.state.m[0].coil<0. and game.state.m[0].doing=="on guard"
-			tap(KEY_Q,false)
+			tap(KEY_E,false)
 			failed+=check(ends and back_>.10,"drawing back takes his head %.2f m out of reach, and does not last for ever" % back_)
-			# Without breath Q says why it does nothing; and held too long, that it has to be pressed again.
-			fresh_duel(seed_value)
-			for k in 12: tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(26)
-			while game.state.m[0].wind>.075 and game.state.t<9000: tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(20)
-			var gasps=game.state.m[0].wind
-			tap(KEY_Q,true); wait(2); tap(KEY_Q,false)
-			if gasps<.075: failed+=check(game.state.m[0].refused!="" and game.state.t-game.state.m[0].refused_at<30,"out of breath, Q says so")
-			fresh_duel(seed_value)
-			tap(KEY_Q,true); wait(100)
-			var again_=game.hud.moment[0]
-			strike_with_point(); wait(4); tap(KEY_Q,false)
-			failed+=check(again_=="Q again" and game.hud.moment[0]=="Too late","held too long: %s, and the thrust then: %s" % [again_,game.hud.moment[0]])
-			# The word on a thrust is said once, and stays true whatever he presses during it.
-			fresh_duel(seed_value)
-			point_at_side(0); tap(KEY_Q,true); wait(25); strike_with_point(); tap(KEY_Q,false); wait(10)
-			var word_=game.hud.moment[0]; var left_=game.hud.moment[2]
-			button(MOUSE_BUTTON_RIGHT,true); wait(3); button(MOUSE_BUTTON_RIGHT,false)
-			failed+=check(word_=="Perfect" and game.hud.moment[0]=="Perfect" and game.hud.moment[2]<=left_,"a parry pressed during the thrust does not change what is said of it")
 			# With the cursor in his middle a cut goes where it usually does, and does not glance.
 			fresh_duel(seed_value)
 			game.ask("place 1.65"); point_at_side(3); wait(6); point_at_side(0); wait(4); game.hud.hits=[]; click(); wait(60)
@@ -813,7 +814,7 @@ func _ready():
 			for k in 60:
 				wait(1)
 				ran=ran or game.state.m[0].doing=="lunging" and int(game.state.m[0].running)==1
-			failed+=check(ran,"W and Space, then E: a running lunge")
+			failed+=check(ran,"W and Space, then Q: a running lunge")
 			fresh_duel(seed_value)
 			point_at_side(0)
 			button(MOUSE_BUTTON_LEFT,true); wait(40)
@@ -1163,7 +1164,7 @@ func _ready():
 			alone=true
 			view=int(args[3]) if args.size()>3 else 0
 			var n_=0
-			for t in [[14,false],[25,false],[25,true],[10,true]]:
+			for t in [[16,false],[60,false],[100,true],[10,true]]:
 				fresh_duel(4)
 				game.hud.show_help=n_==0
 				game.ask("place 2.1"); wait(6); point_at_side(0); wait(2)
@@ -1171,10 +1172,10 @@ func _ready():
 					game.ask("practice")
 					for q in [[0,1,0],[1,2,0],[3,3,0],[5,2,0]]: game.ask("hurt %d %d %d" % q)
 					game.ask("bleed 2 0 .10 1"); wait(90)
-				tap(KEY_Q,true); wait(t[0])
-				if t[1]: strike_with_point(); wait(12)
+				tap(KEY_E,true); wait(t[0])
+				if t[1]: tap(KEY_E,false); wait(24)
 				await shot("%s/moment_%d.png" % [folder,n_])
-				tap(KEY_Q,false)
+				tap(KEY_E,false)
 				n_+=1
 		"stances":
 			# How he stands with each wound, whole, hurt, badly, and as bad as can be; from before him and from his side: --qa stances FOLDER [WEAPON]
@@ -1422,7 +1423,11 @@ func seen_tip():
 func click_now():
 	button(MOUSE_BUTTON_LEFT,true); button(MOUSE_BUTTON_LEFT,false)
 func strike_with_point():
-	tap(KEY_E,true); tap(KEY_E,false)
+	tap(KEY_Q,true); tap(KEY_Q,false)
+
+# A lunge, gathered for so many frames.
+func lunge(n):
+	tap(KEY_E,true); wait(n); tap(KEY_E,false)
 func click():
 	button(MOUSE_BUTTON_LEFT,true); wait(4); button(MOUSE_BUTTON_LEFT,false)
 
@@ -1600,11 +1605,10 @@ func learn(i):
 			2:
 				if m.doing=="on guard":
 					if l.step>0: wait(40); n+=40
-					point_at_side(0 if l.step<2 else 3); wait(4)
-					if l.step>0: tap(KEY_Q,true); wait(24); n+=24
-					if l.step<2: strike_with_point()
-					else: click_now()
-					tap(KEY_Q,false); wait(60); n+=66
+					point_at_side(0); wait(4)
+					if l.step==0: strike_with_point()
+					else: lunge(27 if l.step==1 else 60); n+=60
+					wait(70); n+=76
 			3,4:
 				if game.hud.coming>=0: point_at_side(game.hud.coming)
 				if game.hud.coming>=0 and not wards and him.doing=="raising" and him.through>.7: button(MOUSE_BUTTON_RIGHT,true); wards=true
@@ -1637,7 +1641,7 @@ func learn(i):
 			11: tap(KEY_G,true)
 		wait(1); n+=1
 		if OS.has_environment("SAY") and n%30==0: print(n," step ",l.step," said ",l.said," clock %.1f parried %.1f " % [l.clock,l.parried],him.doing," ",m.doing," act ",game.act," far %.2f" % l.far()," coming ",game.hud.coming," foul ",m.foul," dust ",m.dust)
-	for k in [KEY_W,KEY_Q,KEY_B,KEY_G]: tap(k,false)
+	for k in [KEY_W,KEY_E,KEY_B,KEY_G]: tap(k,false)
 	button(MOUSE_BUTTON_LEFT,false)
 	button(MOUSE_BUTTON_RIGHT,false)
 	await get_tree().process_frame
@@ -1650,10 +1654,8 @@ func clumsy():
 	var lesson=func(i): l.begin(i); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE; wait(30)
 	lesson.call(0); tap(KEY_W,true); wait(60); tap(KEY_SPACE,true); tap(KEY_SPACE,false); wait(10); tap(KEY_W,false)
 	bad+=check(l.at==0 and l.step==1 and l.said.contains("forward"),"a skip into him is no skip away: "+l.said)
-	lesson.call(2); point_at_side(0); strike_with_point(); wait(110); point_at_side(0); tap(KEY_Q,true); wait(8); strike_with_point(); tap(KEY_Q,false); wait(70)
-	bad+=check(l.step==1 and l.said.contains("as the ring closes"),"E too soon for the lunge: "+l.said)
 	lesson.call(2); point_at_side(0); strike_with_point(); wait(110); point_at_side(0); strike_with_point(); wait(80)
-	bad+=check(l.step==1 and l.said.contains("Hold Q first"),"E with no Q before it: "+l.said)
+	bad+=check(l.step==1 and l.said.contains("Hold E"),"Q where the lunge is wanted: "+l.said)
 	lesson.call(3); point_at_side(1); button(MOUSE_BUTTON_RIGHT,true); wait(300); button(MOUSE_BUTTON_RIGHT,false)
 	bad+=check(l.step>0 or l.said!="","with the right button down from the start he is still struck at: "+l.said)
 	lesson.call(5); point_at_side(3); button(MOUSE_BUTTON_LEFT,true); wait(6); point_at_side(5); wait(6); button(MOUSE_BUTTON_LEFT,false); wait(70)

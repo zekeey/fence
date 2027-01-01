@@ -15,6 +15,9 @@ static bool clear_of_opponent(const Duel& d) {
     return true;
 }
 
+// His blade is in the other man still, or has just come out: that takes as long as it takes, but not long.
+static bool drawing_out(const Duel& d, int t, int most) { return t < most && (t < 30 || d.man[0].caught.on || d.man[1].caught.on || d.man[0].caught.eases > 0 || d.man[1].caught.eases > 0); }
+
 static bool touched(const Duel& d) {
     for (const auto& e : d.w.touches) {
         for (int i = 0; i < 2; ++i) {
@@ -79,9 +82,11 @@ static void varied_strokes() {
         if (d->fights()) return;
         ++scored;
         if (d->drew < 0) ++doubles;
-        for (int t = 0; t < 160; ++t) {
+        int last = 0;
+        for (int t = 0; t < 260; ++t) {
+            if (drawing_out(*d, t, 190)) last = t;
             // (As it struck he is seen for a moment; then the blade is drawn out, in a tenth of a second.)
-            if ((t && touched(*d)) || (t >= 24 && !clear_of_opponent(*d)) || !in_hand(*d)) {
+            if ((t && touched(*d)) || (!drawing_out(*d, t, 190) && t >= last + 30 && !clear_of_opponent(*d)) || !in_hand(*d)) {
                 std::printf("      weapons %d/%d, stroke %d, pose %d, tick %d\n", i % 3, i / 3 % 3, k, pose, t);
                 ++errors;
                 break;
@@ -111,11 +116,13 @@ int main() {
         late.skip = late.foul = 1;
         late.which = Foul::Shove;
         // The same frame can include ticks on both sides of the restart.
+        int last = 0;
         for (int t = 0; t < int(Duel::rests * 240) + 8; ++t) {
             if (t > 50) d->order[1] = late;
             d->step();
             r.contacts += touched(*d);
-            if (t >= 24) r.clear &= clear_of_opponent(*d);
+            if (drawing_out(*d, t, 190)) last = t;
+            else if (t >= last + 30) r.clear &= clear_of_opponent(*d);
             r.grip &= in_hand(*d);
             for (const auto& e : d->events)
                 if (e.kind == Event::Hit || e.kind == Event::Skip || e.kind == Event::Foul) r.quiet = false;
