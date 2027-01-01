@@ -325,6 +325,7 @@ const Wound& Flesh::blow(World& w, Human& h, int seg, const V3& at, const V3& in
     const double hard = thrust ? now.depth / 0.10 : now.depth / 0.027;
     const double shed = (head ? 0.052 : trunk ? 0.036 : 0.024) * clamp(0.55 + 0.45 * hard, 0.6, 1.9) * worth;
     if (blood > keeps) blood = max2(keeps, blood - shed);
+    now.shed = shed;
     // (A skull stops what has not all a man's strength behind it: that is a cut to the bone, or a point that slides along it.
     // What goes through it kills him, in `live`.)
     if (seg == Head && !(now.parts >> static_cast<int>(Part::Brain) & 1)) { now.depth = min2(now.depth, thrust ? 0.014 : 0.0105); now.bone = true; }

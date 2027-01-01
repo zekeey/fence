@@ -881,3 +881,13 @@ Strokes take 12 in 100 longer from being let go to landing, and the beat of an e
 **In the tests** some limits moved with it: a parry made only as the stroke is let go may fail in 5 of 432; a cursor far off its mark is no parry, but the sword may still be in the way.
 
 `--qa steel FOLDER MINE HIS [SIDE]` draws a stroke and its parry about the moment they meet.
+
+### After watching a duel (branch `misura-wounded`)
+
+The player let his play be watched, in the view from above. What was seen and mended:
+
+- **From above** the eye stood straight behind him, and he hid his own sword and half the other man. It is now over his right shoulder and higher, or over the left where a wall leaves no room (`follow` in `game/main.gd`). The aiming checks pass there too (`--qa aim FOLDER 3`).
+- The mark of where the other man is open fades where it would lie on the player himself.
+- A lunge that pierced the pelvis was told as "Glancing" and 0. A thrust counted as glancing by the slope of the skin where it went in; now by how far it passes from the middle of the part, and then it goes in no deeper than a finger is thick and is called a graze. The number says what a wound would cost also when he has no more to lose at once.
+- The shade of the court was so dark that a blade was lost in it, and damp stone shone white like a mirror. Shade is lighter, and the stone only shines a little.
+- The list of keys goes away with the first thing he does in a fight, and stays away. H has it back.

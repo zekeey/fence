@@ -25,7 +25,7 @@ var demo=false
 var ended=0.
 var debt=0.
 var slow=false
-var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true,"opens":true,"beats":true,"learned":0,"terms":0,"exact":true,"dress":0}
+var setup={"mine":0,"his":0,"level":1,"gore":true,"sensitivity":1.,"volume":.6,"view":0,"faces":true,"warns":true,"opens":true,"beats":true,"learned":0,"terms":0,"exact":true,"dress":0,"fought":false}
 # The player's hand.
 var cursor=Vector2.ZERO  # Where he points, on the screen, from its middle; the sword's point goes there.
 var point=Vector2.ZERO   # The same place on a plane before him: to his right, and above his chest, m.
@@ -75,6 +75,7 @@ var orbit=0.
 # A blow is felt: the eye is knocked the way it goes, and comes back.
 var knock=Vector3.ZERO
 var knock_v=Vector3.ZERO
+var over_=1.             # From above he is looked at from over his right shoulder, 1, or his left, -1.
 var closer=0.            # And it goes in a little with a stroke of his own.
 var had_steps=[0,0]
 var was_press=[0,0]
@@ -175,6 +176,7 @@ func recall():
 	# (There were thirteen lessons once; the twelfth, on binding wounds, is no more.)
 	if not c.has_section_key("setup","twelve"): setup.learned=int(setup.learned)&2047|(int(setup.learned)>>12&1)<<11
 	sound.volume=setup.volume
+	hud.show_help=not bool(setup.fought) and int(setup.learned)==0
 
 func switch_blood(on):
 	setup.gore=on
@@ -249,6 +251,7 @@ func begin(watch,seed_value=-1):
 	cursor=Vector2.ZERO
 	steered=false
 	swing_way=PI*.25
+	over_=1.
 	press=0
 	cancel_actions()
 	last_word={}
@@ -342,6 +345,11 @@ func _notification(what):
 
 # ---- His hand on the mouse. ----
 func give(what,which=0,keep_up=false,hard=false):
+	# (He knows the keys: the list of them goes out of the way, and stays away. H has it back.)
+	if hud.show_help and not demo and not lessons.on and qa==null:
+		hud.show_help=false
+		setup.fought=true
+		keep()
 	if taking_up():
 		hud.say("Not now: let go of G first",Color("f0b48a"))
 		return
@@ -436,6 +444,15 @@ func place_marks():
 		open_since=0.
 	open_place=int(state.m[1].opening_at)
 	hud.opening=open_is+open_astray
+	# (Seen through himself a mark would seem to be on him.)
+	hud.behind_me=0.
+	if eye_on and not camera.is_position_behind(men[0].bone(4).origin) and not int(setup.view)==1:
+		for q in [[4,.13],[2,.19],[1,.17]]:
+			var mine_=men[0].bone(q[0]).origin
+			if camera.global_position.distance_to(mine_)>camera.global_position.distance_to(open_at): continue
+			var on_me=camera.unproject_position(mine_)
+			var wide_=camera.unproject_position(mine_+camera.global_basis.x*q[1]).distance_to(on_me)
+			hud.behind_me=maxf(hud.behind_me,1.-smoothstep(wide_*.9,wide_*1.25,hud.opening.distance_to(on_me)))
 	hud.open_ring=maxf(camera.unproject_position(open_at+camera.global_basis.x*.08).distance_to(camera.unproject_position(open_at)),7.) if eye_on else 7.
 
 # The ring round him, after the camera has moved. It is where he is. Only through the final swing it holds still, for whoever
@@ -1024,7 +1041,8 @@ func happen(e):
 			var fresh=state.t-last_word.get(key_now,-999)>60
 			last_word[key_now]=state.t
 			# What it cost him there and then, and what made it so.
-			var cost=maxf(his_blood[who]-state.m[who].blood,0.)/.55*100.
+			# (He may have none left that a wound could take at once: then it still says what it was.)
+			var cost=maxf(his_blood[who]-state.m[who].blood,float(e[3]))/.55*100.
 			his_blood[who]=state.m[who].blood
 			var how=int(e[12])
 			if mine:
@@ -1057,6 +1075,7 @@ func happen(e):
 			var word=("Scratch" if kind==0 else "Cut" if kind==1 else "Pierced")
 			if kind==1 and e[6]>.03: word="Deep cut"
 			if kind==2 and e[6]>.18: word="Run through"
+			if how&16 and kind>0: word="Grazed"
 			var line="%s: %s%s" % [word,SEG[seg],(", "+", ".join(organs)) if organs.size() else ""]
 			if not mine: worse=""
 			if worse!="": line+=".  "+worse
@@ -1299,8 +1318,15 @@ func follow(dt):
 				at=mid+Vector3.UP*.12
 				quick=1.-exp(-dt*3.)
 			3:
-				want=a-ahead*2.1+Vector3.UP*2.1
-				at=mid+Vector3(0,-.1,0)
+				# From over his sword arm, and high: so he does not stand before his own sword, nor before the other man.
+				var steep=clampf(1.-a.distance_to(b)/2.6,0.,.6)
+				var beside_=right*(1.35+.25*steep)
+				var behind_=a-ahead*(1.55-.5*steep)+Vector3.UP*(1.95+.45*steep)
+				# (With the wall on that side there is no room for the eye: then from over the other shoulder.)
+				var out_=func(q): return maxf(maxf(absf(q.x),absf(q.z))-5.6,0.)
+				if out_.call(behind_+beside_*over_)>.45 and out_.call(behind_-beside_*over_)<.10: over_=-over_
+				want=behind_+beside_*over_
+				at=mid+ahead*.20+Vector3(0,.12,0)
 		men[0].hide_head(v==1)
 	if dt>=1.: quick=1.
 	eye=eye.lerp(want,quick)

@@ -15,6 +15,7 @@ var foe=Vector2.ZERO     # The other man's chest on the screen, and how big the 
 var ring=100.
 var over_him=Vector2.ZERO# Over his head.
 var tip=Vector2.ZERO     # Where the point of the sword is seen.
+var behind_me=0.        # How far that mark is hidden behind his own body, 0..1.
 var opening=Vector2(-999,-999) # Where he is open, and how near it one has to be, pixels.
 var open_ring=12.
 var heat=0.              # How hot the exchange is, 0..1.
@@ -381,10 +382,11 @@ func field(screen,me):
 		on_it=at.distance_to(opening)<open_ring
 		var big=clampf(open_ring*.8,6.,16.)
 		var pts=PackedVector2Array([opening+Vector2(0,-big),opening+Vector2(big,0),opening+Vector2(0,big),opening+Vector2(-big,0)])
-		draw_colored_polygon(pts,Color(GOLD,.55 if on_it else .22))
+		var plain=1.-.85*behind_me
+		draw_colored_polygon(pts,Color(GOLD,(.55 if on_it else .22)*plain))
 		pts.append(pts[0])
-		draw_polyline(pts,Color(0,0,0,.5),4.,true)
-		draw_polyline(pts,GOLD,2.,true)
+		draw_polyline(pts,Color(0,0,0,.5*plain),4.,true)
+		draw_polyline(pts,Color(GOLD,plain),2.,true)
 	if hint>=0 and foe.x>-900.:
 		var beats=.55+.35*sin(Time.get_ticks_msec()*.006)
 		if hint==0: draw_arc(c,R*.36,0,TAU,40,Color(1,1,1,beats),3.,true)

@@ -213,6 +213,7 @@ void fragment(){
 	NORMAL=normalize((VIEW_MATRIX*vec4(normal,0.)).xyz);
 	// Specks and thin films are coloured but not yet glossy.
 	float gloss=smoothstep(.45,.9,liquid)*mix(.35,1.,thick);
-	ROUGHNESS=mix(mix(.89,.26,wet)*(.95+.05*grit)+cut*.05,.07,gloss);
- SPECULAR=mix((.24+.46*wet)*(1.-shadow),.65*(1.-shadow*.6),gloss);
+	ROUGHNESS=mix(mix(.89,.52,wet)*(.95+.05*grit)+cut*.05,.07,gloss);
+ // (Damp stone shines a little. It is no mirror of the sky.)
+ SPECULAR=mix((.14+.10*wet)*(1.-shadow),.65*(1.-shadow*.6),gloss);
 }

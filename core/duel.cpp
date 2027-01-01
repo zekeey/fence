@@ -34,6 +34,18 @@ double off_line(const V3& p, const V3& a, const V3& b) {
     const V3 d = b - a;
     return len(p - (a + d * clamp(dot(p - a, d) / max2(len2(d), 1e-9), 0, 1)));
 }
+// Whether a point that comes in there, that way, only runs along under the skin: it goes by what is in the middle of the part.
+bool passes_by(const Body& b, const V3& at, const V3& way) {
+    double least = 9;
+    for (const auto& c : b.shapes) {
+        const V3 p = b.point(c.a), q = b.point(c.b);
+        for (int k = 0; k <= 8; ++k) {
+            const V3 o = vlerp(p, q, k / 8.0) - at;
+            least = min2(least, len(o - way * dot(o, way)) / c.r);
+        }
+    }
+    return least > 0.80;
+}
 void blade_of(const World& w, const Combatant& m, V3& hilt, V3& point) {
     const SwordDef& d = sword_def(m.sword);
     hilt = w.bodies[m.weapon].point(V3{} - d.com);
@@ -1368,7 +1380,7 @@ void Duel::meet() {
                 for (int q = 0; q < places; ++q)
                     if (beside(place_on(B.h, q)) < clean_near) how |= Event::Clean;
                 // (The six are made to come in aslant, each its own way: that is no fault in them.)
-                if (A.act != Act::Cut && !(how & (Event::Clean | Event::Open)) && dot(line, met[i].in) < 0.55) how |= Event::Glancing;
+                if (A.act != Act::Cut && !(how & (Event::Clean | Event::Open)) && passes_by(B.h.b(met[i].seg), met[i].at, line)) how |= Event::Glancing;
             }
             // A sweeping blade may still brush him when aimed well past the mark.
             // Judge that cut by the hand at release, not by where the cursor went afterwards.
@@ -1391,7 +1403,8 @@ void Duel::meet() {
             const Technique* q = A.technique();
             // (The edge opens fewer arteries than the point does. It cuts the deeper for it, and lames a limb sooner.)
             const double bites = A.sword == Sword::Sabre ? 1.15 : A.sword == Sword::Rapier && q && !q->point ? 1.22 : 1;
-            const double force = bites * (1 - 0.40 * A.hasty) * (q ? q->force * (!A.strong ? 1 : q->point ? 1.5 : 2.1) : A.act == Act::Lunge ? art.lunge_depth * (1 + 0.80 * A.charge) : art.thrust_depth * (A.answering ? 1 : timing::quick_force));
+            // (What only glances goes in no deeper than a finger is thick.)
+            const double force = (how & Event::Glancing ? thrust ? 0.28 : 0.45 : 1) * bites * (1 - 0.40 * A.hasty) * (q ? q->force * (!A.strong ? 1 : q->point ? 1.5 : 2.1) : A.act == Act::Lunge ? art.lunge_depth * (1 + 0.80 * A.charge) : art.thrust_depth * (A.answering ? 1 : timing::quick_force));
             // (A plain blow to a place still whole does not find the heart or the throat: for that it takes all a man has, or a second.)
             const bool spared = !(A.strong || A.charge > 0.9) && B.hurt[static_cast<int>(where_of(met[i].seg))] == 0;
             // (Fighting for first blood nobody drives it home.)

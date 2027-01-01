@@ -441,7 +441,7 @@ func _ready():
 			game.setup.terms=0
 			game.hud.show_help=false
 			var failed=0
-			for v in 2:
+			for v in ([0,1] if args.size()<4 else [int(args[3])]):
 				view=v
 				for k in 7:
 					var hits=[]
@@ -469,7 +469,7 @@ func _ready():
 						button(MOUSE_BUTTON_RIGHT,false)
 					failed+=check(parries==[true,false] and not hits[0],"camera %d side %d, on and off target, parries %s, hits %s" % [v,k,parries,hits])
 			# The hand set on the mark as he begins, and then kept still: it holds, and a click while he parries answers from there.
-			for v in 2:
+			for v in ([0,1] if args.size()<4 else [int(args[3])]):
 				var held_=[]
 				var back_=[]
 				for k in 7:
@@ -1279,6 +1279,33 @@ func _ready():
 				var all=Image.create(364*5,600,false,Image.FORMAT_RGB8)
 				for v in 2: for i in strip[v].size(): all.blit_rect(strip[v][i],Rect2i(0,0,364,300),Vector2i(364*i,300*v))
 				all.save_png("%s/steel_%d.png" % [folder,k])
+		"above":
+			# What is seen from above, in the sun and in the shade, as he stands, strikes and parries: --qa above FOLDER [VIEW]
+			alone=true
+			game.setup.mine=2; game.setup.his=1
+			for k in 4:
+				view=int(args[3]) if args.size()>3 else 3
+				fresh_duel(5); game.ask("practice")
+				# (Driven back or on across the court first, into its dark side or its light one.)
+				if k%2: tap(KEY_W,true); wait(150); tap(KEY_W,false)
+				game.ask("place %.2f" % [1.65,1.65,2.2,1.4][k]); wait(40)
+				if k==0: point_at_side(2); button(MOUSE_BUTTON_LEFT,true); wait(40)
+				if k==1 or k==3:
+					game.ask("he 1 %d 0" % [3,2][k/2])
+					for t in 200:
+						var away=game.SIDES[[4,2][k/2]].way*1.05
+						for q in game.SIDES.size(): if game.SIDES[q].parry==[3,2][k/2]: away=game.SIDES[q].way*1.05
+						point_to(game.foe+Vector2(away.x,-away.y)*game.foe_ring-game.get_viewport().get_visible_rect().size*.5)
+						if t==30: tap(KEY_SHIFT,true)
+						wait(1)
+						if game.state.m[0].open>0.: break
+				wait(1); await shot("%s/above_%d.png" % [folder,k])
+				if k==2:
+					# (Along the walls: the eye has to find room.)
+					for side_ in [KEY_D,KEY_A]:
+						tap(side_,true); wait(420); tap(side_,false); wait(40)
+						await shot("%s/above_wall_%d.png" % [folder,int(side_==KEY_A)])
+				tap(KEY_SHIFT,false); button(MOUSE_BUTTON_LEFT,false)
 		"chest":
 			# The player is struck in the chest, as it happens in a duel; what he sees of it, and from near by:
 			# --qa chest FOLDER HIS_WEAPON [DRESS] [bare: his left arm is not drawn]

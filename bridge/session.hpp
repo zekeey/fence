@@ -263,7 +263,7 @@ class Session {
         close(']');
         put(",\"e\":[");
         for (const auto& e : d.events) {
-            std::snprintf(s, sizeof s, "[%d,%ld,%d,%.3f,%d,%d,%.4f,%u,%.2f,", static_cast<int>(e.kind), e.tick, e.who, e.strength, e.wound.seg, static_cast<int>(e.wound.kind), e.wound.depth, e.wound.parts, e.wound.speed);
+            std::snprintf(s, sizeof s, "[%d,%ld,%d,%.3f,%d,%d,%.4f,%u,%.2f,", static_cast<int>(e.kind), e.tick, e.who, e.kind == Event::Hit ? e.wound.shed : e.strength, e.wound.seg, static_cast<int>(e.wound.kind), e.wound.depth, e.wound.parts, e.wound.speed);
             put(s);
             v3(e.at);
             num(e.how, 0);

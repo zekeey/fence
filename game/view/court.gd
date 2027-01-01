@@ -160,7 +160,7 @@ func _ready():
 	e.background_color=Color("ceddeb")
 	e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color=Color("e4ebf3")
-	e.ambient_light_energy=.53
+	e.ambient_light_energy=.60
 	e.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	e.tonemap_exposure=1.05
 	e.tonemap_white=3.
@@ -169,6 +169,8 @@ func _ready():
 	add_child(sun)
 	sun.rotation_degrees=Vector3(-50,-53,0)
 	sun.shadow_enabled=true
+	# (In the shade of the court one has to see a blade, too.)
+	sun.shadow_opacity=.62
 	sun.shadow_bias=.027
 	sun.shadow_normal_bias=1.0
 	sun.directional_shadow_max_distance=24.

@@ -27,6 +27,7 @@ struct Wound {
     int seg = -1;
     V3 at, in, along;          // Where on the segment, the way it went in, and the way the cut lies; segment's frame.
     double depth = 0;          // m.
+    double shed = 0;           // What it cost him at once, as a share of all his blood: of what he had to lose, or not.
     double length = 0;         // Of the cut, m.
     double bleeds = 0;         // Share of all his blood a second, when fresh, from the flesh,
     double pours = 0;          // and from vessels and organs, which do not close.
