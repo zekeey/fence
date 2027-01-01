@@ -77,6 +77,23 @@ func _ready():
 				game.menu.open("books")
 				await shot("%s/books_%d.png" % [folder,k])
 				game.menu.shown=k
+			# Escape stops the duel, goes back from a page, and goes on again: one step for each press.
+			game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE; game.menu.close(); wait(5)
+			var went=[]
+			for k in 4:
+				if k==1: game.menu.open("settings"); await get_tree().process_frame
+				tap(KEY_ESCAPE,true); tap(KEY_ESCAPE,false)
+				went.append([game.mode,game.menu.visible,game.menu.back_to])
+				await get_tree().process_frame
+			check(went[0]==["paused",true,"go on"] and went[1]==["paused",true,"go on"] and went[2][0]=="duel" and not went[2][1] and went[3][0]=="paused","Escape in the menu goes one step at a time: %s" % [went])
+			# And a line changes what it says, with a click and with the arrows.
+			game.menu.open("start")
+			var old_=int(game.setup.his)
+			var line_=game.menu.list.get_children().filter(func(c): return c is Button and c.text=="His sword")[0]
+			line_.pressed.emit()
+			var then_=int(game.setup.his)
+			line_.grab_focus(); tap(KEY_LEFT,true); tap(KEY_LEFT,false)
+			check(then_==(old_+1)%3 and int(game.setup.his)==old_ and line_.get_child(0).text==game.SWORDS[old_],"a click goes to the next sword, the arrow back again")
 			for w in ["settings","learn","learned"]:
 				game.menu.open(w)
 				await shot("%s/%s.png" % [folder,w])
