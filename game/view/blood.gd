@@ -8,13 +8,14 @@ const Style=preload("res://art/style.gd")
 # need be done for it while it flies, but to see what lands.
 const CELLS=384
 const MOST=3000          # In the air at once,
-const MARKS=2600         # and marks on the floor: then the oldest go.
+const BURST=1800         # marks on the floor from blows, and
+const RUN=4000           # from what bleeds on: then the oldest of each go, so that an open artery does not wipe out the rest.
 const FLOOR=.0035
 var now=0.               # s, as the fight goes: it stands still when the fight does.
 var air
 var air_next=0
 var floor_marks
-var mark_next=0
+var mark_next=[0,0]
 var lands={}             # By the sixtieth of a second: [where, how fast it then goes, how thick, how much is in it, ml].
 var looked=0
 var image
@@ -24,6 +25,7 @@ var since=0.
 var rng=RandomNumberGenerator.new()
 var paving
 var men=[]               # Whom it may fall on.
+var runs=1               # Which lot the marks go to of what is thrown now: 0 that of a blow, 1 that of what bleeds.
 var was={}               # Of each wound, where it was, and what it still owes the floor.
 
 func setup(material):
@@ -32,7 +34,8 @@ func setup(material):
 	# (It works out the stone once, now and not in the middle of a duel.)
 	if core!=null: core.run("floor 0")
 	air=many("blood",MOST)
-	floor_marks=many("splat",MARKS)
+	floor_marks=many("splat",BURST+RUN)
+	floor_marks.multimesh.mesh.material.set_shader_parameter("lots",Vector2i(BURST,RUN))
 	# (The marks lie under whatever still flies.)
 	floor_marks.multimesh.mesh.material.render_priority=-1
 	clear()
@@ -62,9 +65,9 @@ func clear():
 	fallen.clear()
 	quiet=99
 	for i in MOST: air.multimesh.set_instance_transform(i,NOTHING)
-	for i in MARKS: floor_marks.multimesh.set_instance_transform(i,NO_MARK)
+	for i in BURST+RUN: floor_marks.multimesh.set_instance_transform(i,NO_MARK)
 	air_next=0
-	mark_next=0
+	mark_next=[0,0]
 	image=Image.create(CELLS,CELLS,false,Image.FORMAT_RGBAH)
 	image.fill(Color(0,0,0,-1))
 	texture=ImageTexture.create_from_image(image)
@@ -73,6 +76,7 @@ func clear():
 	tell()
 
 func tell(gore=1.):
+	floor_marks.multimesh.mesh.material.set_shader_parameter("next",Vector2i(mark_next[0],mark_next[1]))
 	for n in [air,floor_marks]:
 		n.multimesh.mesh.material.set_shader_parameter("now",now)
 		n.multimesh.mesh.material.set_shader_parameter("gore",gore)
@@ -104,7 +108,7 @@ func throw(from:Vector3,fast:Vector3,thick:float,behind=0.,ml=.0,late=0.,onto=-1
 		var when=int((now+late+t)*60.)+1
 		if not lands.has(when): lands[when]=[]
 		var e=exp(-held*t)
-		lands[when].append([at_time(from,fast,held,t),Vector3(fast.x*e,0,fast.z*e),thick,ml])
+		lands[when].append([at_time(from,fast,held,t),Vector3(fast.x*e,0,fast.z*e),thick,ml,runs])
 	air.multimesh.set_instance_transform(air_next,Transform3D(Basis(fast,Vector3(now+late,t,thick),Vector3(held,behind,rng.randf()*.99)),from))
 	air_next=(air_next+1)%MOST
 
@@ -136,6 +140,7 @@ func any(): return Vector3(rng.randfn(),rng.randfn(),rng.randfn())
 # The blow itself: cords flung the way the blade went, drops all round, and a red mist. `way`: how the blade went, m/s.
 func burst(at:Vector3,out:Vector3,way:Vector3,strength:float,thrust:bool,of:int):
 	look_up()
+	runs=0
 	var hard=clampf(strength,.25,1.6)
 	var across=way-out*way.dot(out)
 	across=across.limit_length(9.)/9.
@@ -156,6 +161,7 @@ func burst(at:Vector3,out:Vector3,way:Vector3,strength:float,thrust:bool,of:int)
 		throw(at+any()*.012,aim*rng.randf_range(.7,4.)*(.7+.3*hard),rng.randf_range(.0014,.0024+.0036*rng.randf()),0.,.03,0.,other if k%8==0 else -1)
 	for k in int(12+15*hard):
 		mist(at+any()*.02,(out*.9+across*1.2+Vector3.UP*.15+any()*.35)*rng.randf_range(.6,3.4),rng.randf_range(.040,.095)*(.8+.35*hard),rng.randf_range(.25,.65))
+	runs=1
 	# And on himself, round the place.
 	var near=nearest(of,at)
 	men[of].stains.spot(near,men[of].bone(near),at,.085+.07*hard,.35+.25*hard)
@@ -230,15 +236,18 @@ func flung(at:Vector3,pace:Vector3,dt:float):
 func land(d):
 	var at=d[0]
 	if absf(at.x)>5.9 or absf(at.z)>5.9: return
+	if d[3]>.008: fallen.append("%.3f %.3f %.3f 1" % [at.x,at.z,d[3]])
+	# (Of what runs on and on not every drop leaves its own mark, the fine ones least of all: they fall on each other.)
+	if d[4]==1 and rng.randf()>(.22 if d[2]<.0024 else .55): return
 	var pace=d[1].length()
 	var way=d[1]/pace if pace>.05 else Vector3(cos(at.x*91.),0,sin(at.x*91.))
 	var drawn=1.+clampf((pace-.5)*.55,0.,2.2)
 	var big=d[2]*rng.randf_range(5.,8.5)
 	var x=way*big*drawn
 	var z=Vector3(-way.z,0,way.x)*big
-	floor_marks.multimesh.set_instance_transform(mark_next,Transform3D(Basis(x,Vector3(now,rng.randf(),drawn),z),Vector3(at.x,FLOOR+.0000006*mark_next,at.z)+x*.3))
-	mark_next=(mark_next+1)%MARKS
-	if d[3]>.008: fallen.append("%.3f %.3f %.3f 1" % [at.x,at.z,d[3]])
+	var k=mark_next[d[4]]+BURST*d[4]
+	floor_marks.multimesh.set_instance_transform(k,Transform3D(Basis(x,Vector3(now,rng.randf(),drawn),z),Vector3(at.x,FLOOR+.0000003*k,at.z)+x*.3))
+	mark_next[d[4]]=(mark_next[d[4]]+1)%(RUN if d[4]==1 else BURST)
 
 # What falls is given to the floor, which is the simulation library's (bridge/spill.hpp), and flows there.
 var fallen=PackedStringArray()

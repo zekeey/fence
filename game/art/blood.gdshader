@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode skip_vertex_transform, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode skip_vertex_transform, cull_disabled, depth_draw_never;
 #include "res://art/style.gdshaderinc"
 // Blood in the air. Each bit of it is told once, as it leaves the wound (view/blood.gd): from where, how fast and when.
 // Where it is now is worked out here, so that hundreds of them cost the game nothing while they fly. A bit is drawn from
@@ -73,7 +73,7 @@ void vertex(){
 		thick *= smoothstep(.10, 1.5, distance(eye, middle));
 		float least = distance(eye, middle) * .00085;
 		seen *= clamp(thick / least, .35, 1.0);
-		gleams = smoothstep(2.0, 5.0, thick / least);
+		gleams = smoothstep(4.0, 10.0, thick / least);
 		thick = max(thick, least);
 		info = vec4(reach * .5, thick, kind.z, -whole);
 		on = VERTEX.xy * vec2(reach * .5 + thick * 1.3, thick * 1.3);
@@ -88,7 +88,7 @@ void fragment(){
 		float cloud = noise(q * 2.3 + info.z * 71.0) * .6 + noise(q * 5.9 + info.z * 37.0) * .3 + noise(q * 15.0 + info.z * 13.0) * .18;
 		float thick = smoothstep(.0, .75, (1.0 - r) * 1.15 + (cloud - .54) * 1.5) * (1.0 - smoothstep(.72, 1.0, r));
 		ALBEDO = vec3(.30, .006, .007);
-		EMISSION = ALBEDO * .10;
+		EMISSION = ALBEDO * .16;
 		ALPHA = thick * seen * .58;
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
@@ -108,9 +108,9 @@ void fragment(){
 		NORMAL = normalize((VIEW_MATRIX * vec4(normalize(n), 0.0)).xyz);
 		// Thin at its rim, where light comes through it, and dark in the thick of it.
 		ALBEDO = mix(vec3(.24, .004, .005), vec3(.44, .013, .011), smoothstep(.30, 1.0, mix(d, abs(q.y), whole)) * .8);
-		EMISSION = ALBEDO * .12;
-		ROUGHNESS = .10;
-		SPECULAR = .6 * gleams;
+		EMISSION = ALBEDO * .20;
+		// (What is as rough as .72 throws no gleam: art/style.gdshaderinc.)
+		ROUGHNESS = mix(.72, .12, gleams);
 		ALPHA = cover * seen;
 	}
 }

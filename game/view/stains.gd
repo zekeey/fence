@@ -26,12 +26,12 @@ func spot(seg:int,frame:Transform3D,at:Vector3,wide:float,much:float):
 		spots.remove_at(least)
 	spots.append([seg,local,wide,much])
 
-# For the shader: where they all are now.
+# For the shader: where they all are, on him as he is at rest. (So an arm that passes before the chest does not take them on.)
 func told(man):
 	var at=PackedVector4Array()
 	var much=PackedFloat32Array()
 	for s in spots:
-		var p=man.bone(s[0])*s[1]
+		var p=man.centres[s[0]]+s[1]
 		at.append(Vector4(p.x,p.y,p.z,s[2]))
 		much.append(s[3])
 	while at.size()<MOST:

@@ -1,18 +1,29 @@
 shader_type spatial;
-render_mode skip_vertex_transform, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode skip_vertex_transform, cull_disabled, depth_draw_never;
 #include "res://art/style.gdshaderinc"
 // The mark that blood leaves where it strikes the stone: round if it fell, a long tear with fine points before it if
 // it flew, and small drops thrown on ahead. What is too much for a mark makes the pools (art/paving.gdshader).
 uniform float now = 0.0;
 uniform float gore = 1.0;
 varying vec2 on;
+varying flat vec3 along;           // Its own two axes on the floor.
+varying flat vec3 across;
+// Which marks are the next to go, of the two lots there are (view/blood.gd): these shrink away before they do.
+uniform ivec2 next = ivec2(0);
+uniform ivec2 lots = ivec2(1, 1);
 varying flat vec3 info;            // When it fell, its seed, and how long it is drawn out: 1 round.
 float hash(float n){ return fract(sin(n * 78.233) * 43758.5453); }
 void vertex(){
 	vec3 at = MODEL_MATRIX[3].xyz;
 	info = MODEL_MATRIX[1].xyz;
 	on = vec2(VERTEX.x, VERTEX.y);
-	at += MODEL_MATRIX[0].xyz * on.x + MODEL_MATRIX[2].xyz * on.y;
+	along = normalize(MODEL_MATRIX[0].xyz + vec3(1e-9, 0.0, 0.0));
+	across = normalize(MODEL_MATRIX[2].xyz + vec3(0.0, 0.0, 1e-9));
+	int lot = INSTANCE_ID < lots.x ? 0 : 1;
+	int of = lot == 0 ? lots.x : lots.y;
+	int left = ((INSTANCE_ID - lot * lots.x - next[lot]) % of + of) % of;
+	float stays = smoothstep(0.0, 260.0, float(left));
+	at += (MODEL_MATRIX[0].xyz * on.x + MODEL_MATRIX[2].xyz * on.y) * stays;
 	VERTEX = now < info.x || gore < .5 ? vec3(0.0, 0.0, 9.0) : (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	NORMAL = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 }
@@ -55,11 +66,12 @@ void fragment(){
 	float dry = smoothstep(14.0, 150.0, age);
 	// It stands highest within its rim, so the light catches it there.
 	float rim = smoothstep(-.10, -.02, d);
-	vec2 lean = normalize(e + vec2(1e-4)) * rim * .55 * (1.0 - dry);
-	vec3 across = normalize(MODEL_MATRIX[2].xyz), along = normalize(MODEL_MATRIX[0].xyz);
+	// (What is but a few dots wide throws no light: it would flicker.)
+	float fine = smoothstep(.035, .11, fwidth(d));
+	vec2 lean = normalize(e + vec2(1e-4)) * rim * .55 * (1.0 - dry) * (1.0 - fine);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(vec3(0.0, 1.0, 0.0) + along * lean.x + across * lean.y), 0.0)).xyz);
 	ALBEDO = mix(mix(vec3(.19, .004, .004), vec3(.31, .009, .008), rim), vec3(.115, .014, .010), dry);
-	ROUGHNESS = mix(.12, .62, dry);
+	ROUGHNESS = mix(mix(.12, .62, dry), .72, fine);
 	SPECULAR = mix(.6, .3, dry);
 	ALPHA = cover * mix(.96, .88, dry);
 }

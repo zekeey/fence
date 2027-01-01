@@ -5,6 +5,7 @@ render_mode unshaded;
 uniform float much = 1.0;          // 1 .. 3, as his head is hurt.
 uniform float left = 1.0;          // Which eye.
 uniform float t = 0.0;
+uniform float gore = 1.0;
 uniform vec2 size = vec2(1280.0, 800.0);
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p){
@@ -35,6 +36,10 @@ float thick(vec2 p){
 void fragment(){
 	vec2 p = UV * size / size.y;
 	if (left < .5) p.x = size.x / size.y - p.x;
+	if (gore < .5) {
+		float wide = (.060 + .038 * much) * 2.2;
+		COLOR = vec4(.03, .03, .035, .80 * (1.0 - smoothstep(0.0, wide, p.x)));
+	} else {
 	float h = thick(p);
 	if (h < .01) discard;
 	float e = .0022;
@@ -45,4 +50,5 @@ void fragment(){
 	c *= .75 + .35 * max(0.0, dot(n, normalize(vec3(-.4, -.7, .6))));
 	float gleam = pow(max(0.0, dot(n, normalize(vec3(-.35, -.55, .75)))), 42.0);
 	COLOR = vec4(c + vec3(.55, .48, .46) * gleam * .55, cover * mix(.62, .93, smoothstep(.05, .6, h)) * min(1.0, 1.35 - p.x * .7));
+	}
 }

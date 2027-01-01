@@ -207,6 +207,7 @@ func stroke(pts,wide,color):
 
 # Blood in one eye: it runs down over that side of what he sees (art/eye.gdshader). It lies under all that is told here.
 var eye_blood
+var gore=true            # (Without blood that side is only dim.)
 func bloodied(size,left,much):
 	if eye_blood==null:
 		eye_blood=ColorRect.new()
@@ -216,8 +217,11 @@ func bloodied(size,left,much):
 		add_child(eye_blood)
 	eye_blood.visible=much>0
 	if much<1: return
-	eye_blood.size=size
-	for v in [["much",float(much)],["left",float(left)],["size",size],["t",state.t/240.]]: eye_blood.material.set_shader_parameter(v[0],v[1])
+	# (No wider than it can reach.)
+	var wide=minf(size.y*(.060+.038*much)*3.9,size.x)
+	eye_blood.size=Vector2(wide,size.y)
+	eye_blood.position=Vector2(0. if left==1 else size.x-wide,0)
+	for v in [["gore",1. if gore else 0.],["much",float(much)],["left",float(left)],["size",Vector2(wide,size.y)],["t",state.t/240.]]: eye_blood.material.set_shader_parameter(v[0],v[1])
 
 # Dust in his eyes: brown blots over everything, that clear by and by.
 var blots=[]

@@ -950,6 +950,7 @@ func _ready():
 			# moments; then the wounds from near by: --qa blood FOLDER [VIEW]
 			alone=true
 			game.setup.dress=int(args[4]) if args.size()>4 else 0
+			game.setup.gore=not (args.size()>6 and args[6]=="off")
 			var v_=int(args[3]) if args.size()>3 else 0
 			for scene_ in (["cut","thrust","artery","leg","dead"] if args.size()<6 or args[5]=="all" else [args[5]] if args[5]!="eye" else []):
 				var began_=Time.get_ticks_msec()

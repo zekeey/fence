@@ -39,7 +39,10 @@ uniform vec4 bleed_at[12];
 uniform vec4 bleed_out[12];
 uniform vec3 bleed_way[12];
 uniform float gore = 1.0;
-// Where it has spattered him (view/stains.gd): the place and how wide, and how thick it lies there.
+// Whether he is made of parts that are moved one by one, and how this one is brought back to where it is at rest.
+uniform bool parted = false;
+uniform mat4 unplace = mat4(1.0);
+// Where it has spattered him (view/stains.gd): the place, on him as he is at rest, and how wide, and how thick it lies there.
 uniform int spots = 0;
 uniform vec4 spot_at[16];
 uniform float spot_much[16];
@@ -96,6 +99,7 @@ void vertex() {
 	rest = VERTEX;
 	if (carried) carry(VERTEX, NORMAL, CUSTOM0, CUSTOM1);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	if (parted) rest = (unplace * vec4(world, 1.0)).xyz;
 }
 
 void fragment() {
@@ -241,7 +245,7 @@ void fragment() {
 	if (spots > 0) {
 		float much = 0.0;
 		for (int i = 0; i < min(spots, 16); i++) {
-			float far = length(world - spot_at[i].xyz) / spot_at[i].w;
+			float far = length(rest - spot_at[i].xyz) / spot_at[i].w;
 			much += spot_much[i] * max(0.0, 1.0 - far * far);
 		}
 		if (much > .02) {
@@ -260,10 +264,9 @@ void fragment() {
 	float soaks = mix(1.0, .55, clamp(mark.b * .8 + mark.g * .9, 0.0, 1.0));
 	blood *= 1.0 - bared * .55;
 	ALBEDO = mix(ALBEDO, mix(vec3(.090, .010, .009), mix(vec3(.175, .005, .006), vec3(.285, .010, .009), stands), fresh) * soaks, blood * .96);
-	float glints = smoothstep(.50, .72, cloudy(rest * 130.0) * .6 + cloudy(rest * 330.0) * .5);
-	ROUGHNESS = mix(ROUGHNESS, mix(.70, mix(.66, mix(.50, .20, glints), stands), fresh), blood);
+	float glints = smoothstep(.72, .82, cloudy(rest * 130.0) * .5 + cloudy(rest * 420.0) * .5);      // (As rough as .72, nothing gleams.)
+	ROUGHNESS = mix(ROUGHNESS, mix(.72, .30, glints * fresh), blood);
 	METALLIC = mix(METALLIC, 0.0, blood);
-	SPECULAR = mix(.5, .20, blood);
 	EMISSION *= 1.0 - blood;
 	}
 	if (!FRONT_FACING) {

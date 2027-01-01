@@ -793,3 +793,21 @@ Before it was 63 to 83 %, and a master's duel took 36 s. Of ten hits the first i
 
 **What a review found**, all mended and held by tests: a partner in a lesson could be killed; the word on a thrust was wrong if another key was pressed during it; a cut with the cursor in the middle of him always glanced; the strength from Q was lost on going over to another side; Q said nothing when refused for want of breath, or held too long;
 a man hurt in many places and perfectly parried could not parry the answer however right he was (`wards_from` now lets him begin as much sooner as his parry is later); and a short-winded apprentice could draw back again and again and never strike.
+
+### A film's blood, and wounds that are seen (branch `misura-wounded`; `game/view/blood.gd`, `game/view/stains.gd`, `game/art/blood.gdshader`, `game/art/splat.gdshader`, `game/art/eye.gdshader`)
+
+The player: "The blood is terrible. I don't like how it is, it obscures everything and doesn't look like real blood." Then: "It doesn't spray like it used to. It also doesn't feel real. I want it to be like a tarentino film. I also want to see the wounds."
+
+**What was wrong.** Small dark beads in the air; on the floor round brown discs one could see through, and red lines that seemed to glow; stains that swam over a man as he moved, for they were reckoned from where he stood; wounds a few millimetres wide; and over a hurt eye a flat red sheet across a third to a half of the picture.
+
+**In the air.** Each bit of blood is told to the picture once, as it leaves the wound, and its way is worked out as it is drawn: 3000 at a time cost the game's own step next to nothing. A bit reaches back to the one behind it, so a jet is one cord that thins and breaks into drops. A blow throws cords, drops and mist the way the blade went; a thrust right through bursts out behind him too; an artery jets with the heart, through the fingers if a hand is on it; a dead man's worst wound for seven seconds more; a wet blade throws drops when it is swung. There is a short wet hiss with a hit (`Sound.spurt`).
+
+**Where it falls.** A mark on the stone, drawn out the way it flew, with points and small drops before it; and into the floor's water (`bridge/spill.hpp`, unchanged), which is now drawn only where there is enough of it to be a pool. What meets a man spatters him and stays where it struck.
+
+**Wounds.** They gape more than they would, with torn cloth, skin, a raw rim and dark red within, and they glisten in small lights. Soaked cloth shows its folds. The blood over a hurt eye keeps to its edge, in runs, and covers about half as much as before.
+
+`--qa blood FOLDER VIEW DRESS WHICH` draws a cut, a thrust, an open neck, a leg, a death and the eye, in moments and from near by. `slash` and `kill` in the bridge are for that alone.
+
+**What a review found**, mended: a wound that had been bound between two bouts went on jetting through its linen; one open artery used up all the marks on the floor in five seconds (marks of blows now have a lot of their own, and the oldest shrink away); the blood over a hurt eye was drawn with "Blood" off (that side is only dim then); the switch did nothing to the picture behind the menu until the fight went on; in a lesson only he who had been hit was made clean again; marks in the shade shone as in the sun; and drops on a man's chest lit up on his sleeve when the arm passed before it (`unplace`: they are placed on him as he is at rest).
+
+**Cost.** The game's own step 0.6 to 0.7 ms on average and 1.7 at worst (0.6 and 1.4 before); a picture at 1280 x 800, all told, 4.2 ms with three arteries open and 5.7 with both men cut open (3.2 and 3.9 before).

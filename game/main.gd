@@ -172,6 +172,13 @@ func recall():
 	if not c.has_section_key("setup","twelve"): setup.learned=int(setup.learned)&2047|(int(setup.learned)>>12&1)<<11
 	sound.volume=setup.volume
 
+func switch_blood(on):
+	setup.gore=on
+	# (It is seen at once, though everything stands still behind the menu.)
+	blood.tell(1. if on else 0.)
+	if state!=null and mode=="paused": frame_state(0.)
+	keep()
+
 func keep():
 	if qa!=null:
 		return
@@ -187,6 +194,8 @@ func keep():
 
 # ---- A duel. ----
 func ask(line):
+	# (Made whole, both are clean again too.)
+	if line=="mend": for m in men: m.stains.clear()
 	return JSON.parse_string(core.run(line))
 
 # What they both wear: the cape, or the uniform. (That is read from its file when it is first wanted.)
@@ -228,6 +237,7 @@ func begin(watch,seed_value=-1):
 	closer=0.
 	blood.clear()
 	last=[0.,0.]
+	bound_at=-1
 	tip_was=[Vector3.ZERO,Vector3.ZERO]
 	tip_pace=[Vector3.ZERO,Vector3.ZERO]
 	tip_hard=[Vector3.ZERO,Vector3.ZERO]
@@ -775,6 +785,7 @@ var tip_hard=[Vector3.ZERO,Vector3.ZERO]      # (and how they went a moment ago:
 var tip_was=[Vector3.ZERO,Vector3.ZERO]
 
 # What is left in a man who is dead comes out of his worst wound, in jets that sink, for as long as it lasts.
+var bound_at=-1          # When their wounds were last bound, between two bouts.
 var last=[0.,0.]
 func last_of(i,dt):
 	var m=state.m[i]
@@ -852,7 +863,8 @@ func frame_state(dt):
 				if w[4]>.00012:
 					# What comes from an artery comes with the beat of the heart, in a jet, and there is more of it to be
 					# seen than it costs him. A hand on it stops the jet: then it wells out between the fingers.
-					var artery=int(w[5])&1020!=0
+					# (What has been bound no longer jets, unless it is opened again.)
+					var artery=int(w[5])&1020!=0 and (w[6]>=bound_at or w[4]>.0020)
 					blood.bleed(i*100+k,vec(w,7),-vec(w,10),w[4],dt,artery,k==pressed,men[i].organs.pulse(),(state.t-w[6])/TICKS,i)
 	court.update_contacts(contacts)
 	var paving=court.floor_mesh.material_override
@@ -869,6 +881,7 @@ func frame_state(dt):
 		if staggers[0]>=0: staggered_from=vec(state.m[staggers[0]].com)
 		dust.advance(dt)
 	hud.state=state
+	hud.gore=bool(setup.gore)
 	# (A skip has taken him out of what he was drawing back for.)
 	if state.m[0].doing=="skipping" and leaves:
 		leaves=false
@@ -1039,6 +1052,7 @@ func happen(e):
 			if int(state.mortal)==1: hud.say("There will be no other bout: the wound is mortal",hud.INK)
 		15:
 			# And the next begins: both in their places, their wounds bound.
+			bound_at=state.t
 			for i in 2:
 				men[i].dressed(state.m[i])
 				trails[i].clear()

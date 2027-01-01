@@ -149,7 +149,8 @@ back. With the hand on it a wound loses a little more than half of what it would
 left arm holds nothing; neither can he get at a shin, his back, or that arm itself. In a duel to the death nothing is bound. Only blood in the eye dries, in a quarter of a minute.
 
 A wound is a real opening: cloth, skin, fat, muscle and bone show in it. A cut that hurts belly or chest badly lays it open, and one sees the organs; bowel slips out of an open belly, and goes back
-when a hand is held to it. Blood lies on the floor and runs along the joints and the carving. None of it changes the fight, and "Blood" in the menu turns all of it off.
+when a hand is held to it. The blood is a film's blood: it bursts from a blow the way the blade went, an open artery throws it in jets with the beat of the heart, through the fingers too if a hand is on it, and a dead man's worst wound
+goes on for some seconds. It spatters both of you, flies off a wet blade that is swung, marks the stone, and where there is enough of it stands in pools and runs along the joints and the carving. None of it changes the fight, and "Blood" in the menu turns all of it off.
 
 ### To the death, or to first blood
 

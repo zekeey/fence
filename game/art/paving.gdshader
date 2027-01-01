@@ -187,7 +187,7 @@ void fragment(){
 			deep=mix(smoothstep(1.5,4.,above),smoothstep(.10,.9,stands),open_stone);
 			thick=mix(smoothstep(.06,.5,above),smoothstep(.07,.16,stands+wander*.05),open_stone);
 			// Where it has run and gone, the stone is red from it, unevenly.
-			damp=smoothstep(.022,.075,stands+wander*.055)*(.55+.6*noise(p*41.));
+			damp=smoothstep(.045,.080,stands+wander*.075)*(.55+.6*noise(p*41.));
 			float age=aged>0.?now-first/aged:0.;
 			old=smoothstep(40.,220.,age);
 		}
@@ -203,7 +203,7 @@ void fragment(){
   shadow=max(shadow,ground_shadow(p,contacts[i],contacts[i+1]));
  }
 	vec3 colour=base*(1.-wet*.34)+wet*vec3(.16,.19,.22)*fres;
-	colour=mix(colour,colour*mix(vec3(.62,.13,.10),vec3(.50,.24,.19),old),clamp(damp,0.,1.)*.62*gore);
+	colour=mix(colour,colour*mix(vec3(.62,.13,.10),vec3(.50,.24,.19),old),clamp(damp,0.,1.)*.50*gore);
 	// A thin layer is a dark stain the stone shows through; it turns into
 	// red blood as it thickens.
 	vec3 thin=mix(colour*vec3(.60,.07,.05),blood_colour,.45);

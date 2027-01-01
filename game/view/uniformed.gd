@@ -334,7 +334,11 @@ func wound(list,now,gore,pressed=-1):
 		var shells=materials[seg]
 		if extras.has(seg): shells=shells+extras[seg]
 		var h=holes.get(seg,[])
-		for m in shells: m.set_shader_parameter("holes",h.size())
+		var back_=Transform3D(Basis.IDENTITY,centres[seg])*parts[seg].global_transform.affine_inverse()
+		for m in shells:
+			m.set_shader_parameter("holes",h.size())
+			m.set_shader_parameter("parted",true)
+			m.set_shader_parameter("unplace",back_)
 		if h.size():
 			var from=PackedVector4Array()
 			var to=PackedVector4Array()

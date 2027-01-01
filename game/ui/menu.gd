@@ -115,7 +115,7 @@ func settings():
 	var h=row("Blood")
 	var c=CheckButton.new()
 	c.button_pressed=game.setup.gore
-	c.toggled.connect(func(v): game.setup.gore=v; game.keep())
+	c.toggled.connect(func(v): game.switch_blood(v))
 	h.add_child(c)
 
 func open(which):
