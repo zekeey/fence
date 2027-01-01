@@ -205,31 +205,19 @@ func stroke(pts,wide,color):
 		draw_line(pts[i],pts[i+1],color,wide)
 	for p in pts: draw_circle(p,wide*.5,color)
 
-# Blood in one eye: it runs down over that side of what he sees.
-var runs=[]
+# Blood in one eye: it runs down over that side of what he sees (art/eye.gdshader). It lies under all that is told here.
+var eye_blood
 func bloodied(size,left,much):
-	if runs.is_empty():
-		var r=RandomNumberGenerator.new()
-		r.seed=11
-		for i in 16: runs.append([r.randf(),r.randf_range(.25,1.),r.randf_range(.5,1.),r.randf_range(0.,TAU)])
-	var wide=size.x*[.30,.30,.40,.48][much]
-	var deep=[.62,.62,.78,.88][much]
-	var edge=0. if left==1 else size.x
-	var way=1. if left==1 else -1.
-	var red=Color(.36,.02,.015)
-	var pts=PackedVector2Array([Vector2(edge,0),Vector2(edge+way*wide,0),Vector2(edge+way*wide*.8,size.y),Vector2(edge,size.y)])
-	draw_polygon(pts,PackedColorArray([Color(red,deep),Color(red,0),Color(red,0),Color(red,deep*.85)]))
-	var now=Time.get_ticks_msec()*.0004
-	for q in runs:
-		var x=edge+way*wide*q[0]*.8
-		var tall=size.y*(.25+.7*q[1])*(1. if much>1 else .75)
-		var thick=lerpf(26.,9.,q[0])*q[2]
-		var a=(1.-q[0]*.75)*deep*.7
-		var last=Vector2(x,-10)
-		for i in 9:
-			var next=Vector2(x+sin(i*.9+q[3]+now)*8.,tall*(i+1)/9.)
-			draw_line(last,next,Color(red.lightened(.05),a*(1.-i/11.)),thick*(1.-i*.06),true)
-			last=next
+	if eye_blood==null:
+		eye_blood=ColorRect.new()
+		eye_blood.material=preload("res://art/style.gd").made("eye")
+		eye_blood.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		eye_blood.show_behind_parent=true
+		add_child(eye_blood)
+	eye_blood.visible=much>0
+	if much<1: return
+	eye_blood.size=size
+	for v in [["much",float(much)],["left",float(left)],["size",size],["t",state.t/240.]]: eye_blood.material.set_shader_parameter(v[0],v[1])
 
 # Dust in his eyes: brown blots over everything, that clear by and by.
 var blots=[]
@@ -249,7 +237,7 @@ func _draw():
 	var W=get_viewport_rect().size.x
 	var H=get_viewport_rect().size.y
 	var me=state.m[0]
-	if int(me.hurt[0])>0: bloodied(Vector2(W,H),int(me.eye),int(me.hurt[0]))
+	if int(me.hurt[0])>0 or eye_blood!=null: bloodied(Vector2(W,H),int(me.eye),int(me.hurt[0]))
 	if me.blind>0.: dusted(Vector2(W,H),me.blind)
 	var him=state.m[1]
 	bar(Vector2(34,44),330,me,BLUE,"You",false)

@@ -21,8 +21,8 @@ const SCENE_TRIS=100000
 const SCENE_DRAWS=160
 
 # The shaders there are. Each takes the light by art/style.gdshaderinc, but those that are light or ink themselves.
-const SHADERS=["body","ink","metal","organ","paving","plain","steel","stone","air","spark"]
-const UNLIT=["ink","air","spark"]
+const SHADERS=["body","ink","metal","organ","paving","plain","steel","stone","air","spark","blood","splat","eye"]
+const UNLIT=["ink","air","spark","eye"]
 
 # Colours are those of old cloth, stone and leather: none glaring, none quite black or white. (The court is bright:
 # what is to look white has a value of about .65.)

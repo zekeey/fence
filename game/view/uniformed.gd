@@ -113,6 +113,7 @@ func build(shapes,owner_id,colors):
 	bloodied=0.
 	extras={}
 	torn={}
+	stains.clear()
 	first=-1
 	for i in shapes.bodies.size():
 		if int(shapes.bodies[i].owner)==owner_id and first<0:
@@ -191,6 +192,7 @@ func build(shapes,owner_id,colors):
 # ---- Linen, that was wound round his wounds between two bouts: a few turns on each part that has one, drawn tight. ----
 var bands={}
 var extras={}            # What is worn over a part and is cut with it: his belt, his hair.
+var stains=preload("res://view/stains.gd").new()
 var torn={}              # Of each wound, where it is in the parts beside the one it was made in: there it stays.
 var bloodied=0.          # How long his free hand has been at a wound.
 const SAME={UPPER_L:UPPER_R,FORE_L:FORE_R,HAND_L:HAND_R,THIGH_L:THIGH_R,SHIN_L:SHIN_R}
@@ -271,12 +273,19 @@ func place(b,_dt=0.):
 func bone(seg):
 	return parts[seg].global_transform
 
+var wounds_had=0
 # His wounds as the simulation has them, for the shells they are in.
 func wound(list,now,gore,pressed=-1):
 	var holes={}
 	var bleeds={}
 	var open=false
-	if list.size()<torn.size(): torn={}
+	if list.size()<wounds_had:
+		torn={}
+		stains.ways={}
+		# (Made whole, as in a lesson, he is clean again too.)
+		if list.is_empty(): stains.clear()
+	wounds_had=list.size()
+	var speckled=stains.told(self)
 	for q in list.size():
 		var w=list[q]
 		var seg=int(w[0])
@@ -286,6 +295,7 @@ func wound(list,now,gore,pressed=-1):
 		var inward=vec(w,10)
 		var along=vec(w,13)
 		var age=(now-w[6])/240.
+		var runs=stains.way(q,parts[seg].global_transform,clampf(w[4]*60.,.2,1.5))
 		# Neighbours share the skin over a joint.
 		for part in near(seg):
 			if int(w[1])>0 and gore>0. and (part==seg or int(w[16])==1 or w[3]>.12 and int(w[1])==1):
@@ -293,8 +303,10 @@ func wound(list,now,gore,pressed=-1):
 					holes[part]=[]
 				if holes[part].size()<16:
 					# A cut gapes, the more the deeper it is; a trunk laid open does so over a moment, and less with a hand on it.
-					var half=(.5*w[3]+.006) if int(w[1])==1 else .0125
-					var gape=clampf(.0030+w[2]*.16,.0035,.0115) if int(w[1])==1 else .0050
+					# (Wider than it would: it is to be seen from where he who made it stands.)
+					var half=(.5*w[3]+.014) if int(w[1])==1 else .0185
+					var gape=clampf(.0095+w[2]*.30,.0100,.0260) if int(w[1])==1 else .0120
+					gape*=smoothstep(-.02,.12,age)
 					var opened=int(w[16])==1
 					if opened:
 						open=true
@@ -316,8 +328,8 @@ func wound(list,now,gore,pressed=-1):
 			if not bleeds.has(part):
 				bleeds[part]=[]
 			if bleeds[part].size()<12 and w[4]>.00003:
-				var run=clampf(age*(.02+w[4]*9.),0.,.06+clampf(w[4]*32.,0.,.42))
-				bleeds[part].append([at,run,-inward,clampf(1.2-age*.01,.35,1.)])
+				var run=clampf(age*(.05+w[4]*14.),0.,.10+clampf(w[4]*38.,0.,.46))
+				bleeds[part].append([at,run,-inward,clampf(1.2-age*.01,.35,1.),runs])
 	for seg in SEGS:
 		var shells=materials[seg]
 		if extras.has(seg): shells=shells+extras[seg]
@@ -345,6 +357,7 @@ func wound(list,now,gore,pressed=-1):
 		for m in materials[seg]:
 			m.set_shader_parameter("bleeds",r.size())
 			m.set_shader_parameter("gore",gore)
+			stains.send(m,speckled)
 		if r.size():
 			var at=PackedVector4Array()
 			var out=PackedVector4Array()
@@ -352,7 +365,7 @@ func wound(list,now,gore,pressed=-1):
 			for x in r:
 				at.append(Vector4(x[0].x,x[0].y,x[0].z,x[1]))
 				out.append(Vector4(x[2].x,x[2].y,x[2].z,x[3]))
-				way.append(Vector3.DOWN)
+				way.append(x[4])
 			while at.size()<12:
 				at.append(Vector4(0,-99,0,0)); out.append(Vector4(0,1,0,0)); way.append(Vector3.DOWN)
 			for m in materials[seg]:

@@ -108,6 +108,7 @@ func _ready():
 	add_child(blood)
 	blood.core=core
 	blood.setup(court.floor_mesh.material_override)
+	blood.men=men
 	sound=preload("res://view/sound.gd").new()
 	add_child(sound)
 	get_tree().auto_accept_quit=false
@@ -226,6 +227,10 @@ func begin(watch,seed_value=-1):
 	knock_v=Vector3.ZERO
 	closer=0.
 	blood.clear()
+	last=[0.,0.]
+	tip_was=[Vector3.ZERO,Vector3.ZERO]
+	tip_pace=[Vector3.ZERO,Vector3.ZERO]
+	tip_hard=[Vector3.ZERO,Vector3.ZERO]
 	cursor=Vector2.ZERO
 	press=0
 	cancel_actions()
@@ -764,6 +769,29 @@ func his_near():
 		"striking","lunging": return 1.
 	return 0.
 
+# How the points of the swords go, m/s.
+var tip_pace=[Vector3.ZERO,Vector3.ZERO]
+var tip_hard=[Vector3.ZERO,Vector3.ZERO]      # (and how they went a moment ago: a blow is stopped by what it hits)
+var tip_was=[Vector3.ZERO,Vector3.ZERO]
+
+# What is left in a man who is dead comes out of his worst wound, in jets that sink, for as long as it lasts.
+var last=[0.,0.]
+func last_of(i,dt):
+	var m=state.m[i]
+	last[i]+=dt
+	if last[i]>7.: return
+	var worst=-1
+	var most=-1.
+	for k in m.wounds.size():
+		var w=m.wounds[k]
+		if int(w[1])==0: continue
+		var much=w[4]+(.02 if int(w[5])&1020 else 0.)+(.03 if state.t-w[6]<TICKS*(last[i]+1.) else 0.)+w[2]*.05
+		if much>most: most=much; worst=k
+	if worst<0: return
+	var w=m.wounds[worst]
+	var beats=fmod(last[i]*(1.9-.13*last[i]),1.)
+	blood.bleed(i*100+99,vec(w,7),-vec(w,10),.030*exp(-last[i]*.34),dt,true,false,.35+1.5*exp(-20.*(beats-.2)*(beats-.2)),last[i],i)
+
 func vec(a,k=0):
 	return Vector3(a[k],a[k+1],a[k+2])
 
@@ -811,14 +839,21 @@ func frame_state(dt):
 			contacts.append(Vector4(state.b[k],state.b[k+1],state.b[k+2],.06 if seg>20 else .14))
 		if m.lodged>.02:
 			swords[i].stain(m.lodged+.02,state.t)
-		if gore>0. and dt>0. and not m.dead:
-			for k in m.wounds.size():
+		if dt>0.:
+			tip_pace[i]=((tip-tip_was[i])/dt).limit_length(30.) if tip_was[i]!=Vector3.ZERO else Vector3.ZERO
+			tip_was[i]=tip
+			tip_hard[i]=tip_pace[i] if tip_pace[i].length()>tip_hard[i].length() else tip_hard[i]*exp(-dt*9.)
+		if gore>0. and dt>0.:
+			# (A wet blade that is swung throws off what is on it.)
+			if swords[i].coat>.01 and state.t-swords[i].bloody_at<240*9 and tip_pace[i].length()>4.: blood.flung(tip,tip_pace[i],dt)
+			if m.dead: last_of(i,dt)
+			else: for k in m.wounds.size():
 				var w=m.wounds[k]
 				if w[4]>.00012:
 					# What comes from an artery comes with the beat of the heart, in a jet, and there is more of it to be
 					# seen than it costs him. A hand on it stops the jet: then it wells out between the fingers.
 					var artery=int(w[5])&1020!=0
-					blood.bleed(vec(w,7),-vec(w,10),w[4]*(2.2*men[i].organs.pulse() if artery else 1.),dt,artery,k==pressed)
+					blood.bleed(i*100+k,vec(w,7),-vec(w,10),w[4],dt,artery,k==pressed,men[i].organs.pulse(),(state.t-w[6])/TICKS,i)
 	court.update_contacts(contacts)
 	var paving=court.floor_mesh.material_override
 	paving.set_shader_parameter("gore",gore)
@@ -934,7 +969,15 @@ func happen(e):
 				var into=(men[who].bone(2).origin-men[1-who].bone(2).origin).normalized()
 				strike_eye(into,1.3 if mine else 1.9)
 				if setup.gore and e[6]>.005:
-					blood.splash(at,(at-men[who].bone(2).origin).normalized(),clampf(e[6]*12.,.2,1.4))
+					# (Out of the wound this hit has made, and the way the blade went that made it.)
+					var out=(at-men[who].bone(seg).origin).normalized()
+					for w in state.m[who].wounds:
+						if int(w[0])==seg and vec(w,7).distance_to(at)<.12: out=-vec(w,10)
+					var hard=clampf(.25+e[6]*9.,.3,1.5)
+					blood.burst(at,out,tip_hard[1-who],hard,kind==2,who)
+					sound.spurt(hard)
+					# Run through, it comes out behind him as well.
+					if kind==2 and e[6]>.18: blood.burst(at-out*minf(e[6],.26),-out,Vector3.ZERO,hard*.7,true,who)
 				swords[1-who].stain(clampf(.12+e[6]*2.,.1,.5),state.t)
 			# Said once it is as deep as it goes: the last word on it stands.
 			var organs=[]

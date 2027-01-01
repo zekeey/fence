@@ -39,6 +39,10 @@ uniform vec4 bleed_at[12];
 uniform vec4 bleed_out[12];
 uniform vec3 bleed_way[12];
 uniform float gore = 1.0;
+// Where it has spattered him (view/stains.gd): the place and how wide, and how thick it lies there.
+uniform int spots = 0;
+uniform vec4 spot_at[16];
+uniform float spot_much[16];
 uniform float drenched = 0.0;     // A hand that is red all over from a wound it was at.
 uniform bool dyed = false;        // Whether the mesh carries dyes, or is all of the one tint (linen).
 uniform vec4 dyes[16] : source_color;
@@ -52,6 +56,7 @@ const int SILVER = 8;
 const int STEEL = 9;
 const int GEM = 10;
 varying vec3 world;
+varying vec3 rest;                  // The place on him, as he stands at rest: what lies on him does not swim as he moves.
 float mottle(vec3 p){ return fract(sin(dot(floor(p),vec3(12.9898,78.233,37.719)))*43758.5453); }
 float cloudy(vec3 p){
 	vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
@@ -76,10 +81,19 @@ float beside(int i, vec3 p, out vec3 lies){
 	float gape=hole_from[i].w*sqrt(left)*sqrt(max(0.,1.-e*e/(half_e*half_e)));
 	return max(max(abs(f)-gape,abs(e)-half_e),max(s-reach,-s));
 }
+// Drops that have struck him: round, of every size, the closer together the thicker it lies. How far inside one a place is.
+float speckle(vec3 p, float size, float much){
+	vec3 i = floor(p / size), f = fract(p / size);
+	float h = mottle(i + 3.7);
+	vec3 c = vec3(.5) + (vec3(mottle(i + 11.3), mottle(i + 23.9), mottle(i + 41.1)) - .5) * .5;
+	float r = .10 + .36 * fract(h * 7.31) * (.4 + .6 * much);
+	return h < much ? 1.0 - smoothstep(r * .84, r, length(f - c)) : 0.0;
+}
 float wave(float x){ return fract(sin(x)*43758.5453); }
 float lane(float x){ float i=floor(x); float f=fract(x); f=f*f*(3.-2.*f); return mix(wave(i),wave(i+1.),f); }
 
 void vertex() {
+	rest = VERTEX;
 	if (carried) carry(VERTEX, NORMAL, CUSTOM0, CUSTOM1);
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -104,13 +118,13 @@ void fragment() {
 	float bared = 0.0;
 	int into = -1;
 	vec3 lies = vec3(0.0);
-	float frayed = holes > 0 ? (cloudy(world * 420.0) - .5) * .0022 : 0.0;
+	float frayed = holes > 0 ? (cloudy(rest * 420.0) - .5) * .0022 : 0.0;
 	for (int i = 0; i < min(holes, 16); i++) {
 		float d = beside(i, world, lies);
 		if (d < 0.0 && FRONT_FACING) into = i;
 		// The cloth is torn wider than the flesh, and the skin round it is raw.
-		raw = max(raw, (1.0 - smoothstep(.0005, .0045, d)) * hole_to[i].w);
-		bared = max(bared, (1.0 - smoothstep(.0040, .0052, d + frayed)) * hole_to[i].w);
+		raw = max(raw, (1.0 - smoothstep(.0015, .0060, d + frayed)) * hole_to[i].w);
+		bared = max(bared, (1.0 - smoothstep(.0100, .0116, d + frayed * 2.6)) * hole_to[i].w);
 	}
 	if (into >= 0) {
 		vec3 look = normalize(world - CAMERA_POSITION_WORLD);
@@ -138,10 +152,10 @@ void fragment() {
 		float deep = abs(dot(p - world, along));
 		float rough_edge = (cloudy(p * 260.0) - .5) * .0022;
 		float d = deep + rough_edge;
-		vec3 c = vec3(.34, .030, .026);
+		vec3 c = vec3(.40, .026, .022);
 		// Muscle, its fibres running down the limb.
 		float fibre = cloudy(vec3(dot(p, across), dot(p, hole_edge[into].xyz), dot(p, along) * .3) * 700.0);
-		c = mix(c, vec3(.52, .085, .065), fibre * .8);
+		c = mix(c, vec3(.64, .085, .060), fibre * .8);
 		if (d < layers.x + layers.y + layers.z) c = mix(vec3(.58, .38, .19), vec3(.70, .53, .32), cloudy(p * 330.0));
 		if (d < layers.x + layers.y) c = under * .80;
 		if (d < layers.x) c = cloth * .6;
@@ -156,13 +170,14 @@ void fragment() {
 		}
 		// Blood over all of it, the more the lower and the deeper.
 		float film = smoothstep(.30, .75, cloudy(p * 150.0) + deep * 9.0 + .12);
-		c = mix(c, vec3(.23, .010, .008), film * .62 * gore);
-		ALBEDO = c * mix(1.0, .38, smoothstep(.004, .055, deep));
+		c = mix(c, vec3(.30, .006, .006), film * .58 * gore);
+		ALBEDO = c * mix(1.0, .30, smoothstep(.006, .050, deep));
 		vec3 n = normalize(-sign(lies.y) * across - along * .55);
 		if (lies.z > (length(hole_to[into].xyz - hole_from[into].xyz) - .03) * .85) n = -along;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-		ROUGHNESS = mix(.46, .20, film);
-		SPECULAR = .45;
+		// It glistens, but in small lights, not all at once.
+		ROUGHNESS = mix(.72, .24, smoothstep(.60, .74, cloudy(p * 300.0)));
+		SPECULAR = .40;
 		METALLIC = 0.0;
 	} else {
 	// Folds lie in the shade, then the seams in ink, and over them the silver thread.
@@ -179,14 +194,14 @@ void fragment() {
 		EMISSION = cloth * style_mirror(r, ROUGHNESS) * bright * (slot == GEM ? .9 : .55) * (1.0 - bared);
 		ALBEDO *= mix(1.0, .62, bright);
 	}
-	ALBEDO = mix(ALBEDO, mix(under * .72, vec3(.20, .012, .010), smoothstep(.25, .7, cloudy(world * 190.0) + .15) * gore), bared);
-	ALBEDO = mix(ALBEDO, vec3(.27, .020, .017), raw * .85);
-	ROUGHNESS = mix(ROUGHNESS, .32, raw);
+	ALBEDO = mix(ALBEDO, mix(under * .80, vec3(.30, .010, .009), smoothstep(.34, .70, cloudy(rest * 190.0) + .02) * gore * .75), bared);
+	ALBEDO = mix(ALBEDO, vec3(.56, .070, .050), raw * .92);
+	ROUGHNESS = mix(ROUGHNESS, mix(.70, .22, smoothstep(.55, .70, cloudy(rest * 260.0))), max(raw, bared * .7));
 	float blood = 0.0;
-	float ragged = bleeds > 0 ? (cloudy(world * 46.0) - .5) * .034 + (cloudy(world * 160.0) - .5) * .010 : 0.0;
+	float ragged = bleeds > 0 ? (cloudy(rest * 46.0) - .5) * .034 + (cloudy(rest * 160.0) - .5) * .010 : 0.0;
 	float fresh = 0.0;
 	if (drenched > 0.0) {
-		float wet_here = smoothstep(1.0 - drenched * .95, 1.15 - drenched * .75, cloudy(world * 70.0) * .55 + cloudy(world * 210.0) * .45);
+		float wet_here = smoothstep(1.0 - drenched * .95, 1.15 - drenched * .75, cloudy(rest * 70.0) * .55 + cloudy(rest * 210.0) * .45);
 		blood = max(blood, wet_here);
 		fresh = max(fresh, wet_here * .9);
 	}
@@ -194,11 +209,12 @@ void fragment() {
 		vec3 d = world - bleed_at[i].xyz;
 		float reach = bleed_at[i].w;
 		// Only on the side the wound faces.
-		if (dot(d, bleed_out[i].xyz) < -.035) continue;
+		float round_him = max(0.0, -.010 - dot(d, bleed_out[i].xyz));
+		if (round_him > .09) continue;
 		// It soaks into what he wears, farther downward, with an edge like water in cloth.
 		float drop = max(0.0, dot(d, bleed_way[i]));
-		float soaked = length(d) - drop * .45 + ragged;
-		float near = 1.0 - smoothstep(.008 + reach * .10, .017 + reach * .125, soaked);
+		float soaked = length(d) * (dot(d, bleed_way[i]) < 0.0 ? 1.0 - 1.1 * dot(d, bleed_way[i]) / (length(d) + .001) : 1.0) - drop * .45 + ragged + round_him * 1.6;
+		float near = 1.0 - smoothstep(.014 + reach * .19, .022 + reach * .215, soaked);
 		vec3 way = bleed_way[i];
 		vec3 outward = bleed_out[i].xyz;
 		// Down the skin: the way it ran, without any part into the body.
@@ -213,7 +229,7 @@ void fragment() {
 			float across = abs(dot(d, side) - offset - wiggle);
 			float long = reach * (.55 + .45 * wave(seed + 2.0));
 			// Thinner as it runs, ending in a bead where it has stopped.
-			float width = (.003 + .0025 * wave(seed + 1.0)) * (1.15 - .55 * clamp(below / max(long, .01), 0.0, 1.0));
+			float width = (.0036 + .0034 * wave(seed + 1.0)) * (1.15 - .55 * clamp(below / max(long, .01), 0.0, 1.0));
 			float head = 1.0 - smoothstep(long * .9, long, below);
 			float bead = 1.0 - smoothstep(width * 1.3, width * 2.0, length(vec2(across, below - long * .92)));
 			run = max(run, max((1.0 - smoothstep(width * .6, width, across)) * step(-.01, below) * head, bead * step(.02, long)));
@@ -222,12 +238,32 @@ void fragment() {
 		blood = max(blood, here);
 		fresh = max(fresh, here * bleed_out[i].w);
 	}
+	if (spots > 0) {
+		float much = 0.0;
+		for (int i = 0; i < min(spots, 16); i++) {
+			float far = length(world - spot_at[i].xyz) / spot_at[i].w;
+			much += spot_much[i] * max(0.0, 1.0 - far * far);
+		}
+		if (much > .02) {
+			much = min(much, 1.0);
+			float drops = max(max(speckle(rest, .0125, much * .75), speckle(rest + 3.1, .0062, much)), speckle(rest + 7.7, .027, (much - .25) * .8));
+			// Thick enough, it is no longer drops.
+			drops = max(drops, smoothstep(.0, .08, much - .62 + (cloudy(rest * 60.0) - .5) * .7));
+			blood = max(blood, drops);
+			fresh = max(fresh, drops * .85);
+		}
+	}
 	blood *= gore;
 	// (Cloth that has drunk it is dark; where it still stands it is red.)
-	float stands = blood > 0.0 ? smoothstep(.35, .7, cloudy(world * 85.0) * .6 + cloudy(world * 24.0) * .5) : 0.0;
-	ALBEDO = mix(ALBEDO, mix(vec3(.085, .012, .010), mix(vec3(.13, .010, .009), vec3(.25, .011, .009), stands), fresh), blood * .94);
-	ROUGHNESS = mix(ROUGHNESS, mix(.62, mix(.40, .15, stands), fresh), blood);
+	float stands = blood > 0.0 ? smoothstep(.35, .7, cloudy(rest * 85.0) * .6 + cloudy(rest * 24.0) * .5) : 0.0;
+	// (The folds and the seams of it are seen through what it has drunk.)
+	float soaks = mix(1.0, .55, clamp(mark.b * .8 + mark.g * .9, 0.0, 1.0));
+	blood *= 1.0 - bared * .55;
+	ALBEDO = mix(ALBEDO, mix(vec3(.090, .010, .009), mix(vec3(.175, .005, .006), vec3(.285, .010, .009), stands), fresh) * soaks, blood * .96);
+	float glints = smoothstep(.50, .72, cloudy(rest * 130.0) * .6 + cloudy(rest * 330.0) * .5);
+	ROUGHNESS = mix(ROUGHNESS, mix(.70, mix(.66, mix(.50, .20, glints), stands), fresh), blood);
 	METALLIC = mix(METALLIC, 0.0, blood);
+	SPECULAR = mix(.5, .20, blood);
 	EMISSION *= 1.0 - blood;
 	}
 	if (!FRONT_FACING) {

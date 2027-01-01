@@ -18,7 +18,7 @@ void fragment(){
 	float ragged=(noise1(local.z*900.+local.y*60.)-.5)*.06;
 	float cover=(1.-smoothstep(coat-.03,coat+.01,back+ragged))*step(.001,coat)*gore;
 	float dry=smoothstep(5.,80.,age);
-	vec3 blood=mix(vec3(.30,.012,.010),vec3(.17,.045,.03),dry);
+	vec3 blood=mix(vec3(.36,.008,.007),vec3(.15,.022,.016),dry);
 	ALBEDO=mix(steel,blood,cover);
 	METALLIC=mix(.55,.05,cover);
 	ROUGHNESS=mix(rough,mix(.12,.55,dry),cover);

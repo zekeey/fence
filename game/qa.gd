@@ -709,7 +709,7 @@ func _ready():
 				fresh_duel(seed_value)
 				game.ask("practice"); game.ask("place 3."); wait(5); game.ask("gape 0 .1 1"); wait(200)
 				var him=game.men[1]
-				shows.append([him.organs.inside[0].visible,him.organs.loop.visible,int(him.materials_of(1).get_shader_parameter("holes"))>0,game.blood.drops.size()>0 or game.blood.quiet<60])
+				shows.append([him.organs.inside[0].visible,him.organs.loop.visible,int(him.materials_of(1).get_shader_parameter("holes"))>0,game.blood.air_next>0 or game.blood.quiet<60])
 			failed+=check(shows==[[false,false,false,false],[true,true,true,true]],"the switch for blood turns all of it off, and on again: %s" % [shows])
 			# Drawn back, the place it goes for is named, and it is hurt when it lands.
 			var named=[]
@@ -935,6 +935,7 @@ func _ready():
 				game.advance(1./60.)
 				for m in 2:
 					if open_at<0 and game.state.m[m].bowel.size(): open_at=k; close_up=m
+				if open_at<0 and k>60*25: break
 				if open_at>=0 and (k-open_at) in [3,40,120,300,600]:
 					view=[12,13,3,0][shots%4]
 					for j in 6: game.follow(.2)
@@ -944,6 +945,53 @@ func _ready():
 				view=v
 				for j in 20: game.follow(.2)
 				await shot("%s/gore_end_%d.png" % [folder,v])
+		"blood":
+			# The blood, by itself: a cut, a thrust through him, an artery, a death, and the blood in one's own eye, in strips of
+			# moments; then the wounds from near by: --qa blood FOLDER [VIEW]
+			alone=true
+			game.setup.dress=int(args[4]) if args.size()>4 else 0
+			var v_=int(args[3]) if args.size()>3 else 0
+			for scene_ in (["cut","thrust","artery","leg","dead"] if args.size()<6 or args[5]=="all" else [args[5]] if args[5]!="eye" else []):
+				var began_=Time.get_ticks_msec()
+				game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE; game.hud.visible=false
+				view=v_
+				game.ask("practice"); game.ask("place 1.55"); wait(30)
+				var strip_=Image.create(640*3,400*2,false,Image.FORMAT_RGB8)
+				match scene_:
+					"cut": game.ask("slash 2 .55 .05 0")
+					"thrust": game.ask("slash 1 .0 .24 1")
+					"artery": game.ask("slash 4 .3 .05 0 1")
+					"leg": game.ask("slash 3 .4 .06 0 1")
+					"dead":
+						game.ask("slash 4 .2 .07 0 1"); game.ask("slash 2 -.5 .06 0"); game.ask("kill")
+				if v_ in [12,13]: game.men[0].hide_head(false)
+				game.tip_hard[0]=Vector3(-7,-3,0)
+				if scene_!="dead" or true:
+					game.state=game.ask("state")
+					var w=game.state.m[1].wounds[0]
+					game.happen([1,0,1,0,int(w[0]),int(w[1]),w[2],0,0,w[7],w[8],w[9],3])
+				var n_=0
+				for k in 200:
+					game.advance(1./60.)
+					if k in [3,8,16,36,80,190]:
+						await get_tree().process_frame
+						await RenderingServer.frame_post_draw
+						var im=get_viewport().get_texture().get_image()
+						im.convert(Image.FORMAT_RGB8)
+						if k in [16,190]: im.save_png("%s/blood_%s_%d.png" % [folder,scene_,k])
+						im.resize(640,400,Image.INTERPOLATE_LANCZOS)
+						strip_.blit_rect(im,Rect2i(0,0,640,400),Vector2i(640*(n_%3),400*(n_/3)))
+						n_+=1
+				strip_.save_png("%s/strip_%s.png" % [folder,scene_])
+				view=14; close_up={"cut":2,"thrust":1,"artery":4,"leg":21,"dead":2}[scene_]
+				game.follow(1.)
+				await shot("%s/near_%s.png" % [folder,scene_])
+				print(scene_," %d ms" % (Time.get_ticks_msec()-began_))
+			for much_ in ([1,3] if args.size()<6 or args[5] in ["all","eye"] else []):
+				game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+				view=v_
+				game.ask("practice"); game.ask("hurt 0 %d 1" % much_); wait(40)
+				await shot("%s/eye_%d.png" % [folder,much_])
 		"dance":
 			# Four turns of an exchange between two masters, a picture every twentieth of a second: --qa dance FOLDER WEAPON
 			game.setup.mine=int(args[3]); game.setup.his=int(args[3]); game.setup.level=2
@@ -1170,10 +1218,11 @@ func _ready():
 			# How long the window takes to draw two men, whole, then both cut open and bleeding: --qa draws FOLDER
 			alone=true
 			view=0
-			for hurt in [false,true]:
+			for hurt in [0,1,2]:
 				game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 				game.ask("practice"); game.ask("place 1.5"); wait(30)
-				if hurt:
+				if hurt==2: for g in ["slash 4 .3 .05 0 1","slash 3 .4 .06 0 1","slash 1 0 .2 1 1"]: game.ask(g)
+				if hurt==1:
 					for k in 2: for g in ["gape 0 .12 1","gape 1 -.35 1","gape 2 1.2 0","gape 3 .5 0","gape 4 .9 0"]: game.ask(g)
 				wait(240)
 				await get_tree().process_frame
@@ -1182,7 +1231,7 @@ func _ready():
 					game.advance(1./60.)
 					RenderingServer.force_draw(false)
 				get_viewport().get_texture().get_image()
-				print("%s: %.2f ms a frame, all told" % ["cut open" if hurt else "whole",(Time.get_ticks_usec()-t)/60000.])
+				print("%s: %.2f ms a frame, all told" % [["whole","cut open","three arteries open"][hurt],(Time.get_ticks_usec()-t)/60000.])
 		"speed":
 			game.begin(true,seed_value)
 			view=0
