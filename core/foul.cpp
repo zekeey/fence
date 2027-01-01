@@ -381,7 +381,7 @@ void Mind::answer_in_kind(const World& w, const Combatant& me, const Combatant& 
         // (Near enough to be at him as soon as he has.)
         want_ = 2.2;
         until_ = tick + 60;
-        next_ = tick + 4;
+        next_ = tick + 4 + 90 * level;      // (Against a helpless man he would be so much the sooner. He only waits.)
         return;
     }
     if (him.fouls() == 0 || level == 0 || tick < foul_at_ || me.wind < 0.35) return;

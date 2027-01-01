@@ -100,7 +100,12 @@ ArmPose Combatant::crosses(const Comes& c, const ArmPose& like, const ArmPose& n
     static const int seg[4] = {ClavR, UpperArmR, ForearmR, HandR};
     const SwordDef& d = sword_def(sword);
     const Body& T = h.b(Thorax);
-    const V3 to = whole(unrotate(T.q, vlerp(c.a, c.b, c.at) - T.x)), his = whole(unrotate(T.q, normalize(c.b - c.a)));
+    // (Where it would come to him behind his back, or over his head, he does not wait for it there: he meets another part of the
+    // same blade, before him, where an arm can be.)
+    const V3 before_him = T.x + rotate(T.q, V3{0.06, 0.10, -0.46}), lies_so = c.b - c.a;
+    const double far = len(vlerp(c.a, c.b, c.at) - before_him), nearer = clamp(dot(before_him - c.a, lies_so) / max2(len2(lies_so), 1e-9), 0.32, 0.92);
+    const double at = lerp(c.at, nearer, smoothstep((far - 0.45) / 0.20));
+    const V3 to = whole(unrotate(T.q, vlerp(c.a, c.b, at) - T.x)), his = whole(unrotate(T.q, normalize(c.b - c.a)));
     ArmPose r = near;
     r.turn = like.turn; r.tip = like.tip; r.roll = like.roll;
     const Q lies = like.in_hand(sword);
@@ -117,46 +122,48 @@ ArmPose Combatant::crosses(const Comes& c, const ArmPose& like, const ArmPose& n
     };
     double s = 0;
     // What is still amiss: how far the blade is from there, and how much the two lie alike.
-    auto amiss = [&](const V3 (&a)[4], double (&e)[4]) {
+    auto amiss = [&](const V3 (&a)[4], double (&e)[5]) {
         V3 x, y;
         stands(a, x, y);
         const V3 off = to - x - y * s;
         const double alike = dot(y, his);
         e[0] = off.x; e[1] = off.y; e[2] = off.z;
         e[3] = absd(alike) > 0.72 ? -0.25 * (alike > 0 ? alike - 0.72 : alike + 0.72) : 0;
+        // (And it points before him, not back over his shoulder. Forward is -z.)
+        e[4] = y.z > -0.15 ? -0.22 * (y.z + 0.15) : 0;
     };
     for (int again = 0; again < 7; ++again) {
         V3 x, y;
         stands(r.a, x, y);
         s = clamp(dot(to - x, y), strong_part * d.blade, weak_part * d.blade);
-        double e[4], J[4][12];
+        double e[5], J[5][12];
         amiss(r.a, e);
         constexpr double step = 1e-4;
         for (int k = 0; k < 12; ++k) {
             V3 a[4] = {r.a[0], r.a[1], r.a[2], r.a[3]};
             V3& v = a[k / 3];
             (k % 3 == 0 ? v.x : k % 3 == 1 ? v.y : v.z) += step;
-            double f[4];
+            double f[5];
             amiss(a, f);
-            for (int i = 0; i < 4; ++i) J[i][k] = (e[i] - f[i]) / step;
+            for (int i = 0; i < 5; ++i) J[i][k] = (e[i] - f[i]) / step;
         }
         // The least his joints have to do for it.
-        double A[4][5];
-        for (int i = 0; i < 4; ++i) {
-            for (int j = 0; j < 4; ++j) { A[i][j] = i == j ? 0.0025 : 0; for (int k = 0; k < 12; ++k) A[i][j] += J[i][k] * J[j][k]; }
-            A[i][4] = e[i];
+        double A[5][6];
+        for (int i = 0; i < 5; ++i) {
+            for (int j = 0; j < 5; ++j) { A[i][j] = i == j ? 0.0025 : 0; for (int k = 0; k < 12; ++k) A[i][j] += J[i][k] * J[j][k]; }
+            A[i][5] = e[i];
         }
-        for (int i = 0; i < 4; ++i)
-            for (int j = i + 1; j < 4; ++j) {
+        for (int i = 0; i < 5; ++i)
+            for (int j = i + 1; j < 5; ++j) {
                 const double m = A[j][i] / A[i][i];
-                for (int k = i; k < 5; ++k) A[j][k] -= m * A[i][k];
+                for (int k = i; k < 6; ++k) A[j][k] -= m * A[i][k];
             }
-        double u[4];
-        for (int i = 3; i >= 0; --i) { u[i] = A[i][4]; for (int j = i + 1; j < 4; ++j) u[i] -= A[i][j] * u[j]; u[i] /= A[i][i]; }
+        double u[5];
+        for (int i = 4; i >= 0; --i) { u[i] = A[i][5]; for (int j = i + 1; j < 5; ++j) u[i] -= A[i][j] * u[j]; u[i] /= A[i][i]; }
         for (int i = 0; i < 4; ++i) {
             const auto& j = h.plan.seg[seg[i]].j;
             V3 by{};
-            for (int k = 0; k < 4; ++k) by += V3{J[k][i * 3], J[k][i * 3 + 1], J[k][i * 3 + 2]} * u[k];
+            for (int k = 0; k < 5; ++k) by += V3{J[k][i * 3], J[k][i * 3 + 1], J[k][i * 3 + 2]} * u[k];
             // (And a little of the way back to how it is drawn.)
             V3& a = r.a[i];
             a += clamp_len(by, 0.5) + (like.a[i] - a) * 0.04;
@@ -172,10 +179,14 @@ ArmPose Combatant::wards(const Comes& c, bool right, double dt) {
     const ArmPose drawn_ = doing == Doing::Parrying ? warding() : rest_;
     // (Far off yet, it is enough to hold it there. The nearer it comes, the more he goes to meet it.)
     const double most = right && c.on ? smoothstep((0.42 - c.in) / 0.20) : 0;
-    finds_ += clamp(most - finds_, -dt / 0.12, dt / 0.06);
+    // (The blades have met: there he stays, till he does something else. His arm does not go back to where it was drawn first.)
+    if (!(doing == Doing::Parrying && open_for > 0)) finds_ += clamp(most - finds_, -dt / 0.16, dt / 0.06);
     ArmPose to = flow_.on() ? flow_.step(drawn_, dt) : drawn_;
     if (c.on && finds_ > 1e-4) {
-        found_ = crosses(c, drawn_, founds_ ? found_ : drawn_);
+        const ArmPose now = crosses(c, drawn_, founds_ ? found_ : drawn_);
+        // (As long as the other only draws back it is a guess where he will come, and no guess moves his arm in a hurry.)
+        found_ = founds_ ? mix(found_, now, 1 - dexp(-dt * lerp(90, 22, clamp((c.in - 0.06) / 0.20, 0, 1)))) : now;
+        for (V3& a : found_.a) a = whole(a);
         founds_ = true;
     }
     if (finds_ <= 1e-4) founds_ = false;
@@ -194,7 +205,9 @@ ArmPose Combatant::wards(const Comes& c, bool right, double dt) {
     ArmPose r = to;
     for (int k = 0; k < 4; ++k) {
         const V3 now = flow_.goes(k);
-        V3 v = clamp_len((to.a[k] - was.a[k]) * (0.55 / dt), quick_hand);
+        // (No quicker than it can stop again there: or it would be thrown to and fro about the place.)
+        const V3 off = to.a[k] - was.a[k];
+        V3 v = clamp_len(off * (0.50 / dt), min2(quick_hand, dsqrt(1.1 * starts * len(off))));
         v = now + clamp_len(v - now, starts * dt);
         r.a[k] = whole(was.a[k] + v * dt);
     }

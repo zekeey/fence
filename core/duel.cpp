@@ -191,9 +191,11 @@ void Combatant::enter(World& w, int id, V3 at, double yaw, Sword s) {
 
 void Combatant::go(Doing d, double seconds) {
     if (d != Doing::Raised || doing != Doing::Raising) carries_on_ = d == Doing::Raising && doing == Doing::Parrying;
-    if (carries_on_) for (int k = 0; k < 4; ++k) lets_[k] = clamp_len(flow_.goes(k), 14);
+    if (carries_on_) for (int k = 0; k < 4; ++k) lets_[k] = clamp_len(flow_.goes(k), 5);
     from = p.now();
     doing = d;
+    // (What he had found in the last parry is over with it: or his arm would go there once more as he comes on guard.)
+    if (d != Doing::Parrying) finds_ = 0, founds_ = false;
     t = 0;
     takes = max2(seconds, 1e-3);
     if (d != Doing::Parrying && d != Doing::Recovering && d != Doing::Guarding) flow_.stop();
