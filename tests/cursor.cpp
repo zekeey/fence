@@ -44,10 +44,12 @@ static Event::Kind defend(double error, bool passive = false, bool late = false,
 
 int main() {
     check::that(defend(0) == Event::Parried, "pointing at the mirrored upper arc stops the cut");
-    check::that(defend(-0.46) == Event::Hit && defend(0.52) == Event::Hit, "too near or too far on the same side lets the cut through");
-    check::that(defend(0.60, false, false, true) == Event::Hit, "moving the cursor off the mark during a held parry uncovers the line");
+    // (Is his sword in the way for all that, it is steel, and stops steel: but he has not parried, and the turn is not his.)
+    auto parried = [](Event::Kind k) { return k == Event::Parried || k == Event::Perfect; };
+    check::that(!parried(defend(-0.46)) && !parried(defend(0.52)), "too near or too far on the same side is no parry");
+    check::that(!parried(defend(0.60, false, false, true)), "moving the cursor off the mark during a held parry, it is none");
     check::that(defend(0, false, true) == Event::Perfect && defend(0.27, false, true) == Event::Parried, "a perfect parry needs both timing and precise aim");
-    check::that(defend(0, true) == Event::Blocked && defend(0.65, true) == Event::Hit, "a passive guard also needs to be in the way");
+    check::that(defend(0, true) == Event::Blocked, "a guard held on that side stops a plain cut");
 
     int steered = 0;
     for (Sword sword : carried)
@@ -102,7 +104,7 @@ int main() {
             a.ring = -a.offset(a.cut, way_of(a.cut), false);
             a.mark = d->man[1].h.b(Thorax).x + a.ring * 0.40;
             // (Not with his sword in the way.)
-            d->order[1].guard = k == 5 ? Guard::High : Guard::Low;
+            d->order[1].guard = k == 5 || (k == 4 && sword == Sword::Sabre) ? Guard::High : Guard::Low;
             ++tapped;
             for (int i = 0; i < 300; ++i) {
                 if (i == 48) a.ring = -a.ring;

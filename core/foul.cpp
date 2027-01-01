@@ -211,13 +211,15 @@ double Combatant::shown(double* sword) const {
                                   : shows_ == Foul::Dust ? smoothstep(shows_t_ / 0.12) * (1 - smoothstep((shows_t_ - 0.50) / 0.45)) : 0);
     // (Once he wards or strikes again he is himself, or nearly.)
     const bool busy = doing == Doing::Parrying || doing == Doing::Striking || doing == Doing::Lunging || doing == Doing::Raising || doing == Doing::Raised || doing == Doing::Skipping;
-    if (sword) *sword = busy || shows_ == Foul::Dust ? 0 : e;
+    if (sword) *sword = busy || himself_ || shows_ == Foul::Dust ? 0 : e;
     return busy && shows_ != Foul::Dust ? 0.3 * e : e;
 }
 
 void Combatant::body_fouled(double dt, Wish& in) {
     shows_t_ = min2(shows_t_ + dt, 9);
     const double e = shown();
+    // (His sword once in hand again, it is not thrown aside anew.)
+    if (doing == Doing::Parrying || doing == Doing::Striking || doing == Doing::Lunging || doing == Doing::Raising || doing == Doing::Raised || doing == Doing::Skipping) himself_ = true;
     if (e < 1e-3) return;
     const Q face = yaw_q(p.yaw);
     // (What he is at with that hand himself comes first.)

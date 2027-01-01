@@ -160,11 +160,11 @@ constexpr double recover = 0.30, recover_strong = 1.4, recover_lunge = 0.40;
 constexpr double missed = 1.5;           // A stroke that has met nothing takes so much longer to come back from.
 constexpr double exposed = 0.5, exposed_running = 0.9;   // Of that, the part in which he can neither parry nor skip.
 constexpr double parry = 0.09, parry_least = 0.22, parry_after = 0.14;
-constexpr double perfect = 0.13;        // A parry no older than this when the stroke lands.
+constexpr double perfect = 0.14;        // A parry no older than this when the stroke lands.
 // After a parry the turn goes to him who parried: he answers, and the other parries that and answers, and so on till one of
 // them is wrong, or late, or lets his turn go by. From parry to parry it takes a beat, each a little shorter than the last;
 // nobody has to keep it: an answer told sooner lands with it, one told late lands later.
-constexpr double beat = 0.76, quickens = 0.95, beat_least = 0.40;
+constexpr double beat = 0.80, quickens = 0.96, beat_least = 0.46;
 constexpr double early = 0.66;           // After a perfect parry the answer comes in so much of it:
 constexpr double shows = 0.13;           // one gone over from another side, so much later, s.
 constexpr double raise_least = 0.38;     // It is seen coming for so much of a beat at the least, before it is let go.
@@ -182,6 +182,7 @@ constexpr double charge = 0.38;         // Kept drawn back so long, a cut or a l
 constexpr double ripe = 0.40, second = 0.95, third = 1.60, loads = 0.06;
 constexpr double sets_off[4] = {0.20, 0.20, 0.25, 0.31};     // Let go, a lunge of that strength takes so long to set out, s,
 constexpr double heaves_by[4] = {0, 0, 0.45, 1};             // and has so much of all he could put into it.
+constexpr double unhurried = 1.12;       // So many times as long as they were drawn for the strokes take to come: two blades have to have time to meet.
 constexpr double quick = 0.19, quick_strike = 0.24, quick_force = 0.66;     // The thrust that waits for nothing.
 constexpr double shown_quick = 0.46;    // (From the computer it is seen coming for so long.)
 constexpr double coils_most = 2.8;      // Longer than this nobody stays wound up,
@@ -214,6 +215,14 @@ struct Exchange {
     double heat() const { return (blows - 1 < most ? blows > 1 ? blows - 1 : 0 : most) / static_cast<double>(most); }
 };
 
+// Where the other's blade will be as it comes near him: from cross to point, the place on it that comes first, the way it goes,
+// and how soon that is, s. (crossed.cpp)
+struct Comes {
+    bool on = false;
+    V3 a, b, way;
+    double at = 1, in = 9;
+};
+
 // What a man goes by as he looks at the other: how he stood as the tick began. Both are looked at before either
 // does anything, so that neither is a tick ahead for being the first or the second of the two.
 struct Sight {
@@ -223,6 +232,9 @@ struct Sight {
     double open_for = 0;
     bool answering = false, answer_comes = false;   // His answer is on its way, or he has not kept it back too long.
     bool armed = true, just_disarmed = false;
+    Cut cut = Cut::Down;           // What he strikes with, and from where.
+    double way = 0;
+    Comes comes;
 };
 
 // His blade in the other man, from the moment it has met him till it is out again: see caught.cpp.
@@ -343,6 +355,8 @@ struct Combatant {
     bool strikes() const { return through() >= swing.meets - 0.30 && through() <= swing.meets + 0.26; }
     // And has met nothing yet: only then is it looked for what his blade comes to.
     bool tells() const { return !spent && armed() && strikes(); }
+    // His blade is on its way, and may meet the other's, sooner than it can meet him.
+    bool swings() const { return !spent && armed() && through() >= 0.25 * swing.meets && through() <= swing.meets + 0.26; }
     // How long after letting it go the stroke under way is meant to meet him, s.
     double should() const { return lands * run_ / runs(); }
     // How long from now the stroke would take to land, let go now; on guard, a thrust told now, s.
@@ -368,12 +382,13 @@ struct Combatant {
     void stop(double seconds, const V3& push);      // His stroke is stopped, his sword thrown back.
     void wounded(double seconds, const V3& push);   // He is hit.
     void gather_again();                            // Through his guard, he is quickly ready to go on.
+    Comes comes(const Combatant& him) const;      // Where his blade will be as it comes to the other man.
     void disarm(World& w, const V3& push);
     void mend();                                    // Whole, rested and knowing nothing yet, for practice.
     // Sent that way, m/s at first and less and less, for so long, s.
     void shove(const V3& v, double seconds) { shoved_ = v; shoved_for_ = shoved_all_ = seconds; }
     // How it is seen on him: thrown open by a shove, bent over a kick, his hand before his eyes for dust; so much of it, 0..1.
-    void shows(Foul f, double much) { shows_ = f; shows_t_ = 0; shows_much_ = much; }
+    void shows(Foul f, double much) { shows_ = f; shows_t_ = 0; shows_much_ = much; himself_ = false; }
     bool strikes_unarmed() const { return at_unarmed_; }
     void misses_foul();
     void puts_down();                               // He was drawn back for a stroke: no more.
@@ -416,6 +431,14 @@ private:
     double uncoils_ = 0;           // and since he was told no longer to, s.
     void winds(const Order& o, long tick, double dt);
     ArmPose warding() const;
+    Comes comes_;                  // The blade that comes at him, as he sees it this tick.
+    V3 lets_[4];                   // How his arm was going as he went from the parry into his answer: it does not stop dead.
+    bool carries_on_ = false;
+    double finds_ = 0;             // How far he goes by the blade that comes, and no longer by the parry as it is drawn, 0..1.
+    ArmPose found_;                // His arm as he found it last,
+    bool founds_ = false;          // if he did.
+    ArmPose crosses(const Comes& c, const ArmPose& like, const ArmPose& near) const;
+    ArmPose wards(const Comes& c, bool right, double dt);
     void holds_on(const World& w, const Combatant& him, struct Wish& in);
     double idle_ = 9;              // How long since his last stroke was over, s.
     double exposed_ = 0;           // He comes back from a stroke that met nothing: how much of it he must see through.
@@ -439,6 +462,7 @@ private:
     double shoved_for_ = 0, shoved_all_ = 0.24;
     Foul shows_ = Foul::None;      // What was last done to him, how long ago, s, and how much of it told.
     double shows_t_ = 9, shows_much_ = 0;
+    bool himself_ = false;         // He has used his sword since.
     int fouls_told_ = 0;           // The last foul he was told of, how long he will still remember it, s, and since the last, s.
     double foul_for_ = 0, fouled_ago_ = 9;
     double scoops_ = 0;            // How long he has been down on his knee, s.
@@ -454,6 +478,10 @@ private:
     bool skip(World& w, const Order& o);
     void go(Doing d, double seconds);
 };
+
+// How far apart their two blades are, m.
+// `on`: where on B's blade they are nearest, 0 at the cross, 1 at the point.
+double blades_apart(const World& w, const Combatant& A, const Combatant& B, double* on = nullptr);
 
 // The computer's judgement: what to order, from what it can see.
 struct Mind {

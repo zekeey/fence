@@ -80,14 +80,15 @@ Nothing passes through a man. The sword stops as deep as the blow carries it, an
 
 ### What beats what
 
-- **Aim your parry.** A cursor too far inside or outside the arc lets the stroke through even on the correct side. It need not be exact: a third of a right angle to either side still stops the stroke. (Switch off "Parries must be exact" in the menu, and the right side is enough.) A successful parry gives you the turn. He can parry your answer, but he cannot strike or skip until he recovers.
+- **Steel stops steel, and nothing else does.** A parry counts only if your blade really meets his. Point the right way in time, and your hand takes the sword to where his will be: that takes about a fifth of a second. Press later than that and the blow goes home. A sword that happens to be in the way stops a blow too, but that is no parry and does not give you the turn.
+- **Aim your parry.** A cursor too far inside or outside the arc is no parry even on the correct side. It need not be exact: a third of a right angle to either side still stops the stroke. (Switch off "Parries must be exact" in the menu, and the right side is enough.) A successful parry gives you the turn. He can parry your answer, but he cannot strike or skip until he recovers.
 - **It gets quicker.** The first answer lands three quarters of a second after the parry, each one after it a twentieth sooner, down to 0.4 s. You need keep no time: an answer
   told early lands with the beat, one told late lands later, and too late the turn is lost.
 - **For a perfect parry**, aim close to the dot and parry just before the stroke lands. Your answer comes in two thirds of the time, and he has to guess the side.
   If he made a strong cut or a lunge, he also loses his sword. You can also feint by switching sides as you draw back. This costs an eighth of a second.
   Vary your answers so he cannot anticipate your next move. The computer feints too, but it gives you time: from the moment the mark goes over to the new side, where it lights up, its blow takes two thirds of a second or more to land.
 - When your own stroke has been parried, a ring at your aim fills up; when it turns blue you can parry.
-- **A well-aimed guard stops a plain stroke**, but it costs breath. A strong cut, or a lunge
+- **A guard held on the side it comes from stops a plain cut**, but it costs breath. A strong cut, or a lunge
   held to its third mark, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.
 - **Being hit** cuts short whatever you were doing.
 - **A wound looks like what it has done.** An ordinary blow to the head cuts to the bone. A full-strength cut or an E let go at its third mark can go through the skull, and that kills at once. Strong cuts can lay a chest or a belly open, and then you see what is inside.

@@ -42,6 +42,7 @@ public:
     ArmPose step(const ArmPose& to, double dt);
     bool on() const { return left_ > 0; }
     void stop() { left_ = 0; }
+    V3 goes(int joint) const { return {goes_[3 * joint], goes_[3 * joint + 1], goes_[3 * joint + 2]}; }
     // It is always told where the arm is, and so knows how fast it goes;
     void watch(const ArmPose& now, double dt);
     // and thrown back from what it struck it comes away with a part of that, and is where it goes in so long.

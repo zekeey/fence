@@ -575,7 +575,8 @@ Swing Drawn::over(Sword s, const ArmPose& from, const ArmPose& to) const {
 void ArmFlow::begin(Sword s, const ArmPose& now, const ArmPose& to, double least, double due) {
     static const BodyPlan plan = make_body_plan();
     // (Still on its way it keeps its speed.)
-    if (left_ <= 0) for (double& v : v_) v = 0;
+    // (And so does an arm that was going somewhere else.)
+    if (left_ <= 0) for (int k = 0; k < 15; ++k) v_[k] = known_ && k < 12 ? clamp(goes_[k], -14, 14) : 0;
     at_ = now;
     // How long the way is: it goes through the angles.
     double far = 0, reach = 0, round = 0;

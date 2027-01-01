@@ -865,3 +865,19 @@ A blade that meets the skull is stopped dead and held in the bone for a fifth to
 `--qa gashes FOLDER DRESS` draws nine wounds from near by.
 
 **Balance.** 360 duels between equals at each level: who hits first wins 67, 57 and 61 of 100. Of 100 the sabre wins 48, the epee 57, the rapier 46.
+
+### Only steel stops steel (branch `misura-wounded`; `core/crossed.cpp`, `Duel::meet`)
+
+The player: "You should not be able to parry a hit if your sword is not physically there, if the game needs to be a bit slower in order for the physics to catch up, that's fine, but your sword still needs to be a relatively accurate representation of a weapon."
+
+**What was wrong.** A parry was a matter of pointing the right way in time. Where the two swords were was not asked. In 1833 parries between two computers the blades touched in 7 to 49 of 100, by the kind of stroke; the middle one of them had 3 to 29 cm of air between.
+
+**What is so now.** A stroke is stopped only if the blades come within 2 cm of each other, or 4 if the one is looking for the other. Else it goes home. So that the right parry still works, he who wards looks where the other's blade will be (`Combatant::comes`: the arm of the stroke as it will be, his chest gone on with it, and the whole brought to the place he means to strike) and his arm is solved so that his own blade goes through that place, well across the other (`Combatant::crosses`). He can go no faster than an arm does. A guard held on the right side does the same against a cut. A blade that is in the way by chance stops a cut too, if it is met on its strong half; that costs breath and gives no turn.
+
+Strokes take 12 in 100 longer from being let go to landing, and the beat of an exchange goes from 0.80 to 0.46 s instead of 0.76 to 0.40. Who hits first wins 65, 58 and 63 of 100 at the three levels; of 100 the sabre wins 49, the epee 52, the rapier 49. What makes a parry perfect is still when the stroke would have landed, not when the blades meet.
+
+**How sure it is.** Every sword against every sword, from fifteen ways and three distances: of 405 parries 404 meet if begun 0.3 s after the stroke is, 397 at 0.45 s, 369 at 0.52. Between computers 32 of some 1950 right parries miss by a hand's breadth, and 52 come too late.
+
+**In the tests** some limits moved with it: a parry made only as the stroke is let go may fail in 5 of 432; a cursor far off its mark is no parry, but the sword may still be in the way.
+
+`--qa steel FOLDER MINE HIS [SIDE]` draws a stroke and its parry about the moment they meet.
