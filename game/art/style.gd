@@ -11,7 +11,7 @@ const KINDS={
 	"sculpted":{"tris":86000,"draws":95,"inked":false},    # The uniform: a sculpted model, for a computer and not for a phone.
 	"weapon":{"tris":8000,"draws":12,"inked":true},
 	"dressing":{"tris":3000,"draws":20,"inked":false},     # Linen, on all of him that can have it.
-	"innards":{"tris":14000,"draws":50,"inked":false},     # Seen only while a man is laid open.
+	"innards":{"tris":14000,"draws":50,"inked":true},     # Seen only while a man is laid open.
 	"prop":{"tris":1500,"draws":4,"inked":false},          # One thing that stands about.
 	"place":{"tris":48000,"draws":45,"inked":false},       # All that is built round the fight.
 	"effect":{"tris":35000,"draws":2,"inked":false},       # Blood, sparks, dust: at their very most.

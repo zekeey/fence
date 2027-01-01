@@ -39,6 +39,8 @@ uniform int bleeds = 0;
 uniform vec4 bleed_at[12];
 uniform vec4 bleed_out[12];
 uniform vec3 bleed_way[12];
+// And how the cut lies that it comes from, and half its length.
+uniform vec4 bleed_edge[12];
 uniform float gore = 1.0;
 // Whether he is made of parts that are moved one by one, and how this one is brought back to where it is at rest.
 uniform bool parted = false;
@@ -147,22 +149,22 @@ void fragment() {
 		float d = beside(i, world, loose ? .06 : .03, lies);
 		if (d > .05) continue;
 		float on = hole_to[i].w;
-		float torn = (loose ? .0010 : layers.x > 0.0 ? .0022 : .0006) + tears(lies, i) * (layers.x > 0.0 ? 1.0 : .35);
+		float torn = (loose ? .0016 : layers.x > 0.0 ? .0014 : .0008) + tears(lies, i) * (layers.x > 0.0 ? .55 : .20);
 		if (loose) { if (d < torn && on > .5) discard; }
 		else {
 			if (d < 0.0 && FRONT_FACING) into = i;
 			raw = max(raw, (1.0 - smoothstep(torn - px, torn + px, d)) * on);
 			lip = max(lip, (1.0 - smoothstep(.0007, .0007 + px * 1.5, d)) * on);
 		}
-		hem = max(hem, (1.0 - smoothstep(torn + .0011, torn + .0011 + px * 1.5, d)) * on);
-		soaks_ = max(soaks_, (1.0 - smoothstep(.0085, .0095 + px, d + drunk)) * on);
+		hem = max(hem, (1.0 - smoothstep(torn + .0008, torn + .0008 + px * 1.5, d)) * on);
+		soaks_ = max(soaks_, (1.0 - smoothstep(.0045, .0052 + px, d + drunk * .5)) * on);
 	}
 	if (into >= 0) {
 		vec3 look = normalize(world - CAMERA_POSITION_WORLD);
 		vec3 along = normalize(hole_to[into].xyz - hole_from[into].xyz);
 		vec3 across = cross(along, hole_edge[into].xyz);
 		bool chest = hole_more[into].y > .5;
-		bool open = hole_more[into].x > .5 && !chest;
+		bool open = hole_more[into].x > .5;
 		bool ribs = chest && hole_more[into].x > .5 && bone_to.w > 2.5;
 		bool rib = false;
 		float step_ = open ? .0035 : .0022;
@@ -202,18 +204,27 @@ void fragment() {
 			float beat = (fract(dot(p - bone_from.xyz, bone_to.xyz) / bone_from.w) - .5) * bone_from.w;
 			c = mix(vec3(.74, .64, .48), vec3(.46, .25, .17), smoothstep(-.001, .001, -beat - .0022));
 			c = mix(c, vec3(.34, .035, .030), smoothstep(.50, .58, clouds(p * 110.0)));
-		} else if (bone_to.w > .5 && bone_to.w < 2.5) {
+		} else if (bone_to.w > 1.5 && bone_to.w < 2.5) {
+			// The head: under the skin the bone, as thick as a finger is not; within it, if the blade came so far, the brain in its folds.
+			if (deep > .0036) c = mix(vec3(.80, .74, .60), vec3(.66, .52, .40), smoothstep(.50, .58, clouds(p * 120.0)));
+			if (deep > .0066 && deep < .0084) c = vec3(.50, .22, .16);
+			if (deep > .0112) {
+				float fold = abs(clouds(p * 88.0) - .5);
+				c = mix(vec3(.34, .12, .13), vec3(.76, .55, .51), smoothstep(.022, .050, fold));
+			}
+		} else if (bone_to.w > .5 && bone_to.w < 1.5) {
 			vec3 l = bone_to.xyz - bone_from.xyz;
 			float t = clamp(dot(p - bone_from.xyz, l) / max(dot(l, l), 1e-6), 0.0, 1.0);
 			float r = length(p - bone_from.xyz - l * t);
 			float b = bone_from.w;
 			vec3 ivory = mix(vec3(.80, .74, .60), vec3(.62, .48, .36), clouds(p * 200.0));
-			if (bone_to.w < 1.5 && r < b) c = r < b * .45 ? vec3(.42, .12, .09) : ivory;
-			if (bone_to.w > 1.5 && r < b) c = r > b - .007 ? ivory : mix(vec3(.60, .40, .38), vec3(.42, .12, .12), clouds(p * 150.0));
+			if (r < b) c = r < b * .45 ? vec3(.42, .12, .09) : ivory;
 		}
 		// Blood stands in it, the more the deeper.
-		float film = smoothstep(.56, .62, clouds(p * 95.0) + min(deep * 5.0, .10));
-		ALBEDO = mix(c, vec3(.21, .006, .008), film * .75 * gore);
+		// (Only on the lower side of it: what lies there is to be seen.)
+		float film = smoothstep(.60, .64, clouds(p * 95.0) + .06 * step(0.0, dot(across * lies.y, vec3(0.0, -1.0, 0.0))));
+		ALBEDO = mix(c, vec3(.27, .008, .010), film * .60 * gore);
+		EMISSION = ALBEDO * .22;
 		vec3 n = normalize(-sign(lies.y) * across - along * .55);
 		if (lies.z > (length(hole_to[into].xyz - hole_from[into].xyz) - .03) * .85) n = -along;
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -251,34 +262,44 @@ void fragment() {
 		// Only on the side the wound faces.
 		float round_him = max(0.0, -.010 - dot(d, bleed_out[i].xyz));
 		if (round_him > .09) continue;
-		// It soaks into what he wears, farther downward, with an edge like water in cloth.
-		float drop = max(0.0, dot(d, bleed_way[i]));
-		float soaked = length(d) * (dot(d, bleed_way[i]) < 0.0 ? 1.0 - 1.1 * dot(d, bleed_way[i]) / (length(d) + .001) : 1.0) - drop * .45 + ragged + round_him * 1.6;
-		float rim = .018 + reach * .20;
-		float near = 1.0 - smoothstep(rim, rim + .0016 + px, soaked);
-		// Where it still wells up it is bright, and about that it has sunk in.
-		welling = max(welling, 1.0 - smoothstep(rim * .58, rim * .58 + .0020 + px, soaked + ragged * .5));
-		dried = max(dried, near * smoothstep(rim - .0045, rim - .0020, soaked));
-		whole = max(whole, 1.0 - smoothstep(rim - .0045, rim - .0020, soaked));
-		vec3 way = bleed_way[i];
 		vec3 outward = bleed_out[i].xyz;
 		// Down the skin: the way it ran, without any part into the body.
+		vec3 way = bleed_way[i];
 		way = normalize(way - outward * dot(way, outward) + vec3(1e-5));
 		vec3 side = normalize(cross(way, outward) + vec3(1e-5));
-		float below = dot(d, way);
+		float u = dot(d, side), v = dot(d, way);
+		// It comes over the lower lip of the cut, and never stands above it: the wound itself stays to be seen.
+		vec3 cut = bleed_edge[i].xyz;
+		float half_ = bleed_edge[i].w, su = dot(cut, side), sv = dot(cut, way), level = smoothstep(.25, .50, abs(su));
+		float lip_at = mix(-.3 * half_, clamp(u / (abs(su) < .1 ? .1 : su), -half_, half_) * sv, level);
+		bool skin = layers.x <= 0.0 || slot == SKIN;
+		// Cloth drinks it, a hand's breadth down, with an edge like water in linen; on the skin it only runs.
+		float deep_ = skin ? .004 : min(.012 + reach * .38, .15) * (.55 + .60 * lane(u * 62.0 + float(i) * 9.0));
+		float wide = half_ * abs(su) * .80 + (skin ? .001 : .007);
+		float here_ = clamp((v - lip_at) / deep_, 0.0, 1.0);
+		float sd = max(max(abs(u) - wide * (.30 + .85 * sqrt(max(0.0, 1.0 - here_ * here_))) - ragged * (skin ? .1 : .55), v - lip_at - deep_ - ragged * (skin ? .2 : 1.0)), lip_at - v - .0015) + round_him * 1.6;
+		float near = 1.0 - smoothstep(0.0, .0016 + px, sd);
+		// Where it still wells up it is bright, and about that it has sunk in.
+		welling = max(welling, near * (1.0 - smoothstep(.45, .45 + .06, here_ + ragged * 6.0)));
+		dried = max(dried, near * smoothstep(-.0040, -.0018, sd));
+		whole = max(whole, 1.0 - smoothstep(-.0040, -.0018, sd));
 		float run = 0.0;
-		for (int k = 0; k < 3; k++) {
-			float seed = float(i * 3 + k) * 7.13;
-			float offset = (float(k) - 1.0) * .011 + (wave(seed) - .5) * .008;
-			float wiggle = (lane(below * 38.0 + seed) - .5) * .009;
-			float across = abs(dot(d, side) - offset - wiggle);
-			float long = reach * (.55 + .45 * wave(seed + 2.0));
+		int many = skin ? 5 : 3;
+		for (int k = 0; k < many; k++) {
+			float seed = float(i * 5 + k) * 7.13;
+			float from = ((float(k) + .5) / float(many) * 2.0 - 1.0) * .80 + (wave(seed) - .5) * .30;
+			float below = v - mix(-.3 * half_, from * half_ * sv, level);
+			float offset = from * half_ * su * level + (1.0 - level) * from * .010;
+			float wiggle = (lane(below * 38.0 + seed) - .5) * .007;
+			float across = abs(u - offset - wiggle);
+			float long = reach * (.40 + .60 * wave(seed + 2.0)) + (skin ? 0.0 : deep_ * .6);
 			// Thinner as it runs, ending in a bead where it has stopped.
-			float width = (.0036 + .0034 * wave(seed + 1.0)) * (1.15 - .55 * clamp(below / max(long, .01), 0.0, 1.0));
+			float width = (.0022 + .0024 * wave(seed + 1.0)) * (1.15 - .50 * clamp(below / max(long, .01), 0.0, 1.0));
 			float head = 1.0 - smoothstep(long * .9, long, below);
-			float bead = 1.0 - smoothstep(width * 1.3, width * 2.0, length(vec2(across, below - long * .92)));
-			run = max(run, max((1.0 - smoothstep(width * .6, width, across)) * step(-.01, below) * head, bead * step(.02, long)));
+			float bead = 1.0 - smoothstep(width * 1.3, width * 1.3 + .0010 + px, length(vec2(across, below - long * .92)));
+			run = max(run, max((1.0 - smoothstep(width, width + .0008 + px, across)) * step(-.001, below) * head, bead * step(.02, long)));
 		}
+		welling = max(welling, run * .8);
 		float here = max(near, run);
 		blood = max(blood, here);
 		fresh = max(fresh, here * bleed_out[i].w);
@@ -293,7 +314,7 @@ void fragment() {
 			much = min(much, 1.0);
 			float drops = max(max(speckle(rest, .0125, much * .75), speckle(rest + 3.1, .0062, much)), speckle(rest + 7.7, .027, (much - .25) * .8));
 			// Thick enough, it is no longer drops.
-			drops = max(drops, smoothstep(.0, .08, much - .62 + (clouds(rest * 60.0) - .5) * .7));
+			drops = max(drops, smoothstep(.0, .08, much - .86 + (clouds(rest * 60.0) - .5) * .5));
 			blood = max(blood, drops);
 			fresh = max(fresh, drops * .85);
 		}

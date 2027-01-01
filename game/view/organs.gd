@@ -1,6 +1,6 @@
 extends Node3D
 const Style=preload("res://art/style.gd")
-# What is inside a man: ribs, spine, lungs that breathe, a heart that beats, liver, stomach, bowel. They lie where
+# What is inside a man: spine, lungs that breathe, a heart that beats, liver, stomach, bowel. They lie where
 # the simulation reckons them (core/flesh.cpp), each fast to the part it belongs to, and are drawn only when he is
 # laid open. The loop that hangs out of him is the simulation's own (core/bowel.cpp); here it gets its skin.
 const PELVIS=0
@@ -30,11 +30,13 @@ func put(part,mesh,mat,at=Vector3.ZERO,size=Vector3.ONE,turn=Vector3.ZERO):
 		n.material_override.set_shader_parameter("size",size)
 	n.visible=false
 	Style.declare(n,"innards","organs",self)
+	# (A line round each, as round everything else in the game: else one lies in the other and none is to be told.)
+	n.add_child(Style.ink(n,.7*3./(size.x+size.y+size.z)))
 	figure.parts[part].add_child(n)
 	inside.append(n)
 	return n
 
-func lump(sides=20):
+func lump(sides=16):
 	var s=SphereMesh.new()
 	s.radial_segments=sides
 	s.rings=sides/2
@@ -99,59 +101,43 @@ func build(fig,plan):
 	lungs=[]
 	shown=false
 	var bone=flesh("b39a76","7d4a38",0.,60.,.6)
-	var pink=flesh("b9655a","94433f",.75,34.)
-	var gut=flesh("c07f6c","a35a50",.85,46.)
-	# The spine, bead by bead, and the ribs from it round to the breastbone, falling as they come forward.
-	for part in [THORAX,ABDOMEN]:
-		var from=1.24 if part==THORAX else 1.05
-		var to=1.47 if part==THORAX else 1.23
-		var y=from
-		while y<to:
-			put(part,lump(10),bone,Vector3(0,y,.074),Vector3(.040,.026,.036))
-			y+=.030
-	for k in 8:
-		var top=1.462-k*.030
-		var wide=[.090,.118,.134,.143,.147,.146,.141,.133][k]
-		var deep=[.068,.080,.090,.097,.100,.099,.096,.092][k]
-		for s in [-1.,1.]:
-			var way=[]
-			var ends=2.75 if k<6 else 2.1
-			for i in 13:
-				var a=ends*i/12.
-				way.append(Vector3(sin(a)*wide*s,top-.050*sin(a*.5)*sin(a*.5)-.014*a,cos(a)*deep*.92+.004)-centre[THORAX])
-			put(THORAX,piece(way,.0062,6),bone).position=Vector3.ZERO
-	put(THORAX,lump(12),bone,Vector3(0,1.375,-.094),Vector3(.034,.150,.016))
+	var pink=flesh("d98a72","b8604e",.55,60.)
+	var gut=flesh("dc957c","cc8068",.22,110.)
+	# The spine, behind it all.
+	put(THORAX,piece([Vector3(0,1.47,.074)-centre[THORAX],Vector3(0,1.36,.078)-centre[THORAX],Vector3(0,1.24,.074)-centre[THORAX]],.019,7),bone).position=Vector3.ZERO
+	put(ABDOMEN,piece([Vector3(0,1.24,.074)-centre[ABDOMEN],Vector3(0,1.14,.070)-centre[ABDOMEN],Vector3(0,1.04,.074)-centre[ABDOMEN]],.019,7),bone).position=Vector3.ZERO
+	# (The ribs and the breastbone are in the wall of his chest: where that is cut, art/body.gdshader draws them.)
 	for s in [-1.,1.]:
-		var l=put(THORAX,lump(),flesh("c08a84","8d5a5c",.5,52.),Vector3(.068*s,1.352,.004),Vector3(.112,.215,.150),Vector3(0,0,.10*s))
+		var l=put(THORAX,lump(),flesh("dc9a90","bb6f6c",.5,70.),Vector3(.068*s,1.352,-.006),Vector3(.118,.215,.168),Vector3(0,0,.10*s))
 		lungs.append(l)
-	heart=put(THORAX,lump(),flesh("7a1d1a","9a5a3a",.7,60.),Vector3(-.026,1.338,-.050),Vector3(.082,.112,.078),Vector3(.2,0,.55))
-	# Under them the midriff; then liver and stomach, spleen and kidneys.
-	put(ABDOMEN,lump(),flesh("6a2019","7f3024",.2,40.),Vector3(0,1.236,.0),Vector3(.262,.050,.190))
-	put(ABDOMEN,lump(),flesh("5c1c15","701f18",.1,30.),Vector3(.052,1.190,-.016),Vector3(.165,.080,.132),Vector3(0,0,-.20))
-	put(ABDOMEN,lump(),pink,Vector3(-.058,1.168,-.024),Vector3(.108,.086,.090),Vector3(0,0,.5))
-	put(ABDOMEN,lump(12),flesh("55161c","6b2025",.1,40.),Vector3(-.104,1.185,.032),Vector3(.044,.086,.056))
-	for s in [-1.,1.]: put(ABDOMEN,lump(12),flesh("6d2420","57201c",.1,40.),Vector3(.066*s,1.140,.050),Vector3(.050,.094,.042))
+	heart=put(THORAX,lump(),flesh("8a2a24","b08a62",.7,60.),Vector3(-.026,1.338,-.050),Vector3(.082,.112,.078),Vector3(.2,0,.55))
+	# Under them the midriff; then liver and stomach.
+	put(ABDOMEN,lump(),flesh("8c2e22","a04030",.2,40.),Vector3(0,1.236,.0),Vector3(.262,.050,.190))
+	put(ABDOMEN,lump(),flesh("7e2618","84342a",.1,30.),Vector3(.050,1.212,-.020),Vector3(.165,.080,.132),Vector3(0,0,-.20))
+	put(ABDOMEN,lump(),pink,Vector3(-.056,1.200,-.026),Vector3(.108,.086,.090),Vector3(0,0,.5))
 	# The bowel, wound to and fro in two layers, down into the pelvis; and the thicker gut that frames it.
 	for part in [ABDOMEN,PELVIS]:
-		var from=1.128 if part==ABDOMEN else 1.030
-		var rows=5 if part==ABDOMEN else 4
-		for layer in 2:
+		var from=1.160 if part==ABDOMEN else 1.020
+		var rows=10 if part==ABDOMEN else 5
+		for layer in (2 if part==ABDOMEN else 1):
 			var way=[]
 			for j in rows:
 				for i in 7:
 					var t=i/6. if j%2==0 else 1.-i/6.
-					var x=lerpf(-.088,.088,t)*(1.-.10*layer)*(1. if part==ABDOMEN else 1.-.10*j)
-					way.append(Vector3(x+.006*sin(j*2.1+i*1.7),from-j*.026+.009*sin(i*2.3+j*1.3+layer),-.058+.030*layer+.34*x*x/.09+.010*sin(i*1.9+j*2.7))-centre[part])
-			put(part,piece(smooth(way,3),.0150,8),gut).position=Vector3.ZERO
+					var x=lerpf(-.092,.092,t)*(1.-.10*layer)*(1. if part==ABDOMEN else 1.-.10*j)
+					way.append(Vector3(x,from-j*.0138+.0042*sin(i*2.3+j*1.3+layer),-.077+.022*layer+.30*x*x/.09+.007*sin(i*1.9+j*2.7))-centre[part])
+			put(part,piece(smooth(way,2),.0076,6),gut).position=Vector3.ZERO
 	var big=[]
-	for p in [Vector3(.104,1.045,-.020),Vector3(.108,1.10,-.022),Vector3(.100,1.150,-.030),Vector3(.05,1.146,-.066),Vector3(-.02,1.138,-.074),Vector3(-.075,1.150,-.056),Vector3(-.108,1.12,-.020),Vector3(-.106,1.05,-.012)]: big.append(p-centre[ABDOMEN])
-	put(ABDOMEN,piece(smooth(big,4),.0215,9),flesh("a8705c","8a4a44",.6,40.)).position=Vector3.ZERO
+	for p in [Vector3(.108,1.045,-.020),Vector3(.112,1.10,-.022),Vector3(.108,1.160,-.030),Vector3(.05,1.176,-.060),Vector3(-.02,1.172,-.066),Vector3(-.080,1.176,-.050),Vector3(-.112,1.13,-.020),Vector3(-.110,1.05,-.012)]: big.append(p-centre[ABDOMEN])
+	put(ABDOMEN,piece(smooth(big,3),.0180,7),flesh("a8705c","8a4a44",.6,40.)).position=Vector3.ZERO
 	loop_mesh=ArrayMesh.new()
 	if loop==null:
 		loop=MeshInstance3D.new()
 		add_child(loop)
 	loop.mesh=loop_mesh
 	loop.material_override=flesh("bd7a68","9c5148",.85,46.)
+	for c in loop.get_children(): c.free()
+	loop.add_child(Style.ink(loop,.7))
 	loop.visible=false
 
 # Every frame: whether he is open, how he breathes and how his heart goes, and the loop outside him.

@@ -24,8 +24,15 @@ void fragment(){
 	float branch=abs(noise(at*grain*1.7+3.)-.5);
 	c=mix(c,c*vec3(.55,.30,.36),veins*(1.-smoothstep(.0,.075,branch))*smoothstep(.25,.6,big));
 	// Blood lies in the hollows of it.
-	c=mix(c,vec3(.22,.010,.008),.55*smoothstep(.42,.80,noise(at*grain*.8+9.)*.6+small*.4));
-	ALBEDO=c;
+	c=mix(c,vec3(.22,.010,.008),.30*smoothstep(.50,.85,noise(at*grain*.8+9.)*.6+small*.4));
+	// Each has an edge, and is a little brighter than the dark it lies in would leave it: they are to be told apart.
+	vec3 n=normalize(NORMAL);
+	float round_=dot(n,VIEW),from_above=dot(n,normalize((VIEW_MATRIX*vec4(0.,1.,0.,0.)).xyz+VIEW*.6));
+	// (What lies in the shade of another is red, not grey.)
+	c*=mix(vec3(.50,.24,.22),vec3(1.06,.96,.92),smoothstep(.10,.55,from_above))*mix(vec3(.50,.34,.32),vec3(1.),smoothstep(.20,.50,round_));
+	c=mix(c,vec3(.96,.74,.64),wet*.45*smoothstep(.955,.975,from_above));
+	ALBEDO=c*.8;
+	EMISSION=c*.55;
 	ROUGHNESS=mix(.65,.18+.15*small,wet);
 	SPECULAR=.6;
 }

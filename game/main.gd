@@ -1264,6 +1264,11 @@ func follow(dt):
 				var out=Vector3(-sin(state.m[1].faces),0,-cos(state.m[1].faces))
 				at=part+Vector3.DOWN*(.10 if qa.close_up<2 else 0.)
 				want=part+out*.72+Vector3(out.z,0,-out.x)*(-.30 if qa.close_up in [21,6] else .28)+Vector3.UP*.14
+			17:
+				# Straight into the other man's last wound, from a foot away.
+				var w=state.m[1].wounds[-1]
+				at=vec(w,7)
+				want=at-vec(w,10)*.34+Vector3.UP*.05
 			15,16:
 				# From near by, on the player's own chest, from before him and from his left.
 				at=men[0].bone(2).origin+Vector3.UP*.02

@@ -90,6 +90,7 @@ Nothing passes through a man. The sword stops as deep as the blow carries it, an
 - **A well-aimed guard stops a plain stroke**, but it costs breath. A strong cut, or a lunge
   held to its third mark, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.
 - **Being hit** cuts short whatever you were doing.
+- **A wound looks like what it has done.** An ordinary blow to the head cuts to the bone. A full-strength cut or an E let go at its third mark can go through the skull, and that kills at once. Strong cuts can lay a chest or a belly open, and then you see what is inside.
 - **Where you point is where it goes in**: the heart, the lungs, the belly and the vessels each bleed as they should.
 
 ### Three weapons

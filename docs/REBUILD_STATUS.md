@@ -851,3 +851,17 @@ It was no matter of speed. The cape over the breast and the lace at the throat w
 The player: "When I hold left click, there is this weird delay, and sometimes it'll uppercut with the epee, and then delay even longer."
 
 The way a swing comes from was read from the cursor even close to the middle of the other man, where two pixels are a quarter turn. So a hand that was not quite still told one swing after another, each beginning anew: up to 1.1 s till he was drawn back instead of 0.6 (`--qa press FOLDER WEAPON`, 21 places and views, 12 duels each: told up to four times). And the middle of the screen, where the cursor lies at first, is just below his chest: from below. Now his breast and belly do not change the way; before the hand has moved it is from the upper right; while the button is down only the hand moves it, not the other man's steps; and it takes 60 degrees, not 40, to make another swing of it. The arm also sets out at once, the gold mark fills till he is ready, and if a swing is slow for being too soon or out of breath, it says so.
+
+### Wounds as big as what they have done (branch `misura-wounded`; `game/view/gash.gd`, `game/view/organs.gd`, `game/art/body.gdshader`, `game/art/organ.gdshader`, `Flesh::blow`)
+
+The player, with a picture of a man alive with half his face open and his brain to be seen: "either the wounds are too big for the injuries or something. I make the injuries smaller and more localized. I want to be able to see the organs clearly, with blood leaking in the right places, but not obscuring it, whilst being realistic enough."
+
+**What was wrong.** A plain blow to the head was reckoned 4 to 8 cm deep, and then told that it had not reached the brain. The skull was drawn as a ball that stood through the face. All wounds were drawn up to three times as wide as a blade makes them, and the stain lay round the wound, over it and above it.
+
+**What is so now.** What has not the strength to go through the skull is a cut to the bone, 1 cm deep; what goes through it kills in the same moment, and only then is the brain seen. (What a hit costs him is as before.) A cut is a narrow slit, at most 10 cm long on the trunk and 7 on the head; a thrust a hole as wide as the blade. Only what lays the trunk open is wide, 4 to 5 cm, and behind it lie the lungs, the heart, liver, stomach and the coils of the bowel, each with its line, light from above and red in the shade; the ribs are in the wall of the chest. Blood comes over the lower lip and goes down: a stain in cloth, threads on the skin. Above the cut there is none.
+
+A blade that meets the skull is stopped dead and held in the bone for a fifth to a third of a second.
+
+`--qa gashes FOLDER DRESS` draws nine wounds from near by.
+
+**Balance.** 360 duels between equals at each level: who hits first wins 67, 57 and 61 of 100. Of 100 the sabre wins 48, the epee 57, the rapier 46.

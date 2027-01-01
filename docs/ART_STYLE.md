@@ -15,7 +15,7 @@ Counted as drawn. The ink line is a second drawing of the same mesh, so an inked
 | `prop` | one thing that stands about | 1,500 | 4 | no |
 | `place` | everything built round the fight | 48,000 | 45 | no |
 | `dressing` | linen on one man's wounds | 3,000 | 20 | no |
-| `innards` | organs, drawn only when he is laid open | 14,000 | 50 | no |
+| `innards` | organs, drawn only when he is laid open | 14,000 | 50 | yes |
 | `effect` | blood, sparks, dust, at their most | 35,000 | 2 | no |
 | a whole duel | two men, two swords, the court | 100,000 | 160 | |
 

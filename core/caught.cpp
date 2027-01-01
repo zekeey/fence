@@ -32,11 +32,14 @@ void Combatant::catches(const World& w, const Combatant& him, int seg, const V3&
     c.deep = max2(deep, 0.008);
     // (What is in the way is broad or narrow: a skull holds a blade as a log holds an axe.)
     const bool hard = bone || seg == Head || (seg <= Thorax && seg >= Pelvis && deep > 0.035 && !with_the_point);
+    c.wedged = seg == Head && !with_the_point;
     c.grip = with_the_point ? 50 + 420 * deep : 55 + 1100 * deep + (hard ? 190 : 0);
     c.x = W.point(V3{0, d.lead, 0} - d.com);
     c.q = W.q;
     c.v = W.velocity_at(c.x);
     c.w = W.w;
+    // (Bone stops it dead, not by and by.)
+    if (c.wedged && c.deep < 0.02) { c.v *= 0.10; c.w *= 0.10; }
     c.held = unrotate(F.q, c.x - F.x);
     c.lies = conj(F.q) * W.q;
 }
@@ -56,7 +59,7 @@ ArmPose Combatant::drags(const World& w, const Combatant& him, const ArmPose& wa
     c.was = entry;
     const V3 stood = F.x + rotate(F.q, c.held);       // Where his hand was on him as it went in, as he is now.
     // First he strikes on; then his arm comes back, the way it went in.
-    const double follows = c.point ? follows_point : follows_cut;
+    const double follows = c.point ? follows_point : c.wedged ? 0.16 : follows_cut;
     const double back = c.t < follows ? 0 : draws * (c.t - follows);
     const V3 to = stood + in * ((c.point ? c.deep + 0.01 : 0.05) * min2(1, c.t / (0.7 * follows))) - in * min2(back, c.point ? c.deep + 0.30 : 0.40) + clamp_len(hand - stood, 0.25) * (0.30 * smoothstep((c.t - follows) / 0.2));
     const Q as = qslerp(F.q * c.lies, hold, 0.25 * smoothstep((c.t - follows) / 0.25));
@@ -74,7 +77,7 @@ ArmPose Combatant::drags(const World& w, const Combatant& him, const ArmPose& wa
         const double most_rubs = 0.45 / ((1 / heavy_ + len2(there - c.x) / turns_) * h_);
         const double depth = c.point ? dot(c.x + blade * (d.blade - d.lead) - entry, in) : dot(off, in);
         c.depth = depth;
-        if (depth < -0.003 && c.t > 0.02) { c.on = false; break; }
+        if (depth < -0.003 && c.t > (c.wedged ? 0.18 : 0.02)) { c.on = false; break; }
         V3 holds{};
         // Kept in the line of it: across the way in, and for an edge not along the blade, which may be drawn.
         V3 across = off - in * dot(off, in);
@@ -106,7 +109,7 @@ ArmPose Combatant::drags(const World& w, const Combatant& him, const ArmPose& wa
     const bool first = c.t < 1.5 * dt;
     const double gives = c.t < 0.03 ? 4.0 : 1.2;
     for (int k = 0; k < 4; ++k) {
-        if (first) c.joint[k] = clamp_len((wants.a[k] - was.a[k]) / dt, 16);
+        if (first) c.joint[k] = clamp_len((wants.a[k] - was.a[k]) / dt, 16) * (c.wedged && c.deep < 0.02 ? 0.4 : 1);
         c.joint[k] += clamp_len((r.a[k] - was.a[k]) * (0.5 / dt) - c.joint[k], gives);
         // (Taken to the millionth: reaching for a place that moves makes more of a small error with every tick, till the same
         // duel, seen from the other end of the court, would be another.)

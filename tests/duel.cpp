@@ -2435,6 +2435,25 @@ static void what_kills() {
         }
         check::that(strong && braced, "wound up, he is so still when he goes over to another side");
     }
+    // What is seen of a wound in the head is what it has done: through the bone he is dead of it; alive, he is cut to the bone.
+    {
+        int through = 0, dead = 0, deep = 0, alive = 0;
+        for (Sword s : carried)
+            for (int k = 0; k < 7; ++k)
+                for (int all = 0; all < 2; ++all) {
+                    auto d = apart(s, Sword::Sabre, 1.6);
+                    const V3 at = d->man[1].h.b(Head).x + V3{0, 0.01, 0.07};
+                    const bool thrust = k == 6;
+                    const Wound x = d->man[1].flesh.blow(d->w, d->man[1].h, Head, at, {0, 0, -1}, normalize(V3{dcos(k * 0.5), dsin(k * 0.5), 0}), thrust, thrust ? 0.14 : 90.0 + 90 * all, all, 20, 0);
+                    for (int t = 0; t < 4; ++t) d->step();
+                    const bool brain = x.parts >> static_cast<int>(Part::Brain) & 1;
+                    through += brain;
+                    dead += brain && d->man[1].flesh.dead;
+                    alive += !brain;
+                    deep += !brain && (x.depth > 0.015 || d->man[1].flesh.dead);
+                }
+        check::that(through >= 18 && dead == through && alive >= 21 && deep == 0, "a blade through the skull kills at once, and one that does not stops at the bone", "%.0f through it, %.0f to the bone", through, alive);
+    }
     // A partner in practice is never killed, however often the same place is struck.
     {
         auto d = apart(Sword::Sabre, Sword::Sabre, reaches(Sword::Sabre, 0) - 0.1);

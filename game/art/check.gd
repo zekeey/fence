@@ -108,7 +108,7 @@ func count(n,thing):
 # A mesh that is not ink has, beside it, the same mesh in ink.
 func has_line(n):
 	if n.material_override.shader.resource_path=="res://art/ink.gdshader": return true
-	for c in n.get_parent().get_children():
+	for c in n.get_parent().get_children()+n.get_children():
 		if c is MeshInstance3D and c!=n and c.mesh==n.mesh and c.material_override is ShaderMaterial and c.material_override.shader.resource_path=="res://art/ink.gdshader": return true
 	return false
 

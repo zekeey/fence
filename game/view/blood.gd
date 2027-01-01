@@ -164,7 +164,7 @@ func burst(at:Vector3,out:Vector3,way:Vector3,strength:float,thrust:bool,of:int)
 	runs=1
 	# And on himself, round the place.
 	var near=nearest(of,at)
-	men[of].stains.spot(near,men[of].bone(near),at,.085+.07*hard,.35+.25*hard)
+	men[of].stains.spot(near,men[of].bone(near),at,.070+.05*hard,.16+.16*hard)
 
 func nearest(who,at):
 	var best=0

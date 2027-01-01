@@ -230,6 +230,7 @@ struct Caught {
     bool on = false, point = false, met = false;
     int seg = 0;
     V3 was;                        // The wound, a tick ago, world.
+    bool wedged = false;           // In the bone of his head: however shallow, it does not slip off.
     V3 joint[4];                   // How fast each joint of the arm that holds it goes, rad/s.
     V3 entry, in, held;            // Where it went in, the way, and where the hand was: in the frame of the part it is in.
     Q lies;                        // And how the sword lay to it.

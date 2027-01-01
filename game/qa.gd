@@ -1224,6 +1224,22 @@ func _ready():
 				var all=Image.create(1080,600,false,Image.FORMAT_RGB8)
 				for i in 6: all.blit_rect(strip[i],Rect2i(0,0,360,300),Vector2i(360*(i%3),300*(i/3)))
 				all.save_png("%s/stuck_%d.png" % [folder,q_])
+		"gashes":
+			# Wounds from near by, on the other man, without his hand on them: a cut to the bone of the head and one through it, the
+			# chest and the belly cut and laid open, an arm, a leg, the neck, and a thrust: --qa gashes FOLDER [DRESS]
+			alone=true
+			game.setup.dress=int(args[3]) if args.size()>3 else 0
+			for q_ in 9:
+				view=14
+				game.begin(false,3); Input.mouse_mode=Input.MOUSE_MODE_VISIBLE; game.mode="duel"; game.hud.visible=false
+				game.ask("practice"); game.ask("place 2.6"); wait(40)
+				game.men[0].visible=false; game.swords[0].visible=false; game.swords[1].visible=false
+				game.ask(["slash 0 .9 .0105 0","slash 0 .9 .05 0","slash 2 .5 .045 0","slash 2 .25 .06 0 0 1","slash 1 .2 .03 0","slash 1 .1 .06 0 0 1","slash 3 .4 .05 0 1","slash 4 .3 .02 0 1","slash 2 0 .1 1"][q_])
+				close_up=[4,4,2,2,1,1,21,3,2][q_]
+				for p in range(6,21): game.men[1].show_part(p,false)
+				for k in 2:
+					wait([30,200][k]); await shot("%s/gash_%d_%d.png" % [folder,q_,k])
+				view=17; game.follow(1.); await shot("%s/gash_%d_near.png" % [folder,q_])
 		"chest":
 			# The player is struck in the chest, as it happens in a duel; what he sees of it, and from near by:
 			# --qa chest FOLDER HIS_WEAPON [DRESS] [bare: his left arm is not drawn]

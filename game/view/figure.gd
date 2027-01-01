@@ -18,7 +18,8 @@ var hidden_head=false
 var organs
 var centres=[]
 # How thick what he wears is, his skin, the fat under it, and all of it down to the hollow of the trunk, m.
-const LAYERS={PELVIS:[.0022,.0028,.0110,.030],ABDOMEN:[.0016,.0028,.0120,.028],THORAX:[.0016,.0026,.0060,.022],HEAD:[0.,.0030,.0015,.5]}
+const Gash=preload("res://view/gash.gd")
+const LAYERS={PELVIS:[.0022,.0028,.0090,.019],ABDOMEN:[.0016,.0028,.0090,.017],THORAX:[.0016,.0026,.0060,.022],HEAD:[0.,.0030,.0015,.5]}
 const BARE=[HEAD,HAND_L]  # Where there is no cloth over the skin.
 # The bone in the middle of a limb: its radius, and from where to where in the reference pose (the right side).
 const BONES={UPPER_R:[.0125,[.185,1.44,0],[.185,1.13,0]],FORE_R:[.0135,[.185,1.13,0],[.185,.87,0]],THIGH_R:[.0165,[.085,.93,0],[.085,.50,0]],SHIN_R:[.0190,[.085,.50,-.004],[.085,.09,-.004]],CLAV_R:[.0090,[.05,1.470,-.02],[.18,1.468,0]],HAND_R:[.0070,[.182,.87,0],[.182,.78,0]]}
@@ -274,6 +275,7 @@ func wound(list,now,gore,pressed=-1):
 		var inward=vec(w,10)
 		var along=vec(w,13)
 		var age=(now-w[6])/240.
+		var big=Gash.size(w,age,pressed==q)
 		var runs=stains.way(q,parts[seg].global_transform,clampf(w[4]*60.,.2,1.5))
 		# Neighbours share the skin over a joint, and a piece may be worn over several parts: once in each.
 		var next=near(seg)
@@ -287,17 +289,10 @@ func wound(list,now,gore,pressed=-1):
 				if not holes.has(name):
 					holes[name]=[]
 				if holes[name].size()<16:
-					# A cut gapes, the more the deeper it is; a trunk laid open does so over a moment, and less with a hand on it.
-					# (Wider than it would: it is to be seen from where he who made it stands.)
-					var half=(.5*w[3]+.014) if int(w[1])==1 else .0185
-					var gape=clampf(.0095+w[2]*.30,.0100,.0260) if int(w[1])==1 else .0120
-					gape*=smoothstep(-.02,.12,age)
 					var opened=int(w[16])==1
-					if opened:
-						# (In the chest one sees flesh and ribs, in the belly what lies within.)
-						open=open or seg!=THORAX
-						var t=clampf(age/.9,0.,1.)
-						gape=lerpf(gape,.034 if seg!=THORAX else .026,t*t*(3.-2.*t))*(.45 if pressed==q else 1.)
+					open=open or opened
+					var half=big[0]
+					var gape=big[1]
 					var a=at
 					var b=inward
 					var c=along
@@ -315,7 +310,7 @@ func wound(list,now,gore,pressed=-1):
 				bleeds[name]=[]
 			if bleeds[name].size()<12 and w[4]>.00003:
 				var run=clampf(age*(.05+w[4]*14.),0.,.10+clampf(w[4]*38.,0.,.46))
-				bleeds[name].append([at,run,-inward,clampf(1.2-age*.01,.35,1.),runs])
+				bleeds[name].append([at,run,-inward,clampf(1.2-age*.01,.35,1.),runs,along,big[0]])
 	for name in pieces:
 		if pieces[name][3].is_empty(): continue
 		var m=pieces[name][2]
@@ -351,15 +346,18 @@ func wound(list,now,gore,pressed=-1):
 			var at=PackedVector4Array()
 			var out=PackedVector4Array()
 			var way=PackedVector3Array()
+			var lies=PackedVector4Array()
 			for x in r:
 				at.append(Vector4(x[0].x,x[0].y,x[0].z,x[1]))
 				out.append(Vector4(x[2].x,x[2].y,x[2].z,x[3]))
 				way.append(x[4])
+				lies.append(Vector4(x[5].x,x[5].y,x[5].z,x[6]))
 			while at.size()<12:
-				at.append(Vector4(0,-99,0,0)); out.append(Vector4(0,1,0,0)); way.append(Vector3.DOWN)
+				at.append(Vector4(0,-99,0,0)); out.append(Vector4(0,1,0,0)); way.append(Vector3.DOWN); lies.append(Vector4(1,0,0,0))
 			m.set_shader_parameter("bleed_at",at)
 			m.set_shader_parameter("bleed_out",out)
 			m.set_shader_parameter("bleed_way",way)
+			m.set_shader_parameter("bleed_edge",lies)
 
 	return open
 
