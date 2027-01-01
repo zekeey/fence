@@ -119,6 +119,17 @@ double Combatant::slowed_by() const {
     return min2(s, hurting::slowest);
 }
 
+Limbs Combatant::limbs() const {
+    Limbs l;
+    int leg[2] = {leg_hurt[0], leg_hurt[1]};
+    // (What is known of his legs together only is the lame one's.)
+    const int more = is_hurt(Where::Legs) - (leg[0] + leg[1]);
+    if (more > 0) leg[lame] += more;
+    const int hurt_[limb_count] = {is_hurt(Where::SwordArm), is_hurt(Where::LeftArm), leg[0], leg[1]};
+    for (int k = 0; k < limb_count; ++k) l.s[k] = hurting::bears[hurt_[k] > 3 ? 3 : hurt_[k]] * (cords[k] ? hurting::cut_cord : 1);
+    return l;
+}
+
 void Combatant::hurts(int seg, const V3& at, int much, bool grazed) {
     const int k = static_cast<int>(where_of(seg));
     const bool first = hurt[k] == 0;
@@ -129,7 +140,11 @@ void Combatant::hurts(int seg, const V3& at, int much, bool grazed) {
     // (To his right is +x. Hurt on the other side as well, it stays with the first.)
     if (seg == Head && first) eye = at.x < 0 ? 1 : 0;
     if (seg == Head) dries_in = hurting::dries;
-    if (static_cast<Where>(k) == Where::Legs && first) lame = seg >= ThighL ? 1 : 0;
+    const int limb = place == Where::SwordArm ? ArmR : place == Where::LeftArm ? ArmL : place == Where::Legs ? (seg >= ThighL ? LegL : LegR) : -1;
+    if (limb >= LegR) { int& l = leg_hurt[limb - LegR]; l = l + much > 3 ? 3 : l + much; }
+    if (limb >= 0 && !flesh.wounds.empty() && flesh.wounds.back().seg == seg) cords[limb] |= flesh.wounds.back().cords;
+    // (He limps on the worse of the two.)
+    if (limb >= LegR) { const Limbs l = limbs(); if (first || l.s[limb] < l.s[LegR + LegL - limb]) lame = limb - LegR; }
     if (static_cast<Where>(k) == Where::Belly && !flesh.wounds.empty()) flesh.wounds.back().pours += hurting::pours[much > 3 ? 3 : much];
 }
 
@@ -139,6 +154,7 @@ void Combatant::dress() {
         bound[k] = true;
         if (hurt[k] > 1) --hurt[k];
     }
+    for (int& l : leg_hurt) if (l > 1) --l;
     for (auto& q : flesh.wounds) { q.opens = false; q.leaks = 1; q.pours *= hurting::dressed; q.bleeds *= hurting::dressed; }
     if (!flesh.wounds.empty()) flesh.blood = min2(1, flesh.blood + hurting::restores);
     bowel = Bowel{};

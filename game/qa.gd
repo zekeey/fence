@@ -1269,6 +1269,60 @@ func _ready():
 				im=im.get_region(Rect2i(int(mid.x-h*.569),int(mid.y-h*.5),int(h*1.138),int(h))); im.resize(330,290,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
 				all.blit_rect(im,Rect2i(0,0,330,290),Vector2i(330*(i%6),290*(i/6)))
 			all.save_png("%s/down.png" % folder)
+		"fours":
+			# On hands and knees he is turned half about, a limb of his hurt: --qa fours FOLDER [VIEW] [LIMB, 0 right arm 1 left arm 2 right leg 3 left leg] [0..3]
+			alone=true
+			view=int(args[3]) if args.size()>3 else 3
+			var limb_=int(args[4]) if args.size()>4 else 0
+			var much_=int(args[5]) if args.size()>5 else 0
+			fresh_duel(4); game.hud.visible=false
+			game.ask("practice"); game.ask("place 2.6"); wait(10)
+			game.ask("limb 0 %d %d 0" % [limb_,much_])
+			game.ask("fell 0")
+			for k in 300:
+				wait(1)
+				if float(game.state.m[0].rise)>=3.02: break
+			tap(KEY_C,true); wait(6)
+			game.ask("place 2.6 150")
+			var all=Image.create(6*330,5*290,false,Image.FORMAT_RGB8)
+			var from_=float(game.state.m[0].yaw)
+			var turned_=[]
+			for i in 30:
+				# (Another window that opens takes the key away.)
+				tap(KEY_C,true); wait(4)
+				turned_.append(absf(wrapf(float(game.state.m[0].yaw)-from_,-PI,PI)))
+				await get_tree().process_frame
+				RenderingServer.force_draw(false)
+				var im=get_viewport().get_texture().get_image()
+				var mid=game.camera.unproject_position(game.men[0].bone(1).origin)*im.get_width()/get_viewport().get_visible_rect().size.x
+				var h=im.get_height()*(.55 if view>1 else .8)
+				im=im.get_region(Rect2i(int(mid.x-h*.569),int(mid.y-h*.5),int(h*1.138),int(h))); im.resize(330,290,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
+				all.blit_rect(im,Rect2i(0,0,330,290),Vector2i(330*(i%6),290*(i/6)))
+			var took_=0
+			while took_<29 and turned_[took_]<.9*turned_[-1]: took_+=1
+			print("limb %d hurt %d: turned %.0f deg, most of it in %.2f s, stage %.2f" % [limb_,much_,rad_to_deg(turned_[-1]),(took_+1)*4/60.,float(game.state.m[0].rise)])
+			all.save_png("%s/fours.png" % folder)
+		"limps":
+			# On his feet with a hurt limb, sent to and fro: a picture every sixth of a second: --qa limps FOLDER [VIEW] [LIMB] [0..3]
+			alone=true
+			view=int(args[3]) if args.size()>3 else 2
+			fresh_duel(4)
+			game.ask("practice"); game.ask("place 3"); wait(10)
+			game.ask("limb 0 %d %d %d" % [int(args[4]) if args.size()>4 else 2,int(args[5]) if args.size()>5 else 2,int(args[6]) if args.size()>6 else 0])
+			var all=Image.create(6*330,5*290,false,Image.FORMAT_RGB8)
+			for i in 30:
+				for k in [KEY_W,KEY_S,KEY_D,KEY_A]: tap(k,k==[KEY_D,KEY_S,KEY_A,KEY_W][(i/4)%4])
+				if i==13: tap(KEY_SPACE,true); tap(KEY_SPACE,false)
+				wait(10)
+				await get_tree().process_frame
+				RenderingServer.force_draw(false)
+				var im=get_viewport().get_texture().get_image()
+				var mid=game.camera.unproject_position(game.men[0].bone(1).origin)*im.get_width()/get_viewport().get_visible_rect().size.x
+				var h=im.get_height()*.72
+				im=im.get_region(Rect2i(int(mid.x-h*.569),int(mid.y-h*.5),int(h*1.138),int(h))); im.resize(330,290,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
+				all.blit_rect(im,Rect2i(0,0,330,290),Vector2i(330*(i%6),290*(i/6)))
+			print("words: %s; gave %d" % [game.hud.my_words.text,int(game.state.m[0].gave)])
+			all.save_png("%s/limps.png" % folder)
 		"arms":
 			# His arms and his sword in each of the strokes, his free hand at a wound: --qa arms FOLDER [VIEW] [HIS] [WOUND, 0 head .. 3 thigh]
 			# One row for each stroke, from before he draws back to after it.

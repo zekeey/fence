@@ -1040,3 +1040,27 @@ The player: "it doesn't look like a clean movement, it looks like a jagged mess.
 
 `--qa thrust FOLDER [VIEW] [MINE] [quick|lunge] [PART]` draws one, a picture every thirtieth of a second; in the tests: `goes_straight`, `run_through`.
 
+### What bears him (`core/footing.hpp`, `core/footing.cpp`)
+
+The player: fallen, he should get up and turn only as quickly as his arms and legs work; on all fours the hands and feet are to be what turns him; a hurt leg, foot or tendon spoils his footing; with light sums of physics.
+
+**Each limb by itself** (`Combatant::limbs`): 1, 0.74, 0.48 or 0.24 by how badly it is hurt, and 0.62 of that with a tendon cut. The legs were one place till now. Tendons lie where they lie in a leg and an arm (`tendons` in `core/flesh.cpp`); whether a blade comes to one is found out as for an artery.
+
+**On hands and knees** (`Fours`): a table on four springs. Each bears as its limb is good for; what one does not bear the others do, and he tips over to where it gives. Hands and knees stand on the floor and are set down anew by turns, a hand with the knee across from it; with one of them weak only one at a time. He goes and turns no faster than they push him, and not away from a hand that is still where it was. His arms and thighs are then bent so that hand and knee are there.
+
+| | a quarter turn on all fours, left / right | up off the floor |
+|---|---|---|
+| sound | 0.91 / 0.92 s | 2.5 s |
+| sword arm badly hurt | 1.46 / 1.32 | 2.7 |
+| sword arm of no use | 1.62 / 1.24 | 2.8 |
+| right leg badly hurt | 1.44 / 1.51 | 3.0 |
+| right leg of no use | 1.25 / 1.40 | 3.4 |
+
+Before, it was half a second or so for everybody, and his hands slid.
+
+**On his feet** (`Footing`): a pendulum on its point. The feet press under his weight as far out as the leg on that side can take him, 14 cm for a sound one. Starting, stopping, landing and blows push it. What is beyond that he runs after, up to 1.3 m/s; that is the stagger. Far beyond, the leg gives and he is on his knee, not again for 4 s. Sound legs never come to it, so nothing has changed for a man who is whole. He turns on his feet as quickly as the leg on the other side pushes him.
+
+**Balance.** 180 duels between masters: who hits first wins 61 of 100, a leg gives once in a duel, 47 s each.
+
+`--qa fours FOLDER [VIEW] [LIMB] [0..3]` draws him turning on all fours; in the tests: `his_limbs`.
+

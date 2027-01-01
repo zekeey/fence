@@ -227,6 +227,15 @@ class Session {
             put(",\"hurt\":[");
             for (int k : m.hurt) num(k, 0);
             close(']');
+            // (And what each limb is good for, which is lame, and the cords that are cut.)
+            put(",\"limbs\":[");
+            for (const Limbs l = m.limbs(); double x : l.s) num(x, 2);
+            close(']');
+            put(",\"cords\":[");
+            for (unsigned k : m.cords) num(static_cast<int>(k), 0);
+            close(']');
+            std::snprintf(s, sizeof s, ",\"unsteady\":%.2f,\"gave\":%d", m.p.footing.unsteady(), m.p.footing.gave);
+            put(s);
             put(",\"bound\":[");
             for (bool k : m.bound) num(k ? 1 : 0, 0);
             close(']');
@@ -348,9 +357,9 @@ public:
         if (w == "shapes") return shapes();
         // (And so far from the other man, root to root.)
         if (w == "place" && alone) {
-            double far = 2;
-            std::sscanf(line, "%*s %lf", &far);
-            duel->man[1].p.root = duel->man[0].p.root + V3{0, 0, -far};
+            double far = 2, round = 0;
+            std::sscanf(line, "%*s %lf %lf", &far, &round);      // (And so far round him, deg, to his left.)
+            duel->man[1].p.root = duel->man[0].p.root + rotate(yaw_q(round * pi / 180), V3{0, 0, -far});
             return state();
         }
         // (Or his sword on the floor before him.)
@@ -423,6 +432,18 @@ public:
                 M.fells(duel->w, normalize(flat(M.p.root - O.p.root), {0, 0, 1}) * 2.9 + up * 0.5);
                 return state();
             }
+            // (One limb of one of them is hurt: who, which (Limb), how badly, 0..3, and which of its cords are cut, a bit each.)
+            if (w == "limb") {
+                int who = 0, which = 0, much = 0, cords = 0;
+                std::sscanf(line, "%*s %d %d %d %d", &who, &which, &much, &cords);
+                Combatant& M = duel->man[who ? 1 : 0];
+                which = which < 0 || which >= limb_count ? 0 : which;
+                much = much < 0 ? 0 : much > 3 ? 3 : much;
+                M.cords[which] = static_cast<unsigned>(cords);
+                if (which >= LegR) { M.leg_hurt[which - LegR] = much; M.lame = which - LegR; }
+                M.hurt[static_cast<int>(which == ArmR ? Where::SwordArm : which == ArmL ? Where::LeftArm : Where::Legs)] = much;
+                return state();
+            }
             if (w == "kill") { duel->man[1].flesh.dead = true; return state(); }
             if (w == "hurt") {
                 int p = 0, much = 0, side = 0;
@@ -430,7 +451,7 @@ public:
                 Combatant& M = duel->man[0];
                 if (p >= 0 && p < where_count) { M.hurt[p] = much < 0 ? 0 : much > 3 ? 3 : much; M.bound[p] = false; }
                 if (p == static_cast<int>(Where::Brow)) M.eye = side ? 1 : 0;
-                if (p == static_cast<int>(Where::Legs)) M.lame = side ? 1 : 0;
+                if (p == static_cast<int>(Where::Legs)) { M.lame = side ? 1 : 0; M.leg_hurt[0] = M.leg_hurt[1] = 0; }
                 return state();
             }
             if (w == "pace") { double x = 1; std::sscanf(line, "%*s %lf", &x); duel->man[1].tempo = clamp(x, 0.5, 4); return state(); }

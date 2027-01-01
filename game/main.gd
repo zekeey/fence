@@ -989,6 +989,7 @@ func frame_state(dt):
 
 # How much he has gathered, and how strong the lunge was that came of it.
 var thrust_was=0
+var gave_was=[0,0]
 var coil_was=-1.
 func tell_moment():
 	var m=state.m[0]
@@ -998,6 +999,11 @@ func tell_moment():
 	# (Gathered for too long he has let it go, with the key still down.)
 	if coil_was>2.6 and m.coil<0. and int(m.thrusts)==thrust_was and m.doing=="on guard" and gathers: hud.note("Held too long: E again",.9)
 	coil_was=float(m.coil)
+	# (A hurt leg that gives under one of them.)
+	for i in 2:
+		var gave=int(state.m[i].gave)
+		if gave>gave_was[i]: hud.note("Your leg gives way" if i==0 else "His leg gives way",1.)
+		gave_was[i]=gave
 	if int(m.thrusts)<thrust_was: thrust_was=0
 	if int(m.thrusts)==thrust_was: return
 	thrust_was=int(m.thrusts)

@@ -821,6 +821,11 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         vel += clamp_len(change, brisk * dt);
         root += vel * dt;
         pace_ = pace_ + (vel - pace_) * (1 - dexp(-9 * dt));
+        // How his weight takes it. (In the air, or put somewhere else, he has no footing to lose.)
+        const bool air[2] = {foot_[0].air, foot_[1].air};
+        if (fresh_) footing.stands();
+        else footing.step(vel - went_, right, air, in.limbs, dt);
+        went_ = vel;
     }
     crouch_ = ease(crouch_, clamp(in.crouch, 0, 1), 11, dt);
     lean_ = ease(lean_, clamp(in.lean, -1, 1), 11, dt);
@@ -876,6 +881,8 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         Foot& f = foot_[s];
         if (!f.air || (s == 1 && in.kick >= 0)) continue;
         f.t += dt;
+        // (With the other left far behind it has to come down at once, hurt or not.)
+        if (in.skip < 0 && !foot_[1 - s].air && in.limbs.legs() < 1 && len(flat(foot_[1 - s].at - home[1 - s])) > 0.34) f.t += dt;
         // It is steered on the way, so that it comes down in place.
         const double left = max2(0, f.takes - f.t);
         // (Not in the last moment: then it is coming down where it is.)
@@ -975,6 +982,8 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             f.air = true;
             f.t = 0;
             f.takes = lunging || off[s] > 0.34 ? 0.15 : takes;
+            // (A hurt leg is slow to come through; and while it has to bear him alone, the other hurries.)
+            if (!lunging && off[s] <= 0.34) f.takes *= (1 + 0.30 * (1 - in.limbs.s[LegR + s])) * (1 - 0.25 * (1 - in.limbs.s[LegR + 1 - s]));
             f.from = f.at;
             f.turned_from = f.turned;
             f.to = home[s] + vel * (f.takes + 0.5 * takes * min2(1, speed));
@@ -985,18 +994,21 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
 
     // ---- The hips, as high as both legs reach. ------------------------------------
     const double lean_ahead = clamp(dot(pace_, fwd) * 0.035 + dot(vel - pace_, fwd) * 0.03, -0.12, 0.14);
-    const double bow = style.bow + bow_ + lean_ahead + 0.16 * reach_ + 0.10 * press_ + 0.14 * crouch_ + 0.10 * knelt + 1.25 * stoop_ + dot(sway_, fwd);
+    // (Bent down for something, or on his knee, he has his hands to steady himself.)
+    const double upright = (1 - 0.9 * clamp(stoop_, 0, 1)) * (1 - 0.5 * knelt);
+    const V3 tilts = footing.tilts() * upright;
+    const double bow = style.bow + bow_ + lean_ahead + 0.16 * reach_ + 0.10 * press_ + 0.14 * crouch_ + 0.10 * knelt + 1.25 * stoop_ + dot(sway_, fwd) + dot(tilts, fwd);
     // Going, he is quickly off the leg that is hurt, and drops as he stands on it; still, he spares it.
     limp_ = ease(limp_, in.limp * (foot_[1 - in.lame].air && !foot_[in.lame].air ? 1 : 0.25), 16, dt);
     const double lame_side = in.lame ? -1 : 1;
-    const double roll = side_ + 0.26 * lean_ + dot(sway_, right) + clamp(dot(pace_, right) * 0.03, -0.06, 0.06) + 0.12 * limp_ * lame_side;
+    const double roll = side_ + 0.26 * lean_ + dot(sway_, right) + clamp(dot(pace_, right) * 0.03, -0.06, 0.06) + 0.12 * limp_ * lame_side + dot(tilts, right);
     const double stand = plan.seg[Pelvis].com.y - style.knees - low_ - min2(dip_, 0.14 * (1 - crouch_) * (1 - kneel_));
     // (Off the ground, and the knees take it as he comes down.)
     hop_ = in.skip >= 0 ? 0.055 * dsin(pi * clamp(in.skip, 0, 1)) - 0.03 * in.skip : ease(hop_, 0, 14, dt);
     double height = stand + hop_ - 0.20 * crouch_ - 0.17 * reach_ - 0.40 * knelt - 0.42 * stoop_ - 0.012 * min2(1, speed) - 0.055 * limp_;
     // (However he kneels and stoops for it at once, he does not sit down.)
     height = max2(height, 0.38);
-    const V3 pel_at = centre + right * (0.07 * lean_) + fwd * (0.05 * press_) + flat(sway_) * 0.25 - fwd * (0.10 * stoop_);
+    const V3 pel_at = centre + right * (0.07 * lean_) + fwd * (0.05 * press_) + flat(sway_) * 0.25 + footing.shifts() * upright - fwd * (0.10 * stoop_);
     std::array<Q, seg_count> q;
     std::array<V3, seg_count> x;
     // (Bent at the hips and up the back, not at one place; and toward the other man, however he is turned.)

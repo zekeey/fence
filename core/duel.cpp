@@ -283,6 +283,8 @@ void Combatant::mend() {
     for (int k = 0; k < foul_count; ++k) fouled[k] = knows[k] = 0;
     bowel = Bowel{};
     for (int k = 0; k < where_count; ++k) { hurt[k] = 0; bound[k] = false; }
+    leg_hurt[0] = leg_hurt[1] = 0;
+    for (unsigned& c : cords) c = 0;
     presses = -1;
     unarmed_hits = fallen_hits = faced = 0;
 }
@@ -612,7 +614,10 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
 
     // ---- Where he goes. ----
     const bool at_it = doing == Doing::Striking || doing == Doing::Lunging;
-    faces = wrap_angle(faces + clamp(o.turn, -1, 1) * (at_it ? 1.2 : 3.4) * dt);
+    const Limbs limbs_ = limbs();
+    // (It is his legs that turn him.)
+    faces = wrap_angle(faces + clamp(o.turn, -1, 1) * (at_it ? 1.2 : 3.4) * limbs_.turns(o.turn) * dt);
+    in.limbs = limbs_;
     in.face = faces;
     double speed = hurting::steps[is_hurt(Where::Legs)] * (0.85 + 0.15 * h.vigor);
     if (doing == Doing::Parrying) speed *= 0.6;
@@ -678,11 +683,17 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
             in.move = slides_ * (smoothstep(1.6 * slides_for_ / slides_all_) * smoothstep((slides_all_ - slides_for_) / 0.10)) + in.move * 0.3;
             in.brisk = max2(in.brisk, 45);
         }
+        // His own weight takes him along, where his legs do not hold it.
+        if (p.footing.unsteady() > 0) in.move = in.move * (1 - 0.45 * p.footing.unsteady()) + p.footing.staggers();
         stay_in_yard(in.move, p.root, w.params.yard);
     }
+    // And now and then a hurt leg gives under him altogether.
+    const bool stands = doing == Doing::Guarding || doing == Doing::Recovering || doing == Doing::Parrying || doing == Doing::Hurt || doing == Doing::Beaten || doing == Doing::Unarmed;
+    if (stands && (rise == 0 || rise >= 5) && p.footing.gives()) { rise = 4; p.buckles(1.5); }
     {
         // How steady he is: he loses it at once and has it again by and by.
-        const double be = doing == Doing::Skipping || shoved_for_ > 0 ? 0 : blind > 0 || hobbled > 0.5 ? 0.25 : doing == Doing::Hurt || doing == Doing::Beaten ? 0.3 : 1 - 0.55 * min2(1, len(p.vel) / Performer::top_speed);
+        double be = doing == Doing::Skipping || shoved_for_ > 0 ? 0 : blind > 0 || hobbled > 0.5 ? 0.25 : doing == Doing::Hurt || doing == Doing::Beaten ? 0.3 : 1 - 0.55 * min2(1, len(p.vel) / Performer::top_speed);
+        be *= 1 - 0.6 * p.footing.unsteady();
         steady = be < steady ? max2(be, steady - dt / 0.08) : min2(be, steady + dt / 0.35);
     }
     in.lean = clamp(o.lean, -1, 1);
@@ -1468,7 +1479,7 @@ void Duel::meet() {
             events.push_back({Event::Hit, w.tick, 1 - i, met[i].at, worth, x, how});
             const Where place = where_of(x.seg);
             const bool limb = place == Where::SwordArm || place == Where::LeftArm || place == Where::Legs, lames = limb && A.sword == Sword::Sabre && !thrust && !(how & Event::Glancing);
-            if (practice) for (int& k : B.hurt) k = k > 2 ? 2 : k;     // (Nobody dies of it.)
+            if (practice) { for (int& k : B.hurt) k = k > 2 ? 2 : k; for (int& k : B.leg_hurt) k = k > 2 ? 2 : k; }     // (Nobody dies of it.)
             // A point that goes into his face, and does not only slide along the bone, hurts him badly, and throws him down. A second one
             // is his death; and with all a man's strength behind it the first is (Flesh::blow).
             // (Out of a skip, or one on the heels of another, the point has no aim to speak of: it slides along the bone.)
@@ -1616,6 +1627,8 @@ void Combatant::again(World& w, V3 at, double yaw) {
     Combatant n;
     n.h = h; n.flesh = flesh; n.weapon = weapon; n.sword = sword; n.tempo = tempo; n.turns_in = turns_in;
     for (int k = 0; k < where_count; ++k) { n.hurt[k] = hurt[k]; n.bound[k] = bound[k]; }
+    n.leg_hurt[0] = leg_hurt[0]; n.leg_hurt[1] = leg_hurt[1];
+    for (int k = 0; k < limb_count; ++k) n.cords[k] = cords[k];
     n.eye = eye; n.lame = lame; n.dries_in = dries_in;
     for (int k = 0; k < foul_count; ++k) { n.fouled[k] = fouled[k]; n.knows[k] = knows[k]; }
     n.unarmed_hits = unarmed_hits; n.fallen_hits = fallen_hits; n.faced = faced;
@@ -1710,6 +1723,8 @@ void Combatant::digest(Digest& mix) const {
     for (int k = 0; k < foul_count; ++k) { mix(fouled[k]); mix(knows[k]); }
     mix(sharp); mix(answering); mix(guesses); mix(step_to); mix(wrests);
     for (int k = 0; k < where_count; ++k) { mix(hurt[k]); mix(bound[k]); }
+    for (int k : leg_hurt) mix(k);
+    for (unsigned k : cords) mix(static_cast<int>(k));
     mix(rich); mix(thrusts); mix(power); mix(way); mix(breath_); mix(coiled_); mix(masters_); for (double a : ails_) mix(a); mix(coil); mix(braced); mix(heaves); mix(wound_); mix(winds_); mix(uncoils_); mix(idle_); mix(flurry); mix(hasty); mix(flesh.slain); mix(caught.on); mix(caught.x); mix(caught.t); mix(caught.depth); mix(caught.eases); mix(caught.from); mix(caught.beside); mix(thrusts_along); mix(led); mix(in_him); mix(in_him_for); mix(eye); mix(lame); mix(presses); mix(on_it); mix(off_it); mix(dries_in);
     mix(has_); mix(point_); mix(point_v_); mix(stray_); mix(astray_); mix(told_); mix(told_for_); mix(told_to_ward_); mix(skipped_); mix(skips_to_); mix(skip_for_); mix(skip_press_);
     mix(last_sort_); mix(again_); mix(since_); mix(exposed_); mix(owed_); mix(wards_); mix(run_); mix(beat_); mix(over_);

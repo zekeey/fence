@@ -57,7 +57,7 @@ const Posture propped = {84, -24,
     {12, 4, 0}, {16, 8, 0}, {14, 10, 0}, {2, 12, 6},
     {{{0, 6, 6}, {112, 10, 34}, {62, 50, 0}, {0, 0, 24}}, {{0, 8, 12}, {66, -20, 26}, {98, 60, 0}, {0, 0, 0}}},
     {{{10, 0, 10}, {-24, 0, 0}, {-34, 0, 0}}, {{58, 0, 34}, {-92, 0, 0}, {-30, 0, 0}}}};
-const Posture fours = {80, 0,
+const Posture all_fours = {80, 0,
     {5, 0, 0}, {6, 0, 0}, {26, 0, 0}, {20, 0, 0},
     {{{0, 8, 0}, {74, 0, 8}, {10, 60, 0}, {0, 0, 60}}, {{0, 8, 0}, {74, 0, 8}, {10, 60, 0}, {0, 0, 60}}},
     {{{78, 0, 6}, {-88, 0, 0}, {-42, 0, 0}}, {{78, 0, 6}, {-88, 0, 0}, {-42, 0, 0}}}};
@@ -157,7 +157,7 @@ void Performer::melds(const BodyPlan& plan, std::array<Q, seg_count>& q, std::ar
         hang(plan, before, q_, x_);
         for (int s = 0; s < 2; ++s) {
             const V3 there = x[foot(s)] + rotate(q[foot(s)], plan.anchor_child(foot(s))), was = x_[foot(s)] + rotate(q_[foot(s)], plan.anchor_child(foot(s)));
-            ankle[s] = vlerp(was, there, k) + up * ((s ? 0.03 : 0.10) * dsin(pi * k));
+            ankle[s] = vlerp(was, there, k) + up * ((s ? 0.03 : 0.07) * dsin(pi * k));
             sole[s] = qslerp(q_[foot(s)], q[foot(s)], k);
             tip[s] = qslerp(q_[toes(s)], q[toes(s)], k);
         }
@@ -203,6 +203,8 @@ bool Performer::bridles(const Human& h, std::array<Q, seg_count>& q, std::array<
     if (armed && lifts) { const V3 at = x[HandR] + rotate(q[HandR], V3{-0.030, -0.028, 0}); if (!held) return over_floor(*lifts, at, sword_q, sword_x); }
     if (!held) return false;
     hang(h.plan, f, q, x);
+    // (Nor does any of him go through the floor for it.)
+    if (const double low = min2(lowest(h.plan, q, x, false), lowest(h.plan, q, x) + 0.05); low < -0.03) for (V3& v : x) v.y -= low + 0.03;
     if (armed) {
         sword_q = qnormalize(q[HandR] * lies);
         sword_x = x[HandR] + rotate(q[HandR], off);
@@ -219,55 +221,156 @@ void Performer::lands(World& w, Human& h) {
     root = rough(flat(h.b(Pelvis).x));
     vel = {};
     on = true;
-    crawl_ = grabs_ = 0;
+    grabs_ = 0;
+    fours.on = false;
+    footing.stands();
     w.forget_contacts(h.first_body, seg_count);
 }
+
+// So his arm lies drawn up to his chest when it bears him no longer. (A leg he drags out straight behind him.)
+const V3 tucked[4] = {{0, 12, 4}, {34, 48, 0}, {128, 20, 0}, {0, 0, -15}};
 
 void Performer::crawls(World& w, Human& h, int weapon, const Low& low) {
     const double dt = w.params.dt;
     const BodyPlan& plan = h.plan;
     const double up_ = clamp(low.level - 2, 0, 1);
-    yaw = wrap_angle(yaw + clamp(wrap_angle(low.face - yaw), -lerp(0.6, 3.4, up_) * dt, lerp(0.6, 3.4, up_) * dt));
-    vel += clamp_len(flat(low.move) - vel, 9 * dt);
-    root += vel * dt;
-    const Q Qy = yaw_q(yaw);
-    const double goes = len(vel);
-    crawl_ += (goes * 7.5 + 0.9 * absd(wrap_angle(low.face - yaw)) * up_) * dt * (dot(vel, rotate(Qy, {0, 0, -1})) < -0.05 ? -1 : 1);
     // (Over on his side first; then on his elbow; and from there up on his hands.)
-    Posture p = up_ < 0.30 ? aside : up_ < 0.62 ? mix(aside, propped, smoothstep((up_ - 0.30) / 0.32)) : mix(propped, fours, smoothstep((up_ - 0.62) / 0.38));
-    // Hand and the knee across from it go together.
-    const double stride = clamp(goes / 0.7, 0, 1) * lerp(0.5, 1, up_), a = dsin(crawl_), b = dcos(crawl_);
-    for (int s = 0; s < 2; ++s) {
-        const double way = s ? -1 : 1;
-        p.arm[s][1].x += 15 * stride * way * a;
-        p.arm[s][2].x += 22 * stride * max2(0, way * b);
-        p.leg[s][0].x -= 13 * stride * way * a;
-        p.leg[s][1].x -= 14 * stride * max2(0, -way * b);
-    }
-    p.roll += 4 * stride * a;
-    Figure f;
-    f.q[Pelvis] = Qy * axis_angle(axis_x, -p.bow * dg) * axis_angle(axis_y, p.roll * dg);
-    auto bends = [&](int i, const V3& angles) { f.q[i] = joint_rotation(angles * dg, plan.seg[i].j.twist); };
-    bends(Abdomen, p.belly); bends(Thorax, p.chest); bends(Neck, p.neck); bends(Head, p.head);
-    for (int s = 0; s < 2; ++s) {
-        const int arm[4] = {clav(s), upper_arm(s), forearm(s), hand(s)}, leg[3] = {thigh(s), shin(s), foot(s)};
-        const bool holds = s == 0 && (low.armed || low.grabs);
-        for (int k = 0; k < 4; ++k) {
-            V3 at = p.arm[s][k];
-            if (holds && k == 3) at = at * 0.15;      // (On his knuckles, for what he has in them.)
-            bends(arm[k], s ? other(at) : at);
+    Posture p = up_ < 0.30 ? aside : up_ < 0.62 ? mix(aside, propped, smoothstep((up_ - 0.30) / 0.32)) : mix(propped, all_fours, smoothstep((up_ - 0.62) / 0.38));
+    Limbs limbs = low.limbs;
+    if (low.armed) limbs.s[ArmR] *= 0.90;       // (On his knuckles.)
+    double useless[limb_count];
+    for (int k = 0; k < limb_count; ++k) useless[k] = smoothstep((0.42 - limbs.s[k]) / 0.16) * smoothstep((up_ - 0.45) / 0.35);
+    for (int s = 0; s < 2; ++s)
+        for (int k = 0; k < 4; ++k) p.arm[s][k] = vlerp(p.arm[s][k], tucked[k], useless[ArmR + s]);
+    const auto bends = [&](Figure& f, int i, const V3& angles) { f.q[i] = joint_rotation(angles * dg, plan.seg[i].j.twist); };
+    const auto drawn_so = [&](const Q& hips) {
+        Figure f;
+        f.q[Pelvis] = hips * axis_angle(axis_x, -p.bow * dg) * axis_angle(axis_y, p.roll * dg);
+        bends(f, Abdomen, p.belly); bends(f, Thorax, p.chest); bends(f, Neck, p.neck); bends(f, Head, p.head);
+        for (int s = 0; s < 2; ++s) {
+            const int arm[4] = {clav(s), upper_arm(s), forearm(s), hand(s)}, leg[3] = {thigh(s), shin(s), foot(s)};
+            const bool holds = s == 0 && (low.armed || low.grabs);
+            for (int k = 0; k < 4; ++k) {
+                V3 at = p.arm[s][k];
+                if (holds && k == 3) at = at * 0.15;      // (On his knuckles, for what he has in them.)
+                bends(f, arm[k], s ? other(at) : at);
+            }
+            for (int k = 0; k < 3; ++k) bends(f, leg[k], s ? other(p.leg[s][k]) : p.leg[s][k]);
+            bends(f, toes(s), {8, 0, 0});
+            const int tips[4] = {fingers(s), fingertips(s), thumb(s), thumbtip(s)};
+            for (int k = 0; k < 4; ++k) { const V3 v = holds ? fist[k] : loose_hand[k]; f.q[tips[k]] = joint_rotation(s ? other(v) : v, plan.seg[tips[k]].j.twist); }
         }
-        for (int k = 0; k < 3; ++k) bends(leg[k], s ? other(p.leg[s][k]) : p.leg[s][k]);
-        bends(toes(s), {8, 0, 0});
-        const int tips[4] = {fingers(s), fingertips(s), thumb(s), thumbtip(s)};
-        for (int k = 0; k < 4; ++k) { const V3 v = holds ? fist[k] : loose_hand[k]; f.q[tips[k]] = joint_rotation(s ? other(v) : v, plan.seg[tips[k]].j.twist); }
-    }
-    // (His hips are behind the middle of him.)
-    f.at = root + rotate(Qy, V3{0, 0, 0.16 * up_});
+        return f;
+    };
     std::array<Q, seg_count> q;
     std::array<V3, seg_count> x;
+    const V3 behind{0, 0, 0.16 * up_};          // (His hips are behind the middle of him.)
+    const V3 palm{-0.030, -0.028, 0};
+    auto palm_of = [&](int s) { return s ? V3{-palm.x, palm.y, palm.z} : palm; };
+
+    // Where his hands and knees belong, as he faces; how they lie; and how high his hips are on them.
+    V3 home[limb_count];
+    Q lay[2];
+    double palm_y[2], hips_y = 0;
+    {
+        const Q Qy = yaw_q(yaw);
+        Figure f = drawn_so(Qy);
+        f.at = root + rotate(Qy, behind);
+        hang(plan, f, q, x);
+        const double lift = -lowest(plan, q, x);
+        hips_y = f.at.y + lift;
+        for (int s = 0; s < 2; ++s) {
+            const V3 hand_ = x[hand(s)] + rotate(q[hand(s)], palm_of(s)), knee = x[shin(s)] + rotate(q[shin(s)], plan.anchor_child(shin(s)));
+            home[ArmR + s] = flat(hand_);
+            home[LegR + s] = flat(knee);
+            lay[s] = conj(Qy) * q[hand(s)];
+            palm_y[s] = hand_.y + lift;
+        }
+    }
+    // It is they that take him on, and round, and that he hangs on: see footing.hpp.
+    const double quick = lerp(0.9, 2.6, up_), turn = wrap_angle(low.face - yaw);
+    const V3 middle = root + rotate(yaw_q(yaw), V3{0, 0, -0.06 * up_});
+    if (!fours.on || up_ < 0.55) fours.begin(home, yaw);
+    if (up_ < 0.55) {
+        // (On his side and his elbow he shoves himself about, as he can.)
+        const double push = wheels(limbs, turn < 0 ? -1 : 1);
+        yaw = wrap_angle(yaw + clamp(turn, -quick * push * dt, quick * push * dt));
+        vel += clamp_len(flat(low.move) * paces(limbs) - vel, 9 * dt);
+    } else {
+        fours.step(home, middle, yaw, vel, flat(low.move), turn, limbs, quick, dt);
+        yaw = wrap_angle(yaw + fours.spin * dt);
+    }
+    // (What it adds up to stays: so it is taken no finer than it is known.)
+    vel = {whole(vel.x), 0, whole(vel.z)};
+    yaw = whole(yaw);
+    root += vel * dt;
+    const Q Qy = yaw_q(yaw);
+    const double stands_on = smoothstep((up_ - 0.55) / 0.30);
+    // How he hangs on them: down toward the one that gives.
+    const Q hangs_so = Qy * axis_angle(axis_x, -fours.pitch * stands_on) * axis_angle(axis_z, -fours.roll * stands_on);
+    Figure f = drawn_so(hangs_so);
+    f.at = root + rotate(Qy, behind);
+    f.at.y = hips_y - 0.5 * fours.drop * stands_on;
     hang(plan, f, q, x);
-    for (V3 lift = {0, -lowest(plan, q, x), 0}; V3& v : x) v += lift;
+    if (stands_on > 0) {
+        // His knees stay where they are on the floor, and his hands; the rest of him goes over them.
+        for (int s = 0; s < 2; ++s) {
+            const double k = stands_on, drags = useless[LegR + s];
+            const Fours::Prop& prop = fours.prop[LegR + s];
+            const V3 hip = x[Pelvis] + rotate(q[Pelvis], plan.anchor_parent(thigh(s))), back = rotate(yaw_q(prop.turned), {0, 0, 1});
+            const double floor_ = 0.056 + prop.at.y, high = clamp(hip.y - floor_, 0.1, plan.thigh_len - 1e-3), far = dsqrt(sqr(plan.thigh_len) - sqr(high));
+            V3 to = flat(prop.at - hip);
+            // (Its length is what it is: what is over goes behind him.)
+            const double l = len(to);
+            if (l > far) to = to * (far / l);
+            else { const double b = dot(to, back); to += back * (-b + dsqrt(max2(0, b * b + far * far - l * l))); }
+            const V3 knee = flat(hip) + to + up * floor_, ankle = knee + back * (plan.shin_len * 0.985) + up * (0.02 + 0.6 * prop.at.y);
+            Q up_leg = hangs(hip, knee, rotate(Qy, {0, 0, -1})), low_leg = hangs(knee, ankle, {0, -1, 0});
+            if (drags > 0) {
+                const double all = plan.thigh_len + plan.shin_len - 0.012, down = clamp(hip.y - 0.085, 0, all - 0.05);
+                const V3 heel = flat(hip) + back * dsqrt(sqr(all) - sqr(down)) + up * (hip.y - down), bends_to = rotate(Qy, {0, -0.6, -1});
+                const V3 at = bent(hip, heel, plan.thigh_len, plan.shin_len, bends_to);
+                up_leg = qslerp(up_leg, hangs(hip, at, bends_to), drags);
+                low_leg = qslerp(low_leg, hangs(at, heel, bends_to), drags);
+            }
+            f.q[thigh(s)] = qslerp(f.q[thigh(s)], conj(q[Pelvis]) * up_leg, k);
+            f.q[shin(s)] = qslerp(f.q[shin(s)], conj(up_leg) * low_leg, k);
+        }
+        hang(plan, f, q, x);
+        // (On the floor with his knees, whatever his hands do.)
+        for (V3 lift = {0, -lowest(plan, q, x, false), 0}; V3& v : x) v += lift;
+        f.at = x[Pelvis];
+        const Q in_chest = conj(q[Thorax]);
+        for (int s = 0; s < 2; ++s) {
+            const double k = stands_on * (1 - useless[ArmR + s]);
+            if (k <= 0) { for (int j = 0; j < 4; ++j) prop_arm_[s][j] = p.arm[s][j] * dg; continue; }
+            const Fours::Prop& prop = fours.prop[ArmR + s];
+            V3 want = rotate(in_chest, V3{prop.at.x, palm_y[s] + prop.at.y, prop.at.z} - x[Thorax]);
+            Q turned = in_chest * yaw_q(prop.turned) * lay[s];
+            // (No farther than his arm is long.)
+            const V3 shoulder = V3{s ? -0.185 : 0.185, 0.085, 0};
+            want = shoulder + clamp_len(want - shoulder, 0.585);
+            if (s) { want = {-want.x, want.y, want.z}; turned = {turned.w, turned.x, -turned.y, -turned.z}; }
+            // (From how the arm was, or the elbow might go over to the other side from one moment to the next.)
+            V3 angles[4];
+            for (int j = 0; j < 4; ++j) angles[j] = props_known_ ? prop_arm_[s][j] : p.arm[s][j] * dg;
+            arm_reach(plan, palm, want, turned, axis_y, 0.3, angles, props_known_ ? 4 : 12);
+            for (int j = 0; j < 4; ++j) {
+                if (props_known_) angles[j] = prop_arm_[s][j] + clamp_len(angles[j] - prop_arm_[s][j], 13 * dt);
+                prop_arm_[s][j] = angles[j] = rough(angles[j]);
+            }
+            const int seg[4] = {clav(s), upper_arm(s), forearm(s), hand(s)};
+            for (int j = 0; j < 4; ++j) {
+                V3 v = vlerp(p.arm[s][j] * dg, angles[j], k);
+                v = rough(v);
+                f.q[seg[j]] = joint_rotation(s ? other(v) : v, plan.seg[seg[j]].j.twist);
+            }
+        }
+        props_known_ = true;
+        hang(plan, f, q, x);
+        const double low_ = lowest(plan, q, x);
+        if (low_ < 0) for (V3& v : x) v.y -= low_;
+    } else { props_known_ = false; for (V3 lift = {0, -lowest(plan, q, x), 0}; V3& v : x) v += lift; }
     grabs_ = clamp(grabs_ + (low.grabs ? dt : -dt) / 0.16, 0, 1);
     if (low.grabs) grab_at_ = low.grab;
     if (grabs_ > 0) {
@@ -323,6 +426,9 @@ void Performer::crawls(World& w, Human& h, int weapon, const Low& low) {
 void Performer::gets_off(World& w, Human& h, int weapon, Sword kind) {
     sets_out(w, h, weapon, 0.30, true);
     bridled_ = true;
+    fours.on = false;
+    footing.stands();
+    went_ = vel;
     const Style& style = school(kind).style;
     const Q Qy = yaw_q(yaw);
     for (int s = 0; s < 2; ++s) {
@@ -407,7 +513,12 @@ void Combatant::rises(const Order& o, double dt) {
     if (at < 2 || at > 5) return;
     // (He stays down if he is told to; and what is hurt makes it slower.)
     if (o.crouch || o.kneel) return;
-    const double slow = (1 + 0.16 * is_hurt(Where::Legs)) * (1.15 - 0.15 * h.vigor) * (wind < 0.15 ? 1.15 : 1);
+    // It is his arms that push him up off the floor, the better leg that is put under him, the one before him that lifts him, and both
+    // that straighten him.
+    const Limbs l = limbs();
+    const double arms = 0.5 * (l.s[ArmR] + l.s[ArmL]), better = max2(l.s[LegR], l.s[LegL]);
+    const double by = at == 2 ? 0.65 * arms + 0.175 * (l.s[LegR] + l.s[LegL]) : at == 3 ? 0.35 * arms + 0.40 * better + 0.25 * l.legs() : at == 4 ? 0.70 * l.s[LegR] + 0.30 * l.s[LegL] : 0.5 * (l.s[LegR] + l.s[LegL]);
+    const double slow = (1.15 - 0.15 * h.vigor) * (wind < 0.15 ? 1.15 : 1) / max2(by, 0.35);
     rise += dt / (stays[at] * slow);
     if (rise >= 6 - 1e-9) rise = 0;
 }
@@ -432,19 +543,22 @@ void Combatant::gets_up(World& w, const Order& o, const Combatant& him) {
         rise = 2;
         lain_ = 0;
     }
-    faces = wrap_angle(faces + clamp(o.turn, -1, 1) * 3.4 * dt);
+    // (He cannot be told to face farther round than he comes.)
+    faces = wrap_angle(p.yaw + clamp(wrap_angle(faces - p.yaw) + clamp(o.turn, -1, 1) * 3.4 * dt, -0.6, 0.6));
     Performer::Low low;
     low.level = clamp(rise, 2, 3);
     low.face = faces;
     low.armed = has_;
     low.kind = sword;
-    const double speed = hurting::steps[is_hurt(Where::Legs)] * (rise < 3 ? 0.35 * smoothstep(rise - 2) : 1.0);
+    low.limbs = limbs();
+    const double speed = 1.0 * (rise < 3 ? 0.35 * smoothstep(rise - 2) : 1);
     const double both = max2(1, dsqrt(sqr(clamp(o.fwd, -1, 1)) + sqr(clamp(o.side, -1, 1))));
     low.move = rotate(yaw_q(faces), V3{clamp(o.side, -1, 1), 0, -clamp(o.fwd, -1, 1)}) * (speed / both);
     if (!has_ && o.act == Act::TakeUp && o.hold && numb <= 0) {
         const V3 handle = w.bodies[weapon].point(V3{0, sword_def(sword).lead, 0} - sword_def(sword).com), to = flat(handle - p.root);
         // On his elbow he can reach it; on hands and knees he goes to it.
-        if (rise < 3 && len(handle - h.b(UpperArmR).x) < 0.78) {
+        // (What he has not got hold of in a while he leaves till he is up.)
+        if (rise < 3 && lain_ < 1.3 && len(handle - h.b(UpperArmR).x) < 0.78) {
             low.grabs = true;
             low.grab = handle;
             if (len(h.b(HandR).point({-0.030, -0.028, 0}) - handle) < 0.16) {
@@ -456,7 +570,7 @@ void Combatant::gets_up(World& w, const Order& o, const Combatant& him) {
             }
         } else if (len(to) > 0.35) low.move = to * (max2(speed, 0.2) / len(to));
     }
-    const V3 away = flat(p.root - him.p.root);
+    const V3 away = rough(flat(p.root - him.h.b(Pelvis).x));      // (As he stood in the last tick, whoever is asked first.)
     if (len(away) < 0.85 && !him.flesh.out) { const V3 n = normalize(away, {0, 0, 1}); const double into = -dot(low.move, n); if (into > 0) low.move += n * into; }
     stay_in_yard(low.move, p.root, w.params.yard);
     p.crawls(w, h, weapon, low);

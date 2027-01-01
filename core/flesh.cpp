@@ -40,6 +40,21 @@ const Organ organs[] = {
     {ShinR, Part::Tibial, {0.085, 0.50, 0.025}, {0.080, 0.10, 0.030}, 0.0025, 0.006, true},
 };
 
+// (Where they run to the bone, and are no more than cords: a cut there costs him the use of that joint.)
+struct Tendon { int seg; Cord cord; V3 a, b; double r; };
+const Tendon tendons[] = {
+    {ThighR, Cord::Kneecap, {0.09, 0.60, -0.055}, {0.09, 0.51, -0.055}, 0.014},
+    {ShinR, Cord::Kneecap, {0.09, 0.48, -0.045}, {0.09, 0.43, -0.040}, 0.011},
+    {ThighR, Cord::Hamstring, {0.075, 0.62, 0.050}, {0.070, 0.51, 0.050}, 0.011},
+    {ThighR, Cord::Hamstring, {0.105, 0.62, 0.050}, {0.110, 0.51, 0.050}, 0.011},
+    {ShinR, Cord::Heel, {0.09, 0.24, 0.032}, {0.09, 0.09, 0.034}, 0.009},
+    {FootR, Cord::Instep, {0.09, 0.085, -0.03}, {0.09, 0.045, -0.10}, 0.014},
+    {UpperArmR, Cord::Elbow, {0.185, 1.22, 0.028}, {0.185, 1.15, 0.032}, 0.011},
+    {UpperArmR, Cord::Elbow, {0.185, 1.20, -0.030}, {0.185, 1.15, -0.030}, 0.009},
+    {ForearmR, Cord::Wrist, {0.170, 0.95, 0}, {0.170, 0.885, 0}, 0.012},
+    {HandR, Cord::Wrist, {0.172, 0.855, 0}, {0.172, 0.80, 0}, 0.014},
+};
+
 // The bone in the middle of a part, by its thickness: the skull and the ribs
 // are shells and are reckoned apart.
 double bone_of(int seg) {
@@ -78,6 +93,11 @@ const char* part_name(Part p) {
     static const char* n[] = {"brain", "spine", "heart", "aorta", "carotid artery", "subclavian artery", "brachial artery", "radial artery",
                               "femoral artery", "tibial artery", "windpipe", "lung", "liver", "stomach", "bowel"};
     return n[static_cast<int>(p)];
+}
+
+const char* cord_name(Cord c) {
+    static const char* n[] = {"knee tendon", "hamstring", "heel tendon", "foot tendon", "elbow tendon", "wrist tendon"};
+    return n[static_cast<int>(c)];
 }
 
 double edge_depth(double energy, double radius, double bone, bool* reached_bone) {
@@ -141,6 +161,20 @@ void Flesh::reach(Wound& now, const Human& h, double radius, bool spared) {
             }
         }
     }
+    if (now.kind == Wound::Cut || now.kind == Wound::Pierced)
+        for (const auto& o : tendons)
+            for (int side = 0; side < 2; ++side) {
+                if ((side ? other_side(o.seg) : o.seg) != seg) continue;
+                const double sx = side ? -1 : 1;
+                const V3 a = V3{o.a.x * sx, o.a.y, o.a.z} - S.com, b = V3{o.b.x * sx, o.b.y, o.b.z} - S.com;
+                bool cut = false;
+                for (int i = 0; i <= 12 && !cut; ++i) {
+                    const V3 p = now.at + now.in * (now.depth * i / 12);
+                    if (now.kind == Wound::Pierced) cut = from_line(p, a, b) < o.r;
+                    else for (int j = -4; j <= 4 && !cut; ++j) cut = from_line(p + now.along * (now.length * j / 8), a, b) < o.r;
+                }
+                if (cut) now.cords |= 1u << static_cast<int>(o.cord);
+            }
     const double area = now.depth * now.length * 1e4;   // cm2.
     if (now.kind != Wound::Blunt) now.bleeds = min2(0.007, 0.00011 * area * (now.kind == Wound::Pierced ? 2 : 1));
     // What of the limb is left to pull with.

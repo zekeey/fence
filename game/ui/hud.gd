@@ -525,17 +525,29 @@ func bar_of(k,_where,b,m,dt):
 
 func spurts(m): return float(m.spurts)>.0004 and not m.dead
 
+# What is the matter with one place on him. A cut tendon is named: that limb will not bear him as the others do.
+const CORD=["knee tendon cut","hamstring cut","heel tendon cut","foot tendon cut","elbow tendon cut","wrist tendon cut"]
+func cord_of(m,k):
+	var c=int(m.cords[0]) if k==1 else int(m.cords[1]) if k==2 else int(m.cords[2])|int(m.cords[3]) if k==5 else 0
+	for i in 6: if c>>i&1: return i
+	return -1
+func wound_of(m,k,worse):
+	var c=cord_of(m,k)
+	if c>=0: return CORD[c]
+	return ("left " if int(m.lame)==1 else "right ")+WOUND[k][worse-1] if k==5 else WOUND[k][worse-1]
 var my_hurt=-1
 var my_seconds=-1
 func my_state(me):
 	# (The two worst, and only when they change.)
 	var key_=0
 	for k in 6: key_=key_*4+int(me.hurt[k])
+	for c in me.cords: key_=key_*64+int(c)
+	key_=key_*2+int(me.lame)
 	if key_!=my_hurt:
 		my_hurt=key_
 		var all=[]
 		for worse in [3,2,1]:
-			for k in 6: if int(me.hurt[k])==worse and all.size()<2: all.append(WOUND[k][worse-1])
+			for k in 6: if int(me.hurt[k])==worse and all.size()<2: all.append(wound_of(me,k,worse))
 		my_words.text="  ·  ".join(all)
 	var s=int(ceil((float(me.blood)-.45)/float(me.spurts))) if spurts(me) else -1
 	if s!=my_seconds:
@@ -548,10 +560,10 @@ func his_state(him,fighting):
 	# (Of a dead man there is nothing more to say: the title says it.)
 	var k=-1 if him.dead else goes_for if raised and fighting else new_wound if new_wound_for>0. else -1
 	var worse=int(him.hurt[k]) if k>=0 else 0
-	var key_=k*4+worse
-	if str(key_)!=his_key:
-		his_key=str(key_)
-		his_word.text="" if k<0 else PLACE[k] if worse==0 else WOUND[k][worse-1]
+	var key_=str([k,worse,cord_of(him,k) if k>=0 else -1,int(him.lame)])
+	if key_!=his_key:
+		his_key=key_
+		his_word.text="" if k<0 else PLACE[k] if worse==0 else wound_of(him,k,worse)
 
 func age_hits(dt):
 	for h in hits: h[4]-=dt

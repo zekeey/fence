@@ -9,6 +9,7 @@
 // movement, in the same time. His body and his sword are carried along it
 // (Body::led), and what the blades meet on the way is noted for the rules of
 // the duel (duel.hpp). Dead, he is let go, and falls as a body falls.
+#include "footing.hpp"
 #include <array>
 
 #include "human.hpp"
@@ -177,6 +178,7 @@ struct Wish {
     // A leg is hurt, so badly (0..1), and which: 0 the right, 1 the left.
     double limp = 0;
     int lame = 0;
+    Limbs limbs;              // What each of his limbs is still good for.
 };
 
 class Performer {
@@ -212,7 +214,9 @@ public:
     // A leg gives under him, m/s.
     void buckles(double much) { dip_v_ += much; }
     // A blow has met him, or his blade: his trunk gives that way. m/s, about.
-    void jolt(const V3& push) { sway_v += push; }
+    void jolt(const V3& push) { sway_v += push; footing.blow(push); }
+    Footing footing;          // His weight over his feet,
+    Fours fours;              // and on his hands and knees (footing.hpp).
     bool planted(int side) const { return !foot_[side].air; }
     // He closes his hand on a sword that lay loose: it comes to lie in it over a moment.
     void seize(const World& w, int weapon);
@@ -233,6 +237,7 @@ public:
         bool armed = false, grabs = false;
         Sword kind = Sword::Sabre;
         V3 grab;                  // What his right hand goes to.
+        Limbs limbs;
     };
     // He has lain where he fell: from here on he is moved as he is drawn again, beginning with how he lies.
     void lands(World& w, Human& h);
@@ -244,7 +249,7 @@ public:
     // (Carried along with him as he falls.)
     void lies_at(const V3& at, const V3& goes) { vel = flat(goes); root = flat(at); }
     // (What of it the next tick goes on from, and no body shows.)
-    void digest(Digest& mix) const { for (const V3& v : aside_) mix(v); mix(hand_off_); mix(hand_round_); mix(melds_); mix(crawl_); }
+    void digest(Digest& mix) const { for (const V3& v : aside_) mix(v); mix(hand_off_); mix(hand_round_); mix(melds_); footing.digest(mix); fours.digest(mix); }
 
 private:
     struct Foot {
@@ -258,6 +263,7 @@ private:
     V3 sway_, sway_v;
     V3 snap_, snap_v_;        // His head, knocked out of its way, and coming back, rad.
     double dip_ = 0, dip_v_ = 0;      // How far he has gone down on a leg that gave, m.
+    V3 went_;                 // His speed in the last tick, without what his own weight did to it.
     V3 pace_;                 // His speed, smoothed: what his trunk leans by.
     double crouch_ = 0, lean_ = 0, kneel_ = 0, reach_ = 0, reach_v_ = 0, press_ = 0, press_v_ = 0, turn_ = 0, sink_ = 0, hop_ = 0, stoop_ = 0, stoop_v_ = 0;
     V3 loose_x_;              // Where a sword just seized lay, and how far it has come from there, 0..1.
@@ -276,7 +282,8 @@ private:
     bool bridles(const Human& h, std::array<Q, seg_count>& q, std::array<V3, seg_count>& x, bool armed, Q& sword_q, V3& sword_x, double dt, const SwordDef* lifts = nullptr);
     Q blade_was_;             // how the sword lay in his hand;
     V3 blade_off_;
-    double crawl_ = 0;        // and how far he is in a pace on all fours, rad;
+    V3 prop_arm_[2][4];       // how his arms hold him up, each as for the right side,
+    bool props_known_ = false;
     double grabs_ = 0;        // and how far his hand is on its way to something, 0..1,
     V3 grab_at_;              // which is there.
     Figure figure(const World& w, const Human& h, int weapon);

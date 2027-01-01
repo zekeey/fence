@@ -150,9 +150,15 @@ Each place has three levels, and words say them: hurt, bad, and useless, or "nex
 | Left arm | held close; it hangs; useless | shoves and dust are weaker; at its worst none, and it holds no wound |
 | Chest | a shoulder drops; bent over it; he heaves for breath | breath comes back slowly |
 | Belly | a little bent; bent over; nearly doubled up | he is slower in all he does |
-| Legs | he limps; he keeps his weight off it; he goes down on a knee wherever he stops | slower steps, shorter skips and lunges |
+| Legs | he limps; he keeps his weight off it; he goes down on a knee wherever he stops | slower steps, shorter skips and lunges, and his footing (below) |
 
 Several wounds show together, the worst the most. All of them make a parry come a little later, but never more than 0.12 s; and a stroke slower to raise, but never by more than 35 in 100. A right parry in time nearly always works, a little less surely the nearer he is, for he is in the way of your sword himself; and a hit does its full harm however hurt he is who made it. The computer suffers the same.
+
+**His limbs bear him.** Each arm and leg counts by itself, and so does a cut tendon: over or behind the knee, above the heel, on the foot, at the elbow or the wrist. It costs that limb more than a third of what is left in it, and does not mend between bouts.
+
+- *On hands and knees* it is they that turn him. Each hand and knee stays where it is on the floor till it is lifted and set down anew. With one hurt he goes round slower, slowest to the side away from a hurt arm, for that is the one which pushes him there; he sags over it. One that is of no use is not put down at all: the arm is held to his chest, the leg drags behind.
+- *Getting up* goes as his arms push him off the floor and his legs lift him: two and a half seconds whole, up to three and a half with a leg of no use.
+- *On his feet* his weight stands over them like a pole on its end. Sound legs always hold it. A hurt one does not hold it as far: change your way quickly, land from a skip or take a blow, and it carries you a step or two to that side, your aim is off, and you turn slower. Now and then the leg gives under you, and your knee is on the floor.
 
 Each attack goes for a place of its own, whose name lights up as you draw back:
 

@@ -85,6 +85,8 @@ namespace hurting {
 constexpr double raises[4] = {1, 1.06, 1.13, 1.22};     // Sword arm: a stroke takes so many times as long to raise,
 constexpr double gathers[4] = {1, 1, 0.7, 0};           // and so much of his strength can be gathered in it.
 constexpr double steps[4] = {1, 0.86, 0.70, 0.52};      // Legs: his pace,
+constexpr double bears[4] = {1, 0.74, 0.48, 0.24};    // what an arm or a leg still bears,
+constexpr double cut_cord = 0.62;                    // and how much less with a tendon of it cut;
 constexpr double springs[4] = {1, 0.76, 0.48, 0.15};    // and how far a lunge or a skip takes him.
 constexpr double breathes[4] = {1, 0.88, 0.76, 0.62};   // Chest: how fast breath comes back.
 constexpr double pours[4] = {0, 0.0022, 0.0048, 0.0060};    // Belly: what such a hit bleeds over the rest, a share of all his blood a second.
@@ -349,6 +351,9 @@ struct Combatant {
     // How each place on him is hurt, 0..2, and whether it is bound; which eye and which leg (0 the right, 1 the left).
     int hurt[where_count] = {};
     bool bound[where_count] = {};
+    int leg_hurt[2] = {0, 0};      // Of his legs each by itself, the right, the left,
+    unsigned cords[limb_count] = {};      // and which Cords of each limb are cut (Limb).
+    Limbs limbs() const;           // What each of them is still good for, and so what he stands on.
     int eye = 0, lame = 0;
     int presses = -1;              // The wound (Flesh::wounds) his free hand is at or on its way to, or -1,
     bool on_it = false;            // and whether it is there;

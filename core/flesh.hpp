@@ -21,6 +21,9 @@ namespace misura {
 // What a wound can reach, in the reference pose.
 enum class Part { Brain, Spine, Heart, Aorta, Carotid, Subclavian, Brachial, Radial, Femoral, Tibial, Windpipe, Lung, Liver, Stomach, Bowel, Count };
 const char* part_name(Part p);
+// The cords a limb is moved by, where a blade may find them: over and behind the knee, above the heel, on the instep; at the elbow, the wrist.
+enum class Cord { Kneecap, Hamstring, Heel, Instep, Elbow, Wrist, Count };
+const char* cord_name(Cord c);
 
 struct Wound {
     enum Kind { Scratch, Cut, Pierced, Blunt } kind = Scratch;
@@ -32,6 +35,7 @@ struct Wound {
     double bleeds = 0;         // Share of all his blood a second, when fresh, from the flesh,
     double pours = 0;          // and from vessels and organs, which do not close.
     unsigned parts = 0;        // Which Parts it reached, a bit each.
+    unsigned cords = 0;        // And which Cords it cut.
     bool bone = false;
     bool opens = false;        // It lays the trunk open: one sees in (Duel::meet), till it is bound.
     double leaks = 1;          // So much of its blood comes: less with a hand on it.
