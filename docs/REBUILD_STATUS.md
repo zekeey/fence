@@ -837,3 +837,11 @@ The player: "When they strike a player, I wanted physics collision, so a blade i
 `--qa stuck FOLDER WEAPON VIEW` draws a blow from the moment it lands; `--qa sheet FOLDER WEAPON 1210` a swing from 210 degrees round.
 
 **Limits moved in the tests.** A sword may stand still 0.20 s on the way into an answer, not 0.16; and the blades are looked at for being clear of a man only after they have been drawn out.
+
+### Wounds that look finished (branch `misura-wounded`; `game/art/body.gdshader`, `game/art/ink.gdshader`)
+
+The player, struck in the chest: "it didn't look rendered, like it was some sort of blender project but because I lack the processing speed it never fully rendered."
+
+It was no matter of speed. The cape over the breast and the lace at the throat were cut as if they were flesh, each with a bright slab of its own at another depth; the torn edge and the stain were made of a coarse noise that showed as soft squares; and ribs and organs stood as single lumps in an opened chest. Now what hangs loose is torn through, and the wound is seen under it, without the black line of what lies between. The cut has a dark lip, raw flesh, a torn edge of cloth, and wet cloth round that, each with a clean border. In the chest one sees ribs across the cut. A stain has an edge, darkest along its border, brighter where it still wells up.
+
+`--qa chest FOLDER HIS_WEAPON DRESS [bare]` draws six wounds in the player's chest, from where he plays and from near by; `bare` leaves out the arm he holds to them. A picture costs what it did (5 ms with both men cut open).

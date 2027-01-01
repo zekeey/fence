@@ -401,16 +401,17 @@ public:
                 return state();
             }
             // (To see how it bleeds: a wound in the other man, chosen by `which`, so deep; a cut or a thrust; its artery open or not.)
-            if (w == "slash") {
-                int which = 0, thrust = 0, artery = 0;
+            if (w == "slash" || w == "slash_me") {
+                int which = 0, thrust = 0, artery = 0, open = 0;
                 double slant = 0, deep = 0.05;
-                std::sscanf(line, "%*s %d %lf %lf %d %d", &which, &slant, &deep, &thrust, &artery);
-                Combatant& M = duel->man[1];
+                std::sscanf(line, "%*s %d %lf %lf %d %d %d", &which, &slant, &deep, &thrust, &artery, &open);
+                Combatant& M = duel->man[w == "slash" ? 1 : 0];
                 const int seg = std::array{Head, Abdomen, Thorax, ThighR, Neck, UpperArmL}[which < 0 || which > 5 ? 0 : which];
                 const V3 out = rotate(yaw_q(M.p.yaw), {0, 0, -1}), side = rotate(yaw_q(M.p.yaw), {1, 0, 0});
                 M.flesh.blow(duel->w, M.h, seg, M.h.b(seg).x + out * M.h.b(seg).shapes[0].r, -out, normalize(side * dcos(slant) + up * dsin(slant)), thrust != 0, thrust ? deep : 90, false, 20, 0, 0.1);
                 Wound& y = M.flesh.wounds.back();
                 y.depth = deep;
+                y.opens = open;
                 if (artery) { y.parts |= 1u << static_cast<int>(Part::Femoral); y.pours = max2(y.pours, 0.018); }
                 return state();
             }

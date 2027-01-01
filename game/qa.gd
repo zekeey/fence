@@ -1208,6 +1208,27 @@ func _ready():
 				var all=Image.create(1080,600,false,Image.FORMAT_RGB8)
 				for i in 6: all.blit_rect(strip[i],Rect2i(0,0,360,300),Vector2i(360*(i%3),300*(i/3)))
 				all.save_png("%s/stuck_%d.png" % [folder,q_])
+		"chest":
+			# The player is struck in the chest, as it happens in a duel; what he sees of it, and from near by:
+			# --qa chest FOLDER HIS_WEAPON [DRESS] [bare: his left arm is not drawn]
+			alone=true
+			game.setup.his=int(args[3]); game.setup.mine=1
+			game.setup.dress=int(args[4]) if args.size()>4 else 0
+			for q_ in 6:
+				view=2
+				fresh_duel(5)
+				game.hud.show_help=false
+				game.ask("place %.2f" % [1.65,1.65,1.6,1.7,2.1,1.65][q_]); wait(20)
+				game.ask("practice")
+				game.ask("slash_me %s" % ["2 .6 .03 0","2 .1 .045 0","2 -.6 .05 0 0 1","2 0 .07 1","2 0 .23 1","2 1.3 .06 0 0 1"][q_])
+				wait(40)
+				if args.size()>5: for p in range(14,21): game.men[0].show_part(p,false)
+				await shot("%s/chest_%d_far.png" % [folder,q_])
+				for v_ in 2:
+					view=15+v_; game.follow(1.)
+					await shot("%s/chest_%d_%d.png" % [folder,q_,v_])
+				wait(200); view=15; game.follow(1.)
+				await shot("%s/chest_%d_late.png" % [folder,q_])
 		"stances":
 			# How he stands with each wound, whole, hurt, badly, and as bad as can be; from before him and from his side: --qa stances FOLDER [WEAPON]
 			alone=true

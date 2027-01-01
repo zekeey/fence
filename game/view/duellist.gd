@@ -74,10 +74,12 @@ func cut():
 		hand(s)
 		leg(s)
 		shoe(s)
+	t.loose=true
 	cravat()
 	drape()
 	brooch()
 	Cape.cut(t,region(0,0,512,768),CAPE,LINING,SILVER)
+	t.loose=false
 	return t.finish()
 
 func ring(row,x,name,slot,hold,v=-1.):

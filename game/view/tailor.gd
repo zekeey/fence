@@ -6,8 +6,10 @@ var pieces={}
 var normals={}           # Of each place, summed over the faces that meet there.
 var sharp=0              # Faces made under different numbers do not smooth into one another.
 
-static func dye(slot):
-	return Color((slot+.5)/16.,0,0,1)
+var loose=false          # What hangs over the rest, and has no flesh right under it: cut, one sees through it.
+
+func dye(slot):
+	return Color((slot+.5)/16.,1. if loose else 0.,0,1)
 
 func piece(name):
 	if not pieces.has(name):

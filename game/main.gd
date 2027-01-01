@@ -1251,6 +1251,11 @@ func follow(dt):
 				var out=Vector3(-sin(state.m[1].faces),0,-cos(state.m[1].faces))
 				at=part+Vector3.DOWN*(.10 if qa.close_up<2 else 0.)
 				want=part+out*.72+Vector3(out.z,0,-out.x)*(-.30 if qa.close_up in [21,6] else .28)+Vector3.UP*.14
+			15,16:
+				# From near by, on the player's own chest, from before him and from his left.
+				at=men[0].bone(2).origin+Vector3.UP*.02
+				var out=Vector3(-sin(state.m[0].faces),0,-cos(state.m[0].faces))
+				want=at+(out if v==15 else (out*.5+Vector3(out.z,0,-out.x)).normalized())*.62+Vector3.UP*.06
 			12,13:
 				# Both of them, from either side: for drawing by.
 				var line=(b-a)

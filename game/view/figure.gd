@@ -294,7 +294,8 @@ func wound(list,now,gore,pressed=-1):
 					gape*=smoothstep(-.02,.12,age)
 					var opened=int(w[16])==1
 					if opened:
-						open=true
+						# (In the chest one sees flesh and ribs, in the belly what lies within.)
+						open=open or seg!=THORAX
 						var t=clampf(age/.9,0.,1.)
 						gape=lerpf(gape,.034 if seg!=THORAX else .026,t*t*(3.-2.*t))*(.45 if pressed==q else 1.)
 					var a=at
@@ -309,7 +310,7 @@ func wound(list,now,gore,pressed=-1):
 							torn[q][part]=[back*at,back.basis*inward,back.basis*along]
 						var t=torn[q][part]
 						a=f*t[0]; b=f.basis*t[1]; c=f.basis*t[2]
-					holes[name].append([a-b*.03,a+b*clampf(w[2],.006,.4),c,half,gape,1. if opened else 0.,age])
+					holes[name].append([a-b*.03,a+b*clampf(w[2],.006,.4),c,half,gape,1. if opened else 0.,age,1. if seg==THORAX else 0.])
 			if not bleeds.has(name):
 				bleeds[name]=[]
 			if bleeds[name].size()<12 and w[4]>.00003:
@@ -320,6 +321,8 @@ func wound(list,now,gore,pressed=-1):
 		var m=pieces[name][2]
 		var h=holes.get(name,[])
 		m.set_shader_parameter("holes",h.size())
+		var line=pieces[name][1].material_override
+		line.set_shader_parameter("holes",h.size())
 		if h.size():
 			var from=PackedVector4Array()
 			var to=PackedVector4Array()
@@ -329,13 +332,16 @@ func wound(list,now,gore,pressed=-1):
 				from.append(Vector4(x[0].x,x[0].y,x[0].z,x[4]))
 				to.append(Vector4(x[1].x,x[1].y,x[1].z,1.))
 				edge.append(Vector4(x[2].x,x[2].y,x[2].z,x[3]))
-				more.append(Vector4(x[5],0.,x[6],0.))
+				more.append(Vector4(x[5],x[7],x[6],0.))
 			while from.size()<16:
 				from.append(Vector4(0,-99,0,.001)); to.append(Vector4(0,-98,0,0)); edge.append(Vector4(1,0,0,.001)); more.append(Vector4(0,0,0,0))
 			m.set_shader_parameter("hole_from",from)
 			m.set_shader_parameter("hole_to",to)
 			m.set_shader_parameter("hole_edge",edge)
 			m.set_shader_parameter("hole_more",more)
+			line.set_shader_parameter("hole_from",from)
+			line.set_shader_parameter("hole_to",to)
+			line.set_shader_parameter("hole_edge",edge)
 			set_bone(pieces[name][3][0],m)
 		var r=bleeds.get(name,[])
 		m.set_shader_parameter("bleeds",r.size())
@@ -363,6 +369,12 @@ func set_bone(seg,m):
 		var at=parts[HEAD].global_transform*(Vector3(0,1.708,.002)-centres[HEAD])
 		m.set_shader_parameter("bone_from",Vector4(at.x,at.y,at.z,.080))
 		m.set_shader_parameter("bone_to",Vector4(at.x,at.y,at.z,2.))
+		return
+	if seg==THORAX:
+		# (The ribs: from where, so far apart, and which way is up.)
+		var f=parts[seg].global_transform
+		m.set_shader_parameter("bone_from",Vector4(f.origin.x,f.origin.y,f.origin.z,.034))
+		m.set_shader_parameter("bone_to",Vector4(f.basis.y.x,f.basis.y.y,f.basis.y.z,3.))
 		return
 	var from={UPPER_L:UPPER_R,FORE_L:FORE_R,THIGH_L:THIGH_R,SHIN_L:SHIN_R,CLAV_L:CLAV_R,HAND_L:HAND_R}.get(seg,seg)
 	if not BONES.has(from): return
