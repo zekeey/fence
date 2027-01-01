@@ -9,6 +9,12 @@ var coat=0.
 var parts={}             # What it is made of, by material, while it is built.
 const Style=preload("res://art/style.gd")
 
+# The handle as he holds it: where his fist is on it, the way to the point, and how thick it is.
+var fist=Vector3.ZERO
+var stout=.013
+var clear=.05            # How far before his fist the guard begins. (Over the cross of the rapier a finger may go.)
+func handle(): return [global_transform*fist,global_basis.y.normalized(),stout,clear]
+
 func build(shapes,index):
 	Style.declare(self,"weapon",shapes.swords[index].name)
 	for c in get_children():
@@ -19,6 +25,9 @@ func build(shapes,index):
 	coat=0.
 	bloody_at=-1.
 	var com=Vector3(d.com[0],d.com[1],d.com[2])
+	fist=Vector3(0,-.055 if d.name=="rapier" else -.050,0)-com
+	stout=d.grip_r
+	clear=.066 if d.name=="rapier" else .030 if d.name=="sabre" else .037
 	var m=Style.made("steel",{"tip":d.blade-com.y})
 	steel=m
 	parts={}

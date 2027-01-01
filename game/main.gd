@@ -819,8 +819,9 @@ func frame_state(dt):
 	var contacts=PackedVector4Array()
 	for i in 2:
 		var m=state.m[i]
-		men[i].place(state.b,dt)
 		swords[i].place(state.b)
+		men[i].handle=swords[i].handle() if int(m.armed)==1 and not m.dead else null
+		men[i].place(state.b,dt)
 		swords[i].update(state.t,gore)
 		var strikes=state.halted<0 and state.over<0 and m.doing in ["striking","lunging"]
 		var kind=weapon_of(i)

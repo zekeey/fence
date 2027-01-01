@@ -3,7 +3,7 @@
 // waits for each); so it is bent here, as it is drawn. A corner hangs on up to four bones: which, in CUSTOM0, and how
 // much on each, in CUSTOM1. Of each bone three rows of its matrix, from where it rests to where it is.
 uniform bool carried = false;
-uniform vec4 bone[192];
+uniform vec4 bone[240];
 void carry(inout vec3 at, inout vec3 normal, vec4 which, vec4 much) {
 	vec4 x = vec4(0.0), y = vec4(0.0), z = vec4(0.0);
 	for (int k = 0; k < 4; k++) {

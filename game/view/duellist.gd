@@ -5,6 +5,8 @@ extends RefCounted
 # file like this one, with the same functions: DRESS, build(), rows_of().
 const Tailor=preload("res://view/tailor.gd")
 const Cape=preload("res://view/cape.gd")
+const Grasp=preload("res://view/grasp.gd")
+const FINGER=29+Cape.CORDS*Cape.KNOTS      # The first bone of the fingers that hold the sword: after his parts and the knots of his cape.
 enum {PELVIS,ABDOMEN,THORAX,NECK,HEAD,CLAV_R,UPPER_R,FORE_R,HAND_R,FINGERS_R,TIPS_R,THUMB_R,THUMBTIP_R,CLAV_L,UPPER_L,FORE_L,HAND_L,FINGERS_L,TIPS_L,THUMB_L,THUMBTIP_L,THIGH_R,SHIN_R,FOOT_R,TOES_R,THIGH_L,SHIN_L,FOOT_L,TOES_L}
 
 # ---- Its colours: what each dye is, and how rough. The shader knows them by their place (art/body.gdshader). ----
@@ -205,16 +207,22 @@ func hand(s):
 		rings=[]
 		for r in [[.804,.0200,.044],[.801,.0222,.0465],[.784,.0202,.0465],[.780,.0170,.044]]: rings.append(ring([r[0],r[1],r[2],-.002],x,side,SILVER,[HAND_R,1.]))
 		t.tube(rings,10)
+	# (The fingers of the right, that has the sword, have bones of their own: view/grasp.gd.)
 	for k in 4:
-		var z=-.030+.019*k
-		var end=.732-[.034,.040,.038,.028][k]
+		var z=Grasp.beside(k)
+		var end=Grasp.ENDS[k]
 		var r=.0092+more*.6
 		rings=[]
-		for q in [[.792,.98,[HAND_R+o,.6,FINGERS_R+o,.4]],[.765,1.,[FINGERS_R+o,1.]],[.738,.95,[FINGERS_R+o,.75,TIPS_R+o,.25]],[.726,.93,[TIPS_R+o,.75,FINGERS_R+o,.25]],[end+.010,.82,[TIPS_R+o,1.]],[end+.002,.50,[TIPS_R+o,1.]]]:
-			rings.append(ring([q[0],r*q[1],r*q[1],z],x,side,slot,q[2]))
+		var held=[HAND_R+o,FINGERS_R+o,TIPS_R+o,TIPS_R+o] if s<0. else [HAND_R,FINGER+k*3,FINGER+k*3+1,FINGER+k*3+2]
+		for q in [[.794,1.,0,.45],[.779,1.02,1,0.],[.760,.97,1,0.],[.751,.99,1,.35],[.744,.98,2,-.35],[.730,.93,2,0.],[.725,.94,2,.35],[.719,.92,3,-.35],[end+.010,.84,3,0.],[end+.002,.52,3,0.]]:
+			# (Near a joint the next bone, or the last, has its share.)
+			var by=held[q[2]]
+			var other=held[clampi(q[2]+(1 if q[3]>0. else -1),0,3)]
+			rings.append(ring([q[0],r*q[1],r*q[1],z],x,side,slot,[by,1.-absf(q[3]),other,absf(q[3])] if q[3]!=0. and other!=by else [by,1.]))
 		t.tube(rings,6,Tailor.PLAIN,[false,true])
 	rings=[]
-	for q in [[.182,.868,-.020,.013,[HAND_R+o,1.]],[.179,.848,-.038,.0128,[THUMB_R+o,1.]],[.175,.817,-.056,.0118,[THUMB_R+o,.5,THUMBTIP_R+o,.5]],[.1735,.800,-.064,.0108,[THUMBTIP_R+o,1.]],[.172,.786,-.070,.0062,[THUMBTIP_R+o,1.]]]:
+	var thumb=[HAND_R+o,THUMB_R+o,THUMBTIP_R+o] if s<0. else [FINGER+12,FINGER+13,FINGER+14]
+	for q in [[.182,.868,-.020,.013,[HAND_R+o,1.]],[.179,.848,-.038,.0128,[thumb[0],.5,thumb[1],.5]],[.177,.833,-.047,.0120,[thumb[1],1.]],[.175,.817,-.056,.0118,[thumb[1],.5,thumb[2],.5]],[.1735,.800,-.064,.0108,[thumb[2],1.]],[.172,.786,-.070,.0062,[thumb[2],1.]]]:
 		rings.append({"at":Vector3(q[0]*s,q[1],q[2]),"way":Vector3(-.12*s,-.85,-.52),"front":Vector3.FORWARD,"wide":q[3]+more*.5,"deep":q[3]+more*.5,"piece":side,"dye":slot,"hold":q[4]})
 	t.tube(rings,7,Tailor.PLAIN,[true,true])
 

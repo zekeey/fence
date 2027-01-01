@@ -28,7 +28,7 @@ const School& sabre_school() {
             // The left fist at the hip, its elbow back.
             {{0, 0, 0}, {-0.55, 0.35, 0.55}, {1.65, 0.6, 0}, {0, 0, -0.1}, {0, 0, -1.25}, {0, 0, -1.35}, {0.3, 0, -0.6}, {0, 0, -0.6}},
             // The hand at the height of the breast and well forward, and it stays there when the point drops.
-            {0.14, -0.02, -0.52}, 0.24, 0.26, -0.24, 0.08, -0.24, 0.28, {0.7, -0.7, 0},
+            {0.14, -0.10, -0.53}, 0.24, 0.26, -0.24, 0.08, -0.24, 0.28, {0.7, -0.7, 0},
             1,
             {0.9, -0.45, 0}, {-0.03, -0.06, -0.10},
         },

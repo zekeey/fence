@@ -73,6 +73,9 @@ func build(shapes,owner_id,colors):
 	for j in model.Cape.CORDS:
 		for i in model.Cape.KNOTS:
 			rests.append(model.Cape.lie(knots,j,i).affine_inverse())
+	first_finger=rests.size()
+	for p in Grasp.rests(): rests.append(Transform3D(Basis.IDENTITY,-p))
+	grasp=Grasp.new()
 	rows.resize(rests.size()*3)
 	cape=model.Cape.new()
 	var meshes=model.build()
@@ -213,6 +216,12 @@ func bloody_hand(dt,gore):
 	materials_of(HAND_L).set_shader_parameter("drenched",gore*clampf(bloodied*.5,0.,1.))
 
 # As the simulation has him; and his cape goes on hanging for so long.
+# What he has in his right hand: a place on the handle where his fist is, the way to the point, and how thick it is, or null.
+const Grasp=preload("res://view/grasp.gd")
+var grasp
+var handle=null
+var first_finger=0
+
 func place(b,dt=0.):
 	var root=Vector3(b[first*7],b[first*7+1],b[first*7+2])
 	bones.position=root
@@ -227,6 +236,8 @@ func place(b,dt=0.):
 		for i in cape.KNOTS:
 			var f=cape.lie(cape.at,j,i)
 			carry(SEGS+j*cape.KNOTS+i,Transform3D(f.basis,f.origin-root))
+	var held=grasp.lie([parts[HAND_R],parts[FINGERS_R],parts[TIPS_R],parts[THUMB_R],parts[THUMBTIP_R]],centres[HAND_R],handle,dt)
+	for k in held.size(): carry(first_finger+k,Transform3D(held[k].basis,held[k].origin-root))
 	for name in pieces:
 		for m in pieces[name].slice(0,2): m.material_override.set_shader_parameter("bone",rows)
 

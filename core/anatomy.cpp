@@ -155,7 +155,7 @@ BodyPlan make_body_plan(double scale) {
         s.inertia = gyration(s.mass, 0.2817, 0.285, 0.269, 0.158);
         shape(s, {0.185, 1.40, 0}, {0.185, 1.16, 0}, 0.045);
         // X: flexion (+) / extension; Y: internal (+) / external rotation; Z: abduction (+) / adduction.
-        s.j = joint(dg(-60, -85, -40), dg(170, 70, 170), {100, 45, 100}, {90, 45, 85}, {22, 22, 22}, 0.6);
+        s.j = joint(dg(-60, -85, -40), dg(170, 88, 170), {100, 45, 100}, {90, 45, 85}, {22, 22, 22}, 0.6);
     }
     {
         auto& s = S[ForearmR];
@@ -169,7 +169,9 @@ BodyPlan make_body_plan(double scale) {
         shape(s, {0.185, 1.105, 0}, {0.185, 0.89, 0}, 0.036);
         // X: flexion (+); Y: pronation (+) / supination; Z: carrying angle.
         s.j = joint(dg(0, -85, -4), dg(148, 80, 4), {60, 12, 30}, {80, 10, 30}, {24, 28, 20}, 0.3);
-        s.j.twist = 0;
+        // (The elbow bends first, and the forearm turns about its own length: that is what lays the palm up or down. Split
+        // about X, as a knee is, it turned about the upper arm's instead, which the shoulder does already.)
+        s.j.twist = 1;
     }
     {
         auto& s = S[HandR];
@@ -183,7 +185,7 @@ BodyPlan make_body_plan(double scale) {
         shape(s, {0.185, 0.855, -0.022}, {0.185, 0.795, -0.022}, 0.016);
         shape(s, {0.185, 0.855, 0.022}, {0.185, 0.795, 0.022}, 0.016);
         // Z: flexion toward the palm (-) / extension; X: radial (+) / ulnar deviation.
-        s.j = joint(dg(-35, -4, -75), dg(20, 4, 70), {15, 8, 18}, {15, 8, 12}, {22, 15, 25}, 0.08);
+        s.j = joint(dg(-42, -4, -75), dg(20, 4, 70), {15, 8, 18}, {15, 8, 12}, {22, 15, 25}, 0.08);
     }
     {
         auto& s = S[FingersR];

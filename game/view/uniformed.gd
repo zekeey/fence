@@ -265,10 +265,22 @@ func bloody_hand(dt,gore):
 	for seg in [HAND_L,FINGERS_L,TIPS_L,THUMB_L,THUMBTIP_L]:
 		for mat in materials[seg]: mat.set_shader_parameter("drenched",gore*clampf(bloodied*.5,0.,1.)*(1. if seg!=HAND_L else .85))
 
+# (As in view/figure.gd. His four fingers are one piece, and go as the simulation has them; the thumb is laid along the handle.)
+const Grasp=preload("res://view/grasp.gd")
+var grasp=Grasp.new()
+var handle=null
+func lay_thumb(dt):
+	var placed=grasp.lie([parts[HAND_R],parts[FINGERS_R],parts[TIPS_R],parts[THUMB_R],parts[THUMBTIP_R]],centres[HAND_R],handle,dt)
+	if grasp.has<=0.: return
+	for k in 2:
+		var f=placed[13+k]
+		parts[[THUMB_R,THUMBTIP_R][k]].global_transform=Transform3D(f.basis,f.origin+f.basis*(centres[[THUMB_R,THUMBTIP_R][k]]-Grasp.THUMB[1+k]))
+
 func place(b,_dt=0.):
 	for seg in SEGS:
 		var k=(first+seg)*7
 		parts[seg].transform=Transform3D(Basis(Quaternion(b[k+3],b[k+4],b[k+5],b[k+6]).normalized()),Vector3(b[k],b[k+1],b[k+2]))
+	lay_thumb(_dt)
 
 func bone(seg):
 	return parts[seg].global_transform

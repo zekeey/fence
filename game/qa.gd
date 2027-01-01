@@ -945,6 +945,10 @@ func _ready():
 				view=v
 				for j in 20: game.follow(.2)
 				await shot("%s/gore_end_%d.png" % [folder,v])
+		"grip":
+			# The sword in his hand from near by, through one attack: from his right, from before him and from his left above, and as the
+			# player sees it: --qa grip FOLDER WEAPON WHICH (as for sheet) [DRESS]
+			await grips(folder,int(args[3]),int(args[4]),int(args[5]) if args.size()>5 else 0)
 		"blood":
 			# The blood, by itself: a cut, a thrust through him, an artery, a death, and the blood in one's own eye, in strips of
 			# moments; then the wounds from near by: --qa blood FOLDER [VIEW]
@@ -1299,6 +1303,57 @@ func sheets(folder,weapon,which):
 			for v in 2: all.blit_rect(strip[v][i],Rect2i(0,0,252,300),Vector2i(252*(i%7),600*(i/7)+300*v))
 		all.save_png("%s/sheet_%d_%02d.png" % [folder,weapon,k])
 		print("sheet_%d_%02d: %s; pictures: %s" % [weapon,k,game.called(0,k)[0] if k<8 else "",", ".join(names)])
+
+func grips(folder,weapon,k,dress):
+	alone=true
+	plays=true
+	game.setup.mine=weapon; game.setup.his=0; game.setup.dress=dress
+	game.begin(false,3)
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	game.hud.visible=false
+	game.men[0].hide_head(false)
+	words="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+	game.ask("practice"); game.ask("place 4.5")
+	game.men[1].visible=false; game.swords[1].visible=false
+	view=10
+	for j in 30: game.advance(1./60.)
+	var act=0 if k==15 else 4 if k>7 else 3 if k==7 else 2 if k==6 else 1
+	var ahead=Vector3(-sin(game.state.m[0].faces),0,-cos(game.state.m[0].faces))
+	var right=Vector3(-ahead.z,0,ahead.x)
+	var at=game.men[0].bone(2).origin+ahead*2.+Vector3.UP*(.3 if k==0 else -.4 if k==5 else 0.)
+	words="0 0 0 0 0 0 0 %d %d %d 1 0 0 0 1 %.3f %.3f %.3f 0 0 0 0 0 0" % [act,k if k<6 else 6 if k<8 else (k-8)%7,1 if k>7 else 0,at.x,at.y,at.z]
+	var pictures=[]
+	while pictures.size()<8*4 and game.state.t<2000:
+		game.debt=0.
+		var strikes=game.state.m[0].doing in ["striking","lunging"]
+		game.state=game.ask("step %d %s" % [10 if strikes else 24 if pictures.size()<8 else 6,words])
+		game.frame_state(.025)
+		if pictures.size()>=8 and not strikes and game.state.m[0].doing in ["raising","raised"]: continue
+		var hand=game.men[0].bone(8).origin
+		for v in 4:
+			var from=[hand+right*.62+Vector3.UP*.12,hand+ahead*.66+right*.10+Vector3.UP*.06,hand-right*.45-ahead*.25+Vector3.UP*.42,Vector3.ZERO][v]
+			if v<3:
+				game.camera.global_position=from
+				game.camera.look_at(hand+ahead*.02,Vector3.UP)
+				game.camera.fov=50.
+			else:
+				var body=game.men[0].bone(2).origin
+				game.camera.global_position=body+right*1.9+ahead*1.5+Vector3.UP*.3
+				game.camera.look_at(body+ahead*.25+Vector3.UP*.05,Vector3.UP)
+				game.camera.fov=50.
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var im=get_viewport().get_texture().get_image()
+			var h=im.get_height()
+			im=im.get_region(Rect2i((im.get_width()-h)/2,0,h,h))
+			im.resize(300,300,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
+			pictures.append(im)
+		if k==15: break
+	var n=pictures.size()/4
+	var all=Image.create(300*n,1200,false,Image.FORMAT_RGB8)
+	for i in n:
+		for v in 4: all.blit_rect(pictures[i*4+v],Rect2i(0,0,300,300),Vector2i(300*i,300*v))
+	all.save_png("%s/grip_%d_%02d.png" % [folder,weapon,k])
 
 func tells(folder,weapon):
 	alone=true

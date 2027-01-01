@@ -271,7 +271,7 @@ void fragment() {
 	}
 	if (!FRONT_FACING) {
 		// Through a clean cut the far wall stands in for the cut face.
-		ALBEDO = severed ? inside : dyed && int(COLOR.r * 16.0) == CAPE ? dyes[CAPE + 1].rgb * .5 : vec3(.24, .035, .03);
+		ALBEDO = severed ? inside : dyed && int(COLOR.r * 16.0) == CAPE ? dyes[CAPE + 1].rgb * .5 : dyed && int(COLOR.r * 16.0) >= SILVER ? dyes[STEEL].rgb * .22 : vec3(.24, .035, .03);
 		ROUGHNESS = .7;
 		METALLIC = 0.0;
 	}
