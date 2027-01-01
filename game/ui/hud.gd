@@ -1,160 +1,582 @@
 extends Control
-# What the player is shown while he fights: blood and breath, the side
-# chosen, what he has just been refused and why, and what has just happened.
-const BLUE=Color("6f97c9")
-const RED=Color("c9705f")
+# What the player is shown while he fights. Everything has one meaning and one place: outside the ring round the other man is what
+# he does, inside it what I do; round the aim what my own hand is at; below in the middle how I am, over his head how he is.
+# Red is his stroke, blue my parry, gold my own strike, and nothing else is.
+#
+# It is light: a few squares, each recorded once, in which one shader draws every mark (art/marks.gdshader), and words that are
+# set only when they change. Nothing here is drawn anew while he fights. main.gd sets what there is to show, then calls tick().
+const Style=preload("res://art/style.gd")
 const INK=Color("f3ede0")
-const DIM=Color(.95,.93,.88,.55)
-var sans=preload("res://art/fonts/DMSans_400Regular.ttf")
-var bold=preload("res://art/fonts/DMSans_700Bold.ttf")
-var mono=preload("res://art/fonts/DMMono_400Regular.ttf")
-var state
-var side=0               # The side of the guard he points to: main.gd, SIDES.
-var cursor=Vector2.ZERO  # Where he points, from the middle of the screen,
-var foe=Vector2.ZERO     # The other man's chest on the screen, and how big the ring round him is.
-var ring=100.
-var over_him=Vector2.ZERO# Over his head.
-var tip=Vector2.ZERO     # Where the point of the sword is seen.
-var behind_me=0.        # How far that mark is hidden behind his own body, 0..1.
-var opening=Vector2(-999,-999) # Where he is open, and how near it one has to be, pixels.
-var open_ring=12.
-var heat=0.              # How hot the exchange is, 0..1.
-var pulse=0.             # Blades have just met: stronger the longer it goes on.
-var hits=[]              # What his hits have cost: [where, how much, words, aimed, how long it is still shown].
-var marked=0.            # The cross that says a hit has told.
-var marked_well=false
-var hint=-1              # The side a lesson wants him to point to, or -1.
-var swing=1              # The side an attack would go in on: main.gd, SIDES.
-var coming_near=0.       # How near it is, 0..1.
-var turned=0.            # He has just gone over to another side: for how long it is still lit up, s.
-var coming_was=-1
-var coming=-1            # The side his stroke is to be parried on, or -1.
-var said=["",Color.WHITE,0.] # What has just come of a stroke.
-var coil=-1.             # How long he has been winding himself back, s, or -1;
-var moment=["",0.,0.]    # and how well his last thrust was timed: the word, 0..1, for how long still.
-var swing_way=0.         # The way round him that my cut is to come from, that his comes from, and that I parry: main.gd, swing_way.
-var coming_way=0.
-var parried_way=0.
-var raised=false         # He keeps an attack drawn back,
-var parried=0             # The side he is really parrying on.
-var parrying=false       # or a parry; asked for, not yet done.
-var banners=[]
-var show_help=true
+const RED=Color("ff5a33")
+const BLUE=Color("8fc1f0")
+const GUARD=BLUE
 const GOLD=Color("f2c867")
-const GUARD=Color("8fc1f0")
 const GOOD=Color("9fd08a")
 # Of each side: its name, the way to it in degrees, and half its breadth.
 const SIDES=[["Middle",0,0],["Above",90,25],["Upper right",41,22],["Right",-3,22],["Below",-90,34],["Left",183,22],["Upper left",139,22]]
 const CUTS=["Downward cut","Cut from the right","Cut from the left","Level cut from the right","Level cut from the left","Rising cut","Thrust"]
 const HELP=[
-	["Move the mouse","aim: your sword's point follows"],
-	["Gold diamond","where he is open: a hit there is worth most"],
-	["Hold left, let go","swing from wherever round him you point: any direction"],
-	["Turn while you hold","your arm goes round with you; far round, it is a feint"],
+	["Mouse","aim: your sword's point follows"],
+	["Left: hold, let go","a swing, from wherever round him you point"],
+	["   turn as you hold","the swing goes round with you: a feint"],
 	["Q","a quick thrust where you aim"],
-	["Hold E, let go","a lunge: three marks, each slower and stronger than the last"],
-	["Red mark round him","aim at its centre and hold right or Shift to parry"],
-	["Blow upon blow","without a pause both of you get quicker, and hits tell more"],
-	["Space, with W A S D","skip that way; W, then Q at once: a running lunge"],
-	["W A S D    Z  X","step, lean"],
-	["C   B","crouch, kneel"],
-	["Hold G","take up your sword"],
-	["Without honour",""],
-	["F","shove him; aimed at his face your hilt, below his belt a kick"],
-	["F, after a perfect parry","tear the sword from his hand"],
-	["R","a handful of dust in his eyes; kneel to take up another"],
+	["E: hold, let go","a lunge: three arcs, each slower and stronger"],
+	["Right or Shift","parry: aim at the dot in the red mark"],
+	["Space, W A S D","skip, and step"],
+	["Z X    C B","lean, crouch, kneel"],
+	["G: hold","take up your sword"],
+	["F","shove; at his face your hilt, below his belt a kick"],
+	["R","dust in his eyes; kneel for another handful"],
 	["V   T   H   Esc","view, slow time, this list, pause"],
+	["",""],
+	["Red, round him","his stroke comes from there. Full: now"],
+	["Blue","your parry. Red turns blue too: you have it"],
+	["Gold ring, closing","your turn: strike before it is gone"],
+	["Gold dart","where your swing comes from. Full: let go"],
+	["Gold diamond","where he is open: a hit there is worth most"],
 ]
+# Where a man can be hurt (Core: Where): when it is whole, and hurt, badly, at its worst.
+const PLACE=["head","sword arm","left arm","chest","belly","leg"]
+const WOUND=[["blood in one eye","head bad","head: next kills"],["sword arm hurt","sword arm bad","sword arm useless"],
+	["left arm hurt","left arm bad","left arm useless"],["chest hurt","chest bad","chest: next kills"],
+	["belly hurt","belly bad","belly: next kills"],["leg hurt","leg bad","leg useless"]]
+
+# ---- What main.gd tells. ----
+var state
+var exact=true           # Parries must be exact (the settings).
+var marks=[.40,.95,1.60] # The three marks of the lunge: main.gd, MARKS.
+var gore=true
+var cursor=Vector2.ZERO  # Where he points, from the middle of the screen,
+var foe=Vector2.ZERO     # the other man's chest on the screen, and how big the ring round him is.
+var ring=100.
+var over_him=Vector2.ZERO# Over his head.
+var tip=Vector2.ZERO     # Where the point of the sword is seen.
+var opening=Vector2(-999,-999) # Where he is open, and how near it one has to be, pixels.
+var open_ring=12.
+var behind_me=0.         # How far that mark is hidden behind his own body, 0..1.
+var coming=-1            # The side his stroke is to be parried on, or -1; how near it is, 0..1; and the way it comes.
+var coming_near=0.
+var coming_way=0.
+var parrying=false       # A parry is asked for; on which side; and the way.
+var parried=0
+var parried_way=0.
+var swing_way=0.         # The way round him that my cut is to come from,
+var raised=false         # and that I keep it drawn back.
+var goes_for=-1          # The place it is meant for.
+var coil=-1.             # How long he has been winding himself back, s, or -1.
+var heat=0.              # How hot the exchange is, 0..1.
+var hint=-1              # The side a lesson wants him to point to, or -1.
+var dawn=9.              # Since the bout began, s.
+var show_help=false:
+	set(v):
+		show_help=v
+		if help: help.visible=v
+# ---- And what comes of it, for the lessons and the checks. ----
+var hits=[]              # What his hits have cost: [where, how much, words, aimed, for how long still, where from his chest, which label].
+var said=["",Color.WHITE,0.] # What has just come of a stroke.
+var turned=0.            # He has just gone over to another side: for how long it is still lit up, s.
+
+# One square with marks on it: it is recorded once, and then only moved, made bigger, and told what to show.
+class Mark extends Node2D:
+	var mat
+	var was={}
+	func _init(kind):
+		mat=Style.made("marks",{"kind":kind,"red":RED,"blue":BLUE,"gold":GOLD,"ink":INK})
+		material=mat
+	func _draw(): draw_rect(Rect2(-1,-1,2,2),Color.WHITE)
+	func put(k,v):
+		if was.get(k)==v: return
+		was[k]=v
+		mat.set_shader_parameter(k,v)
+	func reach(h):
+		if h.distance_squared_to(was.get(&"half_size",Vector2.ZERO))<.25: return
+		scale=h
+		put(&"half_size",h)
+
+var u=0.                 # The height of the picture / 800: every size goes by it.
+var size_was=Vector2.ZERO
+var eye_blood
+var dust
+var round_him
+var open_mark
+var his
+var his_bar
+var his_word
+var hit_marks=[]
+var aim
+var mine
+var my_bar
+var my_words
+var seconds
+var line
+var line_word
+var dark
+var title_word
+var under_word
+var notice_word
+var help
+var all_marks=[]
+var words=[]             # Every label: [it, its size at 800, its width].
 
 func _ready():
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter=MOUSE_FILTER_IGNORE
+	dust=mark(4)
+	round_him=mark(0)
+	open_mark=mark(3)
+	his=at_place()
+	his_bar=mark(2,his)
+	his_word=word_at(his,BOLD,16,360)
+	for k in 3:
+		var n=at_place()
+		hit_marks.append([n,word_at(n,BOLD,20,160)])
+	aim=mark(1)
+	mine=at_place()
+	my_bar=mark(2,mine)
+	my_words=word_at(mine,BOLD,16,520,HORIZONTAL_ALIGNMENT_LEFT)
+	seconds=word_at(mine,BOLD,22,60,HORIZONTAL_ALIGNMENT_LEFT)
+	line=at_place()
+	line_word=word_at(line,BOLD,20,400)
+	dark=ColorRect.new()
+	dark.mouse_filter=MOUSE_FILTER_IGNORE
+	dark.visible=false
+	add_child(dark)
+	title_word=word_at(self,TITLE,46,1000)
+	under_word=word_at(self,SANS,20,1000)
+	notice_word=word_at(self,SANS,16,900)
+	help=ColorRect.new()
+	help.color=Color(.05,.045,.04,.72)
+	help.mouse_filter=MOUSE_FILTER_IGNORE
+	add_child(help)
+	var keys=[]
+	var says=[]
+	for h in HELP:
+		keys.append(h[0])
+		says.append(h[1])
+	help_words=[word_at(help,BOLD,14,170,HORIZONTAL_ALIGNMENT_LEFT),word_at(help,SANS,14,330,HORIZONTAL_ALIGNMENT_LEFT)]
+	help_words[0].text="\n".join(keys)
+	help_words[1].text="\n".join(says)
+	help.visible=show_help
+	lay_out()
+	warm_up.call_deferred()
+var help_words=[]
 
+const SANS=preload("res://art/fonts/DMSans_400Regular.ttf")
+const BOLD=preload("res://art/fonts/DMSans_700Bold.ttf")
+const TITLE=preload("res://art/fonts/CormorantGaramond_400Regular.ttf")
+
+func mark(kind,where=self):
+	var m=Mark.new(kind)
+	where.add_child(m)
+	all_marks.append(m)
+	return m
+
+# (What moves hangs under one of these: a label by itself would go from pixel to pixel.)
+func at_place():
+	var n=Node2D.new()
+	add_child(n)
+	return n
+
+func word_at(where,font,big,wide,align=HORIZONTAL_ALIGNMENT_CENTER):
+	var l=Label.new()
+	l.label_settings=LabelSettings.new()
+	l.label_settings.font=font
+	l.label_settings.font_color=INK
+	l.label_settings.outline_color=Color(.07,.06,.07,.75)
+	l.horizontal_alignment=align
+	l.mouse_filter=MOUSE_FILTER_IGNORE
+	where.add_child(l)
+	words.append([l,big,wide])
+	return l
+
+# Sizes, for this height of the picture. Once, and when the window changes.
+func lay_out():
+	size_was=get_viewport_rect().size
+	u=size_was.y/800.
+	for m in all_marks: m.put(&"u",u)
+	for w in words:
+		w[0].label_settings.font_size=int(round(w[1]*u))
+		w[0].label_settings.outline_size=int(round(5.*u))
+		w[0].size=Vector2(w[2]*u,0)
+	his_word.position=Vector2(-180.,-34.)*u
+	line_word.position=Vector2(-200.,-14.)*u
+	for h in hit_marks: h[1].position=Vector2(-80.,-16.)*u
+	my_words.position=Vector2(-110.,-37.)*u
+	seconds.position=Vector2(122.,-19.)*u
+	mine.position=Vector2(size_was.x*.5,size_was.y-34.*u)
+	my_bar.reach(Vector2(132.,16.)*u)
+	my_bar.put(&"bar_form",Vector4(220.*u,7.*u,3.*u,0.))
+	his_bar.reach(Vector2(64.,14.)*u)
+	his_bar.put(&"bar_form",Vector4(110.*u,6.*u,2.*u,0.))
+	aim.reach(Vector2(40.,40.)*u)
+	dust.position=size_was*.5
+	dust.reach(size_was*.5)
+	dark.size=size_was
+	title_word.position=Vector2(size_was.x*.5-500.*u,size_was.y*.065)
+	under_word.position=title_word.position+Vector2(0,60.*u)
+	notice_word.position=Vector2(size_was.x*.5-450.*u,28.*u)
+	var tall=help_words[0].get_minimum_size().y+24.*u
+	help.size=Vector2(530.*u,tall)
+	help.position=Vector2(20.*u,size_was.y-tall-20.*u)
+	help_words[0].position=Vector2(16.,12.)*u
+	help_words[1].position=Vector2(188.,12.)*u
+
+# Everything is drawn once as good as unseen before it is wanted: or the first stroke of the first fight would stand still
+# while the shader and the letters are made.
+func warm_up():
+	var n=Node2D.new()
+	n.modulate.a=.01
+	get_parent().add_child(n)
+	var m=Mark.new(0)
+	m.scale=Vector2(4,4)
+	n.add_child(m)
+	for w in words:
+		var l=Label.new()
+		l.label_settings=w[0].label_settings
+		l.position.y=n.get_child_count()*46.
+		l.text="0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIKLMNOPRSTWY:.,·'"
+		n.add_child(l)
+	for k in 3: await get_tree().process_frame
+	n.queue_free()
+
+# ---- What is said. ----
+# (Kept for the lessons and the checks: what has come of a stroke is seen, and heard, and not read.)
 func word(text,color):
 	said=[text,color,1.1]
 
-func say(text,color,big=false):
-	banners.push_front([text,color,3.4 if big else 2.4,big])
-	if banners.size()>6:
-		banners.pop_back()
+var notice_for=0.
+func say(text,_color=INK,big=false):
+	if big:
+		title(text)
+		return
+	notice_word.text=text
+	notice_for=1.6
 
-func hit(at,cost,words,aimed):
+var title_for=0.
+var title_shown=0.
+func title(text,under="",life=2.6):
+	title_word.text=text
+	if state!=null and int(state.terms)==1 and under!="the best of six": under=("You %d  ·  He %d" % [int(state.won[0]),int(state.won[1])])+("" if under=="" else "\n"+under)
+	under_word.text=under
+	title_for=life
+
+var note_text=""
+var note_for=0.
+func note(text,life):
+	note_text=text
+	note_for=life
+
+var perfect_for=0.
+func met(perfect):
+	if perfect: perfect_for=.28
+
+var new_wound=-1
+var new_wound_for=0.
+func wounded(who,place):
+	if who==1:
+		new_wound=place
+		new_wound_for=2.5
+
+func hit(at,cost,praise,aimed):
 	# (One stroke may go through two parts of him: it is told as one.)
 	if hits.size() and hits[0][4]>.98:
 		var h=hits[0]
 		h[1]+=cost
 		if aimed>h[3]:
-			h[2]=words
+			h[2]=praise
 			h[3]=aimed
-	else: hits.push_front([at,cost,words,aimed,1.1])
-	if hits.size()>4: hits.pop_back()
-	marked=.28
-	marked_well=aimed>0
+		show_hit(h)
+		return
+	if hits.size()>2: hits.pop_back()
+	var free=0
+	while hits.any(func(h): return h[6]==free): free+=1
+	hits.push_front([at,cost,praise,aimed,1.1,at-foe if foe.x>-900. else Vector2.ZERO,free])
+	show_hit(hits[0])
 
-func _process(dt):
+func show_hit(h):
+	var l=hit_marks[h[6]][1]
+	l.text=str(int(round(h[1])))
+	l.label_settings.font_size=int(round((28. if h[3]>0 else 20.)*u))
+	l.self_modulate.a=.6 if str(h[2]).contains("Glancing") else 1.
+
+# A new bout, or no more of this one.
+func clear():
+	hits=[]
+	for h in hit_marks: h[0].visible=false
+	said=["",Color.WHITE,0.]
+	note_for=0.
+	note_text=""
+	line_word.text=""
+	title_for=0.
+	title_shown=0.
+	title_word.self_modulate.a=0.
+	under_word.self_modulate.a=0.
+	notice_for=0.
+	perfect_for=0.
+	new_wound_for=0.
+	turned=0.
+	blood_was=[-1.,-1.]
+	blood_since=[9.,9.]
+	slides={}
+
+# ---- Every frame. ----
+# `dt` goes as the duel goes (slowly in slow time, not at all while a blow holds it), `real` by the clock on the wall.
+var shown={}             # How far each thing is faded in, 0..1.
+func fades(k,on,dt,up,down):
+	var a=shown.get(k,0.)
+	a=minf(a+dt/up,1.) if on else maxf(a-dt/down,0.)
+	shown[k]=a
+	return a
+
+# A mark that is seen and goes over to another side slides there, and does not hop.
+var slides={}
+func slid(k,way,seen,dt):
+	var s=slides.get(k)
+	if s==null or not seen:
+		s=[way,0.]
+		slides[k]=s
+	var by=wrapf(way-s[0],-PI,PI)
+	if absf(by)>.2: s[1]=wrapf(s[1]-by,-PI,PI)
+	s[0]=way
+	s[1]*=exp(-dt*30.)
+	return way+s[1]
+
+# The way to something round him, on the screen: mine as I see it, his the other way about.
+func dir(way,of_his): return Vector2(-sin(way) if of_his else sin(way),-cos(way))
+
+# The parry he holds is where the stroke comes: as the duel itself will judge it (Combatant::covers; main.gd, covered).
+func on_mark():
+	var me=state.m[0]
+	var him=state.m[1]
+	if coming<0 or me.doing!="parrying" or (coming==0)!=(int(me.cut)==6): return false
+	if coming>0 and absf(wrapf(float(me.way)-float(him.way),-PI,PI))>.60: return false
+	if not exact: return true
+	var goal=foe+(dir(coming_way,true)*1.05*ring if coming>0 else Vector2.ZERO)
+	return (size_was*.5+cursor).distance_to(goal)<=ring*(.30 if coming==0 else .40)
+
+var coming_was=-1
+var mine_is_his=false    # The parry was on the mark when it was last seen.
+var thrust_was=false
+func tick(dt,real):
+	if state==null: return
+	if get_viewport_rect().size!=size_was: lay_out()
 	said[2]-=dt
-	pulse=maxf(pulse-dt*2.6,0.)
-	marked-=dt
-	for h in hits: h[4]-=dt
-	hits=hits.filter(func(h): return h[4]>0.)
-	dawn+=dt
 	turned-=dt
+	dawn+=real
 	if coming>=0 and coming_was>=0 and coming!=coming_was: turned=.35
 	coming_was=coming
-	moment[2]-=dt*1.1
-	me_told[2]-=dt
-	him_told[2]-=dt
-	for b in banners:
-		b[2]-=dt
-	banners=banners.filter(func(b): return b[2]>0)
-	queue_redraw()
+	age_hits(dt)
+	note_for-=dt
+	perfect_for-=dt
+	new_wound_for-=dt
+	notice_for-=real
+	title_for-=real
+	if not visible: return
+	var me=state.m[0]
+	var him=state.m[1]
+	var fighting=int(state.halted)<0 and int(state.over)<0
+	var blinded=float(me.blind)>.35
+	if int(me.hurt[0])>0 or eye_blood!=null: bloodied(size_was,int(me.eye),int(me.hurt[0]))
+	dust.visible=float(me.blind)>0.
+	if dust.visible: dust.put(&"dust",clampf(float(me.blind)/.9,0.,1.))
+	var seen=fades("all",fighting and not blinded,dt if fighting else real,.10,.15)
+	var there=foe.x>-900.
+	marks_round_him(me,dt,seen,there and me.armed)
+	where_open(me,dt,seen)
+	at_the_aim(me,dt,fades("aim",fighting,real,.10,.15))
+	bar_of(0,mine,my_bar,me,dt)
+	my_state(me)
+	if over_him.x>-900.:
+		his.visible=true
+		his.position=Vector2(clampf(over_him.x,130.,size_was.x-130.),maxf(over_him.y-14.*u,44.*u))
+		bar_of(1,his,his_bar,him,dt)
+		his_state(him,fighting)
+	else: his.visible=false
+	the_line(me,him,dt,fighting)
+	var night=darkness()
+	dark.visible=night>0.
+	if dark.visible: dark.color=Color(.02,.015,.012,night)
+	title_shown=minf(title_shown+real/.2,1.) if title_for>0. else maxf(title_shown-real/.4,0.)
+	faded(title_word,title_shown)
+	faded(under_word,title_shown)
+	faded(notice_word,clampf(notice_for/.3,0.,1.))
 
-func text(font,at,s,size,color,align=HORIZONTAL_ALIGNMENT_LEFT,width=-1):
-	draw_string_outline(font,at,s,align,width,size,5,Color(0,0,0,.45*color.a))
-	draw_string(font,at,s,align,width,size,color)
+func faded(l,a):
+	l.visible=a>.004 and l.text!=""
+	if l.visible and l.self_modulate.a!=a: l.self_modulate.a=a
 
-func bar(at,width,m,color,name,right):
-	var fill=clampf((m.blood-.45)/.55,0.,1.)
-	draw_rect(Rect2(at,Vector2(width,10)),Color(0,0,0,.38))
-	var w=width*fill
-	draw_rect(Rect2(at+Vector2(width-w if right else 0.,0),Vector2(w,10)),color)
-	draw_rect(Rect2(at+Vector2(0,14),Vector2(width,4)),Color(0,0,0,.30))
-	var v=width*clampf(m.wind,0.,1.)
-	draw_rect(Rect2(at+Vector2(width-v if right else 0.,14),Vector2(v,4)),Color("e2c77a") if m.wind>.12 else Color("c06a4c"))
-	var words="%d%% blood" % int(round(fill*100.))
-	# (Only an artery bleeds a man to death. The rest stops by itself, and the line marks where.)
-	draw_rect(Rect2(at+Vector2(width*(.74-.45)/.55,0),Vector2(1.5,10)),Color(1,1,1,.45))
-	var spurts=float(m.spurts)>.0004 and not m.dead
-	if spurts:
-		words="An artery is open: %d s" % int(ceil((m.blood-.45)/m.spurts))
-		draw_rect(Rect2(at-Vector2(2,2),Vector2(width+4,14)),Color(1.,.25,.16,.55+.45*sin(Time.get_ticks_msec()*.012)),false,2.)
-	if m.dead: words="dead"
-	elif m.out: words="senseless"
-	var a=HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT
-	text(bold,at+Vector2(0,-8),name,17,INK,a,width)
-	text(bold if spurts else mono,at+Vector2(0,36),words,15 if spurts else 13,Color("ff7a5c") if spurts else DIM,a,width)
-	doll(at+Vector2(30,62),1.,1.,m,me_told,-1)
+func marks_round_him(me,dt,seen,can):
+	# His stroke: a crescent outside the ring, a circle in the middle for a thrust.
+	var cut=fades("cut",coming>0 and can,dt,.05,.15 if coming<0 else .07)
+	var thrust=fades("thrust",coming==0 and can,dt,.05,.15 if coming<0 else .07)
+	if coming>=0: mine_is_his=on_mark()
+	var blue=fades("met",mine_is_his,dt,.04,.04)
+	var way=dir(slid("his",coming_way,cut>0.,dt),true) if coming>0 or not slides.has("his") else dir(slides["his"][0]+slides["his"][1],true)
+	var near=clampf(coming_near,0.,1.) if coming>=0 else shown.get("near",0.)
+	shown["near"]=near
+	# (What comes from the side of the eye with blood in it is seen the worse.)
+	var dim=1.
+	if coming in [2,3,5,6] and int(me.hurt[0])>0 and not mine_is_his:
+		if signf(cos(deg_to_rad(SIDES[coming][1])))==(-1. if int(me.eye)==1 else 1.): dim=[1.,.60,.42,.30][int(me.hurt[0])]
+	# My parry: a blue band inside it.
+	var parries=parrying and me.doing=="parrying" and can
+	if parries: thrust_was=int(me.cut)==6
+	var ward=fades("ward",parries and not thrust_was,dt,.04,.12)
+	var ward_mid=fades("ward_mid",parries and thrust_was,dt,.04,.12)
+	var ward_to=dir(slid("mine",parried_way,ward>0.,dt),true) if parries else dir(slides["mine"][0]+slides["mine"][1],true) if slides.has("mine") else Vector2.UP
+	# My cut: a dart inside it, small while he only points.
+	var does=str(me.doing)
+	var back=raised and does in ["raising","raised"]
+	var drawn=fades("drawn",back,dt,.08,.12)
+	var swing=fades("swing",can and not parrying,dt,.08,.10)
+	var full=1. if does=="raised" else clampf(float(me.through),0.,1.) if does=="raising" else 0.
+	# My turn.
+	var turn=fades("turn",float(me.open)>0. and can and perfect_for<=0.,dt,.06,.12)
+	if float(me.open)>0.: shown["left"]=clampf(float(me.open)/RIPOSTE,0.,1.)
+	var perfect=fades("perfect",perfect_for>0. and can,dt,.03,.12)
+	var hinted=hint>=0
+	var thin=fades("thin",can and (coming>=0 or parries or back or float(me.open)>0.),dt,.06,.15)
+	round_him.visible=foe.x>-900. and seen>0. and maxf(maxf(maxf(cut,thrust),maxf(ward,ward_mid)),maxf(maxf(swing,turn),maxf(perfect,thin)))+float(hinted)>.004
+	if not round_him.visible: return
+	var w=clampf(.17*ring,11.*u,20.*u)
+	var m=round_him
+	m.position=foe
+	m.reach(Vector2.ONE*(ring*1.34+2.*w+8.*u))
+	m.put(&"show",seen)
+	m.put(&"R",ring)
+	m.put(&"w",w)
+	m.put(&"his",Vector4(way.x,way.y,near,cut*dim))
+	m.put(&"his_thrust",Vector4(near,thrust,0,0))
+	m.put(&"his_look",Vector4(blue,clampf(turned/.30,0.,1.),1. if near>=1. else 0.,0))
+	m.put(&"ward",Vector4(ward_to.x,ward_to.y,ward,ward_mid))
+	var s=dir(slid("swing",swing_way,swing>0. and back,dt),false)
+	m.put(&"swing",Vector4(s.x,s.y,full,swing))
+	m.put(&"drawn",drawn)
+	m.put(&"turn",Vector4(shown.get("left",0.),turn,perfect,thin))
+	var h=Vector4.ZERO
+	if hint==0: h.w=1.
+	elif hint>0:
+		var a=deg_to_rad(SIDES[hint][1])
+		h=Vector4(cos(a),-sin(a),1.,0.)
+	m.put(&"hint",h)
+const RIPOSTE=.80        # (Core: timing::riposte.)
 
-# Where he can be hurt (Core: Where).
-const PLACE=["brow","sword arm","left arm","chest","belly","legs"]
-var goes_for=-1          # The place his own stroke is meant for.
-var me_told=[-1,"",0.]   # What was last said of a wound of his, and of the other man's: the place, the words, for how long still.
-var him_told=[-1,"",0.]
-func told_hurt(who,place,words):
-	if who==0: me_told=[place,words,3.6]
-	else: him_told=[place,words,3.6]
+func where_open(me,dt,seen):
+	var does=str(me.doing)
+	var wanted=opening.x>-900. and me.armed and (coming<0 or float(me.open)>0. or raised)
+	var a=fades("open",wanted,dt,.12,.12)*seen*(1.-.85*behind_me)
+	open_mark.visible=a>.004 and opening.x>-900.
+	if not open_mark.visible: return
+	var big=clampf(.8*open_ring,6.*u,14.*u)
+	open_mark.position=opening
+	open_mark.reach(Vector2.ONE*(big+4.*u))
+	open_mark.put(&"diamond",Vector2(big,1. if on_opening() else 0.))
+	open_mark.put(&"show",a)
 
-# The bouts: three marks and three, and more if it needs them, his own from the middle to the left.
-func score(W):
-	var mid=Vector2(W*.5,40)
-	text(sans,mid+Vector2(-60,5),"Bout %d of 6" % mini(int(state.bout),6),15,INK,HORIZONTAL_ALIGNMENT_CENTER,120)
-	for side_ in 2:
-		var way=-1. if side_==0 else 1.
-		for k in 4:
-			var at=mid+Vector2(way*(78.+k*24.),0)
-			draw_circle(at,8.,Color(0,0,0,.45))
-			draw_arc(at,8.,0,TAU,24,Color(INK,.45),1.5,true)
-			if int(state.won[side_])>k: draw_circle(at,6.5,BLUE if side_==0 else RED)
+func on_opening(): return opening.x>-900. and (size_was*.5+cursor).distance_to(opening)<open_ring
+
+func at_the_aim(me,dt,seen):
+	aim.visible=seen>.004
+	if not aim.visible: return
+	var does=str(me.doing)
+	var cannot=does in ["recovering","beaten","hurt","down"] or float(me.lodged)>.01 or float(me.wind)<.10 and float(me.open)<=0.
+	var dim=1.-.6*fades("cannot",cannot,dt,.06,.06)
+	aim.position=size_was*.5+cursor
+	aim.put(&"show",seen)
+	aim.put(&"aim",Vector4((4.+17.*(1.-float(me.steady)))*u,dim,1. if on_opening() else 0.,1. if me.armed else 0.))
+	# One ring round it, for the one thing he waits for: to parry again, his lunge, his swing with all he has.
+	var what=0.
+	var much=0.
+	var a=1.
+	if me.armed:
+		if float(me.wards)>=0.:
+			what=1.
+			much=clampf(float(me.wards),0.,1.)
+		elif coil>=0.:
+			what=3.
+			var from=0.
+			for k in 3:
+				much+=clampf((coil-from)/(marks[k]-from),0.,1.)
+				from=marks[k]
+			# (Held too long it is lost: it grows faint before.)
+			a=1.-.65*clampf((coil-2.)/.6,0.,1.)
+		elif raised and float(me.charge)>.02 and does in ["raising","raised"]:
+			what=2.
+			much=clampf(float(me.charge),0.,1.)
+	var on=fades("meter",what>0.,dt,.05,.12)
+	if what>0.: meter_was=Vector4(what,much,a,0.)
+	aim.put(&"meter",Vector4(meter_was.x,meter_was.y,meter_was.z*on,0.))
+var meter_was=Vector4.ZERO
+
+# ---- How they are. ----
+func left_of(m): return clampf((float(m.blood)-.45)/.55,0.,1.)
+var blood_was=[-1.,-1.]  # What the bar still shows of what has just been lost,
+var blood_since=[9.,9.]  # and since when.
+var blood_now=[-1.,-1.]
+func bar_of(k,_where,b,m,dt):
+	var now=left_of(m)
+	if blood_was[k]<now or blood_was[k]<0.: blood_was[k]=now
+	# (A blow starts the time anew; what only runs out of him does not.)
+	if blood_now[k]-now>.004: blood_since[k]=0.
+	blood_now[k]=now
+	blood_since[k]+=dt
+	if blood_since[k]>.3: blood_was[k]=maxf(now,blood_was[k]-maxf(blood_was[k]-now,.02)*dt/.10)
+	b.put(&"bar",Vector4(snappedf(now,.002),snappedf(blood_was[k],.002),snappedf(clampf(float(m.wind),0.,1.),.002),1. if spurts(m) else 0.))
+
+func spurts(m): return float(m.spurts)>.0004 and not m.dead
+
+var my_hurt=-1
+var my_seconds=-1
+func my_state(me):
+	# (The two worst, and only when they change.)
+	var key_=0
+	for k in 6: key_=key_*4+int(me.hurt[k])
+	if key_!=my_hurt:
+		my_hurt=key_
+		var all=[]
+		for worse in [3,2,1]:
+			for k in 6: if int(me.hurt[k])==worse and all.size()<2: all.append(WOUND[k][worse-1])
+		my_words.text="  ·  ".join(all)
+	var s=int(ceil((float(me.blood)-.45)/float(me.spurts))) if spurts(me) else -1
+	if s!=my_seconds:
+		my_seconds=s
+		seconds.text=str(s) if s>=0 else ""
+	my_bar.put(&"bar_form",Vector4(220.*u,7.*u,3.*u,1. if int(me.dust)>0 else 0.))
+
+var his_key=""
+func his_state(him,fighting):
+	var k=goes_for if raised and fighting else new_wound if new_wound_for>0. else -1
+	var worse=int(him.hurt[k]) if k>=0 else 0
+	var key_=k*4+worse
+	if str(key_)!=his_key:
+		his_key=str(key_)
+		his_word.text="" if k<0 else PLACE[k] if worse==0 else WOUND[k][worse-1]
+
+func age_hits(dt):
+	for h in hits: h[4]-=dt
+	while hits.size() and hits[-1][4]<=0.: hits.pop_back()
+	for k in 3: hit_marks[k][0].visible=false
+	for h in hits:
+		var n=hit_marks[h[6]][0]
+		n.visible=true
+		n.position=(foe+h[5] if foe.x>-900. else h[0])+Vector2(26.,-14.)*u
+		n.modulate.a=clampf(h[4]/.4,0.,1.)
+
+# One line, under the ring, for what cannot be seen. What matters most is said.
+func the_line(me,him,dt,fighting):
+	var s=""
+	if fighting:
+		if not me.armed: s="Taking it up" if str(me.doing)=="taking up his sword" else "" if str(me.doing)=="down" else "Hold G: take up your sword"
+		elif float(me.open)>0. and int(me.wrests)==1 and him.armed: s="F: take his sword"
+		elif note_for>0.: s=note_text
+		elif str(me.refused) in REFUSED and (float(state.t)-float(me.refused_at))/240.<.8: s=REFUSED[str(me.refused)]
+	if s!="" and s!=line_word.text: line_word.text=s
+	var a=fades("line",s!="",dt,.06,.20)
+	line.visible=a>.004 and fighting
+	if not line.visible: return
+	line_word.self_modulate.a=a
+	if foe.x>-900.: line.position=Vector2(clampf(foe.x,200.*u,size_was.x-200.*u),minf(foe.y+ring+45.*u,size_was.y-110.*u))
+const REFUSED={"out of breath":"Out of breath","no dust in your hand (kneel to take some up)":"No dust: kneel","your left arm is no use":"Left arm useless"}
 
 # Between two bouts it goes dark for a moment.
 func darkness():
@@ -163,317 +585,19 @@ func darkness():
 		if state.over>=0: return clampf(1.-dawn/.45,0.,1.)
 		return 0. if int(state.mortal)==1 or state.m[0].out or state.m[1].out else clampf(((state.t-state.halted)/240.-2.15)/.42,0.,1.)
 	return clampf(1.-dawn/.45,0.,1.)
-var dawn=9.              # Since the bout began, s.
-
-# A little figure of a man, as he is seen: from behind (`right` 1) or facing (-1). Whole he is pale, a place
-# that is hurt is amber, one badly hurt is red, one at its worst dark red and ringed in white, and a bound one has a white band. `at` is where his neck is.
-const WHOLE=Color("98928a")
-const HURT=Color("efa63c")
-const BADLY=Color("f04a33")
-const WORST=Color("a3122b")
-func doll(at,size,right,m,told,aimed):
-	var parts=[
-		[[Vector2(0,-9),Vector2(0,-9)],11.],
-		[[Vector2(10*right,3),Vector2(16*right,14),Vector2(18*right,26)],6.],
-		[[Vector2(-10*right,3),Vector2(-16*right,14),Vector2(-18*right,26)],6.],
-		[[Vector2(-3.5,5),Vector2(3.5,5),Vector2(3.5,11),Vector2(-3.5,11),Vector2(-3.5,5)],9.],
-		[[Vector2(-3,21),Vector2(3,21),Vector2(3,25),Vector2(-3,25),Vector2(-3,21)],8.],
-		[[Vector2(-5,33),Vector2(-7,46),Vector2(-7,58)],7.]]
-	draw_circle(at+Vector2(0,24)*size,42.*size,Color(0,0,0,.30))
-	for k in 6:
-		var worse=int(m.hurt[k])
-		var col=[WHOLE,HURT,BADLY,WORST][worse]
-		if told[2]>0. and told[0]==k: col=col.lerp(Color.WHITE,.5+.5*sin(Time.get_ticks_msec()*.016)*minf(told[2],1.))
-		var lines=[parts[k][0]]
-		if k==5: lines.append([Vector2(5,33),Vector2(7,46),Vector2(7,58)])
-		for i in lines.size():
-			# (Of the legs only the one that is hurt.)
-			var tint=col if k!=5 or worse==0 or (i==1)==((int(m.lame)==0)==(right>0.)) else WHOLE
-			var pts=PackedVector2Array()
-			for p in lines[i]: pts.append(at+p*size)
-			if aimed==k: stroke(pts,(parts[k][1]+4.)*size,GOLD)
-			elif worse==3 and tint!=WHOLE: stroke(pts,(parts[k][1]+3.)*size,Color(1,1,1,.85))
-			stroke(pts,parts[k][1]*size,tint)
-		if int(m.bound[k])==1:
-			var mid=at+([Vector2(0,-11),Vector2(15*right,13),Vector2(-15*right,13),Vector2(0,8),Vector2(0,23),Vector2((7. if int(m.lame)==0 else -7.)*right,45)][k])*size
-			draw_line(mid+Vector2(-5.5,1.5)*size,mid+Vector2(5.5,-1.5)*size,Color(1,1,1,.95),2.6*size)
-	if told[2]>0. and told[1]!="":
-		# (Of the other man it is said with the hit.)
-		if size>=1.: text(bold,at+Vector2(52,20),told[1],15,Color("f0b7a4",minf(told[2]*2.,1.)))
-
-func stroke(pts,wide,color):
-	if pts.size()==2 and pts[0]==pts[1]:
-		draw_circle(pts[0],wide*.5,color)
-		return
-	for i in pts.size()-1:
-		draw_line(pts[i],pts[i+1],color,wide)
-	for p in pts: draw_circle(p,wide*.5,color)
 
 # Blood in one eye: it runs down over that side of what he sees (art/eye.gdshader). It lies under all that is told here.
-var eye_blood
-var gore=true            # (Without blood that side is only dim.)
-func bloodied(size,left,much):
+func bloodied(screen,left,much):
 	if eye_blood==null:
 		eye_blood=ColorRect.new()
-		eye_blood.material=preload("res://art/style.gd").made("eye")
-		eye_blood.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		eye_blood.show_behind_parent=true
+		eye_blood.material=Style.made("eye")
+		eye_blood.mouse_filter=MOUSE_FILTER_IGNORE
 		add_child(eye_blood)
+		move_child(eye_blood,0)
 	eye_blood.visible=much>0
 	if much<1: return
 	# (No wider than it can reach.)
-	var wide=minf(size.y*(.060+.038*much)*3.9,size.x)
-	eye_blood.size=Vector2(wide,size.y)
-	eye_blood.position=Vector2(0. if left==1 else size.x-wide,0)
-	for v in [["gore",1. if gore else 0.],["much",float(much)],["left",float(left)],["size",Vector2(wide,size.y)],["t",state.t/240.]]: eye_blood.material.set_shader_parameter(v[0],v[1])
-
-# Dust in his eyes: brown blots over everything, that clear by and by.
-var blots=[]
-func dusted(size,left):
-	if blots.is_empty():
-		var r=RandomNumberGenerator.new()
-		r.seed=7
-		for i in 34: blots.append([Vector2(r.randf(),r.randf()),r.randf_range(.05,.20),r.randf_range(.35,1.)])
-	var much=clampf(left/.9,0.,1.)
-	draw_rect(Rect2(Vector2.ZERO,size),Color(.33,.26,.18,.50*much))
-	for b in blots:
-		for k in 3: draw_circle(b[0]*size,b[1]*size.y*(1.-.24*k),Color(.36,.28,.19,.30*b[2]*much))
-
-func _draw():
-	if state==null:
-		return
-	var W=get_viewport_rect().size.x
-	var H=get_viewport_rect().size.y
-	var me=state.m[0]
-	if int(me.hurt[0])>0 or eye_blood!=null: bloodied(Vector2(W,H),int(me.eye),int(me.hurt[0]))
-	if me.blind>0.: dusted(Vector2(W,H),me.blind)
-	var him=state.m[1]
-	bar(Vector2(34,44),330,me,BLUE,"You",false)
-	draw_circle(Vector2(372,53),6.,Color(.62,.50,.34,.95) if int(me.dust)>0 else Color(1,1,1,.12))
-	his_bar(him)
-	var fighting=state.halted<0 and state.over<0
-	if fighting: field(Vector2(W,H),me)
-	else: tell_hits(Vector2(W,H))
-	if int(state.terms)==1: score(W)
-	# What he is doing, and what he could not do.
-	var doing=me.doing if fighting else ""
-	if fighting and me.lodged>.01:
-		doing="your blade is in him, %d cm" % int(me.lodged*100.)
-	elif doing in ["raising","raised","striking","lunging"]:
-		var c=get_parent().get_parent().called(0,int(me.cut) if int(me.act)==1 else 6 if int(me.act)==2 else 7)
-		doing=c[0]+("  ·  "+c[1] if c[1]!=c[0] else "")
-		# (Or he would not know why it takes longer.)
-		if me.doing=="raising" and float(me.hasty)>.25: doing+="  ·  slower: too soon after the last"
-		elif me.doing=="raising" and float(me.wind)<.25: doing+="  ·  slower: out of breath"
-	elif doing=="down":
-		doing=""
-	elif doing=="taking up his sword":
-		doing="Taking up your sword"
-	elif doing=="unarmed":
-		doing="Your sword is on the floor: hold G"
-	if doing in ["on guard","recovering","parrying","beaten","hurt"]: doing=""
-	if fighting and me.open>0. and me.armed: doing="Strike back!  (F: tear his sword from his hand)" if int(me.wrests)==1 and him.armed else "Strike back!"
-	text(sans,Vector2(W*.5-300,H-62),doing,18,INK,HORIZONTAL_ALIGNMENT_CENTER,600)
-	var since=(state.t-me.refused_at)/240.
-	if fighting and me.refused!="" and since<1.3:
-		text(bold,Vector2(W*.5-300,H-90),"Not now: "+me.refused,16,Color("f0b48a",1.-since/1.3),HORIZONTAL_ALIGNMENT_CENTER,600)
-	var dark=darkness()
-	if dark>0.: draw_rect(Rect2(0,0,W,H),Color(.02,.015,.012,dark))
-	var y=112.
-	for b in banners:
-		var a=clampf(b[2],0.,1.)
-		var col=b[1]
-		if b[3]: y+=7
-		col.a=a
-		text(bold,Vector2(W*.5-400,y),b[0],26 if b[3] else 19,col,HORIZONTAL_ALIGNMENT_CENTER,800)
-		y+=34 if b[3] else 25
-	if show_help:
-		var x=34.
-		var top=H-30.-HELP.size()*21.
-		draw_rect(Rect2(x-14,top-26,600,HELP.size()*21+36),Color(0,0,0,.50))
-		for i in HELP.size():
-			text(bold,Vector2(x,top+i*21),HELP[i][0],13,INK)
-			text(sans,Vector2(x+190,top+i*21),HELP[i][1],13,DIM)
-	else:
-		text(sans,Vector2(34,H-26),"H: how to play",13,DIM)
-
-
-# The mark in the middle below: six sides and the middle. The chosen one is
-# gold, and an arrow shows the way the blade will go from there. In a parry
-# that side turns blue. Under it, what the two buttons would do now.
-func wedge(c,from_r,to_r,mid,half,color):
-	var pts=PackedVector2Array()
-	for i in 13:
-		var a=deg_to_rad(-(mid-half+2.*half*i/12.))
-		pts.append(c+Vector2.from_angle(a)*to_r)
-	for i in 13:
-		var a=deg_to_rad(-(mid+half-2.*half*i/12.))
-		pts.append(c+Vector2.from_angle(a)*from_r)
-	draw_colored_polygon(pts,color)
-
-# Over the other man's head, wherever he goes: his blood and his breath.
-func his_bar(m):
-	if over_him.x<-900.: return
-	var w=132.
-	# (Close to him his head may be above the edge: these stay on the screen.)
-	var at=Vector2(clampf(over_him.x,130.,get_viewport_rect().size.x-130.),maxf(over_him.y,70.))-Vector2(w*.5,0)
-	var fill=clampf((m.blood-.45)/.55,0.,1.)
-	draw_rect(Rect2(at-Vector2(1,1),Vector2(w+2,15)),Color(0,0,0,.45))
-	draw_rect(Rect2(at,Vector2(w*fill,8)),RED)
-	draw_rect(Rect2(at+Vector2(0,10),Vector2(w*clampf(m.wind,0.,1.),3)),Color("e2c77a") if m.wind>.12 else Color("c06a4c"))
-	doll(at+Vector2(-22,-26),.62,-1.,m,him_told,goes_for if raised else -1)
-	if m.dead: text(sans,at+Vector2(-60,-7),"dead",12,Color("f0b7a4"),HORIZONTAL_ALIGNMENT_CENTER,w+120)
-
-# A way round him on the screen, in degrees: mine as I see it, his the other way about.
-func seen(way,his=false): return rad_to_deg(atan2(cos(way),-sin(way) if his else sin(way)))
-const BROAD=15.
-
-# Round the other man: red where his stroke is coming from, blue where it is
-# being parried. He carries it with him; aim there to parry. On him, where he
-# is open. And the player's own aim.
-func arc_target(c,R,at,color):
-	var target=c if at==null else c+Vector2.from_angle(deg_to_rad(-at))*R*1.05
-	draw_circle(target,5.,Color(0,0,0,.65*color.a))
-	draw_circle(target,3.,color)
-
-func field(screen,me):
-	var does=me.doing
-	var parry=parrying and does=="parrying" and me.covered
-	var c=foe
-	var R=ring
-	var wide=clampf(R*.15,9.,20.)
-	# (He sees no marks through the dust.)
-	if me.blind>.35:
-		aim_mark(screen*.5+cursor,me,false)
-		return
-	if me.armed and (coming>=0 or parrying):
-		draw_arc(c,R+wide*.22,0,TAU,64,Color(1,1,1,.18),wide*.45,true)
-		if parry and parried>0:
-			wedge(c,R-2.,R+wide,seen(parried_way,true),22.,GUARD)
-		elif parry:
-			draw_arc(c,R*.30,0,TAU,40,GUARD,5.,true)
-	if coming>=0:
-		# It fills as he draws back, and flares as it comes.
-		var now=coming_near>=1.
-		var red=Color("ff4f35") if now else Color("e2604c")
-		if parry and (coming==0)==(parried==0): red=GUARD
-		# (What comes from the side of the eye with blood in it is seen the worse.)
-		var way=signf(cos(deg_to_rad(SIDES[coming][1]))) if coming in [2,3,5,6] else 0.
-		if red!=GUARD and way==(-1. if int(me.eye)==1 else 1.): red.a=[1.,.60,.42,.30][int(me.hurt[0])]
-		if coming>0:
-			var s=seen(coming_way,true)
-			wedge(c,R,R+wide*1.5,s,20.,Color(red,.28*red.a))
-			wedge(c,R,R+wide*1.5*coming_near+1.,s,20.+(5. if now else 0.),Color(red,.95*red.a))
-		else:
-			draw_arc(c,R*.30,0,TAU,40,Color(red,.28),8.,true)
-			draw_arc(c,R*.30,-PI*.5,-PI*.5+TAU*coming_near,40,Color(red,.95),8.,true)
-		# Gone over from another side, the new mark lights up, so that a feint is seen for what it is.
-		if turned>0.:
-			var lit=Color(1,1,1,clampf(turned/.30,0.,1.)*red.a)
-			var out=R*(1.+.30*(1.-turned/.35))
-			if coming>0: wedge(c,out,out+wide*.8,seen(coming_way,true),24.,lit)
-			else: draw_arc(c,out*.42,0,TAU,40,lit,5.,true)
-		# The centre of the mark is the most accurate place to meet the blade.
-		arc_target(c,R,seen(coming_way,true) if coming>0 else null,red)
-	var at=screen*.5+cursor
-	# Where he is open.
-	var on_it=false
-	if opening.x>-900. and me.armed:
-		on_it=at.distance_to(opening)<open_ring
-		var big=clampf(open_ring*.8,6.,16.)
-		var pts=PackedVector2Array([opening+Vector2(0,-big),opening+Vector2(big,0),opening+Vector2(0,big),opening+Vector2(-big,0)])
-		var plain=1.-.85*behind_me
-		draw_colored_polygon(pts,Color(GOLD,(.55 if on_it else .22)*plain))
-		pts.append(pts[0])
-		draw_polyline(pts,Color(0,0,0,.5*plain),4.,true)
-		draw_polyline(pts,Color(GOLD,plain),2.,true)
-	if hint>=0 and foe.x>-900.:
-		var beats=.55+.35*sin(Time.get_ticks_msec()*.006)
-		if hint==0: draw_arc(c,R*.36,0,TAU,40,Color(1,1,1,beats),3.,true)
-		else: wedge(c,R*1.62,R*1.62+wide*.8,SIDES[hint][1],SIDES[hint][2],Color(1,1,1,beats))
-	# The side his attack goes in on: faint while he only points, plain when he is drawn back for it.
-	if me.armed and foe.x>-900. and not parrying:
-		var s=seen(swing_way)
-		var gold=Color(GOLD,.95 if raised else .40)
-		# (It fills as he draws back: full, he is ready, and let go he strikes at once.)
-		var far=1. if does=="raised" else clampf(me.through,0.,1.) if does=="raising" else 0.
-		if raised and far<1.: wedge(c,R,R+wide*.9,s,BROAD,Color(GOLD,.28))
-		wedge(c,R,R+(wide*.9*maxf(far,.15) if raised else wide*.35),s,BROAD,gold)
-		arc_target(c,R,s,gold)
-		var way=Vector2.from_angle(deg_to_rad(-s))
-		if raised:
-			# And the way it goes through him.
-			draw_line(c+way*R*.86,c-way*R*.55,Color(GOLD,.30),3.,true)
-			draw_line(c-way*R*.55,c-way.rotated(.55)*R*.38,Color(GOLD,.30),3.,true)
-			draw_line(c-way*R*.55,c-way.rotated(-.55)*R*.38,Color(GOLD,.30),3.,true)
-		if raised and goes_for>=0:
-			text(bold,c+way*(R*1.30+wide+26.)+Vector2(-80,5),PLACE[goes_for],15,GOLD,HORIZONTAL_ALIGNMENT_CENTER,160)
-	# The point of the sword, if it has not come up with his aim yet.
-	if me.armed and tip.distance_to(at)>14. and does=="on guard":
-		draw_circle(tip,3.,Color(1,1,1,.55))
-	aim_mark(at,me,on_it)
-	# Thrown back from his stroke: when he can parry again.
-	if me.armed and float(me.wards)>=0. and int(state.halted)<0:
-		var again=me.wards>=1.
-		draw_arc(at,26.,0,TAU,36,Color(0,0,0,.4),6.,true)
-		draw_arc(at,26.,-PI*.5,-PI*.5+TAU*maxf(me.wards,.02),36,GUARD if again else Color(1,1,1,.55),4.,true)
-		if again: text(bold,at+Vector2(-60,50),"Parry!",15,GUARD,HORIZONTAL_ALIGNMENT_CENTER,120)
-	# Gathering himself for a lunge: it fills round the aim, past three marks. Let go past one of them it has that much in it.
-	if coil>=0. and me.armed:
-		var marks=[.40,.95,1.60]
-		var has=0
-		for k in marks: if coil>=k: has+=1
-		var tint=[Color(INK,.65),GOOD,GOLD,Color("ff7a3c")][has]
-		draw_arc(at,24.,0,TAU,48,Color(0,0,0,.45),8.,true)
-		draw_arc(at,24.,-PI*.5,-PI*.5+TAU*minf(coil/1.60,1.),48,tint,5.+1.5*has,true)
-		for k in 3:
-			var d=Vector2.from_angle(-PI*.5+TAU*marks[k]/1.60)
-			draw_line(at+d*17.,at+d*33.,Color(0,0,0,.6),5.)
-			draw_line(at+d*18.,at+d*32.,tint if coil>=marks[k] else INK,2.5)
-	if moment[2]>0. and moment[0]!="":
-		var hue=GOLD if moment[1]>=1. else GOOD if moment[1]>.55 else Color("f0b48a")
-		text(bold,at+Vector2(-100,-44),moment[0],22 if moment[1]>=1. else 16,Color(hue,clampf(moment[2]*2.,0.,1.)),HORIZONTAL_ALIGNMENT_CENTER,200)
-	# What he has gathered, by waiting.
-	if raised and does in ["raising","raised"]:
-		var full=me.charge>.9
-		draw_arc(at,34.,0,TAU,40,Color(0,0,0,.4),6.,true)
-		draw_arc(at,34.,-PI*.5,-PI*.5+TAU*maxf(me.charge,.02),40,Color("ff9a3c") if full else GOLD,4.,true)
-		var words="With all you have" if full else ""
-		text(sans,at+Vector2(-150,62),words if does=="raised" else "",14,INK,HORIZONTAL_ALIGNMENT_CENTER,300)
-	tell_hits(screen)
-
-func tell_hits(screen):
-	for h in hits:
-		var a=clampf(h[4]*1.6,0.,1.)
-		var p=h[0]+Vector2(34,-10-46.*(1.1-h[4]))
-		var gold=h[3]>0
-		text(bold,p,"%d" % int(round(h[1])),30 if gold else 21,Color(GOLD if gold else INK,a))
-		if h[2]!="": text(bold,p+Vector2(0,17),h[2],14,Color(GOLD if gold else INK,a*.9))
-	if said[2]>0.:
-		var col=said[1]
-		col.a=clampf(said[2]*2.,0.,1.)
-		text(bold,Vector2(screen.x*.5-300,screen.y-118),said[0],24,col,HORIZONTAL_ALIGNMENT_CENTER,600)
-
-# The aim: four strokes round a point. They stand apart while he is unsteady
-# (running, skipping, struck), and close as he stands: then his thrust tells most.
-# Each meeting of blades sends a ring out from it, stronger the longer the exchange goes on.
-func aim_mark(at,me,on_it):
-	var tint=GOLD if on_it or raised else INK
-	if not me.armed: tint=Color(1,1,1,.4)
-	var gap=4.+17.*(1.-me.steady)
-	for way in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
-		draw_line(at+way*(gap-1.),at+way*(gap+9.),Color(0,0,0,.6),4.5)
-	for way in [Vector2.RIGHT,Vector2.LEFT,Vector2.UP,Vector2.DOWN]:
-		draw_line(at+way*gap,at+way*(gap+8.),tint,2.5)
-	draw_circle(at,2.4,Color(0,0,0,.6))
-	draw_circle(at,1.5,tint)
-	if pulse>0.:
-		draw_arc(at,24.+30.*(1.-pulse),0,TAU,48,Color(INK.lerp(GOLD,heat),pulse*.6),3.*pulse+1.,true)
-	# A hit that has told.
-	if marked>0.:
-		var far=11.+12.*(.28-marked)
-		var col=Color(GOLD if marked_well else INK,clampf(marked*6.,0.,1.))
-		for way in [Vector2(1,1),Vector2(-1,1),Vector2(1,-1),Vector2(-1,-1)]:
-			var d=way.normalized()
-			draw_line(at+d*far,at+d*(far+(12. if marked_well else 9.)),Color(0,0,0,col.a*.5),5.)
-			draw_line(at+d*far,at+d*(far+(12. if marked_well else 9.)),col,3.)
+	var wide=minf(screen.y*(.060+.038*much)*3.9,screen.x)
+	eye_blood.size=Vector2(wide,screen.y)
+	eye_blood.position=Vector2(0. if left==1 else screen.x-wide,0)
+	for v in [["gore",1. if gore else 0.],["much",float(much)],["left",float(left)],["size",Vector2(wide,screen.y)],["t",state.t/240.]]: eye_blood.material.set_shader_parameter(v[0],v[1])

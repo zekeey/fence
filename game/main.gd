@@ -95,7 +95,6 @@ const VIEWS=["Over the shoulder","Through his eyes","From the side","From above"
 const SWORDS=["Sabre","Épée","Rapier"]
 const LEVELS=["Apprentice","Rival","Master"]
 const SEG=["pelvis","belly","chest","neck","head","shoulder","upper arm","forearm","hand","fingers","fingers","thumb","thumb","shoulder","upper arm","forearm","hand","fingers","fingers","thumb","thumb","thigh","shin","foot","foot","thigh","shin","foot","foot"]
-const ORGANS=["brain","spine","heart","great artery","throat artery","collar artery","arm artery","wrist artery","thigh artery","shin artery","windpipe","lung","liver","stomach","bowel"]
 
 func _ready():
 	# (Checks are silent, always.)
@@ -139,6 +138,7 @@ func _ready():
 	layer=CanvasLayer.new()
 	add_child(layer)
 	hud=preload("res://ui/hud.gd").new()
+	hud.marks=MARKS
 	layer.add_child(hud)
 	# (A check is the same whatever the player has chosen.)
 	if not "--qa" in OS.get_cmdline_user_args(): recall()
@@ -256,8 +256,7 @@ func begin(watch,seed_value=-1):
 	cancel_actions()
 	last_word={}
 	hurt_was=[[0,0,0,0,0,0],[0,0,0,0,0,0]]
-	hud.me_told=[-1,"",0.]
-	hud.him_told=[-1,"",0.]
+	hud.clear()
 	his_was=Vector3.ZERO
 	his_pace=Vector3.ZERO
 	astray=Vector2.ZERO
@@ -267,22 +266,19 @@ func begin(watch,seed_value=-1):
 	skip=0
 	blows_was=0
 	his_blood=[1.,1.]
-	hud.hits=[]
-	hud.said=["",Color.WHITE,0.]
 	ended=0.
 	debt=0.
 	slow=false
 	view_yaw=0.
-	hud.banners=[]
 	hud.dawn=9.
 	eye=Vector3(0,1.7,4.)
 	look=Vector3(0,1.2,0)
 	mode="duel"
 	hud.visible=not watch
-	if not watch and int(state.terms)==1: hud.say("To first blood, the best of six",hud.GOLD,true)
 	if not watch and not setup.faces: hud.say("You turn by hand, with the left and right arrows. (Esc, Always face him, to change it)",Color(1,1,1,.8))
 	frame_state(0.)
 	follow(1.)
+	if not watch and int(state.terms)==1: hud.title("To first blood","the best of six")
 	if not watch:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
@@ -299,7 +295,6 @@ func cancel_actions():
 	winds=false
 	gathers=false
 	coil_was=-1.
-	hud.moment=["",0.,0.]
 	left_down=false
 	answers=0
 	leaping=0.
@@ -351,7 +346,7 @@ func give(what,which=0,keep_up=false,hard=false):
 		setup.fought=true
 		keep()
 	if taking_up():
-		hud.say("Not now: let go of G first",Color("f0b48a"))
+		hud.say("Let go of G first")
 		return
 	if leaping>0.: spring_off()
 	# (What he asks for now is not given up for a skip told before.)
@@ -678,7 +673,7 @@ func lunge():
 	if not gathers: return
 	gathers=false
 	if state.m[0].coil<MARKS[0]:
-		if state.m[0].armed and state.m[0].coil>=0.: hud.moment=["Hold E to the first mark",0.,1.2]
+		if state.m[0].armed and state.m[0].coil>=0.: hud.note("Hold E longer",.9)
 		return
 	answers=0
 	drawing=false
@@ -814,6 +809,7 @@ func advance(dt):
 		hud.foe=foe
 		hud.ring=foe_ring
 	place_marks()
+	hud.tick(dt*pace,dt)
 	if mode=="duel" and state.over>=0:
 		if ended==0. and int(state.terms)==1 and not state.m[0].dead and not state.m[1].dead:
 			# The last bout over, they are bound as after the others.
@@ -827,7 +823,7 @@ func advance(dt):
 			else:
 				mode="over"
 				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-				hud.me_told=[-1,"",0.]
+				hud.clear()
 				menu.open("over")
 	elif mode=="menu" and state.over>=0:
 		ended+=dt
@@ -842,7 +838,10 @@ func his_near():
 	match his.doing:
 		"raising": return .75*his.through
 		"raised": return .75
-		"striking","lunging": return 1.
+		"striking","lunging":
+			# (Full at the moment when a parry would be perfect: timing::perfect.)
+			var lands=float(his.lands)
+			return 1. if lands<0. else .75+.25*clampf((.34-lands)/.20,0.,1.)
 	return 0.
 
 # How the points of the swords go, m/s.
@@ -876,7 +875,6 @@ func vec(a,k=0):
 func frame_state(dt):
 	# (A wound may have got better: blood dries, or in a lesson he is made whole.)
 	for i in 2:
-		if i==0 and hurt_was[0][0]>int(state.m[0].hurt[0]) and not lessons.on and int(state.halted)<0 and int(state.m[0].hurt[0])==0: hud.word("Your eye clears",hud.GOOD)
 		for k in 6: hurt_was[i][k]=mini(hurt_was[i][k],int(state.m[i].hurt[k]))
 	if dt>0.:
 		var here=vec(state.m[1].com)
@@ -956,13 +954,13 @@ func frame_state(dt):
 		dust.advance(dt)
 	hud.state=state
 	hud.gore=bool(setup.gore)
+	hud.exact=bool(setup.exact)
 	# (A skip has taken him out of what he was drawing back for.)
 	if state.m[0].doing=="skipping" and leaves:
 		leaves=false
 		let_go()
 	place_marks()
 	hear_exchange()
-	hud.side=side
 	hud.parried=0
 	for k in SIDES.size():
 		if SIDES[k].parry==int(state.m[0].cut): hud.parried=k
@@ -971,7 +969,6 @@ func frame_state(dt):
 	hud.swing_way=float(state.m[0].way) if drawing and state.m[0].doing in ["raising","raised"] else swing_way
 	hud.raised=drawing and act in [1,2]
 	tell_moment()
-	hud.swing=swing
 	hud.goes_for=int(state.m[0].aims) if int(state.m[0].aims)>=0 else int(called(0,int(SIDES[swing].cut))[4])
 	hud.parrying=act==4
 	# Where his stroke is coming from: the side to parry on.
@@ -998,12 +995,11 @@ func tell_moment():
 	for k in 3:
 		if m.coil>=MARKS[k] and coil_was<MARKS[k] and coil_was>=0. and not demo: sound.tone(6,.10+.08*k,1.6+.35*k)
 	# (Gathered for too long he has let it go, with the key still down.)
-	if coil_was>2.6 and m.coil<0. and int(m.thrusts)==thrust_was and m.doing=="on guard" and gathers: hud.moment=["Too long: E again",0.,1.]
+	if coil_was>2.6 and m.coil<0. and int(m.thrusts)==thrust_was and m.doing=="on guard" and gathers: hud.note("Held too long: E again",.9)
 	coil_was=float(m.coil)
 	if int(m.thrusts)<thrust_was: thrust_was=0
 	if int(m.thrusts)==thrust_was: return
 	thrust_was=int(m.thrusts)
-	if int(m.power)>1 and int(m.running)==0: hud.moment=[["","","Strong lunge","With all you have"][int(m.power)],.6 if int(m.power)==2 else 1.,1.]
 
 # What goes on between them is heard: a drum with every blow that follows blow, louder and fuller the
 # longer it lasts, and nothing when it stops.
@@ -1012,9 +1008,7 @@ func hear_exchange():
 	var n=int(x[0])
 	hud.heat=x[1]
 	if n>blows_was and not demo:
-		hud.pulse=clampf(.25+.15*n,0.,1.)
 		if setup.beats and n>1: sound.beat(clampf(.16*n,0.,1.),n-2,clampf(x[2],.3,1.1))
-	if int(x[3])>=5 and blows_was>0 and not demo: hud.word("%d blows" % int(x[3]),hud.INK)
 	blows_was=n
 
 var last_word={}
@@ -1028,7 +1022,7 @@ func happen(e):
 			sparks.burst(at,way,e[3])
 			strike_eye(way,.35*e[3] if not demo else 0.)
 		1:
-			var worse=tell_hurt(who)
+			tell_hurt(who)
 			var kind=int(e[5])
 			var seg=int(e[4])
 			var mine=who==1
@@ -1068,65 +1062,29 @@ func happen(e):
 					# Run through, it comes out behind him as well.
 					if kind==2 and e[6]>.18: blood.burst(at-out*minf(e[6],.26),-out,Vector3.ZERO,hard*.7,true,who)
 				swords[1-who].stain(clampf(.12+e[6]*2.,.1,.5),state.t)
-			# Said once it is as deep as it goes: the last word on it stands.
-			var organs=[]
-			for k in ORGANS.size():
-				if int(e[7])>>k&1: organs.append(ORGANS[k])
-			var word=("Scratch" if kind==0 else "Cut" if kind==1 else "Pierced")
-			if kind==1 and e[6]>.03: word="Deep cut"
-			if kind==2 and e[6]>.18: word="Run through"
-			if how&16 and kind>0: word="Grazed"
-			var line="%s: %s%s" % [word,SEG[seg],(", "+", ".join(organs)) if organs.size() else ""]
-			if not mine: worse=""
-			if worse!="": line+=".  "+worse
-			if kind==0 and not fresh: return
-			var color=hud.BLUE.lightened(.35) if mine else hud.RED.lightened(.3)
-			for b in hud.banners:
-				if b.size()>4 and b[4]==key_now:
-					if worse!="" or b.size()<6 or b[5]=="": b[0]=line
-					b[2]=2.4
-					b[3]=organs.size()>0
-					return
-			hud.say(line,color,organs.size()>0)
-			hud.banners[0].append(key_now)
-			hud.banners[0].append(worse)
 		2:
-			hud.say("Your sword is struck from your hand" if who==0 else "You strike the sword from his hand",hud.INK,true)
-			# (Core: Mind::answer_in_kind.)
-			if who==0 and not demo and not lessons.on and int(state.halted)<0 and conduct_of(0)=="":
-				hud.say("Get clear, then hold G: he will wait, once" if int(state.waited)==0 else "He has waited once. He will not again",hud.INK if int(state.waited)==0 else hud.RED)
-		3:
-			hud.say("You have it again" if who==0 else "He has his sword again",hud.INK)
+			if who==1: hud.note("He has lost his sword",1.2)
 		4:
 			sound.tone(3,.8)
 		5:
-			hud.say("You are senseless" if who==0 else "He is senseless",hud.INK,true)
+			if int(state.terms)==0: hud.title("You are senseless" if who==0 else "He is senseless")
 		6:
-			var again_=": struck once too often" if int(state.m[who].slain)==1 else ""
-			hud.say(("You are dead" if who==0 else "He is dead")+again_,hud.INK,true)
-		7:
-			hud.word(parry_of(0) if who==0 else "He parries",hud.GUARD if who==0 else hud.INK)
-		8:
-			hud.word("Perfect: "+parry_of(0) if who==0 else "He parries perfectly",hud.GOLD if who==0 else hud.INK)
-		9:
-			hud.word("Blocked" if who==0 else "He blocks",hud.INK)
+			hud.title("You are dead" if who==0 else "He is dead","struck once too often" if int(state.m[who].slain)==1 else "")
+		7,8:
+			hud.word("Parried" if who==0 else "He parries",hud.INK)
+			if who==0: hud.met(int(e[0])==8)
 		10:
-			hud.word("Your guard is broken" if who==0 else "His guard is broken",hud.RED if who==0 else hud.GOLD)
+			hud.note("Guard broken" if who==0 else "His guard is broken",.9)
 		11:
 			sound.tone(1,.55,1.5)
 		12: fouled(who,int(e[3]),int(e[12])==1,at)
 		14:
 			if not setup.gore: return
 			sound.hit(true,1.)
-			hud.say(("Your belly is cut open" if int(e[3])==4 else "Your chest is laid open") if who==0 else "His belly is cut open" if int(e[3])==4 else "His chest is laid open",hud.RED if who==0 else hud.GOLD,true)
 		13:
 			# A bout is decided.
 			sound.tone(6,.5 if who==0 else .25,.7)
-			# (What this very hit did stays.)
-			hud.banners=hud.banners.filter(func(b): return b[2]>(3.39 if b[3] else 2.39))
-			hud.said[2]=0.
-			hud.say(("Both at once" if int(state.mortal)==1 else "Both at once: this bout is fought again") if who<0 else "First blood is yours" if who==0 else "First blood is his",hud.INK if who<0 else hud.GOLD if who==0 else hud.RED,true)
-			if int(state.mortal)==1: hud.say("There will be no other bout: the wound is mortal",hud.INK)
+			hud.title("Both at once" if who<0 else "First blood is yours" if who==0 else "First blood is his","the wound is mortal" if int(state.mortal)==1 else "this bout is fought again" if who<0 else "",9.)
 		15:
 			# And the next begins: both in their places, their wounds bound.
 			bound_at=state.t
@@ -1140,43 +1098,20 @@ func happen(e):
 			his_was=Vector3.ZERO
 			view_yaw=0.
 			follow(1.)
-			hud.banners=[]
+			hud.clear()
 			hud.dawn=0.
-			hud.me_told=[-1,"",0.]
-			hud.him_told=[-1,"",0.]
-			hud.hits=[]
-			hud.said[2]=0.
-			hud.say("Bout %d" % int(e[3]),hud.INK,true)
+			hud.title("Bout %d" % int(e[3]),"",1.2)
 			# A parry held all the while he has at once.
 			if not demo and (key(KEY_SHIFT)>0. or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)): ward(true,false)
 
 # Where a man can be hurt (Core: Where), and what it does to him: hurt, and badly hurt.
-const PLACES=["your brow","your sword arm","your left arm","your chest","your belly","your leg"]
 const HIS_PLACES=["his brow","his sword arm","his left arm","his chest","his belly","his leg"]
-const EFFECTS=[
-	["Blood in his eye: he sees that side badly","His head, badly: he sways","His head: he is dizzy. Once more there is his death"],
-	["His sword arm: he strikes slower","His sword arm, badly: his guard sinks","His sword arm hardly serves him: no strength in it"],
-	["His left arm: he shoves and throws weakly","His left arm hangs","His left arm is no use to him"],
-	["His chest: he is short of breath","His chest, badly: he is bent over it","His chest: he hardly gets his breath. Once more there is his death"],
-	["His belly is hurt","His belly, badly: he is bent over it","His belly: he can hardly stand up straight. Once more there is his death"],
-	["His leg: he limps","His leg, badly: he drags it","His leg gives way: he goes down on his knee"]]
-const MY_EFFECTS=[
-	["Blood in your eye","Your head, badly: you sway","Your head: you are dizzy. Once more there is your death"],
-	["Your sword arm: you strike slower","Your sword arm, badly: your guard sinks","Your sword arm hardly serves you: no strength in it"],
-	["Your left arm: you shove and throw weakly","Your left arm hangs","Your left arm is no use to you"],
-	["Your chest: you are short of breath","Your chest, badly: you are bent over it","Your chest: you hardly get your breath. Once more there is your death"],
-	["Your belly is hurt","Your belly, badly: you are bent over it","Your belly: you can hardly stand up straight. Once more there is your death"],
-	["Your leg: you limp","Your leg, badly: you drag it","Your leg gives way: you go down on your knee"]]
 var hurt_was=[[0,0,0,0,0,0],[0,0,0,0,0,0]]
 func tell_hurt(who):
 	var now=state.m[who].hurt
-	var words=""
 	for k in 6:
-		if int(now[k])>hurt_was[who][k]:
-			words=(MY_EFFECTS if who==0 else EFFECTS)[k][int(now[k])-1]
-			hud.told_hurt(who,k,words)
+		if int(now[k])>hurt_was[who][k]: hud.wounded(who,k)
 		hurt_was[who][k]=int(now[k])
-	return words
 
 # What no gentleman does: shove, kick, dust, hilt, his sword torn from his hand, his fallen sword kicked away.
 const FOULS=["","shove","kick","dust","hilt","sword torn away","sword kicked away"]
@@ -1208,8 +1143,6 @@ func fouled(who,which,met,at):
 			if met:
 				strike_eye((men[1-who].bone(2).origin-men[who].bone(2).origin).normalized(),1. if mine else 2.8)
 		6: sound.clash(weapon_of(1-who),weapon_of(1-who),.8)
-	var said=[["Missed him","He misses"],["You shove him back","He shoves you"],["You kick the breath out of him","He kicks the breath out of you"],["Dust in his eyes","Dust in your eyes"],["Your hilt in his face","His hilt in your face"],["You tear the sword from his hand","He tears your sword from your hand: hold G"],["You kick his sword away","He kicks your sword away"]]
-	hud.word(said[which if met else 0][0 if mine else 1],hud.INK if not met else hud.GOLD if mine else hud.RED)
 
 # How he has fought, in a line, for the end.
 func conduct_of(who):
@@ -1220,11 +1153,6 @@ func conduct_of(who):
 		if n>0: did.append(FOULS[k] if n==1 else "%s x%d" % [FOULS[k],n])
 	if int(m.unarmed_hits)>0: did.append("struck an unarmed man")
 	return ", ".join(did)
-
-# And the parry he has just made.
-func parry_of(who):
-	var name=shapes.schools[weapon_of(who)].parries[int(state.m[who].cut)]
-	return name if name!="" else "Parried"
 
 func weapon_of(i):
 	return int(setup.his if i else setup.mine)

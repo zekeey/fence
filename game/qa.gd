@@ -27,7 +27,8 @@ func button(which,down):
 
 func shot(name):
 	await get_tree().process_frame
-	await RenderingServer.frame_post_draw
+	# (By force: a window that is covered by another is not drawn by itself.)
+	RenderingServer.force_draw(false)
 	var im=get_viewport().get_texture().get_image()
 	im.convert(Image.FORMAT_RGB8)
 	im.save_png(name)
@@ -76,6 +77,9 @@ func _ready():
 				game.menu.open("books")
 				await shot("%s/books_%d.png" % [folder,k])
 				game.menu.shown=k
+			for w in ["settings","learn","learned"]:
+				game.menu.open(w)
+				await shot("%s/%s.png" % [folder,w])
 			game.menu.close()
 			game.demo=false
 			game.mode="duel"
@@ -1167,15 +1171,18 @@ func _ready():
 					game.blood.visible=without!="no blood"
 					get_viewport().msaa_3d=Viewport.MSAA_DISABLED if without=="no msaa" else Viewport.MSAA_4X
 					get_viewport().scaling_3d_scale=.5 if without=="half size" else 1.
-					for k in 3: game.advance(1./60.); RenderingServer.force_draw(false)
+					# (A whole turn of the engine each time, or what is drawn flat over it would not be drawn anew and seem to cost nothing.)
+					RenderingServer.render_loop_enabled=false
+					for k in 3: game.advance(1./60.); await get_tree().process_frame; RenderingServer.force_draw(false)
 					get_viewport().get_texture().get_image()
 					var t0_=Time.get_ticks_usec()
-					for k in 40: game.advance(1./60.); RenderingServer.force_draw(false)
+					for k in 40: game.advance(1./60.); await get_tree().process_frame; RenderingServer.force_draw(false)
 					get_viewport().get_texture().get_image()
 					var all_=(Time.get_ticks_usec()-t0_)/40000.
 					t0_=Time.get_ticks_usec()
-					for k in 40: game.advance(1./60.)
-					print("%-8s %-16s %5.1f ms a frame, of it %.1f the game's own; %d triangles, %d draws, at %s" % [game.DRESSES[d],without,all_,(Time.get_ticks_usec()-t0_)/40000.,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),get_viewport().get_texture().get_size()])
+					for k in 40: game.advance(1./60.); await get_tree().process_frame
+					RenderingServer.render_loop_enabled=true
+					print("%-8s %-16s %5.2f ms a frame, of it %.2f the game's own; %d triangles, %d draws, at %s" % [game.DRESSES[d],without,all_,(Time.get_ticks_usec()-t0_)/40000.,RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),get_viewport().get_texture().get_size()])
 			game.setup.dress=0
 		"moment":
 			# What is seen as he draws back, at the right moment, after the thrust, and with an artery open: --qa moment FOLDER [VIEW]
@@ -1195,6 +1202,48 @@ func _ready():
 				await shot("%s/moment_%d.png" % [folder,n_])
 				tap(KEY_E,false)
 				n_+=1
+		"display":
+			# All that the display can say, each once: --qa display FOLDER [VIEW] [WEAPON]
+			alone=true
+			view=int(args[3]) if args.size()>3 else 0
+			game.setup.mine=int(args[4]) if args.size()>4 else 0
+			for n_ in ([int(OS.get_environment("ONLY"))] if OS.has_environment("ONLY") else range(14)):
+				if n_==12: game.setup.terms=1
+				fresh_duel(4)
+				game.setup.terms=0
+				game.hud.show_help=n_==13
+				game.ask("practice"); game.ask("place 1.75"); wait(40); point_at_side(0); wait(3)
+				match n_:
+					1: game.ask("he 1 3 0"); wait(14)
+					2,3,4:
+						game.ask("he %d %d 0" % [[1,1],[1,2],[2,6]][n_-2])
+						for k in 60:
+							wait(1)
+							if game.hud.coming>=0: point_at_side(game.hud.coming)
+							if n_>2 and game.state.m[1].through>.5 and game.act!=4: tap(KEY_SHIFT,true)
+							if game.hud.coming_near>=(1. if n_==2 else .9): break
+					5:
+						game.ask("he 1 3 0")
+						for k in 90:
+							wait(1)
+							if game.hud.coming>=0: point_at_side(game.hud.coming)
+							if game.state.m[1].through>.5 and game.act!=4: tap(KEY_SHIFT,true)
+							if OS.has_environment("SAY"): await shot("%s/met_%02d.png" % [folder,k])
+							if float(game.state.m[0].open)>0.: break
+						for k in 16:
+							wait(1)
+							if OS.has_environment("SAY"): await shot("%s/then_%02d.png" % [folder,k])
+					6: point_at_side(2); wait(2); button(MOUSE_BUTTON_LEFT,true); wait(14)
+					7: point_at_side(5); wait(2); button(MOUSE_BUTTON_LEFT,true); wait(50)
+					8: game.ask("place 2.1"); tap(KEY_E,true); wait(66)
+					9: button(MOUSE_BUTTON_LEFT,true); wait(40); button(MOUSE_BUTTON_LEFT,false); wait(34)
+					10:
+						for q in [[0,1,0],[0,0,0],[1,4,1]]: game.ask("hurt %d %d %d" % q)
+						game.ask("bleed 2 0 .10 1"); game.ask("blood 1 .7"); wait(60)
+					11: game.ask("lose"); wait(20)
+				await shot("%s/display_%02d.png" % [folder,n_])
+				for k in [KEY_SHIFT,KEY_E]: tap(k,false)
+				button(MOUSE_BUTTON_LEFT,false)
 		"stuck":
 			# His blade in the other man, from the blow till it is out: at the head, the shoulder, the leg, and a lunge; the last
 			# of each row the death of him: --qa stuck FOLDER WEAPON [VIEW]

@@ -3,24 +3,23 @@ extends Control
 # judged by the simulation; what went wrong is said in a line, and he tries again at once.
 const INK=Color("f3ede0")
 const DIM=Color(.95,.93,.88,.72)
-const GOLD=Color("f2c867")
 const GOOD=Color("9fd08a")
-const BAD=Color("f0b48a")
+const BAD=Color("d9d2c4")
 var sans=preload("res://art/fonts/DMSans_400Regular.ttf")
 var bold=preload("res://art/fonts/DMSans_700Bold.ttf")
 # Of each: its name; what to do, step by step (the step he is at is lit); how often.
 const ALL=[
 	{"name":"Distance","steps":["Walk up to him: hold W","Skip away: press Space (alone it goes back; with A or D, aside)"],"why":"Every attack has a reach. Be inside it when you strike, and outside it when he does."},
-	{"name":"Swing from anywhere","steps":["Point anywhere round him, hold the left button, let go","Now from quite another side","And from a third"],"why":"There is no fixed set of cuts. The gold mark on the ring shows where the swing comes from, and the arrow which way it goes through him. Keep holding and it goes round with your hand."},
-	{"name":"Thrust and lunge","steps":["Point at his chest and press Q: a quick thrust","Now hold E till the ring reaches the first mark, and let go: a lunge","Hold E to the second mark or the third, and let go"],"why":"Q is as quick as your finger, but it does not go deep. E draws you back, out of his reach, and gathers: three marks, each stronger than the last. The third goes through a guard, but he sees it coming for two seconds. Keep it for when he cannot answer."},
-	{"name":"Parry","steps":["Aim at the red dot and hold the right button or Shift","Again","Again","And once more"],"why":"Keep your cursor near the dot until the blades meet. Too far inside or outside the arc, the blow can get through. For a thrust, aim at the centre of his chest.","lax":"On the right side a parry always works. A red ring in the middle is a thrust: point at his chest."},
+	{"name":"Swing from anywhere","steps":["Point anywhere round him, hold the left button, let go","Now from quite another side","And from a third"],"why":"There is no fixed set of cuts. The gold dart inside the ring shows where the swing comes from, and points the way it goes through him. When it is full, let go. Keep holding and it goes round with your hand."},
+	{"name":"Thrust and lunge","steps":["Point at his chest and press Q: a quick thrust","Now hold E till the first of three arcs is full, and let go: a lunge","Hold E till the second arc is full, or the third, and let go"],"why":"Q is as quick as your finger, but it does not go deep. E draws you back, out of his reach, and gathers: three arcs, each stronger than the last. The third goes through a guard, but he sees it coming for two seconds. Keep it for when he cannot answer."},
+	{"name":"Parry","steps":["Aim at the dot in the red mark and hold the right button or Shift","Again","Again","And once more"],"why":"Keep your cursor near the dot until the blades meet. Too far inside or outside the arc, the blow can get through. For a thrust, aim at the centre of his chest.","lax":"On the right side a parry always works. A red ring in the middle is a thrust: point at his chest."},
 	{"name":"Answer","steps":["Parry him, then strike at once: the left button, or point at his chest and press Q","Once more"],"why":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Aim close to the dot at the last moment for a perfect parry.","lax":"After your parry he is thrown back: he cannot strike, but soon he can parry. Answer at once. Parry at the last moment and he has to guess the side."},
 	{"name":"Feint","steps":["Hold left on one side; when his sword goes there, move well round to another; let go","Once more"],"why":"He now parries the first side you show him, so strike on another."},
-	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. You take turns: he strikes, you parry and answer, he parries and answers. When the ring turns blue you can parry. Each turn is a little quicker, till one of you is wrong or late."},
+	{"name":"The exchange","steps":["He strikes: parry it, and strike back at once. He parries that and answers. Keep it going to four blows","Now to six"],"why":"There is nothing to time. You take turns: he strikes, you parry and answer, he parries and answers. When the blue circle round your aim is whole you can parry. Each turn is a little quicker, till one of you is wrong or late."},
 	{"name":"Running lunge","steps":["Hold W and press Space; then at once Q, on his chest"],"why":"The longest reach there is. If it misses you are open for most of a second."},
-	{"name":"Where you wound him","steps":["Cut his sword arm: strike from his upper left","Now another place: draw back, and read what it goes for","And a third"],"why":"Each attack goes for its own place. A hurt sword arm strikes slowly, a hurt leg cannot lunge far, blood in his eye hides that side, a wound in the chest takes his breath, one in the belly bends him over. The little figure shows how badly: amber, red, dark red. Struck once more in head, chest or belly when it is dark red, he dies; and an open artery kills by itself."},
+	{"name":"Where you wound him","steps":["Cut his sword arm: strike from his upper left","Now another place: draw back, and read what it goes for","And a third"],"why":"Each attack goes for its own place. A hurt sword arm strikes slowly, a hurt leg cannot lunge far, blood in his eye hides that side, a wound in the chest takes his breath, one in the belly bends him over. The word over his head says how badly. Where it says the next kills, it does; and an open artery kills by itself."},
 	{"name":"Shove, kick, hilt","steps":["Close to him, point at his chest: F shoves him","Point below his belt: F kicks him","Point at his face: F puts your hilt in it"],"why":"Each wins you a moment, and leaves you no guard while you do it. After a perfect parry F tears the sword from his hand."},
-	{"name":"Dust","steps":["Within two metres: R throws dust in his eyes","Kneel with B until you have another handful"],"why":"He sees badly for most of a second. The brown dot by your name shows whether you have any."},
+	{"name":"Dust","steps":["Within two metres: R throws dust in his eyes","Kneel with B until you have another handful"],"why":"He sees badly for most of a second. The brown dot by your blood shows whether you have any."},
 	{"name":"Your sword on the floor","steps":["Hold G until it is in your hand"],"why":"Get clear of him first. If you have fought fair he waits for you, once."},
 ]
 var game
@@ -36,6 +35,7 @@ var sides=[]             # The sides he has already struck from.
 var parried=0.           # Since his last parry, s.
 var met=0                # How many he has parried in this exchange.
 var last_parry=-1        # What he was parrying a moment ago: a side's cut, or -1.
+var met_well=false        # That parry was where the stroke came.
 var was=""               # What he was doing a moment ago,
 var first_side=-1        # The side he drew back for first, and whether he has gone over to another since.
 var first_way=0.
@@ -55,6 +55,7 @@ func begin(which):
 	if not on: helped=game.hud.show_help
 	on=true
 	visible=true
+	drawn_as=""
 	at=clampi(which,0,ALL.size()-1)
 	step=0
 	done=0.
@@ -141,6 +142,14 @@ func input(e):
 		KEY_BACKSPACE: go_to(at-1); return true
 	return false
 
+# (Drawn anew only when something on it is another.)
+var drawn_as=""
+func redrawn():
+	var now="%d %d %s %d %d %s %s" % [at,step,said,int(clampf(said_for*2.,0.,1.)*12.),int(done>0.),game.setup.exact,size]
+	if now==drawn_as: return
+	drawn_as=now
+	queue_redraw()
+
 func far():
 	return Vector2(game.state.m[0].com[0]-game.state.m[1].com[0],game.state.m[0].com[2]-game.state.m[1].com[2]).length()
 
@@ -150,13 +159,13 @@ func think(dt,real):
 	said_for-=real
 	if done>0.:
 		done-=real
-		queue_redraw()
+		redrawn()
 		if done<=0.: go_to(at+1)
 		return
 	if dt<=0.: return
 	clock+=dt
 	parried+=dt
-	queue_redraw()
+	redrawn()
 	var me=game.state.m[0]
 	var him=game.state.m[1]
 	# (Too near the wall to go on: back to the middle.)
@@ -224,6 +233,7 @@ func think(dt,real):
 		game.ask("mend")
 		if not at in [3,4]: clock=0.
 	was=me.doing
+	if me.doing=="parrying": met_well=game.hud.on_mark()
 	last_parry=int(me.cut) if me.doing=="parrying" else last_parry if me.doing=="hurt" else -1
 	hint()
 
@@ -284,9 +294,9 @@ func saw(e):
 					2:
 						if int(me.act)==1: say("That was a swing. Point at his chest, and press %s" % ("Q" if step==0 else "E"))
 						elif step==0: well("As quick as that"); set_up()
-						elif int(me.act)!=3: say("That was the quick thrust. Hold E, and let go at a mark")
+						elif int(me.act)!=3: say("That was the quick thrust. Hold E, and let go when an arc is full")
 						elif step==1: well("That was a lunge"); set_up()
-						elif int(me.power)<2: say("That was the first mark: hold on till the second")
+						elif int(me.power)<2: say("That was the first arc: hold on till the second is full")
 						else: well("With all you have" if int(me.power)==3 else "That went deep")
 					4:
 						if parried<1.7:
@@ -309,7 +319,7 @@ func saw(e):
 				met=0
 				var need=int(game.state.m[1].cut) if int(game.state.m[1].act)==1 else 6
 				if last_parry<0: say("Too late, or not at all: hold the right button or Shift before it lands")
-				elif (last_parry==6)!=(need==6) or not me.covered: say("Not there: the red mark was %s" % side_name(need))
+				elif (last_parry==6)!=(need==6) or not met_well: say("Not there: the red mark was %s" % side_name(need))
 				else: say("Keep facing him and stay on the dot until the blades meet")
 		7,8:
 			if who==0:
@@ -360,7 +370,7 @@ func _draw():
 	for h in lines: tall+=h
 	var y=30.
 	draw_rect(Rect2(x,y,wide,tall),Color(.05,.045,.04,.78))
-	draw_rect(Rect2(x,y,3,tall),GOLD)
+	draw_rect(Rect2(x,y,3,tall),INK)
 	draw_string(bold,Vector2(x+18,y+30),l.name,HORIZONTAL_ALIGNMENT_LEFT,-1,23,INK)
 	draw_string(sans,Vector2(x+18,y+30),"%d of %d" % [at+1,ALL.size()],HORIZONTAL_ALIGNMENT_RIGHT,wide-36,14,DIM)
 	y+=54.
@@ -368,7 +378,7 @@ func _draw():
 		var now=i==step and done<=0.
 		var past=i<step
 		if past: draw_polyline(PackedVector2Array([Vector2(x+19,y+4),Vector2(x+24,y+10),Vector2(x+33,y-3)]),GOOD,2.5,true)
-		else: draw_arc(Vector2(x+26,y+4),6.,0,TAU,24,GOLD if now else Color(1,1,1,.35),2.,true)
+		else: draw_arc(Vector2(x+26,y+4),6.,0,TAU,24,INK if now else Color(1,1,1,.35),2.,true)
 		draw_multiline_string(bold if now else sans,Vector2(x+46,y+10),l.steps[i],HORIZONTAL_ALIGNMENT_LEFT,wide-62.,17,-1,INK if now else GOOD if past else DIM)
 		y+=lines[i]
 	draw_multiline_string(sans,Vector2(x+18,y+18),says,HORIZONTAL_ALIGNMENT_LEFT,wide-32.,14,-1,DIM)
