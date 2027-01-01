@@ -164,6 +164,11 @@ constexpr double exposed = 0.5, exposed_running = 0.9;   // Of that, the part in
 constexpr double parry = 0.09, parry_least = 0.22, parry_after = 0.14;
 constexpr double parry_sets = 0.03;     // Before this it is no parry yet, s.
 constexpr double perfect = 0.14;        // A parry no older than this when the stroke lands.
+// Out of his hand it is struck only by all of this together (Duel::wrenched): he had put all he has into the stroke; the parry is
+// later still than a perfect one, so late that it may well be too late; it is aimed at the very dot; and the strong of the one blade
+// takes the weak of the other, by more than his hand holds.
+constexpr double wrench = 0.10, wrench_aim = 0.12, wrench_lever = 0.34;
+constexpr double seizes = 0.55, seizes_at = 1.30;      // And by hand after a perfect parry, for so long, s, and from no farther than this, m.
 // After a parry the turn goes to him who parried: he answers, and the other parries that and answers, and so on till one of
 // them is wrong, or late, or lets his turn go by. From parry to parry it takes a beat, each a little shorter than the last;
 // nobody has to keep it: an answer told sooner lands with it, one told late lands later.
@@ -347,7 +352,7 @@ struct Combatant {
     bool answering = false;        // The stroke he is at is his answer.
     bool guesses = false;          // His last was perfectly parried.
     double step_to = 0;            // How far from the other his answer is meant for, m.
-    double wrests = 0;             // After a perfect parry, for so long, a sword he seizes comes away in his hand.
+    double wrests = 0;             // After a perfect parry, for so long, a sword he seizes comes away in his hand, if he is near enough.
     // How each place on him is hurt, 0..2, and whether it is bound; which eye and which leg (0 the right, 1 the left).
     int hurt[where_count] = {};
     bool bound[where_count] = {};
@@ -668,6 +673,7 @@ private:
     void settle() { for (auto& m : man) m.h.world = &w; }     // (They stand in this one's world, not in the one they were copied from.)
     bool waits();                  // Held still, or not yet at the next tick of a slow part.
     void dwell(size_t from);       // Whether anything has happened, from that event on, to dwell upon.
+    bool wrenched(const Combatant& A, const Combatant& B, const Order& b) const;      // B's parry takes the sword out of A's hand.
     void solid(const ArmPose (&was)[2]);      // Their arms give where a blade would go through something (solid.cpp).
     void meet();                   // What the strokes under way have met.
     void fouls();                  // What the fouls under way come to.

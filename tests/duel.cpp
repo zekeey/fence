@@ -109,7 +109,7 @@ static void parries() {
     // (One made as the stroke is let go, and from near by, may come a hand's breadth too late: it is steel that stops steel. And
     // since a sword goes through nothing (core/solid.cpp) the other man himself can be in its way, the nearer he is the more.)
     check::that(through <= 0.07 * n && stopped >= 0.93 * n, "a parry on the right side stops every stroke, with every sword against every sword", "%.0f of %.0f stopped", stopped, n);
-    check::that(perfect > 0 && perfect < n && his > 0, "one made just as it comes is perfect, and takes the sword from a man who put all into his stroke", "%.0f perfect, %.0f disarmed", perfect, his);
+    check::that(perfect > 0 && perfect < n && his < 0.1 * perfect, "one made just as it comes is perfect; but that alone seldom takes a sword", "%.0f perfect, %.0f disarmed", perfect, his);
     check::that(lost == 0, "and nobody loses his sword while he parries");
     // Pressing it again while he holds it changes nothing.
     int hole = 0;
@@ -1770,7 +1770,7 @@ static void dishonour() {
     }
     check::that(blinded[1] < 0.75 * blinded[0] && blinded[2] < 0.75 * blinded[1], "each tells less the oftener it is done to him", "%.2f s, then %.2f", blinded[0], blinded[1]);
     // They catch a man who walks away, too, from near by; both at once, it is the same for both.
-    int caught = 0, alike = 0, wrested = 0, armed = 0, late = 0;
+    int caught = 0, alike = 0, wrested = 0, armed = 0, kept = 0, late = 0;
     for (Sword s : carried) {
         for (Foul f : {Foul::Shove, Foul::Kick, Foul::Hilt}) {
             auto d = with(s, Sword::Sabre, 1.25);
@@ -1787,20 +1787,22 @@ static void dishonour() {
             for (int t = 0; t < 100; ++t) { d->step(); for (const auto& e : d->events) if (e.kind == Event::Foul) met[e.who] = e.how; d->events.clear(); }
             alike += met[0] == met[1] && d->man[0].doing == d->man[1].doing;
         }
-        // Seized straight after a perfect parry the sword comes away, whatever it was he struck with.
+        // Seized straight after a perfect parry, from near enough, the sword comes away, whatever it was he struck with.
         for (Sword his : carried)
             for (int k = 0; k < 7; ++k) {
-                auto d = apart(s, his, reaches(his, k));
+                auto d = apart(s, his, 1.45);
                 Order &a = d->order[0], &b = d->order[1];
                 b = stroke(k);
-                bool perfect = false;
+                bool perfect = false, near_ = false;
                 for (int t = 0; t < 400; ++t) {
                     if (a.press == 0 && d->man[1].doing == Doing::Striking && d->man[1].should() - d->man[1].t < 0.10) { a.act = Act::Parry; a.cut = static_cast<Cut>(k); a.hold = true; a.press = 1; }
-                    if (!perfect && d->man[0].wrests > 0 && d->man[1].armed()) { perfect = true; a.act = Act::None; a.hold = false; a.which = Foul::Grab; a.foul = 1; a.fwd = 1; }
+                    if (!perfect && d->man[0].wrests > 0 && d->man[1].armed()) { perfect = true; a.act = Act::None; a.hold = false; a.fwd = 1; }
+                    if (perfect && a.foul == 0 && d->man[0].wrests > 0.25 && len(flat(d->man[0].p.root - d->man[1].p.root)) < timing::seizes_at - 0.05) { near_ = true; a.which = Foul::Grab; a.foul = 1; }
                     d->step();
                 }
-                armed += perfect;
-                wrested += perfect && !d->man[1].armed();
+                armed += near_;
+                wrested += near_ && !d->man[1].armed();
+                kept += perfect && !near_ && d->man[1].armed();
             }
         // One at nothing holds up his next stroke.
         auto d = with(s, Sword::Sabre, 3.2);
@@ -1814,7 +1816,8 @@ static void dishonour() {
     }
     check::that(caught == 9, "a shove, a kick and a hilt catch a man who walks away from them", "%.0f of 9", caught);
     check::that(alike == 12, "and done by both at once they do the same to both", "%.0f of 12", alike);
-    check::that(armed > 40 && wrested == armed, "seized straight after a perfect parry, the sword always comes away", "%.0f of %.0f", wrested, armed);
+    check::that(armed > 15 && wrested >= 0.9 * armed, "seized straight after a perfect parry, from near by, the sword comes away", "%.0f of %.0f", wrested, armed);
+    std::printf("      (%d were too far off for it)\n", kept);
     check::that(late > 3 * 0.65 * 240, "one that meets nothing holds up his next stroke", "%.2f s", late / 720.0);
     {
         // Lunge after lunge with the same button is the same thing again, and earns nothing.
@@ -2879,6 +2882,42 @@ static void thrown_down() {
     check::that(taken == 12 && on_fours == 0, "lost, he takes up his sword on the way, but not on hands and knees", "%.0f of 12", taken);
 }
 
+// A sword is struck out of a hand only if everything comes together: all he has in the stroke, the parry later than is safe, the strong of
+// the one blade on the weak of the other, and a grip that does not hold it.
+static void out_of_his_hand() {
+    constexpr int n = 9 * 7 * 2;
+    struct Ran { bool parried[4] = {}, lost[4] = {}; } r[n];      // Late; perfect, but not so late; late, and he had not put all into it; late, and aimed beside.
+    side_by_side(n, [&](int i) {
+        const Sword a = carried[i % 3], b = carried[i / 3 % 3];
+        const int k = i / 9 % 7, near_ = i / 63;
+        for (int how = 0; how < 4; ++how) {
+            auto d = apart(a, b, reaches(a, k == 6 ? 7 : k) - 0.12 * near_);
+            Order &o = d->order[0], &q = d->order[1];
+            const bool lunge = k == 6, full = how != 2;
+            const double before = how == 1 ? 0.125 : 0.085;
+            for (int t = 0; t < 900 && !r[i].parried[how]; ++t) {
+                const Combatant& A = d->man[0];
+                if (o.press == 0) {
+                    o.winds = lunge;
+                    if (!lunge || A.coil >= (full ? timing::third : timing::ripe)) { o = stroke(lunge ? 7 : k, full && !lunge); }
+                }
+                const double left = A.doing == Doing::Raising ? A.takes - A.t + A.lands : A.doing == Doing::Striking || A.doing == Doing::Lunging ? A.should() - A.t : 9;
+                if (how == 3) { q.cursor = true; const double w = A.way; q.ring = (lunge ? V3{} : V3{-dsin(w), dcos(w), 0} * 1.05) + V3{0, 0.18, 0}; }
+                if (o.press && q.press == 0 && left <= before) { q.act = Act::Parry; q.cut = static_cast<Cut>(k); q.hold = true; q.press = 1; }
+                d->step();
+                for (const auto& e : d->events) r[i].parried[how] = r[i].parried[how] || e.kind == Event::Parried || e.kind == Event::Perfect;
+                d->events.clear();
+                r[i].lost[how] = !d->man[0].armed();
+            }
+        }
+    });
+    int parried[4] = {}, lost[4] = {};
+    for (const auto& x : r) for (int k = 0; k < 4; ++k) { parried[k] += x.parried[k]; lost[k] += x.parried[k] && x.lost[k]; }
+    check::that(parried[0] > 0.6 * n && parried[0] < 0.97 * n, "waiting so long with a parry is a risk", "%.0f of %.0f come in time", parried[0], n);
+    check::that(lost[0] > 0.35 * parried[0] && lost[0] < 0.80 * parried[0], "one so late takes the sword from a man who put all into his stroke, oftener than not, but not each time", "%.0f of %.0f", lost[0], parried[0]);
+    check::that(lost[1] + lost[2] + lost[3] == 0 && parried[1] > 0.7 * n && parried[2] > 0.5 * n && parried[3] > 0.5 * n, "a perfect one not so late does not, nor one aimed a little beside, nor from a man who kept something back", "%.0f of %.0f", lost[1] + lost[2] + lost[3], parried[1] + parried[2] + parried[3]);
+}
+
 // What bears him is his own arms and legs: hurt, they get him up later, turn him slower, and let him go over.
 static void hurts_limb(Combatant& M, int limb, int much, unsigned cords = 0) {
     if (limb >= LegR) { M.leg_hurt[limb - LegR] = much; M.lame = limb - LegR; }
@@ -2997,7 +3036,7 @@ int main(int argc, char** argv) {
         never_hangs();
         their_own();
     }
-    if (part == 0 || part == 8) { two_players(); going_back(); goes_straight(); run_through(); solid_blades(); thrown_down(); his_limbs(); }
+    if (part == 0 || part == 8) { two_players(); going_back(); goes_straight(); run_through(); solid_blades(); thrown_down(); his_limbs(); out_of_his_hand(); }
     if (part == 0 || part == 5) { like_a_man(); dishonour(); }
     if (part == 0 || part == 6) { wounds(); what_kills(); }
     if (part == 0 || part == 2) no_easy_way(0, 16);

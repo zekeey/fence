@@ -219,7 +219,7 @@ class Session {
             close(']');
             // What he is at with his other hand, and what has been done to him.
             std::snprintf(s, sizeof s, ",\"foul\":%d,\"dust\":%d,\"blind\":%.3f,\"hobbled\":%.2f,\"wrests\":%d,\"wards\":%.3f,\"unarmed_hits\":%d,\"fallen_hits\":%d,\"rise\":%.2f,\"fouled\":[",
-                          static_cast<int>(m.foul), m.dust, m.blind, m.hobbled, m.wrests > 0 ? 1 : 0, m.wards_part(), m.unarmed_hits, m.fallen_hits, m.rise);
+                          static_cast<int>(m.foul), m.dust, m.blind, m.hobbled, m.wrests > 0 && len(flat(d.man[1 - i].p.root - m.p.root)) < timing::seizes_at ? 1 : 0, m.wards_part(), m.unarmed_hits, m.fallen_hits, m.rise);
             put(s);
             for (int k : m.fouled) num(k, 0);
             close(']');

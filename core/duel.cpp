@@ -1104,10 +1104,12 @@ Order Mind::think(const World& w, const Combatant& me, const Combatant& him, lon
             double lands = o.doing == Doing::Raising ? o.takes - o.t + 0.15 - late / 240.0 : 0;
             const bool exact = rng.range(0, 1) < (level == 0 ? 0.08 : level == 1 ? 0.20 : 0.42);
             const double early = exact ? rng.range(0.07, 0.12) : rng.range(0.16, 0.30);
+            // (Against all a man has, one who is good enough will now and then wait longer than is safe, to have the sword out of his hand.)
+            const bool twists = level > 0 && !reels && (o.strong || (o.act == Act::Lunge && him.charge > 0.9)) && rng.range(0, 1) < (level == 1 ? 0.05 : 0.15);
             // (Thrown back from his own stroke he seldom chooses his moment: as soon as he can. But what he has seen coming each time he meets exactly.)
             const bool dares = reels && !me.guesses && rng.range(0, 1) < (0.05 + 0.40 * habit) * level;
             const double comes = o.takes - o.t + him.lands - late / 240.0 - rng.range(0.05, 0.11);
-            parry_at_ = tick + static_cast<long>(((dares ? max2(0, comes) : reels ? 0 : max2(0, lands - early)) + hurting::sees_late[dark]) * 240);
+            parry_at_ = tick + static_cast<long>(((dares ? max2(0, comes) : reels ? 0 : max2(0, lands - (twists ? rng.range(0.02, 0.075) : early))) + hurting::sees_late[dark]) * 240);
         } else if (rng.range(0, 1) < (level == 0 ? 0.15 : level == 1 ? 0.45 : 0.70) && me.wind > 0.35 && me.skipped > timing::skip_again) {
             // Out of it with a skip: back from a cut, aside from a thrust, just before it lands.
             const double lands = o.doing == Doing::Raising ? o.takes - o.t + 0.15 - late / 240.0 : 0;
@@ -1303,6 +1305,18 @@ void Duel::start(Sword a, Sword b, int level, uint64_t seed, Terms t, Against wh
     }
 }
 
+// As a stick is twisted out of a hand: the force is what he himself put into the stroke, the lever is where the blades cross, and what
+// holds is his grip.
+bool Duel::wrenched(const Combatant& A, const Combatant& B, const Order& b) const {
+    if (!A.strong && !(A.act == Act::Lunge && A.charge > 0.9)) return false;
+    if (B.t + max2(0, A.should() - A.t) > timing::wrench || len(b.offset(A.cut, A.way, true)) > timing::wrench_aim) return false;
+    double his = 0, own = 0;      // How far along each blade, from the hilt (0) to the point (1).
+    blades_apart(w, B, A, &his);
+    blades_apart(w, A, B, &own);
+    const double grip = A.limbs().s[ArmR] * (0.7 + 0.3 * min2(1, A.wind / 0.5)), turns = B.limbs().s[ArmR];
+    return his * (1 - own) * turns > timing::wrench_lever * grip;
+}
+
 void Duel::meet() {
     struct { bool flesh = false, steel = false; int seg = 0; V3 at, in, along; double speed = 0; } met[2];
     // (He who wards it on the right side may have his blade on it from the first: then it goes no farther.)
@@ -1387,6 +1401,7 @@ void Duel::meet() {
             // (Nor does he meet it exactly who had to guess it.)
             const bool precise = len(order[1 - i].offset(A.cut, A.way, true)) <= 0.22 && (A.cut == Cut::Thrust || ways_apart(A.way, B.way) < 0.35);
             const bool perfect = precise && !plain && !(B.reels() && B.guesses) && B.t + max2(0, A.should() - A.t) <= timing::perfect + B.dulled() + 0.03 * min2(3, A.same);
+            const bool takes_it = perfect && wrenched(A, B, order[1 - i]);      // (As the blades meet: a moment later he is thrown back.)
             const double longer = A.running ? 1.3 : 1;      // (Run onto it, he takes longer to come to himself.)
             A.stop((beat + 0.10) * longer, back * 2.4);
             A.guesses = perfect;
@@ -1400,15 +1415,15 @@ void Duel::meet() {
             B.flurry = 0;
             B.takes_blow(exchange.beat(), heavy ? 1.5 : 1);
             B.sharp = perfect;
-            if (perfect) B.wrests = timing::riposte;
+            if (perfect) B.wrests = timing::seizes;
             // (To take a blow on the blade costs him some breath, too; exactly met, it gives him heart.)
             B.wind = min2(1, max2(0, B.wind + (perfect ? 0.10 : !first || B.braced ? 0 : -timing::parrying_costs * weight(A.sword) * (heavy ? 1.6 : 1))));
             B.p.jolt(back * -0.7);
             say(Event::Clash, 1 - i, met[i].at, perfect ? 2.6 : 1.9);
             say(perfect ? Event::Perfect : Event::Parried, 1 - i, met[i].at, 1);
             // (Then there is nothing left to tear from him.)
-            if (perfect && heavy) B.wrests = 0;
-            if (perfect && heavy) A.disarm(w, back + rotate(yaw_q(A.p.yaw), {0.8, 0, 0}));
+            if (takes_it) B.wrests = 0;
+            if (takes_it) A.disarm(w, back + rotate(yaw_q(A.p.yaw), {0.8, 0, 0}));
         } else if (fate[i].what == 2) {
             const bool breaks = A.strong || B.wind < 0.12 || (A.act == Act::Lunge && A.charge > 0.9);
             B.wind = max2(0, B.wind - (breaks ? 0.24 : 0.20) * weight(A.sword));
@@ -1525,8 +1540,8 @@ void Duel::meet() {
                 // (And he goes back with it, off the point.)
                 if (thrust) B.slides(normalize(flat(met[i].in) * 0.5 - back) * (heavy ? 2.3 : 1.7), heavy ? 0.42 : 0.34);
             }
-            // A strong riposte takes his sword as well.
-            if (was_open && A.strong && B.armed() && !B.floored()) B.disarm(w, back * -1.0);
+            // A strong riposte to the arm that holds it takes his sword as well.
+            if (was_open && A.strong && place == Where::SwordArm && !(how & Event::Glancing) && B.armed() && !B.floored()) B.disarm(w, back * -1.0);
             drawn_blood[i] = true;
         }
     }

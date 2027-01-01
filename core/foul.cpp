@@ -291,7 +291,7 @@ void Duel::fouls() {
         const V3 n = normalize(flat(B.p.root - A.p.root), {0, 0, -1});
         const double far = len(flat(B.p.root - A.p.root));
         const bool before = dot(n, rotate(yaw_q(A.p.yaw), {0, 0, -1})) > 0.5, sees = dot(-n, rotate(yaw_q(B.p.yaw), {0, 0, -1})) > 0.2;
-        q.met = before && far <= (A.foul == Foul::Grab ? 1.80 : foul_def(A.foul).reach) && !B.flesh.out;
+        q.met = before && far <= (A.foul == Foul::Grab ? timing::seizes_at + 0.20 : foul_def(A.foul).reach) && !B.flesh.out;
         q.wards = B.doing == Doing::Parrying;
         if (A.foul == Foul::Dust) q.met = q.met && sees && B.doing != Doing::Skipping;
         // (After a perfect parry there is nothing behind his sword. It comes away.)
@@ -397,7 +397,7 @@ void Mind::answer_in_kind(const World& w, const Combatant& me, const Combatant& 
     const double far = len(flat(him.p.root - me.p.root)), roll = rng.range(0, 1);
     Foul f = Foul::None;
     if (!him.armed()) { if (len(flat(w.bodies[him.weapon].x - me.p.root)) < 1.1) f = Foul::Spurn; }
-    else if (me.wrests > 0 && far < 1.6) f = Foul::Grab;
+    else if (me.wrests > 0 && far < timing::seizes_at - 0.05) f = Foul::Grab;
     else if (him.doing == Doing::Parrying && him.t > 0.35 && far < 1.7) f = roll < 0.4 ? Foul::Shove : Foul::Kick;
     else if (him.doing == Doing::Raised && him.t > 0.15 && far < 1.45) f = roll < 0.6 ? Foul::Shove : Foul::Kick;
     else if (far < 1.25) f = roll < 0.4 ? Foul::Hilt : roll < 0.75 ? Foul::Shove : Foul::Kick;

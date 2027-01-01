@@ -101,8 +101,17 @@ Nothing passes through a man. The sword stops as deep as the blow carries it, an
 - **It gets quicker.** The first answer lands 0.8 s after the parry, each one after it a twenty-fifth sooner, down to just under half a second. You need keep no time: an answer
   told early lands with the beat, one told late lands later, and too late the turn is lost.
 - **For a perfect parry**, aim close to the dot and parry just before the stroke lands. Your answer comes in two thirds of the time, and he has to guess the side.
-  If he made a strong cut or a lunge, he also loses his sword. You can also feint by switching sides as you draw back. This costs an eighth of a second.
+  You can also feint by switching sides as you draw back. This costs an eighth of a second.
   Vary your answers so he cannot anticipate your next move. The computer feints too, but it gives you time: from the moment the mark goes over to the new side, where it lights up, its blow takes two thirds of a second or more to land.
+- **To strike the sword out of his hand** everything has to come together:
+  1. he has put all he has into it: a strong cut, or a lunge let go at its third mark;
+  2. your parry is later still than a perfect one, in the last tenth of a second. So late it may well be too late: about one in three comes after the blow has gone home;
+  3. you aim at the very dot;
+  4. the strong of your blade, near the hilt, takes the weak of his, near the point: you have that oftener at his full distance than close to him, and never against a cut from below;
+  5. his hand does not hold it. A tired one, or a hurt arm, lets go the sooner.
+
+  Then it goes, and only then: about three in five of those that come in time. The computer knows it too. A master tries it now and then, and it costs you the sword in about one of thirteen full strokes that he parries; a fencer one in forty. What is not struck with full strength never costs it. Nor does a strong answer, unless it goes into the sword arm.
+- **Or take it with your hand**: F in the half second after a perfect parry, if you are close to him, an arm's length and no more.
 - When your own stroke has been parried, a blue circle at your aim closes; when it is whole you can parry.
 - **A guard held on the side it comes from stops a plain cut**, but it costs breath. A strong cut, or a lunge
   held to its third mark, breaks through and leaves you open for a second. A parry costs a little breath each time, more against a strong stroke; a perfect one gives some back.

@@ -1064,3 +1064,26 @@ Before, it was half a second or so for everybody, and his hands slid.
 
 `--qa fours FOLDER [VIEW] [LIMB] [0..3]` draws him turning on all fours; in the tests: `his_limbs`.
 
+### The sword out of his hand (`Duel::wrenched`)
+
+The player: "Why can the bots parry my sword out of my hand every time, make it more realistic, make it very specific, difficult conditions, but the best players can make use of it, consistently, but not every single time."
+
+**Why it was so.** Any perfect parry of a strong cut or of *any* lunge took the sword. Seven in ten were of lunges let go at the first mark, with nothing behind them. The computer's aim is exact by nature, so a master did it to a good third of the hard strokes he parried: 1.5 swords in a duel. Any strong answer to a man thrown back took it too.
+
+**What it takes now**, all at once and without any chance in it: all he has in the stroke; the parry begun in the last 0.10 s (a perfect one 0.14); aimed within a third of what a parry needs; where the blades cross, how far out on his times how near the hilt on the other's (both from where they really lie), more than his grip holds. The grip is less with a hurt arm or short breath.
+
+| A full stroke, the parry begun | parried | of these the sword lost |
+|---|---|---|
+| 0.06 s before it lands | 101 of 189 | 59 |
+| 0.08 | 134 | 80 |
+| 0.10 | 155 | 92 |
+| 0.12 and sooner | 169 and more | 0 |
+
+- A strong answer takes the sword only if it goes into the sword arm.
+- By hand (F after a perfect parry) from 1.30 m and no farther, for 0.55 s; it was 1.80 m and 0.8 s.
+- The computer waits so long on purpose: a master with 15 in 100 full strokes, a fencer with 5, an apprentice never. Against a man who does nothing but full strokes the sword goes with 7.5 %, 2.4 % and 1.6 % of those parried. In duels between like men the one playing you loses it 0.14 times, where it was 1.5.
+
+Who hits first wins 64 of 100 now (540 duels between masters; some 61 before): a lost sword had turned many a duel round.
+
+In the tests: `out_of_his_hand`.
+
