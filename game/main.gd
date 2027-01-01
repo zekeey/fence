@@ -886,6 +886,7 @@ func frame_state(dt):
 		var m=state.m[i]
 		swords[i].place(state.b)
 		men[i].handle=swords[i].handle() if int(m.armed)==1 and not m.dead else null
+		if "cape" in men[i]: men[i].cape.blade=[swords[1-i].global_position,vec(state.m[1-i].tip)] if int(state.m[1-i].armed)==1 else null
 		men[i].place(state.b,dt)
 		swords[i].update(state.t,gore)
 		var strikes=state.halted<0 and state.over<0 and m.doing in ["striking","lunging"]
@@ -1167,6 +1168,7 @@ func called(who,which):
 	return shapes.schools[weapon_of(who)].lines[which]
 
 # ---- The camera: it follows him, but holds still when he turns, cuts or leans. ----
+var view_was=0
 func follow(dt):
 	var a=men[0].bone(0).origin
 	var b=men[1].bone(0).origin
@@ -1256,7 +1258,9 @@ func follow(dt):
 				want=behind_+beside_*over_
 				at=mid+ahead*.20+Vector3(0,.12,0)
 		men[0].hide_head(v==1)
-	if dt>=1.: quick=1.
+	# (Into his own eyes, and out of them, at once: on the way there the eye would go through him.)
+	if dt>=1. or (v==1)!=(view_was==1): quick=1.
+	view_was=v
 	eye=eye.lerp(want,quick)
 	look=look.lerp(at,quick)
 	# Not through the walls.

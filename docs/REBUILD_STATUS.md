@@ -965,3 +965,20 @@ The player, watched at it: "See, it looks really glitchy and bugged out."
 The display says nothing more about a man who is dead.
 
 `--qa arms FOLDER [VIEW] [HIS] [WOUND]` draws each of his strokes with his free hand at a wound.
+
+### Blades stop at what is seen of a man (`dressed` in `core/anatomy.cpp`, `Duel::solid`)
+
+The player: "Watch my gameplay until I say stop. Observe collisions and fix them."
+
+**What was seen.** His blade went into my gauntlet and out behind it, mine into his. Measured (`--qa girth`), the men are drawn stouter than the shapes the blades were kept out of: a gauntlet or cuff by 28 to 40 mm, the shoulder by 35, a sleeve by 17, breeches by 13 to 36. So a blade that lay on the simulated arm lay inside the drawn one. By what is seen, a blade was more than a centimetre in the other man 35 times a minute in duels between computers, not 6, and mostly in his forearm.
+
+**What is so now.**
+
+- A blade comes up against a man as he is dressed: 35 times a minute is 7, and most of those are strokes in the moment before they tell. In himself it is about 1 instead of 5. What a stroke has to reach to hit is as it was: the body, not the sleeve.
+- He who wards is hindered less by sleeves, his own and the other's: his sword has to be where the stroke comes.
+- The bell of the epee, the shell of the sabre and the rings of the rapier are solid to the other's blade, and not only their bars. Not while either wards: then hilts pushed the blades apart that were to meet, and right parries failed.
+- Taking up his sword, his arm jerked by up to 43 cm in one tick: he went on from how his arm had gone round his body before he lost it. That had come with `core/arms.cpp`.
+- The other man's blade brushes the cape aside (`view/cape.gd`). The cloth is moved at its knots only, and a point can still come through between two.
+- Going over to the view through his own eyes, and out of it, the eye no longer travels through him.
+
+**In the tests** `solid_blades` measures the dressed man, arms too.

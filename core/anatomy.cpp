@@ -335,4 +335,23 @@ BodyPlan make_body_plan(double scale, bool drawn) {
     return p;
 }
 
+double dressed(int seg) {
+    switch (seg) {
+        case Pelvis: return 0.016;
+        case Abdomen: return 0.007;
+        case Thorax: return 0.012;
+        case Neck: return 0.006;
+        case Head: return 0.006;
+        case ClavR: case ClavL: return 0.030;
+        case UpperArmR: case UpperArmL: return 0.017;
+        case ForearmR: return 0.028;
+        case ForearmL: return 0.023;
+        case HandR: case HandL: return 0.008;
+        case ThighR: case ThighL: return 0.014;
+        case ShinR: case ShinL: return 0.010;
+        case FootR: case FootL: return 0.014;
+        default: return 0;
+    }
+}
+
 }  // namespace misura

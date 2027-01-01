@@ -73,6 +73,13 @@ void stands(const Fighter& f, const V3 (&a)[joints_], const Lies& chest, Lies (&
     sword.x = on.at(f.fist) - rotate(sword.q, f.held);
 }
 
+// The bell, or the rings and the shell, round the hand: of its bars alone another's blade would come between them, and so into the
+// hand. (A ball does for it, in the sword's frame.)
+Capsule shell_of(const SwordDef& d, Sword s) {
+    const V3 at = s == Sword::Epee ? V3{0, -0.044, 0} : s == Sword::Sabre ? V3{0, -0.038, -0.028} : V3{0, -0.006, -0.008};
+    return {at - d.com, at - d.com, s == Sword::Epee ? 0.058 : 0.044};
+}
+
 // What each joint does to the sword.
 void learns(Fighter& f, const Lies& chest) {
     constexpr double e = 1e-4;
@@ -319,6 +326,15 @@ void Duel::solid(const ArmPose (&was)[2]) {
                         Meets q = between(c, f[0].lies, f[0].lay, d, f[1].lies, f[1].lay);
                         if (q.gap < worst.gap) worst = q;
                     }
+                // (Not while one of them wards: then it is the blade that has to find the blade.)
+                for (int i = 0; i < (f[0].m->wards_now() || f[1].m->wards_now() ? 0 : 2); ++i) {
+                    const Capsule shell = shell_of(sword_def(f[1 - i].m->sword), f[1 - i].m->sword);
+                    for (const auto& c : f[i].sword->shapes) {
+                        if (c.half_a <= 0) continue;
+                        Meets q = i ? between(shell, f[0].lies, f[0].lay, c, f[1].lies, f[1].lay) : between(c, f[0].lies, f[0].lay, shell, f[1].lies, f[1].lay);
+                        if (q.gap < worst.gap) worst = q;
+                    }
+                }
                 if (worst.gap < skin) {
                     double J[2][numbers], all = 1e-6;
                     for (int i = 0; i < 2; ++i) {
@@ -343,7 +359,9 @@ void Duel::solid(const ArmPose (&was)[2]) {
                     if (of_arm >= 0) now = F.seg[of_arm];
                     for (const auto& c : F.sword->shapes) {
                         if (q.own && c.half_a <= 0) continue;       // (The hilt is where his hand is.)
-                        for (const auto& d : B.h.b(q.seg).shapes) {
+                        for (Capsule d : B.h.b(q.seg).shapes) {
+                            // (Warding he is as quick as his sword has to be: his own sleeves hardly stop him, and the other's give a little.)
+                            d.r += dressed(q.seg) * (F.m->wards_now() ? q.own ? 0.3 : 0.5 : 1);
                             const Meets g = between(c, F.lies, F.lay, d, now, q.lay);
                             if (g.gap >= (q.own ? skin : off_him)) continue;
                             // (In it already, it comes out by and by.)
@@ -489,8 +507,10 @@ bool bars_arm(const World& w, const Combatant& his, const Combatant& other) {
         for (int s : {UpperArmR, ForearmR, HandR}) {
             const Body& b = other.h.b(s);
             const Lies q{b.x, b.q};
-            for (const auto& d : b.shapes)
+            for (Capsule d : b.shapes) {
+                d.r += dressed(s);
                 if (between(c, p, p, d, q, q).gap < 0.006) return true;
+            }
         }
     }
     return false;

@@ -2620,11 +2620,12 @@ static void solid_blades() {
                     bool deep = false;
                     if (k == 2) deep = min2(x.a.y, x.b.y) < -0.02;
                     else if (k == 1 || (!A.caught.on && A.caught.eases <= 0 && !(A.through() >= 0 && !A.spent)))
-                        for (int s : {Pelvis, Abdomen, Thorax, Neck, Head, ThighR, ThighL, ShinR, ShinL, UpperArmL})
+                        for (int s : {Pelvis, Abdomen, Thorax, Neck, Head, ThighR, ThighL, ShinR, ShinL, UpperArmL, k ? UpperArmL : ForearmR, k ? UpperArmL : UpperArmR, ForearmL})
                             for (const auto& c : (k ? A : B).h.b(s).shapes) {
                                 const Body& b = (k ? A : B).h.b(s);
                                 double u, v;
-                                deep = deep || nearest(x, {b.point(c.a), b.point(c.b)}, u, v) < c.r - 0.02;
+                                // (As he is seen, with his clothes on.)
+                                deep = deep || nearest(x, {b.point(c.a), b.point(c.b)}, u, v) < c.r + dressed(s) - 0.02;
                             }
                     (k == 0 ? r[i].him : k == 1 ? r[i].self : r[i].floor) += deep && !in[k][m];
                     in[k][m] = deep;

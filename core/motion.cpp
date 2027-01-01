@@ -1261,6 +1261,9 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             pose_arm(1, fingers(in.left == Wish::Fist ? closed_hand : in.left != Wish::Idle ? bare_arm + 4 : style.idle + 4));
         }
     } else {
+        // (Without his sword the arm is where it is, and told nothing else.)
+        for (int k = 0; k < 4; ++k) { aside_[k] = V3{}; told_[k] = arm_[0][k]; }
+        hand_off_ = hand_round_ = V3{};
         for (int s = 0; s < 2; ++s) {
             if (s == 0 && stoop_ > 0.02 && in.stoop > 0) {
                 V3 want = rotate(in_chest, in.grab - x[Thorax]);

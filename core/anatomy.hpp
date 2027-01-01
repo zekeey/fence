@@ -95,5 +95,8 @@ struct BodyPlan {
 BodyPlan make_body_plan(double scale = 1.0, bool drawn = false);
 
 const char* seg_name(int i);
+// How much stouter he is with his clothes on than his shapes are, m (sleeves, cuffs and gauntlets, the folds of the breeches).
+// What a blade strikes is his body; what it comes up against, and goes round, is what is seen.
+double dressed(int seg);
 
 }  // namespace misura

@@ -1219,6 +1219,31 @@ func _ready():
 				await shot("%s/moment_%d.png" % [folder,n_])
 				tap(KEY_E,false)
 				n_+=1
+		"girth":
+			# How much stouter he is drawn than the simulation has him, for each part, mm: --qa girth FOLDER
+			fresh_duel(4)
+			var man_=game.men[1]
+			var all_=JSON.parse_string(game.core.run("shapes")).bodies
+			var far_={}
+			for name_ in man_.pieces:
+				if name_ in ["drape"]: continue
+				var a_=man_.pieces[name_][0].mesh.surface_get_arrays(0)
+				for i in a_[Mesh.ARRAY_VERTEX].size():
+					var seg_=-1
+					for k in 4: if a_[Mesh.ARRAY_CUSTOM1][i*4+k]>.75: seg_=int(a_[Mesh.ARRAY_CUSTOM0][i*4+k])
+					if seg_<0 or seg_>=29: continue
+					var at_=a_[Mesh.ARRAY_VERTEX][i]-man_.centres[seg_]
+					var least_=9.
+					for c in all_[man_.first+seg_].shapes:
+						var q_=Geometry3D.get_closest_point_to_segment(at_,Vector3(c[0],c[1],c[2]),Vector3(c[3],c[4],c[5]))
+						least_=minf(least_,at_.distance_to(q_)-float(c[6]))
+					if not far_.has(seg_): far_[seg_]=[]
+					far_[seg_].append(least_*1000.)
+			for seg_ in range(29):
+				if not far_.has(seg_): continue
+				far_[seg_].sort()
+				var l_=far_[seg_]
+				print("part %2d  half %5.0f  nine tenths %5.0f  most %5.0f  (%d)" % [seg_,l_[l_.size()/2],l_[l_.size()*9/10],l_[-1],l_.size()])
 		"arms":
 			# His arms and his sword in each of the strokes, his free hand at a wound: --qa arms FOLDER [VIEW] [HIS] [WOUND, 0 head .. 3 thigh]
 			# One row for each stroke, from before he draws back to after it.

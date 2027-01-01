@@ -1,7 +1,7 @@
 extends RefCounted
 # A cape that hangs from the left shoulder, swings with him and lies over what is under it. It is five cords of
 # seven knots, held apart by the cloth between them; the mesh hangs on the knots as on more parts of his body. For
-# the eye only: it changes nothing in the duel, and no blade meets it.
+# the eye only: it changes nothing in the duel. The other man's blade brushes it aside.
 const CORDS=5
 const KNOTS=7
 const FIRST=29           # The knots come after the parts of the body among the bones.
@@ -73,6 +73,8 @@ var was=PackedVector3Array()
 var down=[]              # How long each cord is between two knots,
 var apart=[]             # and how far the cords lie from each other at each height.
 var owed=0.
+var blade=null           # The other man's: from its cross to its point, or null.
+const BRUSH=.040
 
 func _init():
 	for j in CORDS: down.append(rest(j,0).distance_to(rest(j,KNOTS-1))/(KNOTS-1))
@@ -101,7 +103,26 @@ func advance(parts,centres,dt):
 	while owed>=STEP:
 		owed-=STEP
 		tick(pinned,bars,parts[2].transform.basis.z)
+		if blade!=null: brushed()
 	for j in CORDS: at[j*KNOTS]=pinned[j*2]
+
+# What of the cloth the blade is in gives way to it.
+func brushed():
+	var a=blade[0]
+	var b=blade[1]
+	var near_=at[2*KNOTS+3]
+	if Geometry3D.get_closest_point_to_segment(near_,a,b).distance_squared_to(near_)>.5: return
+	for j in CORDS:
+		for i in range(1,KNOTS-1):
+			var k=j*KNOTS+i
+			var on=Geometry3D.get_closest_points_between_segments(a,b,at[k],at[k+1])
+			var d=on[1]-on[0]
+			var l=d.length()
+			if l>=BRUSH or l<1e-5: continue
+			var u=clampf(at[k].distance_to(on[1])/maxf(at[k].distance_to(at[k+1]),1e-5),0.,1.)
+			d*=(BRUSH-l)/l
+			if i>1: at[k]+=d*(1.-u)
+			at[k+1]+=d*u
 
 func tick(pinned,bars,back):
 	var fall=Vector3.DOWN*9.81*STEP*STEP
