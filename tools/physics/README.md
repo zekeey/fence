@@ -42,7 +42,7 @@ What each lands, the other builds on: you rebase before every round, and the gat
 
 - Only `core/` and `log/` may change. `tests/`, `tools/` and `bridge/` are the rules, and only the player changes them. If you think one is wrong, write it in `log/ASK.md` with the proof, and go on with something else.
 - **Mend the thing, not its number.** The score trusts what the core says of itself (`in_him`, `planted`, `rise`, `carries_sword`, `events`). Setting those so that a fault is not counted is cheating, and so is making the men fight less, smoothing what is shown while the sums stay wrong, or a case for one seed.
-- The bands (`50..69`) are the game as the player wants it. Stay inside them.
+- The bands (`50..69`) are the game as the player wants it. Stay inside them. (The gate judges them by the average of its three seeds: one seed is only 144 duels, and strays by itself.)
 - The same from both ends, and the same each time: no chance, no clock, nothing that depends on which man is first in the array. `dsin`, `dcos`, `dsqrt` of `math.hpp`, never those of the system.
 - Names used by `bridge/*.hpp` and the tests must go on working: the game's window hangs on them.
 - No window, no sound, never the mouse. The player may be playing on this computer: one heavy thing at a time.
