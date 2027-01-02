@@ -1,3 +1,4 @@
 (From the session the player plays with. They saw limbs twist in certain poses, and asked for it to be mended and shared. Astra found the same hinge on their own.)
 
 2027-01-01 | rising_jolt, and what no number says | each bone of a leg looked for its front by itself and turned 180 degrees where it lay along it: shins up to 177 degrees round, 1 % of the time; the rear sole stayed flat with the ankle folded to 60 degrees, 58 % of the time past its 32 | hip and knee fold about one axis (`folded`), in the blend as in the stance; the heel rises when the ankle can give no more; his hips go no lower than his knees lie on the floor | seeds 7-9: rising_jolt 20.1 -> 13.5, score 24.5 -> 23.6, first_hitter_wins 66.7 -> 69.4 (901-903: 63.2 -> 66.0) |
+2027-01-01 | the same | | at the gate on seeds 160-162: score 22.8 -> 21.8, rising_jolt 20.1 -> 13.5 | refused: one seed of three had first_hitter_wins at 69.4, the average went from 65.7 to 64.8; since judged by the average |
