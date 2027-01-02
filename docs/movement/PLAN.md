@@ -86,7 +86,7 @@ Before step 4 begins, main puts the switch on for good. `mover` itself is then c
 
 ## How a session is begun
 
-Each in its own context and its own worktree, cut from `movement`. That branch is on this computer; till the player has said that it may go to GitHub, land with `REMOTE=.` and rebase on `movement`. The brief is short, for all it needs is in these pages:
+Each in its own context and its own worktree, cut from `origin/movement`. The gate lands there; nothing is pushed by hand. The brief is short, for all it needs is in these pages:
 
 > You work on Misura's movement, area **trial**. Read `CLAUDE.md`, then `docs/movement/PLAN.md` and what it tells you to read, and do step 2. Work as `docs/movement/ROUND.md` says. Land with `AREA=trial tools/physics/land.sh "..."`. Report when step 2 is done by its own list, or as soon as you find that the idea does not hold, with the proof.
 

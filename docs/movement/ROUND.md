@@ -14,7 +14,7 @@ AREA=trial tools/physics/land.sh "what was wrong, ..."  the gate, and the only w
 
 ## The round
 
-1. `git fetch origin`, `git rebase origin/movement` (or `git rebase movement`, while that branch is only on this computer). Read `docs/movement/log/`: lines that begin `FOR <your area>:` are for you.
+1. `git fetch origin`, `git rebase origin/movement`. Read `docs/movement/log/`: lines that begin `FOR <your area>:` are for you.
 2. Take the next piece of your step, or your worst number.
 3. Find the **cause**: `--where`, then `look.sh`, then print what the code does in that very tick. Do not guess at constants.
 4. One change at a time, as small as it can be. Taking something away is better than adding something.

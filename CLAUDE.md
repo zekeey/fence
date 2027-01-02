@@ -40,6 +40,6 @@ The window's own checks run without a window: `Godot --headless --audio-driver D
 
 ## Where things stand (2027-01-02)
 
-- The newest game is the branch `misura-contact`. `main` is a day behind it. `movement` is cut from it, for the work on the movement.
+- The newest game is the branch `misura-contact`. `main` is a day behind it. `movement` is cut from it, for the work on the movement. All three are on GitHub.
 - The physics was made better in a loop from score 62 to 17 (44 since joints and falls are counted too), on a light branch (`misura-physics`) that holds the same `core/`. That loop is stopped. What it learned is in `docs/history/physics-loop/`.
 - The fault that is left is in the design: many systems move the same limb in turn, and where one hands over to the next, it jumps. Hence the plan for the movement.
