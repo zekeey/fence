@@ -51,8 +51,8 @@ void Combatant::catches(const World& w, const Combatant& him, int seg, const V3&
     c.lies = W.q;
     c.line = blade;
     c.from = c.x;
-    c.across = clamp_len(c.v - blade * dot(c.v, blade), 3);
-    c.turns = clamp_len(c.w, 8);
+    c.across = clamp_len(c.v - blade * dot(c.v, blade), 9);
+    c.turns = clamp_len(c.w, 20);
     c.on_u = progress;      // (Both may have struck at once, and he is hurt already.)
     c.rate = 1 / runs();
 }

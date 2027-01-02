@@ -220,7 +220,7 @@ bool keeps_line(Fighter& F, const ArmPose& was, const Lies& chest, double dt) {
     // (A joint that is at its end gives no more, and the others have to do it: else the blade would swing off its line there.)
     double eases[numbers];
     for (int k = 0; k < numbers; ++k) eases[k] = yields[k / 3];
-    for (int again = 0; again < 4; ++again) {
+    for (int again = 0; again < 7; ++again) {
         stands(G, G.a, chest, G.seg, G.lies);
         double e[4] = {}, J[4][numbers], A[4][5], u[4];
         // (Drawn out it turns in the wound, as the arm has it: there it stays on the line, and the hand may leave it.)
@@ -542,17 +542,22 @@ void Duel::solid(const ArmPose (&was)[2]) {
         if (!M.held_off && !F.pushed && !draws_out && !F.leads) { M.lets_be(); continue; }
         ArmPose r = M.p.now();
         double off = 0;
+        // (However hard it is pushed, an arm is not flung round. What is too much is taken from all its joints alike: from one alone, the
+        // point would go elsewhere.)
+        V3 v[joints_], from[joints_];
+        double fast = most_turn, more = (M.led && !F.leads ? 3 : 1) * most_change;
+        for (int k = 0; k < joints_; ++k) { v[k] = (F.a[k] - was[i].a[k]) / dt; from[k] = M.held_off ? M.held_v[k] : F.before[k]; fast = max2(fast, len(v[k])); }
+        const double lets = more;
+        for (int k = 0; k < joints_; ++k) { v[k] = v[k] * (most_turn / fast) - from[k]; more = max2(more, len(v[k])); }
         for (int k = 0; k < joints_; ++k) {
-            // (However hard it is pushed, an arm is not flung round.)
-            const V3 v = clamp_len((F.a[k] - was[i].a[k]) / dt, most_turn), v_ = M.held_off ? M.held_v[k] : F.before[k];
-            r.a[k] = whole(was[i].a[k] + (v_ + clamp_len(v - v_, M.led && !F.leads ? 3 * most_change : most_change)) * dt);
+            r.a[k] = whole(was[i].a[k] + (from[k] + v[k] * (lets / more)) * dt);
             off = max2(off, M.barred > 0.03 ? len(r.a[k] - F.asks[k]) : min2(len(r.a[k] - F.wants[k]), len(r.a[k] - F.asks[k])));
             M.held_v[k] = (r.a[k] - was[i].a[k]) / dt;
         }
         // (Out of what barred it he draws it back a moment more, and then goes round: not as far as his arm will go.)
         M.barred = F.leads || off <= 0.20 ? 0 : F.pushed ? min2(M.barred + dt, 0.06) : F.pulls ? M.barred - dt : 0;
         M.drawn_back = clamp(M.drawn_back + (draws_out ? draws : M.wards_now() ? -draws : M.barred > 0.03 ? draws : -lets_out) * dt, 0, farthest);
-        M.held_off = F.pushed || F.leads || off > 0.01 || M.drawn_back > 0;
+        M.held_off = F.pushed || F.leads || off > 0.002 || M.drawn_back > 0;
         M.p.bends(w, M.h, M.weapon, r, M.sword);
         // (What he is at as the line is let go of is not yet where the arm is.)
         M.asks = F.leads == M.led;
