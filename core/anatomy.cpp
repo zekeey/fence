@@ -1,3 +1,4 @@
+// The body plan written out: see anatomy.hpp.
 #include "anatomy.hpp"
 
 namespace misura {

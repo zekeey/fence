@@ -1,3 +1,4 @@
+// The swords, and an arm brought to a place: see weapon.hpp. (The muscle-driven swordsman in it is used only by tests.)
 #include "weapon.hpp"
 
 namespace misura {

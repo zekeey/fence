@@ -1,3 +1,4 @@
+// See footing.hpp.
 #include "footing.hpp"
 
 namespace misura {

@@ -4,7 +4,11 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "physics.hpp"
+
 namespace check {
+// MOVER=1 tools/test.sh: the same tests with the new movement.
+inline const bool mover = [] { const char* m = std::getenv("MOVER"); return misura::mover_from_now = m && *m == '1'; }();
 inline int& failures() { static int f = 0; return f; }
 inline bool that(bool ok, const char* what, const char* fmt = nullptr, double a = 0, double b = 0) {
     std::printf("%s  %s", ok ? "PASS" : "FAIL", what);

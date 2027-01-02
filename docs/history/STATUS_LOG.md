@@ -85,7 +85,7 @@ The scorecard (`tests/score.cpp`, each scenario once) stands at 30 of 30. One bo
 
 ### Not working yet, in the duel
 
-- **The figures have no faces**, as in the drawing they are made after ([ART_STYLE.md](ART_STYLE.md)). The hanging part of the cape is neither cut nor bloodied.
+- **The figures have no faces**, as in the drawing they are made after ([ART_STYLE.md](../ART_STYLE.md)). The hanging part of the cape is neither cut nor bloodied.
 - **Blades pass through what a rule does not stop**: a cut goes on through the man it has wounded, and two
   swords cross where neither man is parrying.
 - **The computer never truly learns the player**; its three levels differ in how late it sees, how well it

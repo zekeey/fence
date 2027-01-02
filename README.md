@@ -4,9 +4,7 @@ A sword duel for macOS, built anew from the ground up. Two men with sabre, épé
 fight: to the death, or to first blood. Their attacks come out of the fencing books of the time. Every movement is animated and takes its set time; what beats what is a matter
 of clear rules, and the same action always gives the same result.
 
-This is the first playable version of the rebuild. What works, what does not and what was
-measured is in [docs/REBUILD_STATUS.md](docs/REBUILD_STATUS.md). The game before the rebuild lives on the
-branch `misura-0.18-mac`.
+Working on it, or an agent? Begin with [CLAUDE.md](CLAUDE.md). How it came to be is in [docs/history](docs/history/README.md).
 
 ## Play
 
@@ -269,7 +267,7 @@ the triangles. Both move with the same 29 parts, and neither changes the fight. 
 | | |
 | --- | --- |
 | `tools/build.sh` | the simulation as a library |
-| `tools/test.sh` | every test, results in `docs/checks/` |
+| `tools/test.sh` | every test, results in `build/checks/` |
 | `tools/test.sh round_end` | checks blade clearance, grip and controls between bouts |
 | `tools/bridge.sh` | the simulation for the game window |
 | `tools/reach.sh` | from how far each attack lands, and when; `tools/reach.sh meets` measures it anew after an attack has been redrawn |

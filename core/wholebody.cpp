@@ -1,3 +1,4 @@
+// See wholebody.hpp. (Not used by the game, only by tests.)
 #include "wholebody.hpp"
 
 namespace misura {

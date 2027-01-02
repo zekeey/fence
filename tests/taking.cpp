@@ -1,5 +1,5 @@
 // Taking a sword up from the floor: standing, walking by, thrown down and
-// falling; and the help he has in it. Draws docs/visual/taking-up-the-sword.png.
+// falling; and the help he has in it. Draws build/visual/taking-up-the-sword.png.
 #include "fighter.hpp"
 
 // Lays his sword on the floor, the handle at x, z, pointing any way, either side up.
@@ -145,7 +145,7 @@ static void picking_up() {
     int caught = 0;
     while (caught < n - 1 && !r[(kinds - 1) * n + caught].falling) ++caught;
     take_up(How::Falling, static_cast<Sword>(caught % 4), caught, false, &sheet, 2, max2(0, r[(kinds - 1) * n + caught].took - 0.7));
-    sketch::write_png(sheet.im, "docs/visual/taking-up-the-sword.png");
+    sketch::write_png(sheet.im, "build/visual/taking-up-the-sword.png");
     // Then it is in his hands so that he can use it.
     for (int k : {static_cast<int>(Sword::Long), static_cast<int>(Sword::Great)}) {
         constexpr int m = 35;

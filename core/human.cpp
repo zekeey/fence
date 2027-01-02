@@ -1,3 +1,4 @@
+// See human.hpp.
 #include "human.hpp"
 
 #include <algorithm>

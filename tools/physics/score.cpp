@@ -1,6 +1,6 @@
-// How good the physics is, as one table of numbers. The procedure: README.md (on the branch misura-physics at the top, else beside this).
+// How good the physics is, as one table of numbers. The procedure: docs/movement/ROUND.md.
 //
-//   score [--seed N] [--out FILE] [--against FILE] [--where]
+//   score [--seed N] [--out FILE] [--against FILE] [--where] [--mover]
 //
 // Every number has an aim. What it is off its aim, in units of what matters, is its `badness`; the sum of them is the score, and 0
 // is perfect. Some are not to be better but to stay as they are (the game's balance): off their band they cost a great deal.
@@ -66,7 +66,7 @@ void keeps(const char* name, double now, double low, double high, double unit, c
 // ---- Whole duels between two who are good at it. ----
 void duels(int seed) {
     constexpr int n = 144;
-    struct Ran { double minutes = 0, arms = 0, stood = 0, slid = 0; int through = 0, him = 0, self = 0, floor = 0, thrusts = 0, jumps = 0, limbs = 0, shakes = 0, hits = -1, first = -1; double gap = 0, secs = 0, excused = 0, feet = 0; };
+    struct Ran { double minutes = 0, arms = 0, stood = 0, slid = 0; int through = 0, him = 0, self = 0, floor = 0, thrusts = 0, jumps = 0, limbs = 0, shakes = 0, hits = -1, first = -1; double gap = 0, secs = 0, excused = 0, feet = 0, past = 0, moving = 0, fastest = 0; int falls = 0, flung = 0, snaps = 0, arm_snaps = 0; };
     std::vector<Ran> r(n);
     side_by_side(n, [&](int i) {
         Ran& R = r[i];
@@ -76,8 +76,26 @@ void duels(int seed) {
         Line was[2];
         bool known = false, in[3][2] = {}, down[2][2] = {{true, true}, {true, true}};
         V3 p[2][5][2], dv[2][5];
-        int since[2] = {999, 999}, seen = 0, hits[2] = {0, 0}, one = -1;
+        int lay[2] = {0, 0}, since[2] = {999, 999}, seen = 0, hits[2] = {0, 0}, one = -1;
         constexpr int part[4] = {HandR, HandL, Head, Pelvis};
+        // Every joint but those of fingers and toes: how it stands to what it can do, and how fast it turns.
+        Q axes[2][seg_count];
+        V3 turns[2][seg_count];
+        int whole[2] = {0, 0};
+        double flies[2] = {0, 0};
+        auto small = [](int s) { return (s >= FingersR && s <= ThumbtipR) || (s >= FingersL && s <= ThumbtipL) || s == ToesR || s == ToesL; };
+        // A man who falls: how fast the fastest part of him goes, till he has lain a second.
+        auto falling = [&](int m, int t) {
+            const Combatant& A = d->man[m];
+            const bool falls = A.flesh.out || (A.rise > 0 && A.lies());
+            if (falls) {
+                for (int s = 0; s < seg_count; ++s) flies[m] = max2(flies[m], len(d->w.bodies[A.h.first_body + s].v));
+                if (lay[m] == 0) ++R.falls;
+                if (lay[m] >= 0 && flies[m] > 15) { ++R.flung; lay[m] = -100000; tell("flung as he fell: duel %d tick %d man %d, %.0f m/s\n", i, t, m, flies[m]); }
+                R.fastest = max2(R.fastest, flies[m]);
+                ++lay[m];
+            } else { lay[m] = 0; flies[m] = 0; }
+        };
         for (int t = 0; t < 240 * 120 && d->over < 0; ++t) {
             d->step();
             for (const auto& e : d->events) if (e.kind == Event::Hit) { ++hits[e.who]; if (one < 0) one = 1 - e.who; }
@@ -85,6 +103,32 @@ void duels(int seed) {
             if (!d->fights()) break;
             ++seen;
             R.minutes += 1 / 14400.0;
+            for (int m = 0; m < 2; ++m) {
+                falling(m, t);
+                const Combatant& A = d->man[m];
+                if (A.flesh.out || A.lies()) { whole[m] = 0; continue; }
+                bool past = false, snaps = false, arm = false;
+                for (int s = 1; s < seg_count; ++s) {
+                    if (small(s)) continue;
+                    const auto& j = A.h.plan.seg[s].j;
+                    const Q q = conj(A.h.b(A.h.plan.seg[s].parent).q) * A.h.b(s).q;
+                    const V3 a = joint_angles_of(q, j.twist);
+                    const double over = max2(max2(max2(j.lo.x - a.x, a.x - j.hi.x), max2(j.lo.y - a.y, a.y - j.hi.y)), max2(j.lo.z - a.z, a.z - j.hi.z));
+                    if (over > 0.14) { past = true; tell("past its range: %s, duel %d tick %d man %d, %.0f degrees, %s, rise %.2f\n", seg_name(s), i, t, m, over * 57.3, doing_name(A.doing), A.rise); }
+                    // (Its turning from one tick to the next, as a rotation: angles by themselves leap where a limb is stretched out.)
+                    const V3 w = whole[m] > 0 ? qlog(q * conj(axes[m][s])) * 240 : V3{};
+                    if (whole[m] > 1) {
+                        const double leaps = len(w - turns[m][s]);
+                        if (leaps > 14) { snaps = true; arm = arm || s == Abdomen || s == Thorax || (s >= ClavR && s <= HandR) || (s >= ClavL && s <= HandL); tell("snap of %s: duel %d tick %d man %d, %.0f rad/s, %s, rise %.2f\n", seg_name(s), i, t, m, leaps, doing_name(A.doing), A.rise); }
+                    }
+                    axes[m][s] = q; turns[m][s] = w;
+                }
+                ++whole[m];
+                R.moving += 1;
+                R.past += past;
+                R.snaps += snaps;
+                R.arm_snaps += arm;
+            }
             const Combatant* M = d->man;
             const bool both = M[0].armed() && M[1].armed();
             if (both) {
@@ -171,6 +215,7 @@ void duels(int seed) {
                 }
             }
         }
+        for (int t = 0; t < 240; ++t) { d->step(); d->events.clear(); for (int m = 0; m < 2; ++m) falling(m, t); }      // (The last of them falls, too.)
         if (d->over >= 0 && d->winner >= 0) { R.hits = hits[1 - d->winner]; R.first = d->winner == one; }
         R.secs = seen / 240.0;
     });
@@ -180,7 +225,7 @@ void duels(int seed) {
     int won = 0;
     for (const auto& x : r) {
         a.minutes += x.minutes; a.arms += x.arms; a.stood += x.stood; a.slid += x.slid; a.through += x.through; a.him += x.him; a.self += x.self; a.floor += x.floor;
-        a.thrusts += x.thrusts; a.jumps += x.jumps; a.limbs += x.limbs; a.shakes += x.shakes; secs.push_back(x.secs); a.gap = max2(a.gap, x.gap); a.excused += x.excused; a.feet += x.feet;
+        a.thrusts += x.thrusts; a.jumps += x.jumps; a.limbs += x.limbs; a.shakes += x.shakes; secs.push_back(x.secs); a.gap = max2(a.gap, x.gap); a.excused += x.excused; a.feet += x.feet; a.past += x.past; a.moving += x.moving; a.snaps += x.snaps; a.arm_snaps += x.arm_snaps; a.falls += x.falls; a.flung += x.flung; a.fastest = max2(a.fastest, x.fastest);
         if (x.hits >= 0) { took.push_back(x.hits); won += x.first; }
     }
     std::sort(took.begin(), took.end());
@@ -193,6 +238,10 @@ void duels(int seed) {
     better("point_jumps", 100.0 * a.jumps / max2(a.thrusts, 1), 5, 30, "ticks in 100 thrusts, over 6 m/s");
     better("limb_jumps", a.limbs / a.minutes, 0, 2, "ticks a minute, a hand over 8 m/s, head or hips over 5");
     better("limb_shakes", a.shakes / a.minutes, 0, 15, "ticks a minute, hand, head or hips thrown one way and straight back");
+    better("joint_snaps", a.snaps / a.minutes, 0, 20, "ticks a minute, any joint turning 14 rad/s faster or slower than in the last");
+    better("arm_snaps", a.arm_snaps / a.minutes, 0, 20, "of these, in an arm, a hand or the trunk");
+    better("joints_past", 100 * a.past / max2(a.moving, 1), 0, 1, "% of the time a joint is 8 degrees or more past its range");
+    better("falls_flung", 100.0 * a.flung / max2(a.falls, 1), 0, 1, "of 100 falls, in which a part of him goes over 15 m/s");
     better("feet_slide", 100 * a.slid / max2(a.stood, 1), 0, 0.3, "% of the time a foot stands");
     better("limbs_apart", 1000 * a.gap, 1, 2, "mm at the worst joint");
     keeps("first_hitter_wins", 100.0 * won / max2(static_cast<double>(took.size()), 1), 50, 69, 4, "% of duels; 60 is meant");
@@ -400,11 +449,13 @@ int main(int argc, char** argv) {
     const char *out = nullptr, *against = nullptr;
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "--where")) where = true;
+        else if (!std::strcmp(argv[i], "--mover")) mover_from_now = true;
         else if (i + 1 < argc && !std::strcmp(argv[i], "--seed")) seed = std::atoi(argv[++i]);
         else if (i + 1 < argc && !std::strcmp(argv[i], "--out")) out = argv[++i];
         else if (i + 1 < argc && !std::strcmp(argv[i], "--against")) against = argv[++i];
     }
     drawn(Sword::Sabre);
+    if (mover_from_now) std::printf("(With the new movement.)\n");
     speed();
     duels(seed);
     thrusts();

@@ -402,9 +402,16 @@ void Duel::solid(const ArmPose (&was)[2]) {
         // (Nor does all four together bring the point to speed, or stop it, harder than an arm does with a sword in it.)
         if (M.held_off && !F.leads && !M.led) {
             const V3 e = V3{0, d.blade, d.curve} - d.com;
-            const double more = len(to.at(e) - F.lies.at(e) - M.tip_goes) / dt;
-            if (more > heaves) {
-                for (int k = 0; k < joints_; ++k) { const V3 on = M.held_v[k] * dt; F.goes[k] = on + (F.goes[k] - on) * (heaves / more); then[k] = F.a[k] + F.goes[k]; }
+            const V3 more = (to.at(e) - F.lies.at(e) - M.tip_goes) / dt;
+            if (len(more) > heaves) {
+                // (As much of it as he can; but the sword turns in his hand too, and if it is that, as much as makes the least of it.)
+                V3 on[joints_];
+                for (int k = 0; k < joints_; ++k) { on[k] = M.held_v[k] * dt; then[k] = F.a[k] + on[k]; }
+                stands(F, then, part(T, 1, dt), seg, to);
+                const V3 less = (to.at(e) - F.lies.at(e) - M.tip_goes) / dt, by = more - less;
+                const double a = max2(len2(by), 1e-9), b = dot(less, by), c = len2(less) - sqr(heaves), in = b * b - a * c;
+                const double much = clamp(in > 0 ? (dsqrt(in) - b) / a : -b / a, 0, 1);
+                for (int k = 0; k < joints_; ++k) { F.goes[k] = on[k] + (F.goes[k] - on[k]) * much; then[k] = F.a[k] + F.goes[k]; }
                 stands(F, then, part(T, 1, dt), seg, to);
             }
         }
@@ -596,8 +603,7 @@ void Duel::solid(const ArmPose (&was)[2]) {
         M.drawn_back = clamp(M.drawn_back + (draws_out ? draws : M.wards_now() ? -draws : M.barred > 0.03 ? draws : -lets_out) * dt, 0, farthest);
         M.held_off = F.pushed || F.leads || off > 0.002 || M.drawn_back > 0;
         M.p.bends(w, M.h, M.weapon, r, M.sword);
-        // (What he is at as the line is let go of is not yet where the arm is.)
-        M.asks = F.leads == M.led;
+        M.asks = true;
         M.led = F.leads;
         for (int k = 0; k < joints_; ++k) M.asked[k] = F.asks[k];
     }

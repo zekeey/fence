@@ -1,3 +1,4 @@
+// The duel, tick by tick: see duel.hpp, and Duel::step at the end.
 #include "duel.hpp"
 
 namespace misura {

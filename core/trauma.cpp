@@ -1,3 +1,4 @@
+// See trauma.hpp.
 #include "trauma.hpp"
 
 namespace misura {

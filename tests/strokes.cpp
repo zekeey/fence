@@ -1,5 +1,5 @@
 // The strokes of every sword: how fast, edge leading, the sword kept and
-// himself unhurt; at one set moment, and at any. Draws docs/visual/cuts.png.
+// himself unhurt; at one set moment, and at any. Draws build/visual/cuts.png.
 #include "fighter.hpp"
 
 static void cuts() {
@@ -47,7 +47,7 @@ static void cuts() {
         o.kept = both_on(f);
         o.up = !f.fell;
     });
-    sketch::write_png(sheet.im, "docs/visual/cuts.png");
+    sketch::write_png(sheet.im, "build/visual/cuts.png");
     for (int k = 0; k < sword_count; ++k)
         for (int c = 0; c < cut_count; ++c) {
             const R& o = r[k][c];

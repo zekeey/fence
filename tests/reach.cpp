@@ -1,5 +1,5 @@
 // What takes him out of his stance with a sword: the lunge, and seizing the
-// other man's blade. Draws two sheets in docs/visual.
+// other man's blade. Draws two sheets in build/visual.
 #include "fighter.hpp"
 
 static void lunges() {
@@ -32,7 +32,7 @@ static void lunges() {
         reach[out][k] = far;
         if (out) { fell[k] = f.fell; armed[k] = in_hand(f); }
     });
-    sketch::write_png(sheet.im, "docs/visual/lunge.png");
+    sketch::write_png(sheet.im, "build/visual/lunge.png");
     int down = 0, held = 0;
     double gain = 9;
     for (int k = 0; k < sword_count; ++k) { down += fell[k]; held += armed[k]; gain = min2(gain, reach[1][k] - reach[0][k]); }
@@ -124,7 +124,7 @@ static void seizing() {
         }
         fell[i] = a.fell;
     });
-    sketch::write_png(sheet.im, "docs/visual/seizing-a-blade.png");
+    sketch::write_png(sheet.im, "build/visual/seizing-a-blade.png");
     int caught = 0, down = 0;
     int far[2] = {};
     std::vector<double> how;

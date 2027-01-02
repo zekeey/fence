@@ -193,7 +193,7 @@ static void parries() {
     sketch::Sheet sheet(12, 2, 190, 200, 70);
     meet(0, Cut::Down, 0, 0.6, 1.3, 0, &sheet, 0);
     meet(0, Cut::Down, 1, 0.6, 1.3, 0, &sheet, 1);
-    sketch::write_png(sheet.im, "docs/visual/parry.png");
+    sketch::write_png(sheet.im, "build/visual/parry.png");
     check::that(least * 10 >= tries * 8, "every cut lands on an open man", "%.0f times in %.0f at worst", least, tries);
     // (A thrust carried by a lunge lands some four times in five: 24 tries are too few to tell that from less.)
     constexpr int many = 96;

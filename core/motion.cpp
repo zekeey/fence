@@ -1,3 +1,4 @@
+// Every standing posture, drawn anew each tick: see motion.hpp. Performer::step is most of it.
 #include "motion.hpp"
 
 #include <thread>

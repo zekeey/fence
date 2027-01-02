@@ -1,3 +1,4 @@
+// See control.hpp. (Not used by the game, only by tests.)
 #include "control.hpp"
 
 #include "wholebody.hpp"

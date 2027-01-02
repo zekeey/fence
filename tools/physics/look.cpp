@@ -1,6 +1,6 @@
 // Pictures of a moment in one of the duels `score --where` tells of, drawn with no window: both men as the sums have them.
 //
-//   look --seed N --duel N --tick N [--every N] [--out FILE.bmp]
+//   look --seed N --duel N --tick N [--every N] [--mover 1] [--out FILE.bmp]
 //
 // Twelve moments, `every` ticks apart, the tick asked for the seventh; above from the side, below from behind the first man.
 #include "duel.hpp"
@@ -81,7 +81,8 @@ int main(int argc, char** argv) {
     int seed = 1, duel = 0, tick = 240, every = 4;
     const char* out = "build/look.bmp";
     for (int i = 1; i + 1 < argc; i += 2) {
-        if (!std::strcmp(argv[i], "--seed")) seed = std::atoi(argv[i + 1]);
+        if (!std::strcmp(argv[i], "--mover")) mover_from_now = std::atoi(argv[i + 1]) != 0;
+        else if (!std::strcmp(argv[i], "--seed")) seed = std::atoi(argv[i + 1]);
         else if (!std::strcmp(argv[i], "--duel")) duel = std::atoi(argv[i + 1]);
         else if (!std::strcmp(argv[i], "--tick")) tick = std::atoi(argv[i + 1]);
         else if (!std::strcmp(argv[i], "--every")) every = max2(1, std::atoi(argv[i + 1]));

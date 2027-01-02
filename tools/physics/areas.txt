@@ -1,4 +1,8 @@
-# Who works on what, so that nobody does the same thing twice. area | files in core/ | the numbers it answers for
-body   | arms motion rise footing control wholebody human anatomy school school_sabre school_epee school_rapier | limb_shakes arms_in_body hands_slide rising_jolt in_the_floor feet_slide limbs_apart
-steel  | solid touch caught crossed meets weapon | blade_through_blade blade_in_other blade_in_himself blade_in_floor point_jumps limb_jumps thrust_off_line thrust_jolt_in_him
-shared | duel physics solve math hurt trauma flesh bowel foul | the bands, which both must keep
+# Who works on what in the new movement, so that no two sessions change one file. area | files in core/
+# (`trial` is the first part, alone at work, and may touch all. `main` is the main session, and after the trial only it changes the mover. `shared` files are changed by the main session, or by anybody in a landing of its own.)
+trial   | *
+legs    | motion footing anatomy human
+floor   | rise trauma
+contact | solid touch caught crossed meets arms weapon school school_sabre school_epee school_rapier
+main    | mover
+shared  | duel physics solve math hurt flesh bowel foul

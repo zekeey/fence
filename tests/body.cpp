@@ -1,6 +1,6 @@
 // The controlled body: standing, holding against pushes, leaning, walking,
 // turning, crouching, kneeling and getting up. (Walking has its own: walk.cpp.)
-// Writes contact sheets to docs/visual/ for a look by eye.
+// Writes contact sheets to build/visual/ for a look by eye.
 #include <cstring>
 
 #include "check.hpp"
@@ -76,7 +76,7 @@ static void pushes() {
     check::that(!push({0, 0, -1}, 1200, steps), "a 1200 N shove forward knocks him down");
     sketch::Sheet sh(16, 1, 150, 220, 90);
     push({0, 0, -1}, 200, steps, &sh);
-    sketch::write_png(sh.im, "docs/visual/push-forward-200N.png");
+    sketch::write_png(sh.im, "build/visual/push-forward-200N.png");
 }
 
 // Kneeling is on the knee, not above it.
@@ -96,7 +96,7 @@ static void kneeling() {
     check::that(first > 0 && held > 0.9 * since, "kneels with the knee on the floor and keeps it there", "down %.1f s after he is told to, %.0f %% of the time",
                 (first - 240) / 240.0, since ? 100.0 * held / since : 0);
     check::that(!r.fell && r.c.mode == Mode::Stand, "and stands up again");
-    sketch::write_png(sh.im, "docs/visual/kneeling.png");
+    sketch::write_png(sh.im, "build/visual/kneeling.png");
 }
 
 static void getting_up() {
@@ -115,7 +115,7 @@ static void getting_up() {
             if (down >= 0 && r.c.mode == Mode::Stand && r.h.b(Pelvis).x.y > 0.88 && len(r.c.com_vel) < 0.1) up_at = t;
         }
         check::that(down >= 0 && up_at > 0, what[k], "%.1f s after going down", (up_at - down) / 240.0);
-        if (k == 0) sketch::write_png(sh.im, "docs/visual/getting-up.png");
+        if (k == 0) sketch::write_png(sh.im, "build/visual/getting-up.png");
     }
 }
 
@@ -229,7 +229,7 @@ int main() {
             r.tick();
             if (t % 120 == 0) sh.panel(t / 120, r.w, flat(r.c.com));
         }
-        sketch::write_png(sh.im, "docs/visual/lean.png");
+        sketch::write_png(sh.im, "build/visual/lean.png");
     }
     return check::done();
 }

@@ -1,7 +1,7 @@
 // Walking: at any speed and bearing, turning, reversing and stopping, with
 // empty hands and with each sword. Nearly every claim is a rate over many
 // varied trials, on seeds the gait was not tuned on.
-// Draws docs/visual/walking.png.
+// Draws build/visual/walking.png.
 #include <atomic>
 #include <functional>
 #include <thread>
@@ -335,7 +335,7 @@ static void the_step_itself() {
         highest = max2(highest, r.h.b(Pelvis).x.y);
         if (t >= 1200 && t % 14 == 0 && p < 14) sheet.panel(p++, r.w, flat(r.c.com));
     }
-    sketch::write_png(sheet.im, "docs/visual/walking.png");
+    sketch::write_png(sheet.im, "build/visual/walking.png");
     check::that(!r.fell && highest - lowest < 0.07 && lowest > 0.85, "he goes along level and upright", "pelvis %.2f to %.2f m", lowest, highest);
 }
 

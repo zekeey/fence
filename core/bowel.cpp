@@ -1,3 +1,4 @@
+// See bowel.hpp.
 #include "bowel.hpp"
 
 namespace misura {

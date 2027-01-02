@@ -2,7 +2,7 @@
 
 > **Out of date in part.** This describes commit `049891f`. Since then the left button swings from any way round him, Q is a quick thrust, E held is a lunge with three
 > marks, a blade that goes in is held there till it is pulled out, and the foul acts are on F (shove, hilt or kick by where you aim; the sword torn away after a perfect parry) and R (dust). Wounds now take something from a man by where they are (see the README). The beat of section 5 is gone too:
-> nobody keeps time, and blow upon blow makes an exchange that quickens both. The [README](../README.md) has the current rules.
+> nobody keeps time, and blow upon blow makes an exchange that quickens both. The [README](../../README.md) has the current rules.
 
 This is for an agent who has not seen the project. It describes the game as it is built today, what the player has asked for, and what is still open. Your job is to turn it into a design document that a programming agent can build from. [Section 9](#9-what-to-hand-back) says what that document should contain.
 

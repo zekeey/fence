@@ -86,6 +86,7 @@ struct Joint {
         V3 axis;               // The way it pushes the child, world,
         double speed = 0;      // how fast the joint was already going that way,
         double push = 0;       // and the angular impulse it gave.
+        double beyond = 0;     // How far beyond it he was posed, and is not yet back, rad.
     } stop[2];
 };
 
@@ -218,7 +219,11 @@ struct Lodged {
     long since = 0;
 };
 
+// Whether duels begun from now on are moved by the new movement (docs/movement/PLAN.md). The score and the tests set it (--mover, MOVER=1).
+inline bool mover_from_now = false;
+
 struct WorldParams {
+    bool mover = mover_from_now;
     double dt = 1.0 / 240;
     int substeps = 8;
     int looks = 8;           // Into so many parts the way of a tick is cut for a Sweep.

@@ -1,3 +1,4 @@
+// The épée and its six attacks: see school.hpp.
 #include "school.hpp"
 
 namespace misura {

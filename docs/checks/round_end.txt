@@ -1,9 +1,0 @@
-PASS  blades come clear against a kneel, lean, crouch or counterattack  (300 scores, 0 errors)
-PASS  the scoring thrust still counts, with all nine weapon pairs  (36 of 36)
-PASS  neither blade enters the opponent after the touch  (36 clear bouts, 0 contact ticks)
-PASS  both hilts stay in the hands throughout withdrawal and reset
-PASS  late attacks, skips and fouls cannot cross the restart  (36 of 36)
-PASS  the deciding bout stays clear at the wall
-PASS  a dropped sword is left alone until the next bout
-PASS  the survivor keeps his blade clear of a falling opponent
-all passed
