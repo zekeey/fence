@@ -164,12 +164,11 @@ void Performer::melds(const BodyPlan& plan, std::array<Q, seg_count>& q, std::ar
     }
     hang(plan, f, q, x);
     if (melds_world_) {
-        const V3 ahead = rotate(yaw_q(yaw), V3{0, -0.15, -1});
         for (int s = 0; s < 2; ++s) {
             const V3 hip = x[Pelvis] + rotate(q[Pelvis], plan.anchor_parent(thigh(s)));
-            const V3 knee = bent(hip, ankle[s], plan.thigh_len, plan.shin_len, ahead);
-            q[thigh(s)] = hangs(hip, knee, ahead);
-            q[shin(s)] = hangs(knee, hip + normalize(ankle[s] - hip) * min2(len(ankle[s] - hip), plan.thigh_len + plan.shin_len - 1e-4), ahead);
+            const Leg leg = folded(hip, ankle[s], plan.thigh_len, plan.shin_len, rotate(yaw_q(yaw + 0.6 * wrap_angle(foot_[s].turned - yaw)), axis_x));
+            q[thigh(s)] = leg.thigh;
+            q[shin(s)] = leg.shin;
             q[foot(s)] = sole[s];
             q[toes(s)] = tip[s];
             for (int i : {thigh(s), shin(s), foot(s), toes(s)}) x[i] = x[plan.seg[i].parent] + rotate(q[plan.seg[i].parent], plan.anchor_parent(i)) - rotate(q[i], plan.anchor_child(i));
@@ -337,10 +336,10 @@ void Performer::crawls(World& w, Human& h, int weapon, const Low& low) {
             Q up_leg = hangs(hip, knee, rotate(Qy, {0, 0, -1})), low_leg = hangs(knee, ankle, {0, -1, 0});
             if (drags > 0) {
                 const double all = plan.thigh_len + plan.shin_len - 0.012, down = clamp(hip.y - 0.085, 0, all - 0.05);
-                const V3 heel = flat(hip) + back * dsqrt(sqr(all) - sqr(down)) + up * (hip.y - down), bends_to = rotate(Qy, {0, -0.6, -1});
-                const V3 at = bent(hip, heel, plan.thigh_len, plan.shin_len, bends_to);
-                up_leg = qslerp(up_leg, hangs(hip, at, bends_to), drags);
-                low_leg = qslerp(low_leg, hangs(at, heel, bends_to), drags);
+                const V3 heel = flat(hip) + back * dsqrt(sqr(all) - sqr(down)) + up * (hip.y - down);
+                const Leg leg = folded(hip, heel, plan.thigh_len, plan.shin_len, rotate(Qy, axis_x));
+                up_leg = qslerp(up_leg, leg.thigh, drags);
+                low_leg = qslerp(low_leg, leg.shin, drags);
             }
             f.q[thigh(s)] = qslerp(f.q[thigh(s)], conj(q[Pelvis]) * up_leg, k);
             f.q[shin(s)] = qslerp(f.q[shin(s)], conj(up_leg) * low_leg, k);

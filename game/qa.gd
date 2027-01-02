@@ -1270,6 +1270,28 @@ func _ready():
 				im=im.get_region(Rect2i(int(mid.x-h*.569),int(mid.y-h*.5),int(h*1.138),int(h))); im.resize(330,290,Image.INTERPOLATE_LANCZOS); im.convert(Image.FORMAT_RGB8)
 				all.blit_rect(im,Rect2i(0,0,330,290),Vector2i(330*(i%6),290*(i/6)))
 			all.save_png("%s/down.png" % folder)
+		"skin":
+			# What they wear as it is bent, written out for a look without a window: --qa skin FOLDER [SEED] [STEPS between] (needs no window)
+			game.begin(true,int(args[3]) if args.size()>3 else 4)
+			for k in 12:
+				wait(int(args[4]) if args.size()>4 else 90)
+				var f=FileAccess.open("%s/skin%02d.txt" % [folder,k],FileAccess.WRITE)
+				for m in game.men:
+					for name in m.pieces:
+						var mesh=m.pieces[name][0].mesh.surface_get_arrays(0)
+						var out=PackedStringArray()
+						for i in mesh[Mesh.ARRAY_INDEX]:
+							var v=mesh[Mesh.ARRAY_VERTEX][i]
+							var at=Vector3.ZERO
+							for q in 4:
+								var b=int(mesh[Mesh.ARRAY_CUSTOM0][i*4+q])*3
+								var p=Vector4(v.x,v.y,v.z,1.)
+								at+=Vector3(m.rows[b].dot(p),m.rows[b+1].dot(p),m.rows[b+2].dot(p))*mesh[Mesh.ARRAY_CUSTOM1][i*4+q]
+							at+=m.bones.position
+							out.append("%.4f %.4f %.4f %d" % [at.x,at.y,at.z,int(mesh[Mesh.ARRAY_COLOR][i].r*16.)])
+						f.store_line("\n".join(out))
+				f.close()
+			print("all passed")
 		"drops":
 			# How much blood there is: what one blow throws, and what an open artery does in ten seconds: --qa drops FOLDER (needs no window)
 			alone=true

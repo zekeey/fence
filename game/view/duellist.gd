@@ -11,6 +11,20 @@ enum {PELVIS,ABDOMEN,THORAX,NECK,HEAD,CLAV_R,UPPER_R,FORE_R,HAND_R,FINGERS_R,TIP
 
 # ---- Its colours: what each dye is, and how rough. The shader knows them by their place (art/body.gdshader). ----
 enum {SKIN,SHIRT,BREECHES,CAPE,LINING,STOCKING,SHOE,SASH,SILVER,STEEL,GEM}
+# Cloth does not turn with a bone all at once. Where an arm is turned about its own length, or folds, parts stand between that are
+# nowhere in the sums (figure.gd, between()): of each arm the shoulder half way, the upper arm not turned, by a third and by two,
+# the elbow half way, the forearm likewise; of each leg the knee half way.
+const BETWEEN=FINGER+Grasp.BONES
+const EACH=8
+const KNEE=BETWEEN+2*EACH
+const SPARE=2*EACH+2
+# Who holds the cloth of a limb that is turned so far of the way (0 at its root, 1 as its end is): `from` and the two after, and its own part.
+static func turned(f,from,own):
+	var k=clampf(f,0.,1.)*3.
+	var i=mini(int(k),2)
+	var b=own if i==2 else from+i+1
+	return [from+i,1.-(k-i),b,k-i]
+
 const DYES=["skin","shirt","breeches","cape","lining","stocking","shoe","sash","silver","steel","gem"]
 const ROUGH=[.62,.92,.88,.86,.90,.90,.42,.70,.28,.30,.12]
 const DRESS=[
@@ -158,6 +172,13 @@ func girth(y):
 	return TRUNK[0] if y>TRUNK[0][0] else TRUNK[-1]
 
 # ---- A sleeve, full below the elbow and gathered in; at the left a frill, at the right the gauntlet over it. ----
+func wide_at(rows,y):
+	for i in rows.size()-1:
+		if y<=rows[i][0] and y>=rows[i+1][0]:
+			var t=(rows[i][0]-y)/(rows[i][0]-rows[i+1][0])
+			return [lerpf(rows[i][1],rows[i+1][1],t),lerpf(rows[i][2],rows[i+1][2],t)]
+	return [rows[-1][1],rows[-1][2]]
+
 func arm(s):
 	var clav=CLAV_R if s>0. else CLAV_L
 	var upper=UPPER_R if s>0. else UPPER_L
@@ -165,12 +186,22 @@ func arm(s):
 	var palm=HAND_R if s>0. else HAND_L
 	var side="_r" if s>0. else "_l"
 	var rings=[]
-	for r in [[.070,1.448,1.,-.05,.050,.066,0.],[.118,1.447,1.,-.22,.058,.070,.10],[.156,1.432,.80,-.62,.062,.071,.40],[.178,1.410,.38,-.92,.063,.070,.75]]:
-		rings.append({"at":Vector3(r[0]*s,r[1],.004),"way":Vector3(r[2]*s,r[3],0),"front":Vector3.FORWARD,"wide":r[4],"deep":r[5],"piece":"shoulder"+side,"dye":SHIRT,"hold":[clav,1.-r[6],upper,r[6]] if r[6]>0. else [clav,.6,THORAX,.4],"v":(1.47-r[1])*.4})
-	for r in SLEEVE:
-		var y=r[0]
-		var a=ring(r,.185*s,"upper"+side if y>1.135 else "fore"+side,SHIRT,bend(y,1.130,.050,upper,fore) if y<1.39 else [upper,.94,clav,.06],(1.47-y)/.57)
-		rings.append(a)
+	var from=BETWEEN+(0 if s>0. else EACH)
+	var half=from                # The shoulder half way,
+	var elbow=from+4             # the elbow.
+	for r in [[.070,1.448,1.,-.05,.050,.066,[clav,.6,THORAX,.4]],[.118,1.447,1.,-.22,.058,.070,[clav,.88,half,.12]],[.156,1.432,.80,-.62,.062,.071,[clav,.45,half,.45,from+1,.10]],[.178,1.410,.38,-.92,.063,.070,[clav,.10,half,.45,from+1,.45]]]:
+		rings.append({"at":Vector3(r[0]*s,r[1],.004),"way":Vector3(r[2]*s,r[3],0),"front":Vector3.FORWARD,"wide":r[4],"deep":r[5],"piece":"shoulder"+side,"dye":SHIRT,"hold":r[6],"v":(1.47-r[1])*.4})
+	for y in [1.395,1.325,1.255,1.190,1.160,1.130,1.100,1.070,1.030,.990,.945,.915]:
+		var r=[y]+wide_at(SLEEVE,y)
+		# (Under the cuff of the gauntlet it is tucked in.)
+		if s>0. and y<.985: r=[y,minf(r[1],.032+(y-.915)*.28),minf(r[2],.034+(y-.915)*.28)]
+		var hold
+		if y>=1.390: hold=[half,.20,from+1,.80]
+		elif y>=1.180: hold=turned((1.390-y)/.200,from+1,upper)
+		elif y>1.130: hold=[upper,(y-1.130)/.050,elbow,1.-(y-1.130)/.050]
+		elif y>1.080: hold=[elbow,(y-1.080)/.050,from+5,1.-(y-1.080)/.050]
+		else: hold=turned((1.080-y)/.120,from+5,fore)
+		rings.append(ring(r,.185*s,"upper"+side if y>1.135 else "fore"+side,SHIRT,hold,(1.47-y)/.57))
 	t.tube(rings,14,region(768,704,256,256),[false,false],s<0.)
 	if s<0.:
 		# The band at the wrist, and the frill that falls over the hand.
@@ -236,7 +267,7 @@ func leg(s):
 	var rings=[]
 	for r in LEG:
 		var y=r[0]
-		var hold=[PELVIS,1.] if y>.98 else [PELVIS,.55,THIGH_R+o,.45] if y>.93 else [PELVIS,.12,THIGH_R+o,.88] if y>.88 else bend(y,.490,.055,THIGH_R+o,SHIN_R+o)
+		var hold=[PELVIS,1.] if y>.98 else [PELVIS,.55,THIGH_R+o,.45] if y>.93 else [PELVIS,.12,THIGH_R+o,.88] if y>.88 else [THIGH_R+o,1.] if y>=.545 else [THIGH_R+o,(y-.490)/.055,KNEE+(0 if s>0. else 1),1.-(y-.490)/.055] if y>.490 else [KNEE+(0 if s>0. else 1),maxf(0.,(y-.435)/.055),SHIN_R+o,1.-maxf(0.,(y-.435)/.055)]
 		rings.append(ring(r,x-(.012*s if y>.98 else .006*s if y>.93 else 0.),("thigh" if y>.52 else "shin")+side,BREECHES,hold,clampf((1.000-y)/.562,0.,1.)))
 	t.tube(rings,16,region(512,320,512,320),[false,false],s<0.)
 	rings=[]

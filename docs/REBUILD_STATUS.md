@@ -1111,3 +1111,15 @@ The player: "They are fighting almost too much. Like it's too much blood and the
 
 In the tests: `wears_down`.
 
+
+### Limbs that twisted (`game/view/duellist.gd`, `game/view/figure.gd`, `core/motion.cpp`)
+
+The player: "the limbs look so bad that they start twisting in weird ways in certain poses". Three causes, seen in their play and measured over 48 duels.
+
+- **The sleeve.** All the turning of an arm about its own length, up to 85 degrees, was done by the cloth in ten centimetres at the elbow and five at the shoulder, and a folded elbow was drawn by halves of two parts: it went flat and thin. Now parts that exist only for the cloth stand between (`figure.gd`, `between()`): shoulder, elbow and knee half way, and the turning a third at a time along the limb. The cuff of the gauntlet no longer has the sleeve coming through it.
+- **The knee.** Each bone of a leg looked for its front by itself, and where it lay along that, deep in a lunge or on his knee, it turned right round (177 degrees, some 1 % of the time). Hip and knee now fold about one axis (`folded`). Worst since: 24.
+- **The ankle.** The rear foot stayed flat however far the knee went out over it: 58 % of the time farther than an ankle folds. Now the heel rises. Under 1 %.
+
+Nor do his knees go into the floor as he kneels, or leap as he gets up (the worst jolt on the way up: 19.8 to 13.5 m/s). The score is the same, 29.6.
+
+Without a window: `--qa skin FOLDER` writes out the clothed bodies as they are bent, to be drawn by anything.

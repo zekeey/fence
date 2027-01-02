@@ -135,6 +135,9 @@ struct Obstacle {
 // A limb of two bones, where the joint between them comes; and a bone hanging so, with its front that way (motion.cpp).
 V3 bent(const V3& a, const V3& b, double l1, double l2, const V3& bend);
 Q hangs(const V3& top, const V3& bottom, const V3& front);
+struct Leg { V3 knee; Q thigh, shin; };
+// `across`: to his right, as the knee is to fold.
+Leg folded(const V3& hip, const V3& ankle, double l1, double l2, const V3& across);
 // A sword in the hand turned up about the fist, if it would go into the floor; and whether it had to be (rise.cpp).
 bool over_floor(const SwordDef& d, const V3& fist_at, Q& q, V3& x);
 struct HandAt { V3 x; Q q; };      // In the chest's frame.

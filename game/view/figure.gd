@@ -76,6 +76,8 @@ func build(shapes,owner_id,colors):
 			rests.append(model.Cape.lie(knots,j,i).affine_inverse())
 	first_finger=rests.size()
 	for p in Grasp.rests(): rests.append(Transform3D(Basis.IDENTITY,-p))
+	rests.resize(rests.size()+model.SPARE)
+	for k in range(model.BETWEEN,rests.size()): rests[k]=Transform3D()
 	grasp=Grasp.new()
 	rows.resize(rests.size()*3)
 	cape=model.Cape.new()
@@ -239,8 +241,42 @@ func place(b,dt=0.):
 			carry(SEGS+j*cape.KNOTS+i,Transform3D(f.basis,f.origin-root))
 	var held=grasp.lie([parts[HAND_R],parts[FINGERS_R],parts[TIPS_R],parts[THUMB_R],parts[THUMBTIP_R]],centres[HAND_R],handle,dt)
 	for k in held.size(): carry(first_finger+k,Transform3D(held[k].basis,held[k].origin-root))
+	between(root)
 	for name in pieces:
 		for m in pieces[name].slice(0,2): m.material_override.set_shader_parameter("bone",rows)
+
+# The parts that stand between, for the cloth (duellist.gd). A part lies to the one before it as it is swung there, after it was
+# turned about its own length: each is taken apart, so that the cloth may have some of the one without the other.
+const SHOULDER=Vector3(.185,1.44,0)
+const ELBOW=Vector3(.185,1.13,0)
+const KNEE_AT=Vector3(.090,.490,0)
+func between(root):
+	for s in 2:
+		var left=s*(CLAV_L-CLAV_R)
+		var from=model.BETWEEN+s*model.EACH
+		var side=Vector3(-1. if s else 1.,1,1)
+		var x=parted(parts[CLAV_R+left],parts[UPPER_R+left])
+		hang(from,x[0]*Quaternion().slerp(x[1],.5),SHOULDER*side,UPPER_R+left,root)
+		for k in 3: hang(from+1+k,x[0]*x[1]*Quaternion(Vector3.UP,x[2]*k/3.),SHOULDER*side,UPPER_R+left,root)
+		x=parted(parts[UPPER_R+left],parts[FORE_R+left])
+		hang(from+4,x[0]*Quaternion().slerp(x[1],.5),ELBOW*side,FORE_R+left,root)
+		for k in 3: hang(from+5+k,x[0]*x[1]*Quaternion(Vector3.UP,x[2]*k/3.),ELBOW*side,FORE_R+left,root)
+		left=s*(THIGH_L-THIGH_R)
+		x=parted(parts[THIGH_R+left],parts[SHIN_R+left])
+		hang(model.KNEE+s,x[0]*Quaternion().slerp(x[1],.5),KNEE_AT*side,SHIN_R+left,root)
+
+# How the one before lies, how the next is swung from it, and how far it is turned.
+func parted(a,b):
+	var q=a.basis.get_rotation_quaternion()
+	var r=q.inverse()*b.basis.get_rotation_quaternion()
+	if r.w<0.: r=-r
+	var much=2.*atan2(r.y,r.w)
+	return [q,r*Quaternion(Vector3.UP,-much),much]
+
+# It turns about the joint, and that is where the part after it has it.
+func hang(k,turn,joint,seg,root):
+	rests[k]=Transform3D(Basis.IDENTITY,-joint)
+	carry(k,Transform3D(Basis(turn),parts[seg].transform*(joint-centres[seg])-root))
 
 # From where it rests to where it is: three rows of it, for the shader.
 func carry(k,to):
