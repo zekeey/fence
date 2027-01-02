@@ -492,7 +492,7 @@ private:
     void winds(const Order& o, long tick, double dt);
     ArmPose warding() const;
     Comes comes_;                  // The blade that comes at him, as he sees it this tick.
-    V3 lets_[4];                   // How his arm was going as he went from the parry into his answer: it does not stop dead.
+    V3 lets_[5];                   // How his arm was going as he went from the parry into his answer, or was stopped (and then the turn of chest and blade): it does not stop dead.
     bool carries_on_ = false;
     double finds_ = 0;             // How far he goes by the blade that comes, and no longer by the parry as it is drawn, 0..1.
     ArmPose found_;                // His arm as he found it last,

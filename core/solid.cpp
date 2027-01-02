@@ -13,7 +13,7 @@
 namespace misura {
 double weight(Sword s);      // duel.cpp
 namespace {
-constexpr int joints_ = 4, numbers = 12, looks_most = 10, passes = 6;
+constexpr int joints_ = 4, numbers = 12, looks_most = 10, passes = 12;
 constexpr double step_most = 0.018;          // No part of a sword goes farther than this from one look to the next, m.
 constexpr double skin = 0.0006;              // So near they come, and no nearer.
 constexpr double eases_out = 1.0;            // What is in something already comes out of it at no more than this, m/s.
@@ -48,8 +48,10 @@ struct Fighter {
     Combatant* m = nullptr;
     const Body* sword = nullptr;
     V3 fist, held;                 // The place in the hand, and on the sword, that are together.
-    Q in_hand;
+    Q in_hand, lay_in_hand, lies_in_hand;      // (How it lies in his hand: now, and at both ends of the tick.)
     V3 before[joints_];            // How fast its joints went in the last tick, rad/s.
+    V3 goes_on[joints_];           // Where they would be by now if they went on so,
+    double bears = 0;              // and how far from there an arm can be flung in a tick, rad. (0: no matter.)
     V3 a[joints_], wants[joints_], goes[joints_];      // Now; where he would have it; and how far it goes in this tick.
     V3 asks[joints_];              // Where he would have it if nothing were in the way.
     Lies seg[joints_], lies;       // The parts of that arm, and the sword.
@@ -139,6 +141,11 @@ Meets between(const Capsule& c, const Lies& p, const Lies& p_lay, const Capsule&
     return {l - reach(c, p.q, s, n) - reach(d, q.q, t, n), n, (pa + pb) * 0.5};
 }
 
+// (However hard it is pushed, an arm is not flung round. Where it can give no more the other has to, or the blades would be through each other.)
+void bears(Fighter& f) {
+    if (f.bears > 0) for (int k = 0; k < joints_; ++k) f.a[k] = f.goes_on[k] + clamp_len(f.a[k] - f.goes_on[k], f.bears);
+}
+
 // An arm gives so much.
 void gives(Fighter& f, const double (&J)[numbers], double much, double most = 0.12) {
     for (int k = 0; k < joints_; ++k) {
@@ -148,6 +155,7 @@ void gives(Fighter& f, const double (&J)[numbers], double much, double most = 0.
         a += clamp_len(V3{J[k * 3], J[k * 3 + 1], J[k * 3 + 2]} * (much * yields[k] * f.firm), most);
         a = {clamp(a.x, min2(j.lo.x, w.x), max2(j.hi.x, w.x)), clamp(a.y, min2(j.lo.y, w.y), max2(j.hi.y, w.y)), clamp(a.z, min2(j.lo.z, w.z), max2(j.hi.z, w.z))};
     }
+    bears(f);
     f.pushed = true;
 }
 double weighs(const Fighter& f, const double (&J)[numbers]) {
@@ -209,7 +217,10 @@ bool keeps_line(Fighter& F, const ArmPose& was, const Lies& chest, double dt) {
     const double draws = in && M.caught.back ? smoothstep((M.caught.t - M.caught.turned_at) / 0.08) : 0;
     // (Always as many times: to stop when it is near enough would be a matter of the last digit, and the same duel from the other end
     // of the court another.)
-    for (int again = 0; again < 3; ++again) {
+    // (A joint that is at its end gives no more, and the others have to do it: else the blade would swing off its line there.)
+    double eases[numbers];
+    for (int k = 0; k < numbers; ++k) eases[k] = yields[k / 3];
+    for (int again = 0; again < 4; ++again) {
         stands(G, G.a, chest, G.seg, G.lies);
         double e[4] = {}, J[4][numbers], A[4][5], u[4];
         // (Drawn out it turns in the wound, as the arm has it: there it stays on the line, and the hand may leave it.)
@@ -227,7 +238,7 @@ bool keeps_line(Fighter& F, const ArmPose& was, const Lies& chest, double dt) {
             J[0][k] = dot(x, a); J[1][k] = dot(x, b); J[2][k] = dot(t, a); J[3][k] = dot(t, b);
         }
         for (int i = 0; i < rows; ++i) {
-            for (int j = 0; j < rows; ++j) { A[i][j] = i != j ? 0 : i < 2 ? 0.0015 : 0.0015 + 0.10 * draws; for (int k = 0; k < numbers; ++k) A[i][j] += J[i][k] * J[j][k] * yields[k / 3]; }
+            for (int j = 0; j < rows; ++j) { A[i][j] = i != j ? 0 : i < 2 ? 0.0015 : 0.0015 + 0.10 * draws; for (int k = 0; k < numbers; ++k) A[i][j] += J[i][k] * J[j][k] * eases[k]; }
             A[i][rows] = e[i];
         }
         for (int i = 0; i < rows; ++i)
@@ -235,7 +246,15 @@ bool keeps_line(Fighter& F, const ArmPose& was, const Lies& chest, double dt) {
         double by[numbers] = {};
         for (int i = rows - 1; i >= 0; --i) { u[i] = A[i][rows]; for (int j = i + 1; j < rows; ++j) u[i] -= A[i][j] * u[j]; u[i] /= A[i][i]; }
         for (int i = 0; i < rows; ++i) for (int k = 0; k < numbers; ++k) by[k] += J[i][k] * u[i];
-        gives(G, by, 1, 0.5);
+        for (int k = 0; k < joints_; ++k) {
+            const auto& j = M.h.plan.seg[chain[k]].j;
+            const V3& w = F.wants[k];
+            const V3 goes = G.a[k] + clamp_len(V3{by[k * 3] * eases[k * 3], by[k * 3 + 1] * eases[k * 3 + 1], by[k * 3 + 2] * eases[k * 3 + 2]}, 0.5);
+            G.a[k] = {clamp(goes.x, min2(j.lo.x, w.x), max2(j.hi.x, w.x)), clamp(goes.y, min2(j.lo.y, w.y), max2(j.hi.y, w.y)), clamp(goes.z, min2(j.lo.z, w.z), max2(j.hi.z, w.z))};
+            if (G.a[k].x != goes.x) eases[k * 3] = 0;
+            if (G.a[k].y != goes.y) eases[k * 3 + 1] = 0;
+            if (G.a[k].z != goes.z) eases[k * 3 + 2] = 0;
+        }
     }
     // (But so far only: where it cannot be had, too close to him, say, the arm is not wrung for it.)
     for (int k = 0; k < joints_; ++k) F.wants[k] = whole(F.wants[k] + clamp_len(G.a[k] - F.wants[k], in ? 0.60 : 0.40) * keeps);
@@ -260,15 +279,17 @@ void Duel::solid(const ArmPose (&was)[2]) {
     }
     for (int i = 0; i < 2; ++i) {
         Combatant& M = man[i];
+        // (Down on the floor he moves his sword as he can, and nothing here moves it; but it is steel, and the other's does not go through it.)
+        if (M.armed() && !M.flesh.out) f[i].sword = &w.bodies[M.weapon];
         if (!M.armed() || !M.p.on || M.floored() || M.flesh.out || !M.p.carries_sword()) { M.lets_be(); continue; }
         const Body& T = M.h.b(Thorax);
         if (len(T.v) * dt > 0.25) { M.lets_be(); continue; }       // (Put somewhere else.)
         Fighter& F = f[i];
         F.m = &M;
-        F.sword = &w.bodies[M.weapon];
         for (const auto& g : w.grips) if (g.weapon == M.weapon && g.hand == M.h.first_body + HandR) { F.fist = g.at_hand; F.held = g.nominal_at; }
         const ArmPose wants = M.p.now();
-        F.in_hand = wants.in_hand(M.sword);
+        F.in_hand = F.lies_in_hand = wants.in_hand(M.sword);
+        F.lay_in_hand = was[i].in_hand(M.sword);
         F.firm = gives_way(M) / weight(M.sword);
         for (int k = 0; k < joints_; ++k) { F.a[k] = was[i].a[k]; F.wants[k] = wants.a[k]; F.before[k] = M.flow_goes(k); }
         for (int k = 0; k < joints_; ++k) F.asks[k] = wants.a[k];
@@ -329,7 +350,10 @@ void Duel::solid(const ArmPose (&was)[2]) {
                 F.goes[k] = v * dt;
             } else F.goes[k] = F.wants[k] - was[i].a[k];
         }
+        // (From where it is: turned in the hand, too, it goes round and does not jump, or it would be through the other's blade unseen.)
+        F.in_hand = F.lay_in_hand;
         stands(F, F.a, {T.x, T.q}, F.seg, F.lies);
+        F.in_hand = F.lies_in_hand;
         F.lay = F.lies;
         for (int k = 0; k < joints_; ++k) F.seg_lay[k] = F.seg[k];
         // How far its two ends go in this tick.
@@ -359,10 +383,15 @@ void Duel::solid(const ArmPose (&was)[2]) {
         Lies chest[2];
         for (int i = 0; i < 2; ++i) {
             Fighter& F = f[i];
+            if (!F.m && F.sword) { F.lay = part(*F.sword, u_, dt); F.lies = part(*F.sword, u, dt); }
             if (!F.m) continue;
             F.lay = F.lies;
             for (int k = 0; k < joints_; ++k) { F.seg_lay[k] = F.seg[k]; F.a[k] += F.goes[k] * (1.0 / looks); }
             chest[i] = part(F.m->h.b(Thorax), u, dt);
+            F.bears = (F.m->led && !F.leads ? 3 : 1) * most_change * dt;
+            for (int k = 0; k < joints_; ++k) F.goes_on[k] = was[i].a[k] + (F.m->held_off ? F.m->held_v[k] : F.before[k]) * (u * dt);
+            if (F.pushed) bears(F);
+            F.in_hand = look == looks ? F.lies_in_hand : qslerp(F.lay_in_hand, F.lies_in_hand, u);
             stands(F, F.a, chest[i], F.seg, F.lies);
             F.known = false;
             // (His point is on the other man's body, and he needs it elsewhere, at once: he draws it off him.)
@@ -408,7 +437,7 @@ void Duel::solid(const ArmPose (&was)[2]) {
         for (int pass = 0; pass < passes; ++pass) {
             bool any = false;
             // Blade and blade, or whatever else of the two swords.
-            if (f[0].m && f[1].m) {
+            if (f[0].sword && f[1].sword) {
                 Meets worst;
                 for (const auto& c : f[0].sword->shapes)
                     for (const auto& d : f[1].sword->shapes) {
@@ -416,8 +445,8 @@ void Duel::solid(const ArmPose (&was)[2]) {
                         if (q.gap < worst.gap) worst = q;
                     }
                 // (Not while one of them wards: then it is the blade that has to find the blade.)
-                for (int i = 0; i < (f[0].m->wards_now() || f[1].m->wards_now() ? 0 : 2); ++i) {
-                    const Capsule shell = shell_of(sword_def(f[1 - i].m->sword), f[1 - i].m->sword);
+                for (int i = 0; i < (man[0].wards_now() || man[1].wards_now() ? 0 : 2); ++i) {
+                    const Capsule shell = shell_of(sword_def(man[1 - i].sword), man[1 - i].sword);
                     for (const auto& c : f[i].sword->shapes) {
                         if (c.half_a <= 0) continue;
                         Meets q = i ? between(shell, f[0].lies, f[0].lay, c, f[1].lies, f[1].lay) : between(c, f[0].lies, f[0].lay, shell, f[1].lies, f[1].lay);
@@ -427,13 +456,14 @@ void Duel::solid(const ArmPose (&was)[2]) {
                 if (worst.gap < skin) {
                     double J[2][numbers], all = 1e-6;
                     for (int i = 0; i < 2; ++i) {
+                        if (!f[i].m) continue;
                         if (!f[i].known) learns(f[i], chest[i]);
                         const double way = i ? 1 : -1;
                         for (int k = 0; k < numbers; ++k) J[i][k] = way * dot(f[i].by[k] + cross(f[i].about[k], worst.at - f[i].lies.x), worst.n);
                         all += weighs(f[i], J[i]);
                     }
                     const double much = min2(skin - worst.gap + 2e-4, 0.03) / all;
-                    for (int i = 0; i < 2; ++i) { gives(f[i], J[i], much); stands(f[i], f[i].a, chest[i], f[i].seg, f[i].lies); }
+                    for (int i = 0; i < 2; ++i) if (f[i].m) { gives(f[i], J[i], much); stands(f[i], f[i].a, chest[i], f[i].seg, f[i].lies); }
                     any = true;
                 }
             }
