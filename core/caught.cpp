@@ -51,8 +51,8 @@ void Combatant::catches(const World& w, const Combatant& him, int seg, const V3&
     c.lies = W.q;
     c.line = blade;
     c.from = c.x;
-    c.across = clamp_len(c.v - blade * dot(c.v, blade), 3);
-    c.turns = clamp_len(c.w, 8);
+    c.across = clamp_len(c.v - blade * dot(c.v, blade), 9);
+    c.turns = clamp_len(c.w, 20);
     c.on_u = progress;      // (Both may have struck at once, and he is hurt already.)
     c.rate = 1 / runs();
 }
@@ -170,7 +170,15 @@ ArmPose Combatant::drags(const World& w, const Combatant& him, const ArmPose& wa
         c.q = qnormalize(qexp(c.w * h_) * c.q);
     }
     if (c.t > (him.flesh.out ? 2.6 : most_held)) c.on = false;
-    if (!c.on) { c.eases = 1; c.pull = {}; }
+    if (!c.on) {
+        c.eases = 1;
+        c.pull = {};
+        // (Out of him again it goes on as it goes, and from there back to where he holds it.)
+        if (doing == Doing::Recovering || doing == Doing::Guarding || doing == Doing::Hurt || doing == Doing::Beaten) {
+            comes_out();
+            if (flow_.on()) return flow_.step(rest_, dt);
+        }
+    }
     ArmPose r = p.reaches(h, wants, sword, c.x, c.q);
     // (An arm has weight: each joint comes up to speed and stops in its own time, but for the blow itself, which stops it short.)
     const ArmPose was = p.told();

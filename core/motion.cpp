@@ -1239,8 +1239,12 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             }
         }
         // (However far in the way he is, it comes out of it as an arm goes.)
-        if (!as_it_was && arms_known_)
-            for (int k = 0; k < 4; ++k) arm_[s][k] = began[k] + clamp_len(arm_[s][k] - began[k], 12 * dt);
+        if (!as_it_was && arms_known_) {
+            double most = 0;
+            for (int k = 0; k < 4; ++k) most = max2(most, len(arm_[s][k] - began[k]));
+            if (most > 12 * dt)
+                for (int k = 0; k < 4; ++k) arm_[s][k] = vlerp(began[k], arm_[s][k], 12 * dt / most);
+        }
     };
     const bool armed = in.armed && hold[0];
     Q sword_q;

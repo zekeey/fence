@@ -4,5 +4,5 @@ PASS  it runs off into the joints and the channels  (77 % of it in the channels,
 PASS  and nowhere stands deeper than a channel is  (1.9 mm)
 PASS  left alone it comes nearly to rest, and hardly anything more is told  (197 bytes at a time after two and a half minutes)
 PASS  what falls outside the court, or nowhere, does no harm
-      (0.76 ms for a thirtieth of a second; the stone once, 770 ms)
+      (0.78 ms for a thirtieth of a second; the stone once, 589 ms)
 all passed
