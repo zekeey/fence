@@ -86,6 +86,7 @@ struct Joint {
         V3 axis;               // The way it pushes the child, world,
         double speed = 0;      // how fast the joint was already going that way,
         double push = 0;       // and the angular impulse it gave.
+        double beyond = 0;     // How far beyond it he was posed, and is not yet back, rad.
     } stop[2];
 };
 

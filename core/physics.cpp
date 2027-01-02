@@ -3,6 +3,8 @@
 
 namespace misura {
 namespace {
+constexpr double turns_back_at = 8;     // A joint that was posed beyond where it can go turns back no faster than this, rad/s.
+constexpr double comes_out_at = 2;      // What is beyond the wall comes back out of it no faster than this, m/s.
 
 // Fraction of the isometric torque a muscle has while its joint moves at
 // speed u (positive: in the direction the muscle pulls, so shortening).
@@ -89,6 +91,10 @@ void World::solve_limits(double h) {
             double theta = len(e);
             if (theta < 1e-9) return;
             V3 n = e / theta;
+            // (As far as he was posed beyond it, it comes back by and by.)
+            S.beyond = min2(S.beyond, theta);
+            theta -= S.beyond;
+            if (theta < 1e-9) return;
             double w = angular_weight(A, n) + angular_weight(B, n);
             if (w + at <= 0) return;
             // Where the joint was already turning before the stop, for the
@@ -116,7 +122,7 @@ void World::solve_limits(double h) {
             // Only the axis is brought back, by the shortest way.
             V3 from = rotate(qexp(sw), unit[t]), to = rotate(qexp(cl), unit[t]);
             push(J.stop[0], rotate(A.q, qlog(from_to(from, to))));
-        }
+        } else J.stop[0].beyond = 0;
         // The twist, about the child's own axis; near the edge of what it
         // means it is let go.
         double tw = clamp(ang[t], J.def.lo[t], J.def.hi[t]) - ang[t];
@@ -124,16 +130,16 @@ void World::solve_limits(double h) {
             double swing = dsqrt(sw[s1] * sw[s1] + sw[s2] * sw[s2]);
             double sure = 1 - smoothstep((swing - 140 * deg) / (25 * deg));
             push(J.stop[1], rotate(B.q, unit[t]) * (tw * sure));
-        }
+        } else J.stop[1].beyond = 0;
     }
 }
 
 // What each muscle can give at the speed its joint is moving, and the
 // feed-forward torque within that.
 void World::muscles(double h) {
-    (void)h;
     for (auto& b : bodies) b.muscle_torque = {};
     for (auto& J : joints) {
+        for (auto& S : J.stop) S.beyond = bodies[J.b].led ? pi : max2(0, S.beyond - turns_back_at * h);
         if (bodies[J.b].led) continue;
         J.ff_axes = J.most = J.least = {};
         J.stop[0].push = J.stop[1].push = 0;
@@ -244,6 +250,8 @@ void World::find_contacts() {
                     ct.off = -params.yard;
                     ct.vn = dot(b.velocity_at(at), n);
                     ct.anchor = b.x_prev + rotate(b.q_prev, ct.local);
+                    // (Beyond it already, as the feet of a man who knelt with his back to it, it is not shot out of it, but comes out by and by.)
+                    ct.off = min2(ct.off, dot(ct.anchor, n) + comes_out_at * params.dt / params.substeps);
                     contacts_.push_back(ct);
                 }
             }
