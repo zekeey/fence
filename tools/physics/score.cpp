@@ -433,7 +433,11 @@ int main(int argc, char** argv) {
     std::printf("      (0 is perfect; seed %d)\n", seed);
     if (out)
         if (FILE* f = std::fopen(out, "w")) {
-            for (const Row& r : table) std::fprintf(f, "%s %.4f %.3f\n", r.name.c_str(), r.now, r.bad());
+            for (const Row& r : table) {
+                std::fprintf(f, "%s %.4f %.3f", r.name.c_str(), r.now, r.bad());
+                if (r.keep) std::fprintf(f, " %g %g %g", r.low, r.high, r.unit);      // (Its band, for land.sh, that judges it on several seeds together.)
+                std::fprintf(f, "\n");
+            }
             std::fprintf(f, "SCORE %.3f 0\n", sum);
             std::fclose(f);
         }
