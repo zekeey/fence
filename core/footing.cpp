@@ -48,7 +48,10 @@ void Footing::step(const V3& change, const V3& right, const bool (&air)[2], cons
 
 bool Footing::gives(double rests) {
     if (!gives_) return false;
-    stands();
+    // His knee catches the fall. His weight is still where it was over his feet.
+    v_ = staggers_ = {};
+    unsteady_ = 0;
+    gives_ = false;
     ++gave;
     rests_ = rests;
     return true;
