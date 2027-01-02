@@ -461,6 +461,7 @@ struct Combatant {
     void digest(Digest& mix) const;                 // All that the rules go by.
     double fresh() const;          // 1 while he has breath, less as the last of it goes.
     double pace() const;           // How long he takes over things: 1 for a sound man.
+    void shocks(const V3& push) { shock_ += push; }      // A blow has met him, or his blade.
 
 private:
     bool has_ = true;
@@ -513,6 +514,7 @@ private:
     double beat_ = timing::beat;   // The beat his answer has to keep, s,
     bool beaten_down_ = false;
     double give_ = 0, give_v_ = 0; // and how his blade gives as it takes a blow.
+    V3 shock_;                     // What of a blow has not yet gone through his trunk, m/s.
     ArmFlow flow_;                 // His arm on its way into a parry, from one to another, and back on guard.
     double runs() const;           // How long the stroke he is drawn back for takes, s.
     void aim(const World& w, const Order& o, const Human& him);

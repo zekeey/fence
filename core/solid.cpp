@@ -549,7 +549,8 @@ void Duel::solid(const ArmPose (&was)[2]) {
             off = max2(off, M.barred > 0.03 ? len(r.a[k] - F.asks[k]) : min2(len(r.a[k] - F.wants[k]), len(r.a[k] - F.asks[k])));
             M.held_v[k] = (r.a[k] - was[i].a[k]) / dt;
         }
-        M.barred = !F.leads && (F.pushed || F.pulls) && off > 0.20 ? M.barred + dt : 0;
+        // (Out of what barred it he draws it back a moment more, and then goes round: not as far as his arm will go.)
+        M.barred = F.leads || off <= 0.20 ? 0 : F.pushed ? min2(M.barred + dt, 0.06) : F.pulls ? M.barred - dt : 0;
         M.drawn_back = clamp(M.drawn_back + (draws_out ? draws : M.wards_now() ? -draws : M.barred > 0.03 ? draws : -lets_out) * dt, 0, farthest);
         M.held_off = F.pushed || F.leads || off > 0.01 || M.drawn_back > 0;
         M.p.bends(w, M.h, M.weapon, r, M.sword);

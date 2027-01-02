@@ -170,7 +170,15 @@ ArmPose Combatant::drags(const World& w, const Combatant& him, const ArmPose& wa
         c.q = qnormalize(qexp(c.w * h_) * c.q);
     }
     if (c.t > (him.flesh.out ? 2.6 : most_held)) c.on = false;
-    if (!c.on) { c.eases = 1; c.pull = {}; }
+    if (!c.on) {
+        c.eases = 1;
+        c.pull = {};
+        // (Out of him again it goes on as it goes, and from there back to where he holds it.)
+        if (doing == Doing::Recovering || doing == Doing::Guarding || doing == Doing::Hurt || doing == Doing::Beaten) {
+            comes_out();
+            if (flow_.on()) return flow_.step(rest_, dt);
+        }
+    }
     ArmPose r = p.reaches(h, wants, sword, c.x, c.q);
     // (An arm has weight: each joint comes up to speed and stops in its own time, but for the blow itself, which stops it short.)
     const ArmPose was = p.told();

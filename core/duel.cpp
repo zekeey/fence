@@ -187,6 +187,7 @@ void Combatant::enter(World& w, int id, V3 at, double yaw, Sword s) {
     weapon = give_sword(w, h, s);
     from = rest_ = drawn(s).point_at(0, 0);
     p.place(w, h, at, yaw, s);
+    p.bends(w, h, weapon, from, s);      // (With his sword up: it does not fly up from beside his knee, and through the floor.)
 }
 
 void Combatant::go(Doing d, double seconds) {
@@ -214,7 +215,7 @@ void Combatant::stop(double seconds, const V3& push) {
     flow_.thrown(p.told(), sword == Sword::Sabre ? 0.30 : sword == Sword::Epee ? 0.38 : 0.26, min2(0.62 * seconds, 0.50));
     spent = true;
     if (!told_to_ward_) told_ = 0;
-    p.jolt(push);
+    shock_ += push;
 }
 
 // Struck down out of its place.
@@ -243,7 +244,7 @@ void Combatant::wounded(double seconds, const V3& push) {
     if (!told_to_ward_) told_ = 0;
     open_for = 0;
     answering = guesses = false;
-    p.jolt(push);
+    shock_ += push;
 }
 
 void Combatant::disarm(World& w, const V3& push) {
@@ -544,6 +545,10 @@ ArmPose Combatant::warding() const { return cut == Cut::Thrust ? drawn(sword).pa
 
 void Combatant::think(World& w, const Order& o, const Combatant& him, const Sight& was, const Exchange& ex) {
     const double dt = w.params.dt;
+    // (A blow goes through him in a few hundredths of a second, not between one tick and the next.)
+    const V3 now_ = shock_ * (1 - dexp(-dt / 0.015));
+    p.jolt(now_);
+    shock_ -= now_;
     t += dt;
     away_ = len(flat(was.root - p.root));
     due_ = was.due;
@@ -960,7 +965,7 @@ void Combatant::holds_on(const World& w, const Combatant& him, Wish& in) {
     else if (caught.eases > 0) {
         // (Out again, he takes it back to what he is at.)
         caught.eases = max2(0, caught.eases - w.params.dt / 0.16);
-        in.arm = mix(in.arm, p.told(), 0.94 * smoothstep(caught.eases));
+        if (!flow_.on()) in.arm = mix(in.arm, p.told(), 0.94 * smoothstep(caught.eases));
     }
 }
 
@@ -1438,7 +1443,7 @@ void Duel::meet() {
             A.wards_from(max2(0.05, beat * (perfect ? timing::wards_late : heavy ? timing::wards_heavy : timing::wards_again) - A.dulled()));
             const bool first = exchange.turns == 1;
             // (A parry he was wound up for beats the other's blade away: it takes his breath, but gives no surer hit.)
-            if (B.braced) { A.wind = max2(0, A.wind - 0.12); A.p.jolt(back * 1.2); }
+            if (B.braced) { A.wind = max2(0, A.wind - 0.12); A.shocks(back * 1.2); }
             if (first) A.wind = max2(0, A.wind - timing::parried_costs);
             B.open_for = timing::riposte;
             B.flurry = 0;
@@ -1447,7 +1452,7 @@ void Duel::meet() {
             if (perfect) B.wrests = timing::seizes;
             // (To take a blow on the blade costs him some breath, too; exactly met, it gives him heart.)
             B.wind = min2(1, max2(0, B.wind + (perfect ? 0.10 : !first || B.braced ? 0 : -timing::parrying_costs * weight(A.sword) * (heavy ? 1.6 : 1))));
-            B.p.jolt(back * -0.7);
+            B.shocks(back * -0.7);
             say(Event::Clash, 1 - i, met[i].at, perfect ? 2.6 : 1.9);
             say(perfect ? Event::Perfect : Event::Parried, 1 - i, met[i].at, 1);
             // (Then there is nothing left to tear from him.)
@@ -1470,7 +1475,7 @@ void Duel::meet() {
                 A.gather_again();
             } else {
                 A.stop(timing::blocked, back * 1.5);
-                B.p.jolt(back * -0.8);
+                B.shocks(back * -0.8);
                 say(Event::Blocked, 1 - i, met[i].at, 1);
             }
         } else if (fate[i].what == 3) {
@@ -1777,7 +1782,7 @@ void Combatant::digest(Digest& mix) const {
     mix(has_); mix(point_); mix(point_v_); mix(stray_); mix(astray_); mix(told_); mix(told_for_); mix(told_to_ward_); mix(skipped_); mix(skips_to_); mix(skip_for_); mix(skip_press_);
     mix(last_sort_); mix(again_); mix(since_); mix(exposed_); mix(owed_); mix(wards_); mix(run_); mix(beat_); mix(over_);
     for (const Carriage* c : {&carried_, &carried_from_}) { mix(c->reach); mix(c->bow); mix(c->roll); mix(c->sink); }
-    mix(beaten_down_); mix(give_); mix(give_v_); mix(cut_error); mix(parry_drift_); mix(finds_); mix(carries_on_); mix(held_off); mix(close); mix(leans); if (held_off) { mix(barred); mix(drawn_back); for (const V3& v : held_v) mix(v); } mix(founds_); if (founds_) for (const V3& a : found_.a) mix(a); mix(ring_); mix(held_);
+    mix(beaten_down_); mix(give_); mix(give_v_); mix(shock_); mix(cut_error); mix(parry_drift_); mix(finds_); mix(carries_on_); mix(held_off); mix(close); mix(leans); if (held_off) { mix(barred); mix(drawn_back); for (const V3& v : held_v) mix(v); } mix(founds_); if (founds_) for (const V3& a : found_.a) mix(a); mix(ring_); mix(held_);
     mix(shoved_); mix(shoved_for_); mix(shoved_all_); mix(slides_); mix(slides_for_); mix(static_cast<int>(shows_)); mix(shows_t_); mix(shows_much_); mix(himself_); mix(fouls_told_); mix(foul_for_); mix(fouled_ago_); mix(scoops_); mix(takes_up_); mix(at_unarmed_);
     mix(h.vigor); mix(h.limp);
     for (double x : h.limb_strength) mix(x);
