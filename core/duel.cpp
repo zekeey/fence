@@ -11,6 +11,7 @@ void stay_in_yard(V3& move, const V3& root, double yard) {
 }
 
 namespace {
+constexpr double stops_in = 0.05;      // A stroke that is stopped dies away in so long, s.
 constexpr double touching = 0.020, found = 0.040;       // Two blades so near each other have met, m; and if the one was looking for the other.
 
 // The places a man can be open at: where on him, in the reference pose, and how much each is worth going for.
@@ -926,6 +927,17 @@ void Combatant::think(World& w, const Order& o, const Combatant& him, const Sigh
     }
     if (carries_on_ && doing == Doing::Raising && t < 0.10)
         for (int k = 0; k < 4; ++k) in.arm.a[k] += lets_[k] * ((t + dt) * sqr(1 - t / 0.10));
+    // (Stopped or struck, his arm does not come away from one tick to the next: what it had of speed dies away, his sword's with it.)
+    if ((doing == Doing::Beaten || doing == Doing::Hurt) && t < stops_in) {
+        const ArmPose was_ = p.told();
+        if (t < 1.5 * dt) {
+            for (int k = 0; k < 4; ++k) lets_[k] = flow_.goes(k) - (in.arm.a[k] - was_.a[k]) / dt;
+            lets_[4] = flow_.goes(4) - V3{in.arm.turn - was_.turn, in.arm.tip - was_.tip, in.arm.roll - was_.roll} / dt;
+        }
+        const double on = t * sqr(1 - t / stops_in);
+        for (int k = 0; k < 4; ++k) in.arm.a[k] += lets_[k] * on;
+        in.arm.turn += lets_[4].x * on; in.arm.tip += lets_[4].y * on; in.arm.roll += lets_[4].z * on;
+    }
     sword_for_foul(in);
     holds_on(w, him, in);
     bears(in, dt);

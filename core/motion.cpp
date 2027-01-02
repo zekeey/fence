@@ -1118,12 +1118,13 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         return fingers_;
     };
     // The free hand sent to a place: quickly, but never at a jump.
+    constexpr double press_approach = 0.08;
     auto send_left = [&] {
         V3 there = in.left_to;
         if (in.left == Wish::Press) {
             // It goes round his body and not through it: from before him, and then on to the place.
             const V3 off = h.b(HandL).point({-0.030, -0.028, 0}) - in.left_to;
-            there += normalize(fwd * 0.8 - in.left_in) * clamp(0.9 * (len(off) - 0.08), 0, 0.22);
+            there += normalize(fwd * 0.8 - in.left_in) * clamp(0.9 * (len(off) - press_approach), 0, 0.22);
         }
         const V3 want = mirror(rotate(in_chest, there - x[Thorax]));
         V3 now[4];
@@ -1148,7 +1149,16 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         // (Where the hand cannot both be there and lie so, it is there, and lies as nearly so as it can.)
         for (int again = 0; again < 3 && arm_reach(plan, {-0.030, -0.028, 0}, want, turn, axis_y, about, now, again ? 8 : 12, &reached, &lay) > 0.015 && in.left == Wish::Press; ++again)
             turn = qslerp(turn, lay, 0.7);
-        for (int k = 0; k < 4; ++k) arm_[1][k] = arm_[1][k] + clamp_len(now[k] - arm_[1][k], in.left_quick * dt);
+        // Keep the shoulder and elbow together as the palm comes down on a wound.
+        const double step = in.left_quick * dt;
+        if (in.left == Wish::Press) {
+            double most = 0;
+            for (int k = 0; k < 4; ++k) most = max2(most, len(now[k] - arm_[1][k]));
+            const double part = most > step ? step / most : 1;
+            for (int k = 0; k < 4; ++k) arm_[1][k] += (now[k] - arm_[1][k]) * part;
+        } else {
+            for (int k = 0; k < 4; ++k) arm_[1][k] += clamp_len(now[k] - arm_[1][k], step);
+        }
     };
     // Neither arm goes through himself, nor the free one through the other.
     auto keeps = [&](int s, double holds, double turns, const V3* blade = nullptr, const V3* as_it_was = nullptr) {
@@ -1182,8 +1192,10 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
             const HandAt now = hand_at(plan, arm_[s]);
             const V3 off = goal - now.x - rotate(now.q, palm_at);
             const double near_ = 1 - smoothstep((len(off) - 0.12) / 0.10);
-            if (near_ > 0) {
-                const HandAt there{now.x + clamp_len(off * near_, 0.02), now.q};
+            // As the palm settles, leave the last of the reach to send_left.
+            const double assist = smoothstep((len(off) - palm) / (press_approach - palm));
+            if (near_ > 0 && assist > 0) {
+                const HandAt there{now.x + clamp_len(off * near_, 0.02 * assist), now.q};
                 keeps_off(plan, arm_[s], what, n, 0.4, 0.002, none, &there);
             }
         }
