@@ -22,8 +22,9 @@ constexpr double eases_out = 1.0;            // What is in something already com
 constexpr double draws = 2.4, lets_out = 1.3, farthest = 0.34, draws_off = 2;      // m/s, m/s, m, m/s.
 constexpr double most_drawn = 0.45;      // By then it is out of him, one way or another, s.
 constexpr double most_turn = 42, most_change = 11;      // rad/s, and so much from one tick to the next.
-constexpr double comes_back = 55;      // (and it is there not at once but by and by, 1/s.)
+constexpr double comes_back = 30, raises = 55, strikes_on = 165;      // (and it is there not at once but by and by, 1/s.)
 constexpr double follows = 26, starts = 1400;      // Free again, a joint goes back to what he is at, rad/s and rad/s^2 at the most.
+constexpr double heaves = 5;           // And so much faster or slower the point goes from one tick to the next, m/s.
 // How readily a joint gives: the girdle little, the wrist most.
 constexpr double yields[joints_] = {0.20, 0.75, 1.0, 1.25};
 constexpr int chain[joints_] = {ClavR, UpperArmR, ForearmR, HandR};
@@ -146,21 +147,48 @@ void bears(Fighter& f) {
     if (f.bears > 0) for (int k = 0; k < joints_; ++k) f.a[k] = f.goes_on[k] + clamp_len(f.a[k] - f.goes_on[k], f.bears);
 }
 
+// What is pushed aside is not the joints alone but the blade with them, and its far end is the slowest to move: of all the ways an arm
+// can give it takes the one that does not whip the point round. (As if the point weighed that much against the joints.)
+constexpr double point_weighs = 0.5;
+void eases(const Fighter& f, const double (&J)[numbers], double (&by)[numbers]) {
+    for (int k = 0; k < numbers; ++k) by[k] = J[k] * yields[k / 3];
+    if (f.bears <= 0) return;
+    const SwordDef& d = sword_def(f.m->sword);
+    const V3 r = rotate(f.lies.q, V3{0, d.blade, d.curve} - d.com);
+    V3 T[numbers], sum{};
+    double A[3][4] = {{1 / point_weighs, 0, 0, 0}, {0, 1 / point_weighs, 0, 0}, {0, 0, 1 / point_weighs, 0}};
+    for (int k = 0; k < numbers; ++k) {
+        T[k] = f.by[k] + cross(f.about[k], r);
+        const double t[3] = {T[k].x, T[k].y, T[k].z}, y = yields[k / 3];
+        for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) A[i][j] += t[i] * t[j] * y;
+        sum += T[k] * by[k];
+    }
+    A[0][3] = sum.x; A[1][3] = sum.y; A[2][3] = sum.z;
+    for (int i = 0; i < 3; ++i)
+        for (int j = i + 1; j < 3; ++j) { const double m = A[j][i] / A[i][i]; for (int k = i; k < 4; ++k) A[j][k] -= m * A[i][k]; }
+    double u[3];
+    for (int i = 2; i >= 0; --i) { u[i] = A[i][3]; for (int j = i + 1; j < 3; ++j) u[i] -= A[i][j] * u[j]; u[i] /= A[i][i]; }
+    for (int k = 0; k < numbers; ++k) by[k] -= dot(T[k], V3{u[0], u[1], u[2]}) * yields[k / 3];
+}
+
 // An arm gives so much.
 void gives(Fighter& f, const double (&J)[numbers], double much, double most = 0.12) {
+    double by[numbers];
+    eases(f, J, by);
     for (int k = 0; k < joints_; ++k) {
         const auto& j = f.m->h.plan.seg[chain[k]].j;
         V3& a = f.a[k];
         const V3& w = f.wants[k];
-        a += clamp_len(V3{J[k * 3], J[k * 3 + 1], J[k * 3 + 2]} * (much * yields[k] * f.firm), most);
+        a += clamp_len(V3{by[k * 3], by[k * 3 + 1], by[k * 3 + 2]} * (much * f.firm), most);
         a = {clamp(a.x, min2(j.lo.x, w.x), max2(j.hi.x, w.x)), clamp(a.y, min2(j.lo.y, w.y), max2(j.hi.y, w.y)), clamp(a.z, min2(j.lo.z, w.z), max2(j.hi.z, w.z))};
     }
     bears(f);
     f.pushed = true;
 }
 double weighs(const Fighter& f, const double (&J)[numbers]) {
-    double w = 0;
-    for (int k = 0; k < numbers; ++k) w += sqr(J[k]) * yields[k / 3] * f.firm;
+    double w = 0, by[numbers];
+    eases(f, J, by);
+    for (int k = 0; k < numbers; ++k) w += J[k] * by[k] * f.firm;
     return w;
 }
 
@@ -345,7 +373,7 @@ void Duel::solid(const ArmPose (&was)[2]) {
                 V3 with = (F.asks[k] - M.asked[k]) / dt;
                 if (!M.asks || len(with) > 30) with = {};
                 const V3 off = F.wants[k] - was[i].a[k] - with * dt;
-                V3 v = with + clamp_len(off * (wards ? 1 / dt : M.through() >= 0 ? 3 * comes_back : comes_back), min2(follows, dsqrt(1.1 * starts * len(off))));
+                V3 v = with + clamp_len(off * (wards ? 1 / dt : M.through() >= 0 ? strikes_on : M.doing == Doing::Raising ? raises : comes_back), min2(follows, dsqrt(1.1 * starts * len(off))));
                 v = M.held_v[k] + clamp_len(v - M.held_v[k], starts * dt);
                 F.goes[k] = v * dt;
             } else F.goes[k] = F.wants[k] - was[i].a[k];
@@ -368,6 +396,15 @@ void Duel::solid(const ArmPose (&was)[2]) {
             const double goes = len(to.at(e) - F.lies.at(e)) / dt, most = wards ? 30 : M.doing == Doing::Raising ? 24 : 16;      // m/s.
             if (goes > most) {
                 for (int k = 0; k < joints_; ++k) { F.goes[k] = F.goes[k] * (most / goes); then[k] = F.a[k] + F.goes[k]; }
+                stands(F, then, part(T, 1, dt), seg, to);
+            }
+        }
+        // (Nor does all four together bring the point to speed, or stop it, harder than an arm does with a sword in it.)
+        if (M.held_off && !F.leads && !M.led) {
+            const V3 e = V3{0, d.blade, d.curve} - d.com;
+            const double more = len(to.at(e) - F.lies.at(e) - M.tip_goes) / dt;
+            if (more > heaves) {
+                for (int k = 0; k < joints_; ++k) { const V3 on = M.held_v[k] * dt; F.goes[k] = on + (F.goes[k] - on) * (heaves / more); then[k] = F.a[k] + F.goes[k]; }
                 stands(F, then, part(T, 1, dt), seg, to);
             }
         }
