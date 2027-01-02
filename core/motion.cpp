@@ -16,11 +16,27 @@ Q hangs(const V3& top, const V3& bottom, const V3& front) {
     const V3 y = normalize(top - bottom), x = normalize(cross(front, y), {1, 0, 0});
     return from_axes(x, y, cross(x, y));
 }
+// A leg from hip to ankle. Knee and hip fold about one axis, and both bones hang from it: so however low he kneels, or high he draws
+// his knee up, neither is ever turned about itself (as one is that looks for its front along its own length).
+Leg folded(const V3& hip, const V3& ankle, double l1, double l2, const V3& across) {
+    const V3 to = ankle - hip;
+    const double D = clamp(len(to), absd(l1 - l2) + 1e-4, l1 + l2 - 1e-4);
+    const V3 d = normalize(to, -up), hinge = normalize(across - d * dot(across, d), {1, 0, 0});
+    const double x = (l1 * l1 + D * D - l2 * l2) / (2 * D);
+    Leg g;
+    g.knee = hip + d * x + cross(hinge, d) * dsqrt(max2(0, l1 * l1 - x * x));
+    const V3 a = normalize(hip - g.knee), b = normalize(g.knee - (hip + d * D));
+    g.thigh = from_axes(hinge, a, cross(hinge, a));
+    g.shin = from_axes(hinge, b, cross(hinge, b));
+    return g;
+}
 
 namespace {
 
 // How much it matters, in going round himself, that his sword hand stays where it is.
 constexpr double sword_holds = 6;
+// How far an ankle folds with the sole on the floor, rad.
+constexpr double ankle_folds = 0.52;
 // How far the fingers can roll a handle and still have it, rad.
 constexpr double fist_rolls = 0.42;
 const V3 closed_hand[4] = {{0, 0, -1.25}, {0, 0, -1.35}, {0.3, 0, -0.6}, {0, 0, -0.6}};
@@ -1038,6 +1054,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         };
         const double leg = l1 + l2 - 0.012;
         const V3 hip = hip_at(s, height);
+        const V3 across = rotate(yaw_q(yaw + 0.6 * wrap_angle(f.turned - yaw)), axis_x);
         double heel = flat_on;
         lifted(flat_on);
         if (len(ankle[s] - hip) > leg) {
@@ -1051,6 +1068,22 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
                 }
             heel = hi;
         }
+        // Nor does an ankle fold farther than it can: with his knee out over his toes his heel leaves the floor.
+        const V3 sunk = hip_at(s, sink_ == 0 ? height : min2(height, sink_));
+        auto folds = [&](double pitch) {
+            lifted(pitch);
+            return joint_angles_of(conj(folded(sunk, ankle[s], l1, l2, across).shin) * sole_q[s]).x;
+        };
+        // (On his knee he sits on that heel, and it gives as far as it must.)
+        const double most = ankle_folds + (s == 1 ? 0.8 * knelt : 0);
+        if (!(s == 1 && in.kick >= 0) && folds(heel) > most) {
+            double lo = heel, hi = 1.05;
+            for (int k = 0; k < 14; ++k) {
+                const double mid = 0.5 * (lo + hi);
+                (folds(mid) > most ? lo : hi) = mid;
+            }
+            heel = hi;
+        }
         // (It comes up and goes down quickly, but not from one moment to the next; what is still wanting he sinks.)
         f.pitch = fresh_ ? heel : f.pitch + clamp(heel - f.pitch, -16 * dt, 16 * dt);
         lifted(f.pitch);
@@ -1061,18 +1094,24 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     const double was_sunk = sink_ == 0 ? height : sink_;
     sink_ = sink_ == 0 ? height : ease(sink_, height, 30, dt);
     // (Down at once if his legs ask for it, up again by and by.)
-    height = sink_ = max2(min2(sink_, height), was_sunk - 3.5 * dt);
+    height = max2(min2(sink_, height), was_sunk - 3.5 * dt);
+    // (And no lower than that his knees lie on the floor.)
+    for (int k = 0; k < 2; ++k) {
+        double wants = 0;
+        for (int s = 0; s < 2; ++s) wants = max2(wants, 0.052 - folded(hip_at(s, height), ankle[s], l1, l2, rotate(yaw_q(yaw + 0.6 * wrap_angle(foot_[s].turned - yaw)), axis_x)).knee.y);
+        height += wants;
+    }
+    sink_ = height;
     x[Pelvis] = {pel_at.x, height, pel_at.z};
 
     auto hang = [&](int i) { x[i] = x[plan.seg[i].parent] + rotate(q[plan.seg[i].parent], plan.anchor_parent(i)) - rotate(q[i], plan.anchor_child(i)); };
     for (int i : {Abdomen, Thorax, Neck, Head}) hang(i);
     for (int s = 0; s < 2; ++s) {
         const V3 hip = x[Pelvis] + rotate(q[Pelvis], plan.anchor_parent(thigh(s)));
-        const V3 knees = normalize(rotate(yaw_q(yaw + 0.6 * wrap_angle(foot_[s].turned - yaw)), {0, 0.0, -1}));
-        const V3 knee = bent(hip, ankle[s], l1, l2, knees);
-        q[thigh(s)] = hangs(hip, knee, knees);
+        const Leg leg = folded(hip, ankle[s], l1, l2, rotate(yaw_q(yaw + 0.6 * wrap_angle(foot_[s].turned - yaw)), axis_x));
+        q[thigh(s)] = leg.thigh;
         hang(thigh(s));
-        q[shin(s)] = hangs(knee, ankle[s], knees);
+        q[shin(s)] = leg.shin;
         hang(shin(s));
         q[foot(s)] = sole_q[s];
         hang(foot(s));
