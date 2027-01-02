@@ -63,6 +63,7 @@ struct Fighter {
     bool pulls = false;            // He draws back the sword as it lies, to get it free.
     bool known = false, pushed = false, on_him = false;
     bool leads = false;            // It is the line of the thrust that says where it goes (keeps_line).
+    bool drawn = false;            // (The new movement: what he does is a stroke under way, drawn as it goes.)
 };
 
 Lies part(const Body& b, double u, double dt) { return {b.x + b.v * (u * dt), qnormalize(qexp(b.w * (u * dt)) * b.q)}; }
@@ -207,7 +208,7 @@ double gives_way(const Combatant& m) {
 // A thrust goes straight. What the arm does is drawn from a few places, and between them, and with the body that carries it, the
 // point would weave about; so here, where it is known how his body goes, the joints are set that it does not: on its way out the point
 // goes to the place it is meant for and nowhere else, and in the other man the whole blade keeps to the line on which it went in.
-bool keeps_line(Fighter& F, const ArmPose& was, const Lies& chest, double dt) {
+bool keeps_line(Fighter& F, const ArmPose& was, const Lies& chest, double dt, bool mover) {
     Combatant& M = *F.m;
     const bool in = M.caught.on && M.caught.point, goes = !in && M.act != Act::Cut && M.through() >= 0 && !M.spent;
     if (!in && !goes) return false;
@@ -230,7 +231,8 @@ bool keeps_line(Fighter& F, const ArmPose& was, const Lies& chest, double dt) {
     }
     const V3 a = normalize(cross(line, absd(line.y) < 0.9 ? axis_y : V3{1, 0, 0})), b = cross(line, a);
     // (Was he held off from where he set out, he comes to the stroke by and by.)
-    for (int k = 0; k < joints_; ++k) {
+    // (With the new movement that is the mover's: what he is off the stroke is in what it has of him, and dies away there.)
+    for (int k = 0; k < joints_ && !mover; ++k) {
         V3 &at = M.off_line[k], &v = M.off_goes[k];
         if (!M.led) { at = was.a[k] - F.wants[k]; v = M.held_off ? M.held_v[k] : V3{}; }
         constexpr double quick = 38;
@@ -293,6 +295,12 @@ bool keeps_line(Fighter& F, const ArmPose& was, const Lies& chest, double dt) {
 // Between what both mean to do and what comes of it. `was`: how each held his arm at the end of the last tick.
 void Duel::solid(const ArmPose (&was)[2]) {
     const double dt = w.params.dt;
+    // The new movement (mover.hpp). What each man does has only asked where his arm is to be; the mover says where it goes for that
+    // with nothing in its way (Performer::free), here it is seen what is in its way, and the mover is told what came of it
+    // (Performer::bends). So the mover alone knows how fast each joint goes, and what was kept of that here (held_v, the way back of an
+    // arm that was held off, the spring onto a thrust's line) is not used.
+    const bool mover = w.params.mover;
+    V3 meant_[2][joints_];
     Fighter f[2];
     double fastest = 0;
     for (Combatant& M : man) {
@@ -309,22 +317,80 @@ void Duel::solid(const ArmPose (&was)[2]) {
         Combatant& M = man[i];
         // (Down on the floor he moves his sword as he can, and nothing here moves it; but it is steel, and the other's does not go through it.)
         if (M.armed() && !M.flesh.out) f[i].sword = &w.bodies[M.weapon];
-        if (!M.armed() || !M.p.on || M.floored() || M.flesh.out || !M.p.carries_sword()) { M.lets_be(); continue; }
+        const bool upright = M.p.on && !M.floored() && !M.flesh.out;
+        if (!M.armed() || !M.p.on || M.floored() || M.flesh.out || !M.p.carries_sword()) { M.lets_be(); if (mover) M.p.moves(w, M.h, M.weapon, M.sword, upright); continue; }
         const Body& T = M.h.b(Thorax);
-        if (len(T.v) * dt > 0.25) { M.lets_be(); continue; }       // (Put somewhere else.)
+        if (len(T.v) * dt > 0.25) { M.lets_be(); if (mover) M.p.moves(w, M.h, M.weapon, M.sword, upright); continue; }       // (Put somewhere else.)
         Fighter& F = f[i];
         F.m = &M;
         for (const auto& g : w.grips) if (g.weapon == M.weapon && g.hand == M.h.first_body + HandR) { F.fist = g.at_hand; F.held = g.nominal_at; }
-        const ArmPose wants = M.p.now();
+        // (Warding he needs his sword out there: he holds nothing back, and only draws the point off the other's body, below.)
+        const bool wards = M.wards_now();
+        // (With the new movement: what is asked of him; that, with his sword held so much farther back if it is; and where his arm goes for it.)
+        ArmPose asks = mover ? M.p.asked() : M.p.now();
+        V3 meant[joints_];
+        for (int k = 0; k < joints_; ++k) F.asks[k] = meant[k] = asks.a[k];
+        if (mover) {
+            F.in_hand = asks.in_hand(M.sword);
+            F.firm = gives_way(M) / weight(M.sword);
+            for (int k = 0; k < joints_; ++k) { F.a[k] = was[i].a[k]; F.wants[k] = asks.a[k]; }
+        }
+        if (mover && M.barred > 0.03 && !M.caught.on && M.through() < 0 && !wards) {
+            // (Under the other's blade, say, and he would have it over his head: as below. But here it is asked of the mover as everything
+            // is, from where the sword lies and no faster than he draws: so it gets under way as an arm does.)
+            Fighter G = F;
+            const Lies chest{T.x, T.q};
+            stands(G, G.wants, chest, G.seg, G.lies);
+            const V3 to = rotate(G.lies.q, axis_y);
+            stands(G, G.a, chest, G.seg, G.lies);
+            const V3 along = rotate(G.lies.q, axis_y);
+            if (dot(to, along) < 0.8 && M.drawn_back < farthest - 1e-6) {
+                F.pulls = true;
+                learns(G, chest);
+                double J[numbers];
+                for (int k = 0; k < numbers; ++k) J[k] = -dot(G.by[k], along);
+                for (int k = 0; k < joints_; ++k) G.wants[k] = G.a[k];
+                gives(G, J, draws * dt / (weighs(G, J) + 1e-3), 0.5);
+                for (int k = 0; k < joints_; ++k) meant[k] = whole(G.a[k]);
+                M.p.from_here();
+            }
+        }
+        if (mover && !F.pulls && M.drawn_back > 0 && !M.caught.on && (!wards || M.in_him)) {
+            // (Where he would have it, but so much farther back.)
+            Fighter G = F;
+            for (int k = 0; k < joints_; ++k) G.a[k] = G.wants[k] = asks.a[k];
+            const Lies chest = part(T, 1, dt);
+            V3 from;
+            for (int again = 0; again < 4; ++again) {
+                stands(G, G.a, chest, G.seg, G.lies);
+                if (again == 0) from = G.lies.x;
+                const V3 along = rotate(G.lies.q, axis_y);
+                const double still = M.drawn_back + dot(G.lies.x - from, along);
+                // (To the last of it: with the new movement it does not end at a step.)
+                if (still < (again ? 0.004 : 1e-6)) break;
+                learns(G, chest);
+                double J[numbers];
+                for (int k = 0; k < numbers; ++k) J[k] = -dot(G.by[k], along);
+                gives(G, J, min2(still, 0.12) / (weighs(G, J) + 1e-3), 0.5);
+            }
+            for (int k = 0; k < joints_; ++k) meant[k] = whole(G.a[k]);
+        }
+        ArmPose wants = asks;
+        if (mover) {
+            for (int k = 0; k < joints_; ++k) asks.a[k] = meant_[i][k] = meant[k];
+            // (A stroke from when it is raised till it has met something: that is drawn, and how fast it goes is its own. A parry is a
+            // place for the sword, found anew in every tick; it goes there as an arm does.)
+            F.drawn = !F.pulls && M.drawn_back <= 0 && (M.doing == Doing::Raising || M.doing == Doing::Raised || (M.through() >= 0 && !M.spent));
+            // (A parry has to be there in time. All else that is not drawn, a sword that comes back from a stroke, or is held,
+            // or drawn out of a man, has no such hurry, and is the gentler for it.)
+            wants = M.p.free(M.h, asks, M.sword, dt, F.drawn, wards ? 1 : 0.35);
+        }
         F.in_hand = F.lies_in_hand = wants.in_hand(M.sword);
         F.lay_in_hand = was[i].in_hand(M.sword);
         F.firm = gives_way(M) / weight(M.sword);
-        for (int k = 0; k < joints_; ++k) { F.a[k] = was[i].a[k]; F.wants[k] = wants.a[k]; F.before[k] = M.flow_goes(k); }
-        for (int k = 0; k < joints_; ++k) F.asks[k] = wants.a[k];
-        // (Warding he needs his sword out there: he holds nothing back, and only draws the point off the other's body, below.)
-        const bool wards = M.wards_now();
+        for (int k = 0; k < joints_; ++k) { F.a[k] = was[i].a[k]; F.wants[k] = wants.a[k]; F.before[k] = mover ? M.p.went(k) : M.flow_goes(k); }
         // (Under the other's blade, say, and he would have it over his head: along that line it would never come free.)
-        if (M.barred > 0.03 && !F.leads && !M.caught.on && M.through() < 0 && !wards) {
+        if (!mover && M.barred > 0.03 && !F.leads && !M.caught.on && M.through() < 0 && !wards) {
             Fighter G = F;
             const Lies chest{T.x, T.q};
             stands(G, G.wants, chest, G.seg, G.lies);
@@ -342,7 +408,7 @@ void Duel::solid(const ArmPose (&was)[2]) {
                 for (int k = 0; k < joints_; ++k) F.wants[k] = G.a[k];
             }
         }
-        if (!F.pulls && M.drawn_back > 0.002 && !M.caught.on && (!wards || M.in_him)) {
+        if (!mover && !F.pulls && M.drawn_back > 0.002 && !M.caught.on && (!wards || M.in_him)) {
             // (Where he would have it, but so much farther back.)
             Fighter G = F;
             for (int k = 0; k < joints_; ++k) G.a[k] = wants.a[k];
@@ -361,12 +427,14 @@ void Duel::solid(const ArmPose (&was)[2]) {
             }
             for (int k = 0; k < joints_; ++k) F.wants[k] = G.a[k];
         }
-        F.leads = keeps_line(F, was[i], part(T, 1, dt), dt);
+        F.leads = keeps_line(F, was[i], part(T, 1, dt), dt, mover);
         if (!F.leads) M.thrusts_along = {};
         for (int k = 0; k < joints_; ++k) {
+            // (With the new movement where he would have it is where he goes, if nothing is in the way: it is continuous already.)
+            if (mover) F.goes[k] = F.wants[k] - was[i].a[k];
             // (Just off its line it goes on as it went: where he would have it now he is only about to say.)
             // (But not if it has been stopped: then it is stopped, all of it at once.)
-            if (M.led && !F.leads) F.goes[k] = M.doing == Doing::Beaten || M.doing == Doing::Hurt ? F.wants[k] - was[i].a[k] : M.held_v[k] * dt;
+            else if (M.led && !F.leads) F.goes[k] = M.doing == Doing::Beaten || M.doing == Doing::Hurt ? F.wants[k] - was[i].a[k] : M.held_v[k] * dt;
             else if (M.held_off && !F.leads) {
                 // (What was in his way has held him off from what he is at: he comes back to it as an arm does, not at a jump; and if
                 // what he is at moves, he moves with it.)
@@ -391,7 +459,7 @@ void Duel::solid(const ArmPose (&was)[2]) {
         stands(F, then, part(T, 1, dt), seg, to);
         const SwordDef& d = sword_def(M.sword);
         // (Each joint is quick, and all four together would whip the point round.)
-        if (M.held_off && M.through() < 0 && !F.leads && !M.led) {
+        if (!mover && M.held_off && M.through() < 0 && !F.leads && !M.led) {
             const V3 e = V3{0, d.blade, d.curve} - d.com;
             const double goes = len(to.at(e) - F.lies.at(e)) / dt, most = wards ? 30 : M.doing == Doing::Raising ? 24 : 16;      // m/s.
             if (goes > most) {
@@ -400,7 +468,7 @@ void Duel::solid(const ArmPose (&was)[2]) {
             }
         }
         // (Nor does all four together bring the point to speed, or stop it, harder than an arm does with a sword in it.)
-        if (M.held_off && !F.leads && !M.led) {
+        if (!mover && M.held_off && !F.leads && !M.led) {
             const V3 e = V3{0, d.blade, d.curve} - d.com;
             const V3 more = (to.at(e) - F.lies.at(e) - M.tip_goes) / dt;
             if (len(more) > heaves) {
@@ -433,9 +501,9 @@ void Duel::solid(const ArmPose (&was)[2]) {
             for (int k = 0; k < joints_; ++k) { F.seg_lay[k] = F.seg[k]; F.a[k] += F.goes[k] * (1.0 / looks); }
             chest[i] = part(F.m->h.b(Thorax), u, dt);
             F.bears = (F.m->led && !F.leads ? 3 : 1) * most_change * dt;
-            for (int k = 0; k < joints_; ++k) F.goes_on[k] = was[i].a[k] + (F.m->held_off ? F.m->held_v[k] : F.before[k]) * (u * dt);
-            if (F.pushed) bears(F);
+            for (int k = 0; k < joints_; ++k) F.goes_on[k] = was[i].a[k] + (F.m->held_off && !mover ? F.m->held_v[k] : F.before[k]) * (u * dt);
             F.in_hand = look == looks ? F.lies_in_hand : qslerp(F.lay_in_hand, F.lies_in_hand, u);
+            if (F.pushed) bears(F);
             stands(F, F.a, chest[i], F.seg, F.lies);
             F.known = false;
             // (His point is on the other man's body, and he needs it elsewhere, at once: he draws it off him.)
@@ -583,6 +651,33 @@ void Duel::solid(const ArmPose (&was)[2]) {
         }
         const bool draws_out = M.in_him && M.in_him_for > 0.03;
         M.leans = F.on_him ? min2(M.leans + dt, 0.04) : max2(0, M.leans - 2 * dt);
+        if (mover) {
+            // What came of it, which the mover is told. Where nothing was in its way that is where it was going, to the last bit.
+            ArmPose r = M.p.now();
+            const bool touched = F.pushed || F.leads;
+            V3 v[joints_];
+            double fast = most_turn, more = (M.led && !F.leads ? 3 : 1) * most_change;
+            const double lets = more;
+            for (int k = 0; k < joints_; ++k) { v[k] = (F.a[k] - was[i].a[k]) / dt; fast = max2(fast, len(v[k])); }
+            for (int k = 0; k < joints_; ++k) { v[k] = v[k] * (most_turn / fast) - F.before[k]; more = max2(more, len(v[k])); }
+            double off = 0;
+            for (int k = 0; k < joints_; ++k) {
+                // (However hard it is pushed, an arm is not flung round: as below.)
+                r.a[k] = touched ? whole(was[i].a[k] + (F.before[k] + v[k] * (lets / more)) * dt) : F.wants[k];
+                off = max2(off, M.barred > 0.03 ? len(r.a[k] - F.asks[k]) : min2(len(r.a[k] - meant_[i][k]), len(r.a[k] - F.asks[k])));
+            }
+            M.barred = F.leads || off <= 0.20 ? 0 : F.pushed ? min2(M.barred + dt, 0.06) : F.pulls ? M.barred - dt : 0;
+            M.drawn_back = clamp(M.drawn_back + (draws_out ? draws : M.wards_now() ? -draws : M.barred > 0.03 ? draws : -lets_out) * dt, 0, farthest);
+            M.p.bends(w, M.h, M.weapon, r, M.sword);
+            // (Held off: something was in his way, and he is not yet back at what he is at. What the mover still has of a leap in what
+            // he was asked is not that.)
+            M.held_off = F.pushed || F.pulls || F.leads || M.drawn_back > 0 || (M.held_off && M.p.astray() > 0.002);
+            for (int k = 0; k < joints_; ++k) { M.held_v[k] = M.held_off ? (r.a[k] - was[i].a[k]) / dt : V3{}; M.asked[k] = F.asks[k]; }
+            if (!M.held_off) M.barred = M.leans = 0;
+            M.asks = true;
+            M.led = F.leads;
+            continue;
+        }
         if (!M.held_off && !F.pushed && !draws_out && !F.leads) { M.lets_be(); continue; }
         ArmPose r = M.p.now();
         double off = 0;

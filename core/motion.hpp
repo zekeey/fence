@@ -13,6 +13,7 @@
 #include <array>
 
 #include "human.hpp"
+#include "mover.hpp"
 #include "school.hpp"
 
 namespace misura {
@@ -202,7 +203,22 @@ public:
     // One tick, before World::step.
     void step(World& w, Human& h, int weapon, const Wish& wish);
     // After `step`, and before World::step: the sword arm has to be so, and not as he was told (solid.cpp).
-    void bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword kind);
+    // (With the new movement it is told what came of the arm, and the sword goes with it only if he has it: `sword`.)
+    void bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword kind, bool sword = true);
+    // ---- The new movement (mover.hpp), while World::params.mover is set. ----
+    // The sword arm as it is asked for in this tick, by `step` and whatever was before it;
+    ArmPose asked() const { return {{arm_[0][0], arm_[0][1], arm_[0][2], arm_[0][3]}, mover_.at(Mover::Turn).x, tip_, roll_}; }
+    // where it goes for that if nothing is in its way (once a tick, and then `bends` with what came of it);
+    ArmPose free(const Human& h, const ArmPose& asked, Sword kind, double dt, bool drawn = false, double quick = 1);
+    // (what is asked now was made from where the arm is, not from what was asked last: Mover::from_here;)
+    void from_here() { for (int k = 0; k < 4; ++k) mover_.from_here(ClavR + k); }
+    // both, for a man whose sword nothing is held against in this tick: the arm goes as the mover has it, or, while his sword is
+    // still coming into his hand or he is off the floor only just, as it is drawn.
+    void moves(World& w, Human& h, int weapon, Sword kind, bool stands);
+    // How fast that joint of the sword arm went in the last tick, rad/s.
+    V3 went(int joint) const { return mover_.went(ClavR + joint); }
+    // How far the sword arm is from what is asked of it, rad, at the joint that is farthest.
+    double astray() const { double far = 0; for (int k = 0; k < 4; ++k) far = max2(far, len(mover_.off(ClavR + k))); return far; }
     // (Not while it is still coming up into his hand.)
     bool carries_sword() const { return seized_ >= 1 && melds_ >= 1 && !bridled_ && !blade_low_; }
     // At the halt only, turn the whole sword arm clear of the other man.
@@ -226,7 +242,11 @@ public:
     // No longer carried: from here on he is a body like any other.
     void let_go(World& w, Human& h, int weapon);
     // The sword arm as it is now.
-    ArmPose now() const { return {{arm_[0][0], arm_[0][1], arm_[0][2], arm_[0][3]}, turn_, tip_, roll_}; }
+    // (With the new movement that is what the mover has, and `arm_` what is asked.)
+    ArmPose now() const {
+        if (moved_ && mover_.knows(ClavR)) return {{mover_.at(ClavR), mover_.at(UpperArmR), mover_.at(ForearmR), mover_.at(HandR)}, mover_.at(Mover::Turn).x, mover_.knows(Mover::Tip) ? mover_.at(Mover::Tip).x : tip_, mover_.knows(Mover::Roll) ? mover_.at(Mover::Roll).x : roll_};
+        return {{arm_[0][0], arm_[0][1], arm_[0][2], arm_[0][3]}, turn_, tip_, roll_};
+    }
     // And as he means it, without what it does to keep off himself (arms.cpp): from this he goes on to the next.
     ArmPose told() const { return {{arm_[0][0] - aside_[0], arm_[0][1] - aside_[1], arm_[0][2] - aside_[2], arm_[0][3] - aside_[3]}, turn_, tip_, roll_}; }
 
@@ -253,7 +273,7 @@ public:
     // (Carried along with him as he falls.)
     void lies_at(const V3& at, const V3& goes) { vel = flat(goes); root = flat(at); }
     // (What of it the next tick goes on from, and no body shows.)
-    void digest(Digest& mix) const { for (const V3& v : aside_) mix(v); mix(hand_off_); mix(hand_round_); mix(melds_); footing.digest(mix); fours.digest(mix); }
+    void digest(Digest& mix) const { for (const V3& v : aside_) mix(v); mix(hand_off_); mix(hand_round_); mix(melds_); footing.digest(mix); fours.digest(mix); if (moved_) mover_.digest(mix); }
 
 private:
     struct Foot {
@@ -294,6 +314,15 @@ private:
     void melds(const BodyPlan& plan, std::array<Q, seg_count>& q, std::array<V3, seg_count>& x, bool armed, Q& sword_q, V3& sword_x, double dt);
     bool skips_ = false, kicks_ = false;
     int last_ = 1;            // The foot that stepped last.
+    // The new movement: what holds where his arms, his chest's turn and the sword in his hand are and how fast they go, when it is
+    // that which moves them (`moved_`); whether it moved the sword arm in the last tick (or something else drew it, and it has to
+    // be taken over); and whether he had a sword to move.
+    Mover mover_;
+    bool moved_ = false, arm_led_ = false, armed_ = false;
+    void takes_over(const Human& h, double dt, int s = 0);
+    // (On hands and knees both his arms are asked of it, rise.cpp; and whether they were in the last tick.)
+    void arms_asked(const Human& h, std::array<Q, seg_count>& q, std::array<V3, seg_count>& x, Q& sword_q, V3& sword_x, double dt);
+    bool crawl_led_ = false;
 };
 
 }  // namespace misura

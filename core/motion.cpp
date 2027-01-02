@@ -667,7 +667,8 @@ void Performer::holds(const Human& h, const ArmPose& arm, Sword kind, V3& hand, 
     blade = qnormalize(q * arm.in_hand(kind));
 }
 ArmPose Performer::reaches(const Human& h, const ArmPose& like, Sword kind, const V3& hand, const Q& blade) const {
-    ArmPose r = now();
+    // (With the new movement: from what was asked of him last, as everything that asks goes on from that. Where he is the mover knows.)
+    ArmPose r = moved_ ? asked() : now();
     r.turn = like.turn;
     const Q chest = conj(h.b(Thorax).q), lies = r.in_hand(kind);
     // (To the hundredth of a millimetre, for the search makes much of little: the same man at the other end of the court, where the
@@ -679,7 +680,7 @@ ArmPose Performer::reaches(const Human& h, const ArmPose& like, Sword kind, cons
     q = qnormalize(Q{whole(q.w), whole(q.x), whole(q.y), whole(q.z)});
     arm_reach(h.plan, {-0.030, -0.028, 0}, {whole(to.x), whole(to.y), whole(to.z)}, q, rotate(lies, axis_y), 0.04, r.a, 10);
     // (No joint of his flies round for it.)
-    const ArmPose was = now();
+    const ArmPose was = moved_ ? asked() : now();
     for (int k = 0; k < 4; ++k) r.a[k] = was.a[k] + clamp_len(r.a[k] - was.a[k], 11.0 / 240);
     return r;
 }
@@ -692,13 +693,14 @@ V3 Performer::tip(const World& w, int weapon, Sword kind) const {
 void Performer::way_to(const Human& h, const V3& mark, double& a, double& b) const {
     // (As the arm is told: the chest's own turn taken out, its lean left in.)
     const Body& T = h.b(Thorax);
-    angles_to(rotate(yaw_q(turn_), unrotate(T.q, mark - T.x)) - thrust_from, a, b);
+    angles_to(rotate(yaw_q(moved_ ? mover_.at(Mover::Turn).x : turn_), unrotate(T.q, mark - T.x)) - thrust_from, a, b);
 }
 
 void Performer::place(World& w, Human& h, V3 at, double facing, Sword kind) {
     const Style& style = school(kind).style;
     *this = Performer{};
     on = true;
+    moved_ = w.params.mover;
     root = flat(at);
     yaw = facing;
     for (int s = 0; s < 2; ++s) {
@@ -747,8 +749,16 @@ bool Performer::clear_blade(Human& h, Body& sword, const Human& other, const Bod
                 b.x = turned(b.x, turn);
                 b.q = qnormalize(turn * b.q);
             };
+            const V3 before = joint_angles_of(conj(h.b(ClavR).q) * h.b(UpperArmR).q, h.plan.seg[UpperArmR].j.twist);
             for (int i = UpperArmR; i <= ThumbtipR; ++i) carry(h.b(i));
             carry(sword);
+            if (moved_) {
+                // (What is asked of him, and where the mover has him, are both turned with it.)
+                const V3 by = joint_angles_of(conj(h.b(ClavR).q) * h.b(UpperArmR).q, h.plan.seg[UpperArmR].j.twist) - before;
+                arm_[0][1] += by;
+                mover_.shifts(UpperArmR, by);
+                return true;
+            }
             arm_[0][1] = joint_angles_of(conj(h.b(ClavR).q) * h.b(UpperArmR).q, h.plan.seg[UpperArmR].j.twist);
             return true;
         }
@@ -756,13 +766,18 @@ bool Performer::clear_blade(Human& h, Body& sword, const Human& other, const Bod
     return false;
 }
 
-void Performer::bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword kind) {
+// (With the new movement he is put out of his own body by half as much in a tick: what is asked of the arm is outside him already,
+// and it comes to that by itself.)
+constexpr double self_cap = 0.02;
+void Performer::bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword kind, bool sword) {
     const double dt = w.params.dt;
     const Body& T = h.b(Thorax);
     std::array<Q, seg_count> q;
     std::array<V3, seg_count> x;
     x[Thorax] = T.x + T.v * dt;
     q[Thorax] = qnormalize(qexp(T.w * dt) * T.q);
+    // (With the new movement `arm_` stays what was asked of him; where the arm is, and how fast it came there, the mover is told below.)
+    const V3 asked_[4] = {arm_[0][0], arm_[0][1], arm_[0][2], arm_[0][3]};
     for (int k = 0; k < 4; ++k) arm_[0][k] = arm.a[k];
     {
         // (And not pushed into himself.)
@@ -780,7 +795,8 @@ void Performer::bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword 
         keeps_off(h.plan, arm_[0], what, n, 4, 0.3);
         double most = 0;
         for (int k = 0; k < 4; ++k) most = max2(most, len(arm_[0][k] - arm.a[k]));
-        if (most > 0.04) for (int k = 0; k < 4; ++k) arm_[0][k] = arm.a[k] + (arm_[0][k] - arm.a[k]) * (0.04 / most);
+        const double cap = moved_ ? self_cap : 0.04;
+        if (most > cap) for (int k = 0; k < 4; ++k) arm_[0][k] = arm.a[k] + (arm_[0][k] - arm.a[k]) * (cap / most);
     }
     auto carry = [&](Body& b, const V3& to, const Q& as) {
         b.v = (to - b.x) / dt;
@@ -789,11 +805,16 @@ void Performer::bends(World& w, Human& h, int weapon, const ArmPose& arm, Sword 
     const int seg[8] = {ClavR, UpperArmR, ForearmR, HandR, FingersR, FingertipsR, ThumbR, ThumbtipR};
     for (int k = 0; k < 8; ++k) {
         const int i = seg[k], on = h.plan.seg[i].parent;
-        q[i] = q[on] * joint_rotation(k < 4 ? arm_[0][k] : closed_hand[k - 4], h.plan.seg[i].j.twist);
+        q[i] = q[on] * joint_rotation(k < 4 ? arm_[0][k] : sword ? closed_hand[k - 4] : bare_arm[k], h.plan.seg[i].j.twist);
         x[i] = x[on] + rotate(q[on], h.plan.anchor_parent(i)) - rotate(q[i], h.plan.anchor_child(i));
         carry(h.b(i), x[i], qnormalize(q[i]));
     }
+    if (moved_) {
+        for (int k = 0; k < 4; ++k) { mover_.met(ClavR + k, arm_[0][k], dt); arm_[0][k] = asked_[k]; }
+        arm_led_ = true;
+    }
     for (const auto& g : w.grips) {
+        if (!sword) break;
         if (g.weapon != weapon || g.hand != h.first_body + HandR) continue;
         const Q lies = qnormalize(q[HandR] * arm.in_hand(kind));
         carry(w.bodies[weapon], x[HandR] + rotate(q[HandR], g.at_hand) - rotate(lies, g.nominal_at), lies);
@@ -808,8 +829,127 @@ void Performer::seize(const World& w, int weapon) {
     lay_known_ = false;
 }
 
+// ---- The new movement: the sword arm. (The chest's turn and the free arm are asked for and answered within `step`.) ----
+
+// A stroke as it is drawn, and a parry, are followed as they are asked: how fast they go is what they are. All else that is asked
+// of the sword arm is a place for it, and how it gets there is the arm's: its hand and the point of its sword change their speed by
+// no more than this in one tick, m/s. (Each joint may be well within what a joint does, and the four of them together, and the
+// sword turned in the hand, whip the point round all the same.)
+constexpr double hand_leaps = 3, point_leaps = 4;
+// And what it is off comes back no harder than this, m/s2 at the point: so what is far off, or still going away fast, takes longer.
+constexpr double comes_back = 700;
+
+ArmPose Performer::free(const Human& h, const ArmPose& asked, Sword kind, double dt, bool drawn, double quick) {
+    ArmPose r = asked;
+    // How much of what is asked anew is followed: the same of every joint, or the point would go elsewhere than it is asked at all.
+    double part = 1, rate = Mover::dies;
+    if (mover_.knows(ClavR) && mover_.knows(Mover::Tip) && mover_.knows(Mover::Roll)) {
+        static const int chan[6] = {ClavR, UpperArmR, ForearmR, HandR, Mover::Tip, Mover::Roll};
+        ArmPose going = asked, off = asked, parts = asked;
+        going.turn = off.turn = parts.turn = r.turn = 0;
+        for (int k = 0; k < 4; ++k) {
+            going.a[k] = mover_.going(chan[k], dt);
+            off.a[k] += mover_.off(chan[k]);
+            parts.a[k] += mover_.off(chan[k]) + mover_.off_goes(chan[k]) * dt;
+        }
+        going.tip = mover_.going(Mover::Tip, dt).x;
+        going.roll = mover_.going(Mover::Roll, dt).x;
+        off.tip += mover_.off(Mover::Tip).x; parts.tip += mover_.off(Mover::Tip).x + mover_.off_goes(Mover::Tip).x * dt;
+        off.roll += mover_.off(Mover::Roll).x; parts.roll += mover_.off(Mover::Roll).x + mover_.off_goes(Mover::Roll).x * dt;
+        V3 hand[4], point[4];
+        Q blade;
+        misura::lies_at(h.plan, kind, going, hand[0], point[0], blade);
+        misura::lies_at(h.plan, kind, r, hand[1], point[1], blade);
+        misura::lies_at(h.plan, kind, off, hand[2], point[2], blade);
+        misura::lies_at(h.plan, kind, parts, hand[3], point[3], blade);
+        if (!armed_) for (int k = 0; k < 4; ++k) point[k] = hand[k];
+        const double of_hand = len(hand[1] - hand[0]) / dt, of_point = len(point[1] - point[0]) / dt;
+        if (!drawn) part = min2(1, quick * min2(hand_leaps / max2(of_hand, 1e-9), point_leaps / max2(of_point, 1e-9)));
+        for (int k = 0; k < 6; ++k) {
+            const double much = len(mover_.more(chan[k], k < 4 ? asked.a[k] : V3{k == 4 ? asked.tip : asked.roll, 0, 0}, dt));
+            if (much > Mover::leap(chan[k]) && much <= Mover::no_speed) part = min2(part, Mover::leap(chan[k]) / much);
+        }
+        // (How far off the point is, m, and how fast it parts from what is asked, m/s: to come back it is braked by 2 rate v, and
+        // drawn by rate2 m.)
+        const double m = max2(len(point[2] - point[1]), len(hand[2] - hand[1])), v = max2(len(point[3] - point[2]), len(hand[3] - hand[2])) / dt;
+        if (sqr(Mover::dies) * m + 2 * Mover::dies * v > comes_back) rate = m > 1e-4 ? (dsqrt(v * v + comes_back * m) - v) / m : comes_back / (2 * v);
+        rate = static_cast<double>(static_cast<long long>(min2(rate, Mover::dies) * 1e3 + 0.5)) * 1e-3;
+        r.turn = asked.turn;
+    }
+    for (int k = 0; k < 4; ++k) {
+        const auto& j = h.plan.seg[ClavR + k].j;
+        r.a[k] = mover_.follows(ClavR + k, asked.a[k], dt, &j.lo, &j.hi, part, rate);
+    }
+    r.tip = mover_.follows(Mover::Tip, {asked.tip, 0, 0}, dt, nullptr, nullptr, part, rate).x;
+    r.roll = mover_.follows(Mover::Roll, {asked.roll, 0, 0}, dt, nullptr, nullptr, part, rate).x;
+    return r;
+}
+
+void Performer::moves(World& w, Human& h, int weapon, Sword kind, bool stands) {
+    // (His sword still coming up into his hand, or himself only just off his hands: something else draws the arm for so long, and
+    // from that it is taken over. On the floor the mover has nothing of him yet.)
+    const bool carried = armed_ ? carries_sword() : melds_ >= 1 && !bridled_;
+    if (!moved_ || !on || !stands || !carried) { arm_led_ = false; return; }
+    bends(w, h, weapon, free(h, asked(), kind, w.params.dt), kind, armed_);
+}
+
+// Where the bodies of an arm are (0 his sword arm, 1 the other, which is told as the right is, mirrored), and how fast they went in
+// the tick that is over: from there the mover goes on.
+void Performer::takes_over(const Human& h, double dt, int s) {
+    for (int k = 0; k < 4; ++k) {
+        const int i = (s ? ClavL : ClavR) + k;
+        const Body &b = h.b(i), &on = h.b(h.plan.seg[i].parent);
+        const int twist = h.plan.seg[i].j.twist;
+        const V3 at = joint_angles_of(conj(on.q) * b.q, twist);
+        const V3 before = joint_angles_of(conj(qnormalize(qexp(on.w * -dt) * on.q)) * qnormalize(qexp(b.w * -dt) * b.q), twist);
+        // (The twist comes round at a half turn: it is the same angle all the same.)
+        const V3 by = at - before, went{wrap_angle(by.x), wrap_angle(by.y), wrap_angle(by.z)};
+        mover_.takes(i, s ? mirror_bend(at) : at, (s ? mirror_bend(went) : went) / dt);
+    }
+    if (s) return;
+    mover_.takes(Mover::Tip, {tip_, 0, 0}, {});
+    mover_.takes(Mover::Roll, {roll_, 0, 0}, {});
+}
+
+// A man on the floor, on his elbow or on hands and knees (rise.cpp), is drawn whole from a figure; what that makes of his arms is what
+// is asked of them, and here they go as the mover says: so where a hand is set down anew, or one figure gives way to the next, they
+// do not leap. His sword goes with his hand.
+void Performer::arms_asked(const Human& h, std::array<Q, seg_count>& q, std::array<V3, seg_count>& x, Q& sword_q, V3& sword_x, double dt) {
+    const BodyPlan& plan = h.plan;
+    if (!crawl_led_) for (int s = 0; s < 2; ++s) takes_over(h, dt, s);
+    crawl_led_ = true;
+    for (int s = 0; s < 2; ++s) {
+        const int seg[8] = {clav(s), upper_arm(s), forearm(s), hand(s), fingers(s), fingertips(s), thumb(s), thumbtip(s)};
+        Q bent[8];
+        for (int k = 0; k < 8; ++k) bent[k] = conj(q[plan.seg[seg[k]].parent]) * q[seg[k]];
+        const Q hand_q = q[hand(s)];
+        const V3 hand_x = x[hand(s)];
+        for (int k = 0; k < 8; ++k) {
+            const int i = seg[k], on = plan.seg[i].parent;
+            if (k < 4) {
+                const auto& j = plan.seg[ClavR + k].j;
+                V3 asked = joint_angles_of(bent[k], plan.seg[i].j.twist);
+                if (s) asked = mirror_bend(asked);
+                const V3 by = asked - mover_.asked(i);
+                asked = mover_.asked(i) + V3{wrap_angle(by.x), wrap_angle(by.y), wrap_angle(by.z)};
+                const V3 a = mover_.follows(i, asked, dt, &j.lo, &j.hi);
+                bent[k] = joint_rotation(s ? mirror_bend(a) : a, plan.seg[i].j.twist);
+            }
+            q[i] = qnormalize(q[on] * bent[k]);
+            x[i] = x[on] + rotate(q[on], plan.anchor_parent(i)) - rotate(q[i], plan.anchor_child(i));
+        }
+        if (s == 0) {
+            const Q turned = qnormalize(q[HandR] * conj(hand_q));
+            sword_q = qnormalize(turned * sword_q);
+            sword_x = x[HandR] + rotate(turned, sword_x - hand_x);
+        }
+    }
+}
+
 void Performer::let_go(World& w, Human& h, int weapon) {
     on = false;
+    mover_.forgets();
+    arm_led_ = crawl_led_ = false;
     w.forget_contacts(h.first_body, seg_count);
     for (int i = 0; i < seg_count; ++i) h.b(i).led = false;
     for (int i : {ForearmR, HandR, ForearmL, HandL}) h.b(i).own = true;
@@ -827,6 +967,10 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     const Style& style = school(in.kind).style;
     const V3 (&stance)[2] = style.foot;
     const double (&turned_out)[2] = style.turned;
+    // (The new movement: a sword arm that something else drew in the last tick is taken over as it is and as it goes.)
+    moved_ = w.params.mover;
+    if (moved_ && !arm_led_ && !fresh_) takes_over(h, dt);
+    crawl_led_ = false;
 
     // ---- Where he goes. -----------------------------------------------------
     yaw = wrap_angle(yaw + clamp(wrap_angle(in.face - yaw), -7 * dt, 7 * dt));
@@ -865,6 +1009,8 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     dip_v_ += (dip_ * -130 - dip_v_ * 20) * dt;
     dip_ = clamp(dip_ + dip_v_ * dt, 0, 0.22);
     const double knelt = smoothstep(kneel_);
+    // (With the new movement that turn is what is asked of his chest; how it comes round the mover says.)
+    const double chest_turn = moved_ ? mover_.follows(Mover::Turn, {turn_, 0, 0}, dt).x : turn_;
 
     // ---- The feet. ------------------------------------------------------------
     // Each has its place in the stance; one that has fallen behind it, or
@@ -1030,7 +1176,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     std::array<V3, seg_count> x;
     // (Bent at the hips and up the back, not at one place; and toward the other man, however he is turned.)
     auto trunk = [&](double share_turn, double share_bow) {
-        return Qy * axis_angle(axis_x, -bow * share_bow) * axis_angle(axis_z, -roll * share_bow) * axis_angle(axis_y, (turn_ + twist_) * share_turn);
+        return Qy * axis_angle(axis_x, -bow * share_bow) * axis_angle(axis_z, -roll * share_bow) * axis_angle(axis_y, (chest_turn + twist_) * share_turn);
     };
     q[Pelvis] = trunk(0.45, 0.35);
     q[Abdomen] = trunk(0.72, 0.72);
@@ -1143,8 +1289,13 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
     };
     auto pose_arm = [&](int s, const V3* hand_too) {
         const int seg[8] = {clav(s), upper_arm(s), forearm(s), hand(s), fingers(s), fingertips(s), thumb(s), thumbtip(s)};
+        // (The new movement: what has been made of the free arm is what is asked of it; the mover says where it goes. The sword
+        // arm is drawn as it is asked, and moved when the blades have been looked at: `free`, `bends`.)
+        V3 goes[4];
+        if (moved_ && s == 1)
+            for (int k = 0; k < 4; ++k) { const auto& j = plan.seg[ClavR + k].j; goes[k] = mover_.follows(ClavL + k, arm_[1][k], dt, &j.lo, &j.hi); }
         for (int k = 0; k < 8; ++k) {
-            const V3 a = k < 4 ? arm_[s][k] : hand_too[k - 4];
+            const V3 a = k < 4 ? moved_ && s == 1 ? goes[k] : arm_[s][k] : hand_too[k - 4];
             q[seg[k]] = q[plan.seg[seg[k]].parent] * joint_rotation(s ? mirror_bend(a) : a, plan.seg[seg[k]].j.twist);
             hang(seg[k]);
         }
@@ -1248,6 +1399,7 @@ void Performer::step(World& w, Human& h, int weapon, const Wish& in) {
         }
     };
     const bool armed = in.armed && hold[0];
+    armed_ = armed;
     Q sword_q;
     V3 sword_x;
     if (armed) {

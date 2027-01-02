@@ -417,6 +417,8 @@ void Performer::crawls(World& w, Human& h, int weapon, const Low& low) {
         for (V3& v : x) v.y += lift;
         sword_x.y += lift;
     }
+    // (The new movement: his arms go as the mover says, from what has been made of them here.)
+    if (w.params.mover) arms_asked(h, q, x, sword_q, sword_x, dt);
     if (low.armed) over_floor(sword_def(low.kind), x[HandR] + rotate(q[HandR], V3{-0.030, -0.028, 0}), sword_q, sword_x);
     auto carry = [&](Body& b, const V3& to, const Q& as) {
         b.led = true;
